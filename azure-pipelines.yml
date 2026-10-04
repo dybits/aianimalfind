@@ -1,0 +1,82 @@
+# CI for AIAnimalFind: build (warnings as errors), format check, unit tests, vulnerable-package check.
+# No service connection, variable group, secret or Azure resource is used (and none is needed).
+trigger:
+  branches:
+    include:
+      - main
+
+# Azure Repos Git ignores the pr trigger; pull request validation comes from the branch-policy build validation on main.
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  BuildConfiguration: Release
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_UI_LANGUAGE: en
+  NUGET_PACKAGES: $(Pipeline.Workspace)/.nuget/packages
+
+# Microsoft-hosted agent (the organisation has the free parallel-job grant).
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: UseDotNet@2
+    displayName: Install .NET SDK from global.json
+    inputs:
+      packageType: sdk
+      useGlobalJson: true
+
+  - task: Cache@2
+    displayName: Cache NuGet packages
+    inputs:
+      key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/*.csproj'
+      restoreKeys: |
+        nuget | "$(Agent.OS)"
+      path: $(NUGET_PACKAGES)
+
+  - script: dotnet restore AIAnimalFind.slnx
+    displayName: Restore
+
+  - script: dotnet build AIAnimalFind.slnx -c $(BuildConfiguration) --no-restore -warnaserror
+    displayName: Build (warnings as errors)
+
+  - script: dotnet format AIAnimalFind.slnx --verify-no-changes --no-restore
+    displayName: Verify formatting
+
+  - script: >
+      dotnet test AIAnimalFind.slnx -c $(BuildConfiguration) --no-build
+      --logger trx --collect "XPlat Code Coverage"
+      --results-directory $(Agent.TempDirectory)/tr
+    displayName: Unit tests
+
+  - task: PublishTestResults@2
+    displayName: Publish test results
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: VSTest
+      testResultsFiles: '**/*.trx'
+      searchFolder: $(Agent.TempDirectory)/tr
+      failTaskOnFailedTests: true
+
+  - task: PublishCodeCoverageResults@2
+    displayName: Publish code coverage
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: $(Agent.TempDirectory)/tr/**/coverage.cobertura.xml
+
+  - pwsh: |
+      $output = dotnet list AIAnimalFind.slnx package --vulnerable --include-transitive 2>&1 | Out-String
+      $listExitCode = $LASTEXITCODE
+      Write-Host $output
+      if ($listExitCode -ne 0) {
+        Write-Host "##vso[task.logissue type=error]Vulnerability check failed to run (exit code $listExitCode)."
+        exit 1
+      }
+      if ($output -match 'has the following vulnerable packages') {
+        Write-Host "##vso[task.logissue type=error]Vulnerable NuGet packages found."
+        exit 1
+      }
+    displayName: Check for vulnerable packages
