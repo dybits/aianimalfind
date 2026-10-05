@@ -10,7 +10,7 @@ public sealed class AuthDatabaseOptionsValidatorTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    [Trait("AC", "US-2/S5")]
+    [Trait("AC", "US-2/S4")]
     public void Validate_ConnectionStringMissing_FailsAndNamesTheKey(string? connectionString)
     {
         var result = _validator.Validate(null, new AuthDatabaseOptions { ConnectionString = connectionString });
@@ -22,7 +22,7 @@ public sealed class AuthDatabaseOptionsValidatorTests
     }
 
     [Fact]
-    [Trait("AC", "US-2/S5")]
+    [Trait("AC", "US-2/S4")]
     public void Validate_ConnectionStringPresent_Succeeds()
     {
         var result = _validator.Validate(null, new AuthDatabaseOptions { ConnectionString = "Server=tcp:db.example,1433;Database=auth" });
@@ -32,12 +32,11 @@ public sealed class AuthDatabaseOptionsValidatorTests
 
     [Fact]
     [Trait("AC", "US-2/S4")]
-    public void Validate_ConnectionStringMissing_FailureMessageContainsNoValue()
+    public void Validate_ConnectionStringMissing_FailureMessageContainsNoKeyValuePairs()
     {
         var result = _validator.Validate(null, new AuthDatabaseOptions { ConnectionString = " " });
 
-        var message = result.FailureMessage.ShouldNotBeNull();
-        message.ShouldNotContain("Server=");
-        message.ShouldNotContain("Password=");
+        // A connection string is a list of key=value pairs; the message must name the configuration key only.
+        result.FailureMessage.ShouldNotBeNull().ShouldNotContain("=");
     }
 }

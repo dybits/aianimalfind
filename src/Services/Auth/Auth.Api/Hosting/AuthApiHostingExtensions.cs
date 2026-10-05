@@ -1,0 +1,97 @@
+using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.Jwks;
+using Auth.Api.Features.Login;
+using Auth.Api.Features.Logout;
+using Auth.Api.Features.Refresh;
+using Auth.Api.Features.Register;
+using Auth.Infrastructure;
+using Auth.Infrastructure.Audit;
+using FluentValidation;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+
+namespace Auth.Api.Hosting;
+
+/// <summary>Composition of the Auth API: service registration and the middleware pipeline. <c>Program</c> only calls these.</summary>
+internal static class AuthApiHostingExtensions
+{
+    public static IServiceCollection AddAuthApi(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddAuthInfrastructure(configuration);
+        services.AddHttpContextAccessor();
+        services.AddSingleton<IClientIpAccessor, HttpContextClientIpAccessor>();
+        services.AddAuthJson();
+        services.AddAuthProblemDetails();
+        services.AddAuthHealthChecks();
+        services.AddAuthOpenApi();
+        services.AddAuthJwtAuthentication();
+        services.AddAuthRateLimiting(configuration);
+        services.AddAuthLoginOptions(configuration);
+        services.AddAuthForwardedHeaders(configuration);
+        services.AddAuthHandlers();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Kestrel limits: no <c>Server</c> header (SEC-A-02) and an 8 KB request body limit, which also covers bodies
+    /// sent without a <c>Content-Length</c>.
+    /// </summary>
+    public static void ConfigureKestrel(KestrelServerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        options.AddServerHeader = false;
+        options.Limits.MaxRequestBodySize = RequestBodyLimitMiddleware.MaxBodyBytes;
+    }
+
+    /// <summary>
+    /// The middleware order: forwarded headers first (so HSTS, HTTPS redirection and the rate limiter see the real
+    /// scheme and client IP), then security headers, error handling, status pages, body limit, rate limiter,
+    /// authentication and authorization.
+    /// </summary>
+    public static WebApplication UseAuthApi(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        ForwardedHeadersSetup.WarnIfNoTrustedProxy(
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Auth.Api.ForwardedHeaders"),
+            app.Environment,
+            app.Configuration);
+
+        app.UseForwardedHeaders();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseExceptionHandler();
+
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHsts();
+            app.UseHttpsRedirection();
+        }
+
+        app.UseStatusCodePages();
+        app.UseMiddleware<RequestBodyLimitMiddleware>();
+        app.UseRateLimiter();
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        return app;
+    }
+
+    private static IServiceCollection AddAuthHandlers(this IServiceCollection services)
+    {
+        services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>(includeInternalTypes: true);
+
+        services.AddScoped<JwksHandler>();
+        services.AddSingleton<DummyPasswordHash>();
+        services.AddScoped<RegisterHandler>();
+        services.AddScoped<LoginHandler>();
+        services.AddScoped<RefreshHandler>();
+        services.AddScoped<LogoutHandler>();
+        services.AddScoped<MeHandler>();
+
+        return services;
+    }
+}

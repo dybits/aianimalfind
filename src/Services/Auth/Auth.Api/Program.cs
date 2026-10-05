@@ -1,30 +1,27 @@
+using Auth.Api.Features;
 using Auth.Api.Hosting;
-using Auth.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
+});
 
-builder.Services.AddAuthInfrastructure(builder.Configuration);
-builder.Services.AddAuthProblemDetails();
-builder.Services.AddAuthHealthChecks();
-builder.Services.AddAuthOpenApi();
+builder.WebHost.ConfigureKestrel(AuthApiHostingExtensions.ConfigureKestrel);
+builder.Services.AddAuthApi(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseMiddleware<SecurityHeadersMiddleware>();
-app.UseExceptionHandler();
+await app.ApplyMigrationsIfEnabledAsync();
 
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHsts();
-    app.UseHttpsRedirection();
-}
-
-app.UseStatusCodePages();
+app.UseAuthApi();
 
 app.MapAuthHealthChecks();
 app.MapAuthApiDocs();
+app.MapAuthEndpoints();
 
 await app.RunAsync();

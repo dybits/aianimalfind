@@ -89,3 +89,7 @@ dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1515.severity = none
 # Test names follow Method_Scenario_ExpectedResult, so the Async suffix rule does not apply.
 dotnet_naming_rule.async_methods_end_with_async.severity = none
+
+[**/Persistence/Migrations/*.cs]
+# EF Core generates migrations; they are reviewed as SQL, not restyled by hand.
+generated_code = true

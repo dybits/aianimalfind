@@ -41,6 +41,35 @@ public sealed class ProblemDetailsSetupTests
         context.ProblemDetails.Extensions["traceId"].ShouldBe("trace-123");
     }
 
+    [Theory]
+    [InlineData(413, "The request body is larger than the allowed limit.")]
+    [InlineData(415, "The request content type must be application/json.")]
+    [Trait("AC", "US-4/S5")]
+    public void Customize_BodyTooLargeOrWrongContentType_GetsAShortDetail(int status, string detail)
+    {
+        var context = CreateContext("trace-1");
+        context.ProblemDetails.Status = status;
+
+        ProblemDetailsSetup.Customize(context);
+
+        context.ProblemDetails.Detail.ShouldBe(detail);
+    }
+
+    [Fact]
+    [Trait("AC", "BR-8")]
+    public void Customize_OtherStatusOrExistingDetail_IsLeftAlone()
+    {
+        var notFound = CreateContext("trace-1");
+        ProblemDetailsSetup.Customize(notFound);
+        notFound.ProblemDetails.Detail.ShouldBeNull();
+
+        var withDetail = CreateContext("trace-2");
+        withDetail.ProblemDetails.Status = 413;
+        withDetail.ProblemDetails.Detail = "custom";
+        ProblemDetailsSetup.Customize(withDetail);
+        withDetail.ProblemDetails.Detail.ShouldBe("custom");
+    }
+
     [Fact]
     [Trait("AC", "BR-8")]
     public void Customize_ActivityPresent_AddsActivityIdAsTraceId()
@@ -70,15 +99,15 @@ public sealed class ProblemDetailsSetupTests
 
     [Fact]
     [Trait("AC", "BR-8")]
-    public void AddAuthProblemDetails_Registered_BindingFailuresAreNotThrown()
+    public void AddAuthProblemDetails_Registered_BindingFailuresAreThrownSoTheHandlerCanDescribeThem()
     {
-        // The web host turns ThrowOnBadRequest on in Development; the setup must switch it off again.
+        // Even if the host switched it off, the setup turns it on: BadRequestExceptionHandler writes the problem body.
         var services = new ServiceCollection();
-        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
         services.AddAuthProblemDetails();
         using var provider = services.BuildServiceProvider();
 
-        provider.GetRequiredService<IOptions<RouteHandlerOptions>>().Value.ThrowOnBadRequest.ShouldBeFalse();
+        provider.GetRequiredService<IOptions<RouteHandlerOptions>>().Value.ThrowOnBadRequest.ShouldBeTrue();
     }
 
     [Fact]

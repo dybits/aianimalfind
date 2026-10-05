@@ -13,6 +13,7 @@ internal static class OpenApiSetup
 {
     public static IServiceCollection AddAuthOpenApi(this IServiceCollection services)
     {
+        services.AddAuthJson();
         services.AddOpenApi(AuthDocumentTransformer.Version, Configure);
         return services;
     }
@@ -47,5 +48,8 @@ internal static class OpenApiSetup
         options.AddDocumentTransformer<AuthDocumentTransformer>();
         options.AddOperationTransformer<BearerSecurityOperationTransformer>();
         options.AddOperationTransformer<ProblemResponseExamplesOperationTransformer>();
+        options.AddOperationTransformer<SuccessExamplesOperationTransformer>();
+        options.AddOperationTransformer<ResponseHeadersOperationTransformer>();
+        options.AddSchemaTransformer<RequestSchemaTransformer>();
     }
 }

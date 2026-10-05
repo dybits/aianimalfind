@@ -1,0 +1,119 @@
+using System.Collections.Frozen;
+using System.Text.Json.Nodes;
+using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.Jwks;
+using Auth.Api.Features.Login;
+using Auth.Api.Features.Logout;
+using Auth.Api.Features.Refresh;
+using Auth.Api.Features.Register;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+
+namespace Auth.Api.Hosting.OpenApi;
+
+/// <summary>
+/// Adds a named request example (for operations with a body) and a named success-response example to every Auth
+/// operation, so Scalar can fill the "Try it" form and show a realistic response. The examples contain no real
+/// credentials: tokens and key material are placeholders.
+/// </summary>
+internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTransformer
+{
+    internal const string JsonMediaType = "application/json";
+    internal const string ExampleName = "Example";
+
+    private const string UserId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    private const string AccessTokenPlaceholder = "<JWT access token, valid for 15 minutes>";
+    private const string RefreshTokenPlaceholder = "<refresh token, single use>";
+
+    private static readonly FrozenDictionary<string, OperationExample> _examples = new Dictionary<string, OperationExample>
+    {
+        [RegisterEndpoint.Name] = new(
+            "201",
+            Request: new JsonObject { ["email"] = "anna.k@example.com", ["password"] = "Sunny-Meadow-42" },
+            Response: new JsonObject
+            {
+                ["id"] = UserId,
+                ["email"] = "anna.k@example.com",
+                ["roles"] = new JsonArray("User"),
+                ["createdAt"] = "2026-10-04T12:00:00+00:00",
+            }),
+        [LoginEndpoint.Name] = new(
+            "200",
+            Request: new JsonObject { ["email"] = "anna.k@example.com", ["password"] = "Sunny-Meadow-42" },
+            Response: TokenPair()),
+        [RefreshEndpoint.Name] = new(
+            "200",
+            Request: new JsonObject { ["refreshToken"] = RefreshTokenPlaceholder },
+            Response: TokenPair()),
+        [LogoutEndpoint.Name] = new(
+            "204",
+            Request: new JsonObject { ["refreshToken"] = RefreshTokenPlaceholder },
+            Response: null),
+        [MeEndpoint.Name] = new(
+            "200",
+            Request: null,
+            Response: new JsonObject
+            {
+                ["id"] = UserId,
+                ["email"] = "anna.k@example.com",
+                ["roles"] = new JsonArray("User"),
+                ["createdAt"] = "2026-10-04T12:00:00+00:00",
+            }),
+        [JwksEndpoint.Name] = new(
+            "200",
+            Request: null,
+            Response: new JsonObject
+            {
+                ["keys"] = new JsonArray(new JsonObject
+                {
+                    ["kty"] = "RSA",
+                    ["use"] = "sig",
+                    ["alg"] = "RS256",
+                    ["kid"] = "<RFC 7638 thumbprint of the key>",
+                    ["n"] = "<RSA modulus, base64url>",
+                    ["e"] = "AQAB",
+                }),
+            }),
+    }.ToFrozenDictionary();
+
+    public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        if (operation.OperationId is null || !_examples.TryGetValue(operation.OperationId, out var example))
+        {
+            return Task.CompletedTask;
+        }
+
+        AddExample(operation.RequestBody?.Content, example.Request, "A request body");
+
+        if (operation.Responses is not null && operation.Responses.TryGetValue(example.ResponseStatus, out var response))
+        {
+            AddExample(response.Content, example.Response, "A successful response");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static JsonObject TokenPair() => new()
+    {
+        ["access_token"] = AccessTokenPlaceholder,
+        ["token_type"] = "Bearer",
+        ["expires_in"] = 900,
+        ["refresh_token"] = RefreshTokenPlaceholder,
+        ["refresh_token_expires_in"] = 1209600,
+    };
+
+    private static void AddExample(IDictionary<string, OpenApiMediaType>? content, JsonNode? value, string summary)
+    {
+        if (value is null || content is null || !content.TryGetValue(JsonMediaType, out var mediaType))
+        {
+            return;
+        }
+
+        mediaType.Examples ??= new Dictionary<string, IOpenApiExample>();
+        mediaType.Examples[ExampleName] = new OpenApiExample { Summary = summary, Value = value.DeepClone() };
+    }
+
+    private sealed record OperationExample(string ResponseStatus, JsonNode? Request, JsonNode? Response);
+}

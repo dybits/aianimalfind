@@ -1,6 +1,7 @@
 using Auth.Api.Hosting;
 using Auth.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,7 +57,7 @@ public sealed class HealthChecksSetupTests
 
     [Fact]
     [Trait("AC", "US-3/S6")]
-    public async Task Readiness_ProbeThrows_IsUnhealthyWithoutExceptionDetails()
+    public async Task Readiness_ProbeThrows_KeepsTheDescriptionFixedAndTheCauseOutOfTheResponseText()
     {
         var probe = new Mock<IAuthDatabaseProbe>();
         probe.Setup(p => p.CanConnectAsync(It.IsAny<CancellationToken>()))
@@ -68,7 +69,7 @@ public sealed class HealthChecksSetupTests
 
         report.Status.ShouldBe(HealthStatus.Unhealthy);
         var entry = report.Entries[AuthDatabaseHealthCheck.Name];
-        entry.Exception.ShouldBeNull();
+        entry.Exception.ShouldNotBeNull().Message.ShouldContain("leak");
         entry.Description.ShouldNotBeNull().ShouldNotContain("leak");
     }
 
@@ -128,6 +129,17 @@ public sealed class HealthChecksSetupTests
         report.Status.ShouldBe(HealthStatus.Healthy);
         report.Entries.ShouldBeEmpty();
         probe.Verify(p => p.CanConnectAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "US-3/S6")]
+    public void Options_Configured_KeepTheDefaultStatusOnlyResponseWriter()
+    {
+        // A custom ResponseWriter could print entries, descriptions or exceptions; the default prints the status only.
+        var defaultWriter = new HealthCheckOptions().ResponseWriter;
+
+        HealthChecksSetup.ReadyOptions.ResponseWriter.ShouldBe(defaultWriter);
+        HealthChecksSetup.LiveOptions.ResponseWriter.ShouldBe(defaultWriter);
     }
 
     [Fact]

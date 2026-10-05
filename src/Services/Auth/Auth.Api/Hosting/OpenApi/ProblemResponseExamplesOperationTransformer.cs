@@ -1,28 +1,25 @@
-using System.Collections.Frozen;
-using System.Globalization;
 using System.Text.Json.Nodes;
+using Auth.Api.Features.Login;
+using Auth.Api.Features.Refresh;
+using Auth.Api.Features.Register;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Auth.Api.Hosting.OpenApi;
 
 /// <summary>
-/// Adds a named <c>application/problem+json</c> example to the error responses the operation declares
-/// (400, 401, 409, 413, 415, 429).
+/// Adds a named <c>application/problem+json</c> example to the error responses an operation declares (400, 401, 409,
+/// 413, 415, 429, 500). The examples mirror the real payloads: RFC 9110 type links, the exact detail texts of the API, the
+/// <c>errors</c> object of validation problems and the <c>traceId</c> extension.
 /// </summary>
 internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOperationTransformer
 {
     internal const string ProblemMediaType = "application/problem+json";
 
-    private static readonly FrozenDictionary<string, (string Name, string Title, string Detail)> _examples = new Dictionary<string, (string Name, string Title, string Detail)>
-    {
-        ["400"] = ("BadRequest", "Bad Request", "The request is malformed or failed validation."),
-        ["401"] = ("Unauthorized", "Unauthorized", "Authentication is required or the credentials are invalid."),
-        ["409"] = ("Conflict", "Conflict", "The request conflicts with the current state of the resource."),
-        ["413"] = ("PayloadTooLarge", "Payload Too Large", "The request body is larger than the allowed limit."),
-        ["415"] = ("UnsupportedMediaType", "Unsupported Media Type", "The request content type must be application/json."),
-        ["429"] = ("TooManyRequests", "Too Many Requests", "Too many requests. Try again later."),
-    }.ToFrozenDictionary();
+    private const string TraceId = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00";
+    private const string Rfc9110 = "https://tools.ietf.org/html/rfc9110#section-";
+
+    private static readonly string[] _statusCodes = ["400", "401", "409", "413", "415", "429", "500"];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -33,7 +30,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             return Task.CompletedTask;
         }
 
-        foreach (var (statusCode, (name, title, detail)) in _examples)
+        foreach (var statusCode in _statusCodes)
         {
             if (!operation.Responses.TryGetValue(statusCode, out var response)
                 || response.Content is null
@@ -42,21 +39,79 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 continue;
             }
 
+            var (name, summary, value) = Example(statusCode, operation.OperationId);
             mediaType.Examples ??= new Dictionary<string, IOpenApiExample>();
-            mediaType.Examples[name] = new OpenApiExample
-            {
-                Summary = title,
-                Value = new JsonObject
-                {
-                    ["type"] = "about:blank",
-                    ["title"] = title,
-                    ["status"] = int.Parse(statusCode, CultureInfo.InvariantCulture),
-                    ["detail"] = detail,
-                    ["traceId"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00",
-                },
-            };
+            mediaType.Examples[name] = new OpenApiExample { Summary = summary, Value = value };
         }
 
         return Task.CompletedTask;
+    }
+
+    internal static (string Name, string Summary, JsonObject Value) Example(string statusCode, string? operationId) => statusCode switch
+    {
+        "400" when operationId is RegisterEndpoint.Name or LoginEndpoint.Name => (
+            "ValidationFailed",
+            "A field is invalid",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject
+            {
+                ["email"] = new JsonArray("Email must be a valid email address."),
+            })),
+        "400" => (
+            "BadRequest",
+            "The request body is not valid JSON",
+            Problem(400, "Bad Request", Rfc9110 + "15.5.1", BadRequestExceptionHandler.NotJsonDetail)),
+        "401" => (
+            "Unauthorized",
+            "Unauthorized",
+            Problem(401, "Unauthorized", Rfc9110 + "15.5.2", operationId switch
+            {
+                LoginEndpoint.Name => Problems.InvalidCredentialsDetail,
+                RefreshEndpoint.Name => Problems.InvalidRefreshTokenDetail,
+                _ => null,
+            })),
+        "409" => (
+            "EmailTaken",
+            "The email is already registered",
+            Problem(409, "Conflict", Problems.EmailTakenType, Problems.EmailTakenDetail)),
+        "413" => (
+            "PayloadTooLarge",
+            "The body is larger than 8 KB",
+            Problem(413, "Payload Too Large", Rfc9110 + "15.5.14", BadRequestExceptionHandler.TooLargeDetail)),
+        "415" => (
+            "UnsupportedMediaType",
+            "The content type is not application/json",
+            Problem(415, "Unsupported Media Type", Rfc9110 + "15.5.16", BadRequestExceptionHandler.UnsupportedMediaTypeDetail)),
+        "429" => (
+            "TooManyRequests",
+            "The rate limit was exceeded",
+            Problem(429, "Too Many Requests", RateLimitRejectionWriter.ProblemType, RateLimitRejectionWriter.Detail)),
+        "500" => (
+            "InternalServerError",
+            "An unexpected error occurred",
+            Problem(500, "An error occurred while processing your request.", Rfc9110 + "15.6.1")),
+        _ => throw new ArgumentOutOfRangeException(nameof(statusCode), statusCode, "No problem example is defined for this status code."),
+    };
+
+    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null)
+    {
+        var problem = new JsonObject
+        {
+            ["type"] = type,
+            ["title"] = title,
+            ["status"] = status,
+        };
+
+        if (detail is not null)
+        {
+            problem["detail"] = detail;
+        }
+
+        if (errors is not null)
+        {
+            problem["errors"] = errors;
+        }
+
+        problem["traceId"] = TraceId;
+        return problem;
     }
 }

@@ -8,6 +8,13 @@ TestResults/
 coverage*/
 .env
 *.pfx
+*.pem
+*.key
+*.p12
+*.snk
+*.publishsettings
+secrets.json
+.azure/
 appsettings.*.local.json
 .claude/settings.local.json
 

@@ -1,0 +1,34 @@
+using Microsoft.Extensions.Configuration;
+
+namespace Auth.UnitTests.TestSupport;
+
+/// <summary>Builds in-memory configuration for tests. Nothing is read from files, environment or user-secrets.</summary>
+internal static class TestConfiguration
+{
+    /// <summary>A syntactically valid connection string that is never opened.</summary>
+    public const string UnusedConnectionString = "Server=tcp:db.example,1433;Database=auth";
+
+    /// <summary>
+    /// A complete valid configuration (database, issuer and a generated signing key). An override value of
+    /// <see langword="null"/> removes the key.
+    /// </summary>
+    public static IConfiguration Build(IDictionary<string, string?>? overrides = null)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:AuthDb"] = UnusedConnectionString,
+            ["Jwt:Issuer"] = TestSigningKeys.Issuer,
+            ["Jwt:SigningKey:PrivateKeyPem"] = TestSigningKeys.ActivePrivatePem,
+        };
+
+        if (overrides is not null)
+        {
+            foreach (var (key, value) in overrides)
+            {
+                values[key] = value;
+            }
+        }
+
+        return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+}

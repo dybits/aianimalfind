@@ -32,13 +32,13 @@ steps:
   - task: Cache@2
     displayName: Cache NuGet packages
     inputs:
-      key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/*.csproj'
+      key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/packages.lock.json | **/*.csproj'
       restoreKeys: |
         nuget | "$(Agent.OS)"
       path: $(NUGET_PACKAGES)
 
-  - script: dotnet restore AIAnimalFind.slnx
-    displayName: Restore
+  - script: dotnet restore AIAnimalFind.slnx --locked-mode
+    displayName: Restore (locked mode, packages.lock.json must be up to date)
 
   - script: dotnet build AIAnimalFind.slnx -c $(BuildConfiguration) --no-restore -warnaserror
     displayName: Build (warnings as errors)
@@ -67,16 +67,6 @@ steps:
     inputs:
       summaryFileLocation: $(Agent.TempDirectory)/tr/**/coverage.cobertura.xml
 
-  - pwsh: |
-      $output = dotnet list AIAnimalFind.slnx package --vulnerable --include-transitive 2>&1 | Out-String
-      $listExitCode = $LASTEXITCODE
-      Write-Host $output
-      if ($listExitCode -ne 0) {
-        Write-Host "##vso[task.logissue type=error]Vulnerability check failed to run (exit code $listExitCode)."
-        exit 1
-      }
-      if ($output -match 'has the following vulnerable packages') {
-        Write-Host "##vso[task.logissue type=error]Vulnerable NuGet packages found."
-        exit 1
-      }
+  # Fails on any vulnerable package, on a failed run of the tool, on invalid output and on any reported problem.
+  - pwsh: ./tools/ci/check-vulnerable-packages.ps1 -Solution AIAnimalFind.slnx
     displayName: Check for vulnerable packages

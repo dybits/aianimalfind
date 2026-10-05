@@ -1,7 +1,9 @@
 using Auth.Infrastructure;
 using Auth.Infrastructure.Persistence;
+using Auth.UnitTests.TestSupport;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -9,19 +11,19 @@ namespace Auth.UnitTests.Persistence;
 
 public sealed class StartupConfigurationTests
 {
-    private static ServiceProvider BuildProvider(Dictionary<string, string?> settings)
+    private static ServiceProvider BuildProvider(Dictionary<string, string?>? overrides = null)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
-        services.AddAuthInfrastructure(configuration);
+        services.AddLogging();
+        services.AddAuthInfrastructure(TestConfiguration.Build(overrides));
         return services.BuildServiceProvider();
     }
 
     [Fact]
-    [Trait("AC", "US-2/S5")]
+    [Trait("AC", "US-2/S4")]
     public void StartupValidation_ConnectionStringMissing_ThrowsNamingTheKey()
     {
-        using var provider = BuildProvider([]);
+        using var provider = BuildProvider(new() { ["ConnectionStrings:AuthDb"] = null });
 
         var validator = provider.GetRequiredService<IStartupValidator>();
 
@@ -30,10 +32,36 @@ public sealed class StartupConfigurationTests
     }
 
     [Fact]
-    [Trait("AC", "US-2/S5")]
-    public void StartupValidation_ConnectionStringPresent_DoesNotThrow()
+    [Trait("AC", "US-2/S4")]
+    public void StartupValidation_SigningKeyMissing_ThrowsNamingTheKeyAndNoValue()
     {
-        using var provider = BuildProvider(new() { ["ConnectionStrings:AuthDb"] = "Server=tcp:db.example,1433;Database=auth" });
+        using var provider = BuildProvider(new() { ["Jwt:SigningKey:PrivateKeyPem"] = null });
+
+        var validator = provider.GetRequiredService<IStartupValidator>();
+
+        var exception = Should.Throw<OptionsValidationException>(validator.Validate);
+        exception.Message.ShouldContain("Jwt:SigningKey:PrivateKeyPem");
+        exception.Message.ShouldNotContain("BEGIN");
+    }
+
+    [Fact]
+    [Trait("AC", "US-2/S4")]
+    public void StartupValidation_SigningKeyInvalid_ThrowsWithoutEchoingTheKey()
+    {
+        using var provider = BuildProvider(new() { ["Jwt:SigningKey:PrivateKeyPem"] = "NOT-A-REAL-KEY-SENTINEL" });
+
+        var validator = provider.GetRequiredService<IStartupValidator>();
+
+        var exception = Should.Throw<OptionsValidationException>(validator.Validate);
+        exception.Message.ShouldContain("Jwt:SigningKey:PrivateKeyPem");
+        exception.Message.ShouldNotContain("SENTINEL");
+    }
+
+    [Fact]
+    [Trait("AC", "US-2/S4")]
+    public void StartupValidation_CompleteConfiguration_DoesNotThrow()
+    {
+        using var provider = BuildProvider();
 
         var validator = provider.GetRequiredService<IStartupValidator>();
 
@@ -44,12 +72,25 @@ public sealed class StartupConfigurationTests
     [Trait("AC", "US-2/S3")]
     public void AuthDbContext_Created_UsesAuthSchemaAndSqlServer()
     {
-        using var provider = BuildProvider(new() { ["ConnectionStrings:AuthDb"] = "Server=tcp:db.example,1433;Database=auth" });
+        using var provider = BuildProvider();
         using var scope = provider.CreateScope();
 
         var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
 
         context.Model.GetDefaultSchema().ShouldBe(AuthDbContext.Schema);
         context.Database.ProviderName.ShouldBe("Microsoft.EntityFrameworkCore.SqlServer");
+    }
+
+    [Fact]
+    [Trait("AC", "US-2/S3")]
+    public void AuthDbContext_Created_KeepsTheMigrationHistoryInTheAuthSchema()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+
+        var script = context.GetService<IHistoryRepository>().GetCreateScript();
+
+        script.ShouldContain("[auth].[__EFMigrationsHistory]");
     }
 }
