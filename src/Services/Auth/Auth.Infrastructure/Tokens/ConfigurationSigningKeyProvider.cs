@@ -5,7 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace Auth.Infrastructure.Tokens;
 
 /// <summary>
-/// Reads the RSA signing key from configuration (<c>Jwt:SigningKey:PrivateKeyPem</c>; user-secrets locally) and the
+/// Reads the RSA signing key from configuration (<c>Jwt:SigningKey:PrivateKeyPem</c>; the value comes from Azure Key Vault) and the
 /// optional public keys of a rotation (<c>Jwt:AdditionalPublicKeysPem</c>). The key id is the RFC 7638 thumbprint.
 /// </summary>
 public sealed class ConfigurationSigningKeyProvider : ISigningKeyProvider, IDisposable

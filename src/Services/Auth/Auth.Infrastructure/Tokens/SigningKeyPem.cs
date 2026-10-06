@@ -9,22 +9,46 @@ internal static class SigningKeyPem
     public const int MinimumKeySizeInBits = 2048;
 
     /// <summary>
-    /// Imports an RSA private key. Returns <see langword="null"/> and a problem text (without key material) when the
-    /// PEM is not a private RSA key of at least <see cref="MinimumKeySizeInBits"/> bits.
+    /// Imports an RSA private key. Accepted is exactly one PEM block labelled <c>PRIVATE KEY</c> (unencrypted PKCS#8) that
+    /// holds an RSA key of at least <see cref="MinimumKeySizeInBits"/> bits. PKCS#1 (<c>RSA PRIVATE KEY</c>), encrypted
+    /// keys, public keys, several blocks and non-RSA keys are rejected: the Key Vault secret has one documented format
+    /// (FEAT-002). Bytes after the PKCS#8 structure inside the block are rejected; text outside the block (before the
+    /// <c>BEGIN</c> line or after the <c>END</c> line) is ignored. Returns <see langword="null"/> and a problem text
+    /// (without key material) otherwise.
     /// </summary>
     public static RSA? TryImportPrivateKey(string pem, out string? problem)
     {
+        const string notPkcs8 = "must be an RSA private key in PKCS#8 PEM format";
+
+        var der = TryReadSinglePkcs8Block(pem);
+        if (der is null)
+        {
+            problem = notPkcs8;
+            return null;
+        }
+
         var rsa = RSA.Create();
         try
         {
-            rsa.ImportFromPem(pem);
-            _ = rsa.ExportParameters(includePrivateParameters: true);
+            // The key is private by construction after a successful PKCS#8 import; exporting its parameters would only
+            // copy the secret numbers into managed arrays that nobody zeroes. Trailing bytes are not accepted.
+            rsa.ImportPkcs8PrivateKey(der, out var bytesRead);
+            if (bytesRead != der.Length)
+            {
+                rsa.Dispose();
+                problem = notPkcs8;
+                return null;
+            }
         }
         catch (Exception exception) when (exception is ArgumentException or CryptographicException)
         {
             rsa.Dispose();
-            problem = "must be an RSA private key in PKCS#8 PEM format";
+            problem = notPkcs8;
             return null;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(der);
         }
 
         if (rsa.KeySize < MinimumKeySizeInBits)
@@ -36,6 +60,34 @@ internal static class SigningKeyPem
 
         problem = null;
         return rsa;
+    }
+
+    private static byte[]? TryReadSinglePkcs8Block(string pem)
+    {
+        var text = pem.AsSpan();
+        if (!PemEncoding.TryFind(text, out var fields) || !text[fields.Label].SequenceEqual("PRIVATE KEY"))
+        {
+            return null;
+        }
+
+        // Exactly one block: anything that looks like another PEM block makes the value ambiguous.
+        if (PemEncoding.TryFind(text[fields.Location.End..], out _))
+        {
+            return null;
+        }
+
+        // Decode straight from the span: the key material never becomes a managed string of its own.
+        var base64 = text[fields.Base64Data];
+        var buffer = new byte[base64.Length];
+        if (!Convert.TryFromBase64Chars(base64, buffer, out var written))
+        {
+            CryptographicOperations.ZeroMemory(buffer);
+            return null;
+        }
+
+        var der = buffer.AsSpan(0, written).ToArray();
+        CryptographicOperations.ZeroMemory(buffer);
+        return der;
     }
 
     /// <summary>

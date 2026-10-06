@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace Auth.Infrastructure.Tokens;
@@ -8,8 +9,6 @@ namespace Auth.Infrastructure.Tokens;
 /// </summary>
 public sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
 {
-    private const string UserSecretsProject = "--project src/Services/Auth/Auth.Api";
-
     public ValidateOptionsResult Validate(string? name, JwtOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -44,7 +43,8 @@ public sealed class JwtOptionsValidator : IValidateOptions<JwtOptions>
         {
             failures.Add(
                 $"Missing required configuration '{JwtOptions.PrivateKeyPemKey}'. " +
-                $"Set it with: dotnet user-secrets set \"{JwtOptions.PrivateKeyPemKey}\" \"<PEM>\" {UserSecretsProject}");
+                $"Set it in Azure Key Vault as the secret '{KeyVaultSecretName.FromConfigurationKey(JwtOptions.PrivateKeyPemKey)}' " +
+                "(enabled, not expired); see README \"JWT signing key\".");
             return;
         }
 

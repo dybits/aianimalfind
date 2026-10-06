@@ -11,6 +11,6 @@ public sealed class AuthDatabaseOptions
     /// <summary>The full configuration path of the connection string, used in error messages.</summary>
     public const string ConnectionStringKey = "ConnectionStrings:" + ConnectionStringName;
 
-    /// <summary>The Auth database connection string. Never log or print this value.</summary>
+    /// <summary>The Auth database connection string. Secret — Azure Key Vault (<c>ConnectionStrings--AuthDb</c>). Never log it.</summary>
     public string? ConnectionString { get; set; }
 }

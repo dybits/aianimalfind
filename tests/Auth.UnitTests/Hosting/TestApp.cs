@@ -11,7 +11,7 @@ namespace Auth.UnitTests.Hosting;
 
 /// <summary>
 /// Builds a never-started <see cref="WebApplication"/> from an empty builder: no configuration files, no
-/// environment variables, no user-secrets and no server. Used to inspect the endpoints a setup method maps.
+/// environment variables, no user-secrets, no Key Vault and no server. Used to inspect the endpoints a setup method maps.
 /// </summary>
 internal static class TestApp
 {

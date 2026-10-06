@@ -22,6 +22,8 @@ public sealed class JwtOptionsValidatorTests
     [InlineData("")]
     [InlineData("  ")]
     [Trait("AC", "US-2/S4")]
+    [Trait("AC", "FEAT-002/US-3/S1")]
+    [Trait("AC", "FEAT-002/US-1/S4")]
     public void Validate_MissingSigningKey_FailsNamingTheKeyAndShowingNoValue(string? pem)
     {
         var options = TestSigningKeys.Options();
@@ -30,7 +32,9 @@ public sealed class JwtOptionsValidatorTests
         var failure = Failures(options).ShouldHaveSingleItem();
 
         failure.ShouldContain("'Jwt:SigningKey:PrivateKeyPem'");
-        failure.ShouldContain("dotnet user-secrets set");
+        failure.ShouldContain("'Jwt--SigningKey--PrivateKeyPem'");
+        failure.ShouldContain("Azure Key Vault");
+        failure.ShouldNotContain("user-secrets");
     }
 
     [Fact]
@@ -41,6 +45,21 @@ public sealed class JwtOptionsValidatorTests
 
         failure.ShouldContain("'Jwt:SigningKey:PrivateKeyPem'");
         failure.ShouldNotContain("BEGIN");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-002/US-1/S7")]
+    public void Validate_Pkcs1SigningKey_FailsNamingTheKeyAndNoKeyMaterial()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var pkcs1 = rsa.ExportRSAPrivateKeyPem();
+
+        var failure = Failures(TestSigningKeys.Options(pkcs1)).ShouldHaveSingleItem();
+
+        failure.ShouldContain("'Jwt:SigningKey:PrivateKeyPem'");
+        failure.ShouldContain("PKCS#8");
+        failure.ShouldNotContain("BEGIN");
+        failure.ShouldNotContain(pkcs1.Split('\n')[1]);
     }
 
     [Fact]

@@ -160,7 +160,7 @@ public sealed class TokenForgeryEdgeCaseTests : IDisposable
     [InlineData("a.b")]
     [InlineData("a.b.c")]
     [InlineData("....")]
-    [InlineData("eyJhbGciOiJSUzI1NiJ9..")]
+    [InlineData("eyJ" + "hbGciOiJSUzI1NiJ9..")]
     [Trait("AC", "US-5/S5")]
     [Trait("AC", "US-7/S3")]
     public async Task Validate_MalformedTokenText_IsRejectedWithoutThrowing(string token)

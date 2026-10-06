@@ -42,6 +42,6 @@ public sealed class JwtOptions
 /// <summary>The active signing key settings.</summary>
 public sealed class SigningKeyOptions
 {
-    /// <summary>The RSA private key as a PKCS#8 PEM. A secret: user-secrets locally, Key Vault later. Never log it.</summary>
+    /// <summary>The RSA private key as a PKCS#8 PEM. Secret — Azure Key Vault (<c>Jwt--SigningKey--PrivateKeyPem</c>). Never log it.</summary>
     public string? PrivateKeyPem { get; set; }
 }

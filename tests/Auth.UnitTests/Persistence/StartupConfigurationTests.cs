@@ -21,6 +21,7 @@ public sealed class StartupConfigurationTests
 
     [Fact]
     [Trait("AC", "US-2/S4")]
+    [Trait("AC", "FEAT-002/US-1/S4")]
     public void StartupValidation_ConnectionStringMissing_ThrowsNamingTheKey()
     {
         using var provider = BuildProvider(new() { ["ConnectionStrings:AuthDb"] = null });
@@ -29,10 +30,12 @@ public sealed class StartupConfigurationTests
 
         var exception = Should.Throw<OptionsValidationException>(validator.Validate);
         exception.Message.ShouldContain("ConnectionStrings:AuthDb");
+        exception.Message.ShouldContain("ConnectionStrings--AuthDb");
     }
 
     [Fact]
     [Trait("AC", "US-2/S4")]
+    [Trait("AC", "FEAT-002/US-1/S4")]
     public void StartupValidation_SigningKeyMissing_ThrowsNamingTheKeyAndNoValue()
     {
         using var provider = BuildProvider(new() { ["Jwt:SigningKey:PrivateKeyPem"] = null });
@@ -41,6 +44,7 @@ public sealed class StartupConfigurationTests
 
         var exception = Should.Throw<OptionsValidationException>(validator.Validate);
         exception.Message.ShouldContain("Jwt:SigningKey:PrivateKeyPem");
+        exception.Message.ShouldContain("Jwt--SigningKey--PrivateKeyPem");
         exception.Message.ShouldNotContain("BEGIN");
     }
 

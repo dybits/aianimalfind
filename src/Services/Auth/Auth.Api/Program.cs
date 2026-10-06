@@ -1,27 +1,45 @@
 using Auth.Api.Features;
 using Auth.Api.Hosting;
+using Auth.Api.Hosting.KeyVault;
 
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole(options =>
+try
 {
-    options.IncludeScopes = true;
-    options.UseUtcTimestamp = true;
-    options.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
-});
+    var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.ConfigureKestrel(AuthApiHostingExtensions.ConfigureKestrel);
-builder.Services.AddAuthApi(builder.Configuration);
+    // First: the vault must be in the configuration before logging and services read it (ADR-0007, ADR-0008).
+    builder.AddAuthKeyVault();
 
-var app = builder.Build();
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.UseUtcTimestamp = true;
+        options.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
+    });
 
-await app.ApplyMigrationsIfEnabledAsync();
+    builder.WebHost.ConfigureKestrel(AuthApiHostingExtensions.ConfigureKestrel);
+    builder.Services.AddAuthApi(builder.Configuration);
 
-app.UseAuthApi();
+    var app = builder.Build();
 
-app.MapAuthHealthChecks();
-app.MapAuthApiDocs();
-app.MapAuthEndpoints();
+    app.EnsureKeyVaultIsLastSource();
+    app.LogKeyVaultLoaded();
 
-await app.RunAsync();
+    await app.ApplyMigrationsIfEnabledAsync();
+
+    app.UseAuthApi();
+
+    app.MapAuthHealthChecks();
+    app.MapAuthApiDocs();
+    app.MapAuthEndpoints();
+
+    await app.RunAsync();
+    return 0;
+}
+catch (Exception exception) when (StartupFailureReporter.TryDescribe(exception, out var message))
+{
+    // Configuration problems end the process with this value-free line (exit code 1). When ValidateOnStart fails inside
+    // RunAsync the generic host may log the same value-free validation failure first; no SDK message is ever printed.
+    await Console.Error.WriteLineAsync($"Auth.Api start-up failed: {message}");
+    return 1;
+}

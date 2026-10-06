@@ -2,7 +2,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Auth.UnitTests.TestSupport;
 
-/// <summary>Builds in-memory configuration for tests. Nothing is read from files, environment or user-secrets.</summary>
+/// <summary>Builds in-memory configuration for tests. Nothing is read from files, environment, user-secrets or Key Vault.</summary>
 internal static class TestConfiguration
 {
     /// <summary>A syntactically valid connection string that is never opened.</summary>

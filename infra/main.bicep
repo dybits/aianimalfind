@@ -18,9 +18,6 @@ param regionShort string = 'sdc'
 @description('Owner tag value.')
 param owner string
 
-@description('Change request that last changed this deployment (tag).')
-param changeRequest string
-
 // ---- Azure SQL (INFRA-001) ----
 @description('Entra admin of the SQL logical server: login name (UPN) of the user.')
 param sqlEntraAdminLogin string
@@ -33,6 +30,15 @@ param sqlDeveloperFirewallRuleName string
 
 @description('Developer public IPv4 address (single address; start = end).')
 param sqlDeveloperIpAddress string
+
+// ---- Key Vault (INFRA-002) ----
+@description('Object id of the developer Entra user who gets Key Vault Secrets Officer on the vault (same user as the SQL Entra admin).')
+param keyVaultDeveloperObjectId string
+
+@description('Key Vault soft-delete retention in days (immutable after creation; purge protection is always on).')
+@minValue(7)
+@maxValue(90)
+param keyVaultSoftDeleteRetentionInDays int = 7
 
 // ---- Monitoring / cost ----
 @description('Email address that receives alert and budget notifications.')
@@ -53,13 +59,17 @@ var baseTags = {
   owner: owner
   costCenter: 'diploma'
   managedBy: 'bicep'
-  changeRequest: changeRequest
 }
+
+// The changeRequest tag records the change request that created/last changed each resource, so it is pinned per
+// module: deploying a new change request does not rewrite the tags of resources it does not touch.
+var tagsInfra001 = union(baseTags, { changeRequest: 'INFRA-001' })
+var tagsInfra002 = union(baseTags, { changeRequest: 'INFRA-002' })
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: 'rg-aianimalfind-${env}-${regionShort}'
   location: location
-  tags: union(baseTags, { component: 'platform' })
+  tags: union(tagsInfra001, { component: 'platform' })
 }
 
 module sql 'modules/sqlServer.bicep' = {
@@ -73,11 +83,11 @@ module sql 'modules/sqlServer.bicep' = {
     tenantId: tenant().tenantId
     developerFirewallRuleName: sqlDeveloperFirewallRuleName
     developerIpAddress: sqlDeveloperIpAddress
-    serverTags: union(baseTags, { component: 'sql' })
+    serverTags: union(tagsInfra001, { component: 'sql' })
     databases: [
       {
         name: 'auth'
-        tags: union(baseTags, { component: 'auth-db' })
+        tags: union(tagsInfra001, { component: 'auth-db' })
       }
     ]
   }
@@ -95,7 +105,33 @@ module freeAmountAlert 'modules/sqlFreeAmountAlert.bicep' = {
     namePrefix: 'alert-aianimalfind'
     nameSuffix: '${env}-${regionShort}'
     thresholdVCoreSeconds: 10000
-    tags: union(baseTags, { component: 'monitoring' })
+    tags: union(tagsInfra001, { component: 'monitoring' })
+  }
+}
+
+module logAnalytics 'modules/logAnalytics.bicep' = {
+  name: 'log-${env}-${regionShort}'
+  scope: rg
+  params: {
+    location: location
+    workspaceName: 'log-aianimalfind-${env}-${regionShort}'
+    dailyQuotaGb: '0.1'
+    retentionInDays: 30
+    tags: union(tagsInfra002, { component: 'monitoring' })
+  }
+}
+
+module keyVault 'modules/keyVault.bicep' = {
+  name: 'kv-${env}-${regionShort}'
+  scope: rg
+  params: {
+    location: location
+    vaultName: 'kv-aianimalfind-${env}-${regionShort}'
+    tenantId: tenant().tenantId
+    softDeleteRetentionInDays: keyVaultSoftDeleteRetentionInDays
+    developerPrincipalId: keyVaultDeveloperObjectId
+    logAnalyticsWorkspaceId: logAnalytics.outputs.workspaceId
+    tags: union(tagsInfra002, { component: 'keyvault' })
   }
 }
 
@@ -112,3 +148,6 @@ module budget 'modules/budget.bicep' = if (deployBudget) {
 output resourceGroupName string = rg.name
 output sqlServerFqdn string = sql.outputs.serverFqdn
 output sqlDatabaseNames array = sql.outputs.databaseNames
+output keyVaultName string = keyVault.outputs.vaultName
+output keyVaultUri string = keyVault.outputs.vaultUri
+output logAnalyticsWorkspaceName string = logAnalytics.outputs.workspaceName

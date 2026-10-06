@@ -11,6 +11,8 @@ public sealed class AuthDatabaseOptionsValidatorTests
     [InlineData("")]
     [InlineData("   ")]
     [Trait("AC", "US-2/S4")]
+    [Trait("AC", "FEAT-002/US-3/S1")]
+    [Trait("AC", "FEAT-002/US-1/S4")]
     public void Validate_ConnectionStringMissing_FailsAndNamesTheKey(string? connectionString)
     {
         var result = _validator.Validate(null, new AuthDatabaseOptions { ConnectionString = connectionString });
@@ -18,7 +20,9 @@ public sealed class AuthDatabaseOptionsValidatorTests
         result.Failed.ShouldBeTrue();
         var message = result.FailureMessage.ShouldNotBeNull();
         message.ShouldContain("'ConnectionStrings:AuthDb'");
-        message.ShouldContain("dotnet user-secrets set");
+        message.ShouldContain("'ConnectionStrings--AuthDb'");
+        message.ShouldContain("Azure Key Vault");
+        message.ShouldNotContain("user-secrets");
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace Auth.Infrastructure.Persistence;
@@ -8,17 +9,17 @@ namespace Auth.Infrastructure.Persistence;
 /// </summary>
 public sealed class AuthDatabaseOptionsValidator : IValidateOptions<AuthDatabaseOptions>
 {
-    private const string MissingMessage =
-        "Missing required configuration '" + AuthDatabaseOptions.ConnectionStringKey + "'. " +
-        "Set it with: dotnet user-secrets set \"" + AuthDatabaseOptions.ConnectionStringKey + "\" \"<value>\" " +
-        "--project src/Services/Auth/Auth.Api";
+    private static readonly string _missingMessage =
+        $"Missing required configuration '{AuthDatabaseOptions.ConnectionStringKey}'. " +
+        $"Set it in Azure Key Vault as the secret '{KeyVaultSecretName.FromConfigurationKey(AuthDatabaseOptions.ConnectionStringKey)}' " +
+        "(enabled, not expired); see README \"Configuration\".";
 
     public ValidateOptionsResult Validate(string? name, AuthDatabaseOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         return string.IsNullOrWhiteSpace(options.ConnectionString)
-            ? ValidateOptionsResult.Fail(MissingMessage)
+            ? ValidateOptionsResult.Fail(_missingMessage)
             : ValidateOptionsResult.Success;
     }
 }
