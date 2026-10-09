@@ -16,6 +16,8 @@ public sealed class AuthMetrics
     private readonly Counter<long> _refreshes;
     private readonly Counter<long> _refreshReuses;
     private readonly Counter<long> _loginFloorExceeded;
+    private readonly Counter<long> _googleSignIns;
+    private readonly Counter<long> _auditFailures;
 
     public AuthMetrics(IMeterFactory meterFactory)
     {
@@ -28,6 +30,8 @@ public sealed class AuthMetrics
         _refreshes = meter.CreateCounter<long>("auth.refresh", description: "Refresh attempts by result (success, rejected).");
         _refreshReuses = meter.CreateCounter<long>("auth.refresh_reuse", description: "Reuse of a consumed refresh token (suspected theft).");
         _loginFloorExceeded = meter.CreateCounter<long>("auth.login.floor_exceeded", description: "Logins that took longer than the minimum response time (the padding could not hide their duration).");
+        _googleSignIns = meter.CreateCounter<long>("auth.google_signins", description: "Google sign-in attempts by result (success, rejected, unavailable) and, for a success, kind (new, existing, linked).");
+        _auditFailures = meter.CreateCounter<long>("auth.audit_failures", description: "Audit entries that could not be written (the request outcome was not changed).");
     }
 
     public void Registered() => _registrations.Add(1);
@@ -41,4 +45,17 @@ public sealed class AuthMetrics
     public void RefreshReuse() => _refreshReuses.Add(1);
 
     public void LoginFloorExceeded() => _loginFloorExceeded.Add(1);
+
+    /// <summary>A Google sign-in that ended in a token pair. <paramref name="kind"/> is <c>new</c>, <c>existing</c> or <c>linked</c>.</summary>
+    public void GoogleSignInSucceeded(string kind) =>
+        _googleSignIns.Add(1, new KeyValuePair<string, object?>("result", "success"), new KeyValuePair<string, object?>("kind", kind));
+
+    /// <summary>A Google sign-in that was refused (invalid proof, unverified email, conflict).</summary>
+    public void GoogleSignInRejected() => _googleSignIns.Add(1, new KeyValuePair<string, object?>("result", "rejected"));
+
+    /// <summary>A Google sign-in that could not be decided because Google's keys are unavailable.</summary>
+    public void GoogleSignInUnavailable() => _googleSignIns.Add(1, new KeyValuePair<string, object?>("result", "unavailable"));
+
+    /// <summary>An audit entry could not be written.</summary>
+    public void AuditFailed() => _auditFailures.Add(1);
 }

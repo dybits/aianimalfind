@@ -4,10 +4,14 @@ namespace Auth.UnitTests.TestSupport;
 
 /// <summary>
 /// An in-memory <see cref="IRefreshSessionRepository"/> with the same observable semantics as the EF implementation
-/// (conditional consume, revoke-once, cascade of expired sessions). It lets multi-step flows run through the real
-/// <see cref="RefreshTokenService"/>; the SQL itself is verified manually.
+/// (conditional consume, revoke-once, cascade of expired sessions, revoke-all). It lets multi-step flows run through the
+/// real <see cref="RefreshTokenService"/>; the SQL itself is verified manually.
 /// </summary>
-internal sealed class InMemoryRefreshSessionRepository : IRefreshSessionRepository
+/// <param name="securityStamps">
+/// Looks up the current security stamp of a user (<see langword="null"/> when the user does not exist), like the EF
+/// implementation reads it from the users table.
+/// </param>
+internal sealed class InMemoryRefreshSessionRepository(Func<Guid, string?> securityStamps) : IRefreshSessionRepository
 {
     private readonly List<RefreshSession> _sessions = [];
     private readonly List<RefreshToken> _tokens = [];
@@ -42,6 +46,22 @@ internal sealed class InMemoryRefreshSessionRepository : IRefreshSessionReposito
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(securityStamps(userId));
+
+    public Task<int> RevokeAllActiveSessionsAsync(Guid userId, RevocationReason reason, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var revoked = 0;
+        foreach (var session in _sessions.Where(candidate => candidate.UserId == userId && candidate.RevokedAt is null && candidate.ExpiresAt > now))
+        {
+            session.RevokedAt = now;
+            session.RevocationReason = reason;
+            revoked++;
+        }
+
+        return Task.FromResult(revoked);
     }
 
     public Task AddSessionWithTokenAsync(RefreshSession session, RefreshToken token, CancellationToken cancellationToken)

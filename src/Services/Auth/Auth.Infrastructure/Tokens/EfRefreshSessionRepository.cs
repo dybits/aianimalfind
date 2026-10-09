@@ -35,6 +35,22 @@ internal sealed class EfRefreshSessionRepository(AuthDbContext db) : IRefreshSes
                     .SetProperty(session => session.RevocationReason, (RevocationReason?)reason),
                 cancellationToken);
 
+    public Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Users
+            .AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => (string?)(user.SecurityStamp ?? string.Empty))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<int> RevokeAllActiveSessionsAsync(Guid userId, RevocationReason reason, DateTimeOffset now, CancellationToken cancellationToken) =>
+        db.RefreshSessions
+            .Where(session => session.UserId == userId && session.RevokedAt == null && session.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(session => session.RevokedAt, now)
+                    .SetProperty(session => session.RevocationReason, (RevocationReason?)reason),
+                cancellationToken);
+
     public async Task AddSessionWithTokenAsync(RefreshSession session, RefreshToken token, CancellationToken cancellationToken)
     {
         session.Tokens.Add(token);

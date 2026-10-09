@@ -284,4 +284,27 @@ public sealed class RegisterHandlerTests : IDisposable
         record.Message.ShouldNotContain("anna.k@example.com");
         record.Message.ShouldNotContain(Password);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-1/S6")]
+    public async Task Handle_EmailOfAGoogleCreatedAccountWithoutPassword_Returns409AndChangesNothing()
+    {
+        var googleUser = new AppUser
+        {
+            UserName = "anna.k@gmail.com",
+            Email = "anna.k@gmail.com",
+            EmailConfirmed = true,
+            CreatedAt = _now,
+        };
+        (await _identity.UserManager.CreateAsync(googleUser)).Succeeded.ShouldBeTrue();
+
+        var result = await RegisterAsync("Anna.K@Gmail.com");
+
+        var problem = result.Result.ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(409);
+        problem.ProblemDetails.Detail.ShouldBe("An account with this email already exists.");
+        var stored = _identity.Store.Users.ShouldHaveSingleItem();
+        stored.PasswordHash.ShouldBeNull();
+        stored.Id.ShouldBe(googleUser.Id);
+    }
 }

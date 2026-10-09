@@ -19,6 +19,12 @@ internal sealed class RefreshSessionConfiguration : IEntityTypeConfiguration<Ref
         builder.Property(session => session.ExpiresAt).IsRequired();
         builder.Property(session => session.RevocationReason).HasConversion<byte>();
 
+        // SHA-256 of the security stamp the session was created under (ADR-0010). No default value in the model: the
+        // migration fills existing rows with 32 zero bytes, which never match a real stamp.
+        builder.Property(session => session.StampHash)
+            .IsRequired()
+            .HasColumnType("binary(32)");
+
         // Deleting a user removes the sessions (and through them the tokens): GDPR readiness.
         builder.HasOne<AppUser>()
             .WithMany()

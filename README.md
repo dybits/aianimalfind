@@ -70,7 +70,7 @@ If a required key is missing or invalid, start-up fails with a message that name
   missing, disabled or expired) end the process with the line `Auth.Api start-up failed: ...` on standard error and exit
   code 1; no HTTP request is served. For a secret that is missing or invalid, the host may log the same value-free
   validation failure ("Hosting failed to start") as JSON first; neither text contains a value.
-- `dotnet ef` builds the host, so it also reads the vault: sign in with `az login` before using it.
+- `dotnet ef` does **not** build the host and does not read the vault: a design-time factory (`DesignTimeAuthDbContextFactory`) gives it the context with a placeholder connection string that is never opened. `dotnet ef migrations add` (and `remove`, `dbcontext info`) therefore need no `az login`, no vault and no network. Commands that connect (`database update`) need the real connection string, see "Run Auth.Api locally".
 
 ### Database connection string
 
@@ -198,16 +198,19 @@ never values.
 
 In `Development` the service applies pending EF Core migrations when it starts (`Database:ApplyMigrationsOnStartup`),
 so a first start against an empty database creates the schema and seeds the roles `User`, `Moderator` and `Admin`.
-The migration history table is `auth.__EFMigrationsHistory`. Rolling back to `0` (`dotnet ef database update 0`) drops all tables but leaves the empty `auth` schema, because the history table that records the rollback still lives in it. To apply migrations by hand instead:
+The migration history table is `auth.__EFMigrationsHistory`. Rolling back to `0` (`dotnet ef database update 0`) drops all tables but leaves the empty `auth` schema, because the history table that records the rollback still lives in it. To apply migrations by hand instead, pass the connection string explicitly: the design-time factory only knows a placeholder.
+The string is the one of the development database (`Server=...;Database=auth;Authentication=Active Directory Default;...`,
+Microsoft Entra sign-in, no password); get it from the vault owner and keep it in your shell only, never in a file. Sign in
+with `az login` first so that the SQL driver can get the Entra token. Or simply start the service in Development, which applies
+the migrations itself.
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"   # so that appsettings.Development.json (KeyVault:Uri) is read
 dotnet tool restore
-dotnet ef database update -p src/Services/Auth/Auth.Infrastructure -s src/Services/Auth/Auth.Api
+dotnet ef database update -p src/Services/Auth/Auth.Infrastructure -s src/Services/Auth/Auth.Api --connection "<dev connection string>"
 ```
 
 Logs are written to the console as JSON with UTC timestamps. Auth events (registration, login success/failure,
-lockout, refresh, refresh reuse, logout) are structured entries in the category `AIAnimalFind.Auth.Audit` with a user
+lockout, refresh, refresh reuse, logout, Google sign-in: EventIds 1401 to 1404) are structured entries in the category `AIAnimalFind.Auth.Audit` with a user
 id, a masked email (`a***@example.com`) and the client IP, never a password, token or key.
 
 | URL | Purpose |
@@ -225,6 +228,7 @@ In every other environment the OpenAPI document and Scalar are not mapped and re
 |---|---|---|---|
 | `POST /api/auth/register` | anonymous, 10 requests/hour/IP | `201` `{ id, email, roles, createdAt }` (no token) | `400` field errors, `409` email taken, `413`, `415`, `429` |
 | `POST /api/auth/login` | anonymous, 20/min/IP | `200` `{ access_token, token_type, expires_in, refresh_token, refresh_token_expires_in }` | `400`, `401` "Invalid email or password.", `413`, `415`, `429` |
+| `POST /api/auth/google` (only when Google sign-in is enabled, see "Google sign-in") | anonymous (the Google ID token is the credential), 20/min/IP | `200` same body as login | `400`, `401` "Google sign-in failed." / "Your Google email address is not verified.", `409`, `413`, `415`, `429`, `503` + `Retry-After: 30` |
 | `POST /api/auth/refresh` | anonymous (the refresh token is the credential), 30/min/IP | `200` same body as login | `400`, `401` "Invalid refresh token.", `413`, `415`, `429` |
 | `POST /api/auth/logout` | access token, 30/min/IP (shared with refresh) | `204` | `400`, `401`, `413`, `415`, `429` |
 | `GET /api/auth/me` | access token | `200` `{ id, email, roles, createdAt }` | `401` |
@@ -251,6 +255,8 @@ the account is locked. Five consecutive wrong passwords lock the account for 15 
 5. **Log out** (needs the access token) with the newest refresh token (`204`).
 
 ### Rules for clients of the refresh token
+
+(The same rules apply to the token pair that `POST /api/auth/google` returns.)
 
 - A refresh token is single use. Always store the **newest** pair that a login or refresh returned.
 - **Send refresh calls one at a time.** Using the same token twice (for example two tabs refreshing at once) looks like
@@ -294,6 +300,113 @@ the account is locked. Five consecutive wrong passwords lock the account for 15 
   while it resumes (the first start of Auth.Api waits for it); `/health` may report `503` until then. Connections retry automatically.
 - The free monthly allowance is limited. Stop Auth.Api and close SQL tools when you are done, so the database can pause.
 
+## Google sign-in
+
+Users can sign in with their Google account instead of a password. The client (a web page or an app) uses Google Identity
+Services, gets a Google **ID token** and posts it to `POST /api/auth/google`; Auth checks it offline against Google's
+published keys and answers with the **same token pair as the password login** (access token 15 minutes, refresh token
+14 days, `Cache-Control: no-store`). Refresh, logout and `GET /api/auth/me` work exactly as for a password session.
+
+**There is no Google client secret anywhere in this system.** The ID-token flow does not need one: nothing about Google goes
+into Key Vault, the allow-list of the two vault secrets does not change, and the only Google value is the public client ID.
+Do not copy a client secret into a file, the vault, a chat or a ticket; if the Google console shows one, leave it alone.
+
+### Google Cloud setup (once, by the owner; no values go into the repository)
+
+1. In the Google Cloud Console create a project (for example `aianimalfind-dev`). No billing account is needed.
+2. **Google Auth Platform, Branding:** app name, support email, developer contact. **Audience:** user type **External**,
+   publishing status **Testing**, and add **test users**: your own Google account and one more Google account for the
+   "new user" checks. **Data access:** the scopes `openid` and `.../auth/userinfo.email` only (non-sensitive, so no Google
+   verification is needed).
+3. **Clients, Create client, application type "Web application".** **Authorised JavaScript origins:**
+   `https://localhost:7101` (add `http://localhost:5101` only if you test over HTTP). **Authorised redirect URIs: none** -
+   this flow has no redirect.
+4. Copy the **Client ID** (`<digits>-<id>.apps.googleusercontent.com`). It is public.
+5. Nothing to rotate: if you delete or replace the client, change the client ID below and restart.
+
+### Configuration (none of it is a secret)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Authentication:Google:Enabled` | `false` | Switch. Off: `POST /api/auth/google` and the test page answer `404`, Auth starts without any Google value and password login is unaffected |
+| `Authentication:Google:ClientId` | - | Required when enabled; must look like `<digits>-<id>.apps.googleusercontent.com`. An enabled switch with a missing or malformed ID stops the start with one line naming only this key, before the database is touched |
+| `Authentication:Google:MaxTokenAge` | `00:05:00` | How old an ID token (`iat`) may be, 1 to 10 minutes |
+| `Authentication:Google:ClockSkew` | `00:01:00` | Tolerance for clock differences, 0 to 5 minutes |
+| `RateLimiting:Google` | 20 per minute, 6 segments | Per client IP |
+
+The committed `appsettings.json` keeps `Enabled` at `false` for every other environment. The committed
+`appsettings.Development.json` turns Google sign-in **on** with the public client ID of the development Google project, so in
+Development `POST /api/auth/google` and `/dev/google-signin` exist without any extra setting (Google's keys are fetched at the
+first Google sign-in, not at start-up). To use another Google project locally pass
+`--Authentication:Google:ClientId=<client id>` on the command line (or change that file locally without committing it); to
+switch Google sign-in off for a run pass `--Authentication:Google:Enabled=false`.
+
+### The contract for client authors
+
+1. Create a random **nonce verifier**: 32 random bytes, base64url encoded without padding (exactly 43 characters). Keep it
+   in memory; it is the proof that this client started this sign-in. Use a new one for every sign-in.
+2. Compute `nonce = BASE64URL(SHA-256(verifier))`, the hash taken over the ASCII text of the verifier, base64url without
+   padding (43 characters). Give it to Google Identity Services:
+   `google.accounts.id.initialize({ client_id, nonce, callback })`.
+3. When Google returns the ID token, `POST /api/auth/google` with `Content-Type: application/json` and the body
+   `{ "idToken": "<the ID token>", "nonceVerifier": "<the verifier>" }` (at most 8 KB; the token is at most 4096
+   characters). Any other field is ignored; a client can never ask for a role. **Never put the token in a URL.**
+4. `200` returns `{ access_token, token_type, expires_in, refresh_token, refresh_token_expires_in }`.
+
+The token is checked for: an RS256 signature by a key Google publishes, issuer `accounts.google.com`, audience equal to
+your client ID, expiry, age (`iat` at most `MaxTokenAge` old), a Google account id and an email, the nonce, and finally that
+Google **verified the email**. Each proof can be used **once**: presenting it again (a replay) is refused, so after every
+sign-in the client needs a new verifier and a new Google token.
+
+| Status | When | Body `detail` |
+|---|---|---|
+| `400` | missing or malformed fields, bad JSON | field errors (`idToken`, `nonceVerifier`) |
+| `401` | any invalid proof: forged, tampered, expired, too old, wrong audience or issuer, wrong nonce, replay | "Google sign-in failed." (never the reason) |
+| `401` | a genuine token whose email Google did not verify | "Your Google email address is not verified." |
+| `409` | the email belongs to an account with a different Google account | "This Google account cannot be used to sign in to this account." |
+| `409` | the email matches a password account that may not be linked automatically (see below) | "This email address cannot be linked automatically. Sign in with your password." |
+| `409` | a concurrent request won a race twice | "The sign-in conflicted with another request. Please try again." (use a new Google token) |
+| `413`, `415`, `429` | body too large, wrong content type, more than 20 requests per minute per IP | as for the other endpoints |
+| `503` | Google's keys cannot be reached and none are cached | "Google sign-in is temporarily unavailable." with `Retry-After: 30`; password login keeps working |
+
+### What happens to the account
+
+- **New Google user:** an account is created with the role `User` only, a confirmed email, **no password**, and a link to the
+  Google account id.
+- **Returning user:** recognised by the stable Google account id, not by the email. If Google now reports another email, the
+  stored email is not changed.
+- **Existing password account with the same email (linking):** the Google account is linked, **the password is removed**,
+  the security stamp changes and **every refresh session of the account is revoked**. Why: a password registered before
+  anyone proved the email is not trusted to belong to the owner (someone could have registered the address first). The
+  owner signs in with Google from then on; "set a password" arrives with a later feature. Access tokens that were already
+  issued stay valid until they expire (at most 15 minutes). Roles are never changed by linking.
+- **Which emails may be linked:** only addresses for which Google is the authority: `@gmail.com` / `@googlemail.com`, or a
+  Google Workspace address whose hosted domain (`hd`) equals the domain of the email. Any other verified address that
+  matches a password account gets the `409` above and nothing changes; such a person can still sign up with Google when no
+  account has that email.
+- **Password login of a Google-only account** (no password) is the same generic `401` "Invalid email or password." as for an
+  unknown email, with the same minimum duration. Registering the email of a Google-created account is a `409`.
+- **Lockout** (five wrong passwords) only guards password guessing: it never blocks a Google sign-in, and a link clears it.
+- Refresh sessions are bound to the account's security stamp: a session created before a link (or before any other change
+  of the stamp) cannot be refreshed. Sessions that existed before the migration of this feature have no valid binding, so
+  **every existing development session needs one new login**.
+
+### Development test page
+
+While there is no web client, `https://localhost:7101/dev/google-signin` is a minimal page for the manual check. It exists
+**only in the Development environment and only when Google sign-in is enabled** (otherwise `404`), is not part of the OpenAPI
+document, and has its own relaxed security headers for that path only. It runs Google Identity Services, builds the nonce,
+posts the request and shows the status and the response. The response contains **real tokens**: do not share the page or its
+output. It stores nothing in the browser. The button "Send the same request again" re-posts the last body to demonstrate that
+a replay is refused.
+
+### Migration
+
+The feature adds one EF Core migration (`GoogleSignInAndSessionStamp`): a `StampHash` column on `auth.RefreshSessions`
+(existing rows get 32 zero bytes, which never match a real stamp), the unique index `UX_UserLogins_UserId_LoginProvider`
+(one Google identity per account) and the table `auth.GoogleSignInRedemptions` (the single-use ledger; expired rows are
+deleted by the sign-in itself, there is no job). In `Development` it is applied at start-up; see "Run Auth.Api locally".
+
 ## Testing
 
 **Policy: unit tests only.** The suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
@@ -302,9 +415,12 @@ integration or end-to-end tests. Logic is tested through its seams:
 handlers are called as methods, ASP.NET Identity runs for real over an in-memory store, the refresh-token rules run over
 a mocked or in-memory repository, and endpoint wiring (authorization, rate-limit policy, status codes, filters) and the
 generated OpenAPI 3.0 document are asserted on a host that is built but never started. Every acceptance test carries
-`[Trait("AC", "US-n/Sk")]` (FEAT-001) or `[Trait("AC", "FEAT-002/US-n/Sk")]` (FEAT-002, which re-uses the story numbers),
-and a test keeps those tags consistent with the stories. Unit tests do not cover the live vault: the manual checks M4 and
-M19 do.
+`[Trait("AC", "US-n/Sk")]` (FEAT-001), `[Trait("AC", "FEAT-002/US-n/Sk")]` (FEAT-002) or `[Trait("AC", "FEAT-003/US-n/Sk")]`
+(FEAT-003; these features re-use the story numbers), and a test keeps those tags consistent with the stories. Unit tests do
+not cover the live vault: the manual checks M4 and M19 do. The Google sign-in tests build fake Google ID tokens in memory and
+sign them with throw-away RSA keys (a second key plays the attacker); they never contact Google, Azure or a database. What
+they cannot show (the real Google keys and sign-in, the SQL of the replay ledger and of the session revoke, the migration)
+is covered by M5b, M20, M21a, M24 and M25.
 
 What unit tests cannot show (real SQL, the unique index, atomic token consumption, Identity lockout against the real
 store, the rate limiter and authentication middleware over HTTP, TLS/HSTS, Scalar in a browser) is verified by the manual
@@ -332,15 +448,15 @@ service rejects it and stops, because the secrets come only from the vault. The 
 |---|---|---|---|
 | M1 | Healthy against the dev DB | Start (Development, DB awake); `curl.exe -s -i -k $base/health` and `/alive` | `200` body `Healthy` within 30 s of the start (the first start after a pause takes about a minute); `/alive` `200`; JSON log lines in the console |
 | M2 | Production hardening and unhealthy dependency | Production run against the real vault and database (see "Production run" above: `KeyVault__Uri`, `Jwt__Issuer`, no secret variable). Request `/health` (`200` is **not** guaranteed locally, see the note below), `/alive`, `/openapi/v1.json`, `/scalar`, `/does-not-exist`; for HSTS `curl.exe -s -i -k --resolve auth.test:7101:127.0.0.1 https://auth.test:7101/alive`. Then switch Wi-Fi off and request `/health` again; switch Wi-Fi on | `/health` is `200` or `503` with body exactly `Unhealthy` (see the note below), and `503` while offline; the process keeps running either way (the secrets were read once at start-up); `/alive` `200`; docs `404`; `404` is `application/problem+json` with `traceId` and no stack trace; `Strict-Transport-Security` present for `auth.test`; **no `Server` header**; the console log has a warning with the connection failure (not in the response) |
-| M3 | OpenAPI document and Scalar | Development; open `$base/openapi/v1.json`; open `$base/scalar` with the browser console open | `openapi` starts with `3.0`; title `Auth.Api`; exactly the 6 API paths (none of `/health`, `/alive`, `/openapi`, `/scalar`); every operation has summary, description, request example (where there is a body), response example and error codes; `security` only on `logout` and `me`; no private key material; Scalar renders with no console errors |
+| M3 | OpenAPI document and Scalar | Development; open `$base/openapi/v1.json`; open `$base/scalar` with the browser console open | `openapi` starts with `3.0`; title `Auth.Api`; exactly the 6 API paths (7 when Google sign-in is enabled: `/api/auth/google` is added; never `/health`, `/alive`, `/openapi`, `/scalar` or `/dev/google-signin`); every operation has summary, description, request example (where there is a body), response example and error codes; `security` only on `logout` and `me`; no private key material; Scalar renders with no console errors |
 | M4a | `KeyVault:Uri` missing | Production run without `KeyVault__Uri` (no Azure call is made) | Exit code 1; one line `Auth.Api start-up failed: Missing required configuration 'KeyVault:Uri'. ...`; nothing else printed |
 | M4b | Secret missing or disabled in the vault | Vault owner only: `az keyvault secret set-attributes --vault-name kv-aianimalfind-dev-sdc --name ConnectionStrings--AuthDb --enabled false`; start in Development; afterwards `--enabled true` again | Exit code 1; the stderr line `Auth.Api start-up failed: ...` names `ConnectionStrings:AuthDb` and the secret `ConnectionStrings--AuthDb`; no value. The host may first log the same validation failure ("Hosting failed to start") as a JSON line; confirm that line also contains no value |
 | M4c | Vault unreachable or wrong name | `$env:KeyVault__Uri = "https://kv-aianimalfind-nope-sdc.vault.azure.net/"`; start; remove the variable | Exit code 1 within about 30 seconds; the message says the vault is unreachable and names `KeyVault:Uri`; no fallback to another source |
 | M4d | Not signed in | `$env:AZURE_CONFIG_DIR` = a new empty temporary folder (the CLI then has no account; your real login is untouched); start Development; remove the variable | Exit code 1; the message says to run `az login`; no token in the output |
 | M4e | Secret supplied by another source | `$env:Jwt__SigningKey__PrivateKeyPem = "x"`; start; remove the variable | Exit code 1; the message names `Jwt:SigningKey:PrivateKeyPem` and "environment variables"; the value `x` is not printed |
 | M4f | `AZURE_TOKEN_CREDENTIALS` has no effect on the vault credential | `$env:AZURE_TOKEN_CREDENTIALS = "EnvironmentCredential"`; start Development (signed in with `az login`); remove the variable | The vault load is unaffected: event 2201 is logged and lists both secrets (the credential chain is fixed in code and uses the CLI login). **Known residual risk (TL-9):** the SQL driver's own `Authentication=Active Directory Default` chain is redirected by the variable, so start-up then fails later with an unhandled `SqlException` (stack trace, exit code non-zero, no request served, no secret in the output). That is expected here; it is resolved when hosting switches the database connection to a managed-identity authentication mode. Remove the variable afterwards |
-| M5 | Migrations, schema, seed, restart, rollback, hash storage | Empty database; start in Development. Query with Azure Data Studio or any SQL client signed in with Entra: `SELECT name FROM sys.tables WHERE schema_id = SCHEMA_ID('auth')`, `SELECT Name FROM auth.Roles`, `SELECT name, is_unique, has_filter, filter_definition FROM sys.indexes WHERE object_id = OBJECT_ID('auth.Users')`, `SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('auth.Users') AND name LIKE 'Phone%'`, `SELECT MigrationId FROM auth.__EFMigrationsHistory`. Restart and re-run the roles query. After a login: `SELECT TOP 3 DATALENGTH(TokenHash) FROM auth.RefreshTokens`. Stop the service; `dotnet ef database update 0 ...`, then `dotnet ef database update ...` (with `ASPNETCORE_ENVIRONMENT=Development`) | Tables `Users, Roles, UserRoles, UserClaims, UserLogins, UserTokens, RoleClaims, RefreshSessions, RefreshTokens` plus the history table, all in schema `auth`; exactly `User`, `Moderator`, `Admin` (still 3 after the restart); unique filtered index `UX_Users_NormalizedEmail`; no phone columns; one migration row; token hashes are 32 bytes and there is no plain-token column; rollback to 0 and re-apply both succeed |
-| M6 | Rate limits over HTTP | Restart first. Register 11 times with an invalid body (for example `{"email":"x","password":"y"}`), login 21 times with a body that lacks the password, refresh 31 times with `{"refreshToken":"x"}` (logout counts toward the refresh limit) | The 11th register, the 21st login and the 31st refresh call return `429` with `Retry-After` and a problem body; the first calls return `400`, `400` and `401` |
+| M5 | Migrations, schema, seed, restart, rollback, hash storage | Empty database; start in Development. Query with Azure Data Studio or any SQL client signed in with Entra: `SELECT name FROM sys.tables WHERE schema_id = SCHEMA_ID('auth')`, `SELECT Name FROM auth.Roles`, `SELECT name, is_unique, has_filter, filter_definition FROM sys.indexes WHERE object_id = OBJECT_ID('auth.Users')`, `SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('auth.Users') AND name LIKE 'Phone%'`, `SELECT MigrationId FROM auth.__EFMigrationsHistory`. Restart and re-run the roles query. After a login: `SELECT TOP 3 DATALENGTH(TokenHash) FROM auth.RefreshTokens`. Stop the service; `dotnet ef database update 0 --connection "<dev connection string>" ...`, then `dotnet ef database update --connection "<dev connection string>" ...` | Tables `Users, Roles, UserRoles, UserClaims, UserLogins, UserTokens, RoleClaims, RefreshSessions, RefreshTokens` plus the history table, all in schema `auth`; exactly `User`, `Moderator`, `Admin` (still 3 after the restart); unique filtered index `UX_Users_NormalizedEmail`; no phone columns; one migration row; token hashes are 32 bytes and there is no plain-token column; rollback to 0 and re-apply both succeed |
+| M6 | Rate limits over HTTP | Restart first. Register 11 times with an invalid body (for example `{"email":"x","password":"y"}`), login 21 times with a body that lacks the password, refresh 31 times with `{"refreshToken":"x"}` (logout counts toward the refresh limit); with Google sign-in enabled also `POST /api/auth/google` 21 times with the body `{"idToken":"x","nonceVerifier":"y"}` (rejected as malformed before any key is loaded: nothing is sent to Google or the database) | The 11th register, the 21st login, the 31st refresh and the 21st Google call return `429` with `Retry-After` and a problem body; the first calls return `400`, `400`, `401` and `400` (field error on `nonceVerifier`) |
 | M7 | Lockout end to end | Register `lock-1@example.com`; five logins with a wrong password; then the correct password; then `UPDATE auth.Users SET LockoutEnd = DATEADD(minute, -1, SYSDATETIMEOFFSET()) WHERE NormalizedEmail = 'LOCK-1@EXAMPLE.COM'` (or wait 15 minutes) and log in again; meanwhile log in as another user | The correct password while locked returns `401` with the same body as a wrong password; after the lockout ended `200`; the other user gets `200` |
 | M7b | Parallel wrong passwords lock the account | Register `lock-2@example.com`; send 10 wrong-password logins at the same time (`1..10 \| ForEach-Object -Parallel { curl.exe -s -o NUL -w "%{http_code}\n" -k --json '{"email":"lock-2@example.com","password":"Not-The-Password-1"}' "$using:base/api/auth/login" }`); then log in with the correct password; query `SELECT AccessFailedCount, LockoutEnd FROM auth.Users WHERE NormalizedEmail = 'LOCK-2@EXAMPLE.COM'` | All 10 calls return `401`; the correct password now returns `401` (identical body); `LockoutEnd` is set (the budget was spent before any password was verified, so no guess was lost to concurrent updates) |
 | M7c | Parallel guesses cannot reach a correct password | Register `lock-3@example.com`; send 19 wrong-password logins and, after they were sent, 1 correct login, all at the same time (for example 19 + 1 requests in one `ForEach-Object -Parallel` with `-ThrottleLimit 20`, the correct password on the last index); then log in with the correct password again; count the console lines with EventId 1103 for that email | No `200` and no `500` in the burst (all `401`); the correct password right afterwards is `401` until the lockout ends; exactly one EventId 1103 line |
@@ -357,6 +473,16 @@ service rejects it and stops, because the secrets come only from the vault. The 
 | M15 | Restart keeps tokens valid | Log in; restart the service; `GET /api/auth/me` with the old access token (within 15 minutes) and refresh with the old refresh token | `200` and `200` |
 | M16 | Repository, build and CI rules | `git grep -n -I -E "Password=\|AccountKey=\|SharedAccessKey\|eyJ[A-Za-z0-9_-]{10,}\."` and `git grep -n -I -E "MII[A-Za-z0-9+/]{40,}"`; `git grep -n -I "PRIVATE KEY" -- src README.md`; `git grep -n -I -i -E "dotnet user-secre[t]s" -- src tests README.md`; `git ls-files` shows no key or secrets files; add `string s = null;` to a source file and build; add `Version="1.0.0"` to a `PackageReference` and restore; make one test fail; push a throw-away branch with a formatting error, a warning or a failing test and open a draft PR; in Azure DevOps check the policies of `main` | No hits, except that the `PRIVATE KEY` search finds only the PEM label name in code and in this document (never a base64 key body) and the user-secrets search finds nothing; no key files tracked; the build fails with `CS8600`; restore fails with `NU1008`; `dotnet test` exits non-zero; the pipeline fails at the matching step; `main` requires a pull request and the build validation |
 | M19 | Key rotation and vault happy path (human, once per rotation; needs the old build with the old key still available) | 1. On the old build register `rot-1@example.com`, log in, keep the access token in `$old`, note the old `kid` from `GET /.well-known/jwks.json`, stop Auth (steps 2 to 6 within 15 minutes of that login). 2. Generate the new key into the vault (variant A or B above). 3. Check out the new build and start Auth in Development: the console shows event 2201 with both key names, `/health` is `200`. 4. `GET /.well-known/jwks.json`; log in as `rot-1@example.com`; decode the new token header offline (base64url). 5. `GET /api/auth/me` with `$old` (decode its payload first: `exp` is still in the future). 6. Stop Auth; check that `Jwt:AdditionalPublicKeysPem` is empty in every appsettings file and in the environment. 7. Delete the old local secrets folder (Windows `%APPDATA%\Microsoft\UserSecrets\aianimalfind-auth-api\`, Linux and macOS `~/.microsoft/usersecrets/aianimalfind-auth-api/`) and check that it is gone | Step 4: exactly one key in the JWKS, its `kid` differs from the old `kid`, login `200`, the token's `kid` equals the JWKS `kid`; step 5: `401` (unknown key, not expiry); step 6: empty; step 7: the folder is gone (it held the exposed old key) |
+| M5b | Google sign-in migration (add-on to M5) | After the first start of the Google-enabled build: `SELECT MigrationId FROM auth.__EFMigrationsHistory`; `SELECT name, is_unique FROM sys.indexes WHERE object_id = OBJECT_ID('auth.UserLogins')`; `SELECT COL_LENGTH('auth.RefreshSessions', 'StampHash')`; `SELECT COUNT(*) FROM auth.GoogleSignInRedemptions` | Two migrations, the second ending in `_GoogleSignInAndSessionStamp`; a unique index `UX_UserLogins_UserId_LoginProvider`; `32`; `0` (before the first Google sign-in) |
+| M20 | First Google sign-in of a new user (human: the Google clicks) | Google sign-in is enabled with your client ID. Open `https://localhost:7101/dev/google-signin` in a browser, sign in with the **second** test account (it has no account here yet). Then `GET /api/auth/me` with the access token, refresh, log out | `200` with `access_token`, `token_type: "Bearer"`, `expires_in: 900`, `refresh_token`; the decoded access token (offline tool) has `role` exactly `User`; `me` `200` with that email and `roles: ["User"]`; refresh `200`; logout `204`; the console has audit EventId 1402 with a masked email |
+| M21a | Linking a password account | `POST /api/auth/register` with your **own Gmail** address and a password; `POST /api/auth/login` (keep the refresh token `R1`); then sign in with Google on the test page using the same Google account | Google sign-in `200` for the **same user id** as the registration, roles `["User"]`; refresh with `R1` is `401`; password login of that email is the generic `401` "Invalid email or password."; the console has audit EventId 1403 with `PasswordRemoved=True` and `SessionsRevoked=1` |
+| M24 | Missing client ID fails closed; switch off | (a) Start with `--Authentication:Google:Enabled=true --Authentication:Google:ClientId=`. (b) Start with `--Authentication:Google:Enabled=false`; `POST /api/auth/google` with any JSON body, `GET /dev/google-signin`, and one password login of an existing password account | (a) Exit code 1 with one line naming `Authentication:Google:ClientId` and no value, before any database call. (b) Auth starts without Google values; both Google URLs `404` `application/problem+json` with a `traceId`; the password login `200` |
+| M25 | Replay of a Google proof | On the test page sign in with Google, then press "Send the same request again" within 5 minutes; then sign in again normally | The repeated request is `401` "Google sign-in failed."; the console has audit EventId 1404 with `Reason=Replay`; the new sign-in is `200` with the same user id (EventId 1401) |
+
+Run M5b, M20, M21a, M24 and M25 together in **one short session** against the Azure SQL development database and only when
+really needed (the free allowance is limited); stop Auth.Api afterwards so the serverless database can pause. Search the
+captured console output (kept outside the repository, deleted afterwards) for `eyJ`, `nonceVerifier`, `idToken` and your
+full email address: there must be no match (emails appear only masked, `a***@gmail.com`).
 
 **Note on M2 (`/health` in a local Production run).** In `Development` the first SQL connection (Microsoft Entra token and,
 after a pause, the serverless resume) happens during start-up because migrations are applied there. In `Production` nothing

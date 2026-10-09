@@ -1,6 +1,8 @@
+using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Tokens;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -26,7 +28,7 @@ public sealed class AuthDbContextModelTests : IDisposable
 
         tables.ShouldAllBe(table => table.Schema == "auth");
         tables.Select(table => table.Name).ShouldBe(
-            ["RefreshSessions", "RefreshTokens", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "Users", "UserTokens"],
+            ["GoogleSignInRedemptions", "RefreshSessions", "RefreshTokens", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "Users", "UserTokens"],
             ignoreOrder: true);
     }
 
@@ -144,10 +146,73 @@ public sealed class AuthDbContextModelTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-003/US-3/S2")]
+    public void Model_RefreshSession_StampHashIsRequiredBinary32WithoutADefault()
+    {
+        var hash = DesignModel.FindEntityType(typeof(RefreshSession)).ShouldNotBeNull().FindProperty(nameof(RefreshSession.StampHash)).ShouldNotBeNull();
+
+        hash.GetColumnType().ShouldBe("binary(32)");
+        hash.IsNullable.ShouldBeFalse();
+        hash.GetDefaultValue().ShouldBeNull();
+        hash.GetDefaultValueSql().ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/BR-2")]
+    public void Model_UserLogins_HaveAUniqueIndexOnUserAndProviderBesidesTheProviderKeyPrimaryKey()
+    {
+        var login = DesignModel.FindEntityType(typeof(IdentityUserLogin<Guid>)).ShouldNotBeNull();
+
+        var index = login.GetIndexes().Single(candidate => candidate.GetDatabaseName() == "UX_UserLogins_UserId_LoginProvider");
+        index.IsUnique.ShouldBeTrue();
+        index.Properties.Select(property => property.Name).ShouldBe([nameof(IdentityUserLogin<Guid>.UserId), nameof(IdentityUserLogin<Guid>.LoginProvider)]);
+        login.FindPrimaryKey().ShouldNotBeNull().Properties.Select(property => property.Name)
+            .ShouldBe([nameof(IdentityUserLogin<Guid>.LoginProvider), nameof(IdentityUserLogin<Guid>.ProviderKey)]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-2/S1")]
+    public void Model_GoogleSignInRedemptions_HaveTheHashAsPrimaryKeyAndAnExpiryIndexInSchemaAuth()
+    {
+        var redemption = DesignModel.FindEntityType(typeof(GoogleSignInRedemption)).ShouldNotBeNull();
+
+        redemption.GetTableName().ShouldBe("GoogleSignInRedemptions");
+        redemption.GetSchema().ShouldBe("auth");
+        redemption.GetProperties().Select(property => property.Name).ShouldBe(
+            [nameof(GoogleSignInRedemption.Nonce), nameof(GoogleSignInRedemption.RedeemedAt), nameof(GoogleSignInRedemption.ExpiresAt)],
+            ignoreOrder: true);
+
+        var key = redemption.FindPrimaryKey().ShouldNotBeNull().Properties.ShouldHaveSingleItem();
+        key.Name.ShouldBe(nameof(GoogleSignInRedemption.Nonce));
+        key.GetColumnType().ShouldBe("binary(32)");
+        key.ValueGenerated.ShouldBe(ValueGenerated.Never);
+
+        redemption.GetProperties().ShouldAllBe(property => !property.IsNullable);
+        var expiry = redemption.GetIndexes().ShouldHaveSingleItem();
+        expiry.GetDatabaseName().ShouldBe("IX_GoogleSignInRedemptions_ExpiresAt");
+        expiry.IsUnique.ShouldBeFalse();
+        expiry.Properties.ShouldHaveSingleItem().Name.ShouldBe(nameof(GoogleSignInRedemption.ExpiresAt));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-1/S4")]
+    public void RevocationReason_Values_AreStableBecauseTheyAreStoredAsTinyint()
+    {
+        ((byte)RevocationReason.Logout).ShouldBe((byte)1);
+        ((byte)RevocationReason.ReuseDetected).ShouldBe((byte)2);
+        ((byte)RevocationReason.SessionLimit).ShouldBe((byte)3);
+        ((byte)RevocationReason.GoogleLinked).ShouldBe((byte)4);
+        ((byte)RevocationReason.SecurityStampChanged).ShouldBe((byte)6);
+    }
+
+    [Fact]
     [Trait("AC", "US-2/S2")]
-    public void Migrations_InitialMigration_MatchesTheModel()
+    [Trait("AC", "FEAT-003/US-3/S2")]
+    public void Migrations_AllMigrations_MatchTheModel()
     {
         _context.Database.HasPendingModelChanges().ShouldBeFalse();
-        _context.Database.GetMigrations().ShouldHaveSingleItem().ShouldEndWith("_InitialAuthSchema");
+        _context.Database.GetMigrations().ToList().Count.ShouldBe(2);
+        _context.Database.GetMigrations().First().ShouldEndWith("_InitialAuthSchema");
+        _context.Database.GetMigrations().Last().ShouldEndWith("_GoogleSignInAndSessionStamp");
     }
 }

@@ -20,6 +20,10 @@ internal sealed class RateLimitingOptions
     /// <summary>Refresh and logout: 30 per minute per IP.</summary>
     [ValidateObjectMembers]
     public RateLimitRule Refresh { get; set; } = new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), Segments = 6 };
+
+    /// <summary>Google sign-in (<c>POST /api/auth/google</c>): 20 per minute per IP.</summary>
+    [ValidateObjectMembers]
+    public RateLimitRule Google { get; set; } = new() { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 }
 
 /// <summary>One sliding-window rule.</summary>

@@ -26,6 +26,12 @@ public enum RefreshRejectionReason
     /// was retried). The session is left alone; the client has to log in again.
     /// </summary>
     Indeterminate,
+
+    /// <summary>The security stamp of the user changed after the session was created: the session was revoked.</summary>
+    SecurityStampChanged,
+
+    /// <summary>The user of the session no longer exists.</summary>
+    UserNotFound,
 }
 
 /// <summary>The outcome of exchanging a refresh token.</summary>

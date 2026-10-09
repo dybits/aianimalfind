@@ -13,10 +13,12 @@ internal sealed class InMemoryUserStore :
     IUserEmailStore<AppUser>,
     IUserLockoutStore<AppUser>,
     IUserRoleStore<AppUser>,
-    IUserSecurityStampStore<AppUser>
+    IUserSecurityStampStore<AppUser>,
+    IUserLoginStore<AppUser>
 {
     private readonly Dictionary<Guid, AppUser> _users = [];
     private readonly Dictionary<Guid, HashSet<string>> _roles = [];
+    private readonly Dictionary<Guid, List<UserLoginInfo>> _logins = [];
     private readonly object _gate = new();
 
     /// <summary>When set, <see cref="CreateAsync"/> throws it (for example a <c>DbUpdateException</c>).</summary>
@@ -24,6 +26,21 @@ internal sealed class InMemoryUserStore :
 
     /// <summary>When set, <see cref="AddToRoleAsync"/> throws it (for example a missing role).</summary>
     public Exception? AddToRoleFailure { get; set; }
+
+    /// <summary>Runs at the start of <see cref="CreateAsync"/>, after Identity validated the account (a concurrent request can win here).</summary>
+    public Action? BeforeCreate { get; set; }
+
+    /// <summary>
+    /// Runs at the end of <see cref="FindByEmailAsync"/>, after its answer was computed: whatever it changes (a concurrent
+    /// request creating the account) is invisible to that lookup but seen by the next one.
+    /// </summary>
+    public Action<string>? AfterEmailLookup { get; set; }
+
+    /// <summary>When true, the next <see cref="UpdateAsync"/> reports a concurrency failure (the login gate changed the row), once.</summary>
+    public bool FailNextUpdateWithConcurrency { get; set; }
+
+    /// <summary>When set, <see cref="UpdateAsync"/> throws it once (for example a unique-index <c>DbUpdateException</c>) and clears it.</summary>
+    public Exception? UpdateFailureOnce { get; set; }
 
     /// <summary>
     /// When true, every lookup hands out its own copy of the account, like separate <c>DbContext</c>s of parallel requests
@@ -44,6 +61,24 @@ internal sealed class InMemoryUserStore :
 
     /// <summary>The role names of the user (the store keeps normalised names, like the EF store resolves them).</summary>
     public IReadOnlyCollection<string> RolesOf(Guid userId) => _roles.TryGetValue(userId, out var roles) ? [.. roles.Select(Canonical)] : [];
+
+    /// <summary>The external logins (provider, provider key) of the user.</summary>
+    public IReadOnlyList<(string Provider, string Key)> LoginsOf(Guid userId) =>
+        _logins.TryGetValue(userId, out var logins) ? [.. logins.Select(login => (login.LoginProvider, login.ProviderKey))] : [];
+
+    /// <summary>Adds an external login directly (the state of an account that signed in with Google before).</summary>
+    public void SeedLogin(AppUser user, string provider, string providerKey)
+    {
+        lock (_gate)
+        {
+            if (!_logins.TryGetValue(user.Id, out var logins))
+            {
+                _logins[user.Id] = logins = [];
+            }
+
+            logins.Add(new UserLoginInfo(provider, providerKey, provider));
+        }
+    }
 
     public void Seed(AppUser user, params string[] roles)
     {
@@ -81,15 +116,20 @@ internal sealed class InMemoryUserStore :
         }
     }
 
-    /// <summary>Captures the accounts and roles so a test double of a database transaction can roll back.</summary>
+    /// <summary>
+    /// Captures the accounts (as copies, so that a field changed in place is undone too), roles and logins so a test double
+    /// of a database transaction can roll back.
+    /// </summary>
     public Action Snapshot()
     {
         Dictionary<Guid, AppUser> users;
         Dictionary<Guid, HashSet<string>> roles;
+        Dictionary<Guid, List<UserLoginInfo>> logins;
         lock (_gate)
         {
-            users = new Dictionary<Guid, AppUser>(_users);
+            users = _users.ToDictionary(pair => pair.Key, pair => Copy(pair.Value));
             roles = _roles.ToDictionary(pair => pair.Key, pair => new HashSet<string>(pair.Value));
+            logins = _logins.ToDictionary(pair => pair.Key, pair => new List<UserLoginInfo>(pair.Value));
         }
 
         return () =>
@@ -99,13 +139,19 @@ internal sealed class InMemoryUserStore :
                 _users.Clear();
                 foreach (var pair in users)
                 {
-                    _users[pair.Key] = pair.Value;
+                    _users[pair.Key] = Copy(pair.Value);
                 }
 
                 _roles.Clear();
                 foreach (var pair in roles)
                 {
                     _roles[pair.Key] = pair.Value;
+                }
+
+                _logins.Clear();
+                foreach (var pair in logins)
+                {
+                    _logins[pair.Key] = pair.Value;
                 }
             }
         };
@@ -117,6 +163,8 @@ internal sealed class InMemoryUserStore :
         {
             throw CreateFailure;
         }
+
+        BeforeCreate?.Invoke();
 
         lock (_gate)
         {
@@ -133,8 +181,20 @@ internal sealed class InMemoryUserStore :
 
     public Task<IdentityResult> UpdateAsync(AppUser user, CancellationToken cancellationToken)
     {
+        if (UpdateFailureOnce is { } failure)
+        {
+            UpdateFailureOnce = null;
+            throw failure;
+        }
+
         lock (_gate)
         {
+            if (FailNextUpdateWithConcurrency)
+            {
+                FailNextUpdateWithConcurrency = false;
+                return Task.FromResult(IdentityResult.Failed(new IdentityErrorDescriber().ConcurrencyFailure()));
+            }
+
             // Like the EF store: the concurrency stamp the caller loaded must still be the stored one.
             if (_users.TryGetValue(user.Id, out var stored) && !ReferenceEquals(stored, user) && stored.ConcurrencyStamp != user.ConcurrencyStamp)
             {
@@ -196,9 +256,46 @@ internal sealed class InMemoryUserStore :
 
     public Task<AppUser?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken)
     {
+        AppUser? found;
         lock (_gate)
         {
-            return Task.FromResult(Handout(_users.Values.FirstOrDefault(user => user.NormalizedEmail == normalizedEmail)));
+            found = Handout(_users.Values.FirstOrDefault(user => user.NormalizedEmail == normalizedEmail));
+        }
+
+        AfterEmailLookup?.Invoke(normalizedEmail);
+        return Task.FromResult(found);
+    }
+
+    public Task AddLoginAsync(AppUser user, UserLoginInfo login, CancellationToken cancellationToken)
+    {
+        SeedLogin(user, login.LoginProvider, login.ProviderKey);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveLoginAsync(AppUser user, string loginProvider, string providerKey, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _logins.GetValueOrDefault(user.Id)?.RemoveAll(login => login.LoginProvider == loginProvider && login.ProviderKey == providerKey);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IList<UserLoginInfo>> GetLoginsAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IList<UserLoginInfo>>(_logins.TryGetValue(user.Id, out var logins) ? [.. logins] : []);
+        }
+    }
+
+    public Task<AppUser?> FindByLoginAsync(string loginProvider, string providerKey, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var owner = _logins.FirstOrDefault(pair => pair.Value.Any(login => login.LoginProvider == loginProvider && login.ProviderKey == providerKey)).Key;
+            return Task.FromResult(owner != Guid.Empty && _users.TryGetValue(owner, out var user) ? Handout(user) : null);
         }
     }
 

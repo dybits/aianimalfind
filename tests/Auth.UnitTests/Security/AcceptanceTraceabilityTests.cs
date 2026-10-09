@@ -9,9 +9,15 @@ namespace Auth.UnitTests.Security;
 /// Scenarios that only a running host or database can show are verified by the manual checklist in the README.
 /// <para>
 /// FEAT-001 tags are plain (<c>US-1/S2</c>). FEAT-002 re-uses the story numbers US-1..US-3 with different scenarios, so its
-/// tags carry the feature (<c>FEAT-002/US-1/S2</c>) and are validated against FEAT-002's own counts. Any other
-/// <c>FEAT-nnn/</c> prefix is rejected. FEAT-002 scenarios that only the manual session can show (no unit test): US-2/S4
-/// (agents never see the value: procedure plus guard hook), US-2/S5 (role evidence), US-3/S2, US-3/S3 and US-3/S4 (README review).
+/// tags carry the feature (<c>FEAT-002/US-1/S2</c>) and are validated against FEAT-002's own counts. FEAT-003 does the same
+/// (<c>FEAT-003/US-1/S2</c>, <c>FEAT-003/BR-2</c>). Any other <c>FEAT-nnn/</c> prefix is rejected. FEAT-002 scenarios that
+/// only the manual session can show (no unit test): US-2/S4 (agents never see the value: procedure plus guard hook), US-2/S5
+/// (role evidence), US-3/S2, US-3/S3 and US-3/S4 (README review).
+/// </para>
+/// <para>
+/// FEAT-003 scenarios without a unit test (manual or documentation only): US-2/S4 and US-2/S6 (redirect flow, not applicable,
+/// ADR-0009), US-3/S3 (accepted 15-minute window, README), US-4/S5 (README), US-12/S5 (README plus live sessions) and US-12/S6
+/// (the CI exit code).
 /// </para>
 /// </summary>
 public sealed partial class AcceptanceTraceabilityTests
@@ -65,6 +71,37 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-002/US-3/S1",
     ];
 
+    // FEAT-003 (01-story.md, amended by 02-architecture.md section 12): scenarios per story; a Scenario Outline counts once.
+    private static readonly Dictionary<int, int> _feature003ScenarioCounts = new()
+    {
+        [1] = 11,
+        [2] = 7,
+        [3] = 8,
+        [4] = 5,
+        [5] = 13,
+        [6] = 10,
+        [7] = 8,
+        [8] = 5,
+        [9] = 4,
+        [10] = 6,
+        [11] = 3,
+        [12] = 6,
+    };
+
+    // FEAT-003 scenarios that have at least one unit test. PR A (Google sign-in) is complete; PR B (roles) adds US-5..US-10,
+    // the role part of US-11 and US-12/S4. Not listed on purpose (manual or documentation only): US-2/S4 and US-2/S6,
+    // US-3/S3, US-4/S5, US-12/S5, US-12/S6.
+    private static readonly string[] _feature003CoveredByUnitTests =
+    [
+        "FEAT-003/US-1/S1", "FEAT-003/US-1/S2", "FEAT-003/US-1/S3", "FEAT-003/US-1/S4", "FEAT-003/US-1/S5", "FEAT-003/US-1/S6",
+        "FEAT-003/US-1/S7", "FEAT-003/US-1/S8", "FEAT-003/US-1/S9", "FEAT-003/US-1/S10", "FEAT-003/US-1/S11",
+        "FEAT-003/US-2/S1", "FEAT-003/US-2/S2", "FEAT-003/US-2/S3", "FEAT-003/US-2/S5", "FEAT-003/US-2/S7",
+        "FEAT-003/US-3/S1", "FEAT-003/US-3/S2", "FEAT-003/US-3/S4", "FEAT-003/US-3/S5", "FEAT-003/US-3/S6", "FEAT-003/US-3/S7", "FEAT-003/US-3/S8",
+        "FEAT-003/US-4/S1", "FEAT-003/US-4/S2", "FEAT-003/US-4/S3", "FEAT-003/US-4/S4",
+        "FEAT-003/US-11/S1", "FEAT-003/US-11/S2", "FEAT-003/US-11/S3",
+        "FEAT-003/US-12/S1", "FEAT-003/US-12/S2", "FEAT-003/US-12/S3",
+    ];
+
     private static List<string> AllTags() =>
     [
         .. typeof(AcceptanceTraceabilityTests).Assembly.GetTypes()
@@ -80,6 +117,9 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-002/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature002ScenarioTag();
 
+    [GeneratedRegex(@"^FEAT-003/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature003ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-\d+/")]
     private static partial Regex AnyFeaturePrefix();
 
@@ -92,7 +132,7 @@ public sealed partial class AcceptanceTraceabilityTests
         {
             if (AnyFeaturePrefix().IsMatch(tag))
             {
-                ValidateFeature002Tag(tag);
+                ValidateFeatureTag(tag);
                 continue;
             }
 
@@ -110,19 +150,31 @@ public sealed partial class AcceptanceTraceabilityTests
         }
     }
 
-    private static void ValidateFeature002Tag(string tag)
+    private static void ValidateFeatureTag(string tag)
     {
-        var scenario = Feature002ScenarioTag().Match(tag);
+        if (tag.StartsWith("FEAT-003/", StringComparison.Ordinal))
+        {
+            ValidateFeatureTag(tag, Feature003ScenarioTag(), @"^FEAT-003/BR-\d+$", _feature003ScenarioCounts);
+        }
+        else
+        {
+            ValidateFeatureTag(tag, Feature002ScenarioTag(), @"^FEAT-002/BR-\d+$", _feature002ScenarioCounts);
+        }
+    }
+
+    private static void ValidateFeatureTag(string tag, Regex scenarioTag, string rulePattern, Dictionary<int, int> counts)
+    {
+        var scenario = scenarioTag.Match(tag);
         if (!scenario.Success)
         {
-            tag.ShouldMatch(@"^FEAT-002/BR-\d+$", "only FEAT-002 tags exist: FEAT-002/US-n/Sk or FEAT-002/BR-n");
+            tag.ShouldMatch(rulePattern, "only FEAT-002 and FEAT-003 tags exist: FEAT-nnn/US-n/Sk or FEAT-nnn/BR-n");
             return;
         }
 
         var story = int.Parse(scenario.Groups["story"].Value, System.Globalization.CultureInfo.InvariantCulture);
         var number = int.Parse(scenario.Groups["scenario"].Value, System.Globalization.CultureInfo.InvariantCulture);
-        _feature002ScenarioCounts.ShouldContainKey(story, tag);
-        number.ShouldBeInRange(1, _feature002ScenarioCounts[story], tag);
+        counts.ShouldContainKey(story, tag);
+        number.ShouldBeInRange(1, counts[story], tag);
     }
 
     [Fact]
@@ -143,14 +195,27 @@ public sealed partial class AcceptanceTraceabilityTests
         _feature002CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-003/US-12/S1")]
+    public void Feature003Scenarios_ThatUnitTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature003CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("FEAT-002/US-1/S10")]
     [InlineData("FEAT-002/US-4/S1")]
-    [InlineData("FEAT-003/US-1/S1")]
+    [InlineData("FEAT-004/US-1/S1")]
     [InlineData("FEAT-002/X")]
-    public void Feature002Validation_RejectsOutOfRangeAndForeignFeatureTags(string tag)
+    [InlineData("FEAT-003/US-1/S12")]
+    [InlineData("FEAT-003/US-13/S1")]
+    [InlineData("FEAT-003/US-1/S0")]
+    [InlineData("FEAT-003/X")]
+    public void FeatureValidation_RejectsOutOfRangeAndForeignFeatureTags(string tag)
     {
-        Should.Throw<ShouldAssertException>(() => ValidateFeature002Tag(tag));
+        Should.Throw<ShouldAssertException>(() => ValidateFeatureTag(tag));
     }
 
     [Theory]
@@ -158,8 +223,12 @@ public sealed partial class AcceptanceTraceabilityTests
     [InlineData("FEAT-002/US-2/S5")]
     [InlineData("FEAT-002/US-3/S4")]
     [InlineData("FEAT-002/BR-3")]
-    public void Feature002Validation_AcceptsScenariosOfTheFeature002Story(string tag)
+    [InlineData("FEAT-003/US-1/S11")]
+    [InlineData("FEAT-003/US-5/S13")]
+    [InlineData("FEAT-003/US-12/S6")]
+    [InlineData("FEAT-003/BR-2")]
+    public void FeatureValidation_AcceptsScenariosOfTheFeatureStories(string tag)
     {
-        Should.NotThrow(() => ValidateFeature002Tag(tag));
+        Should.NotThrow(() => ValidateFeatureTag(tag));
     }
 }

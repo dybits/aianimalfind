@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json.Nodes;
 using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
@@ -40,6 +41,14 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         [LoginEndpoint.Name] = new(
             "200",
             Request: new JsonObject { ["email"] = "anna.k@example.com", ["password"] = "Sunny-Meadow-42" },
+            Response: TokenPair()),
+        [GoogleSignInEndpoint.Name] = new(
+            "200",
+            Request: new JsonObject
+            {
+                ["idToken"] = "<Google ID token: the compact JWS that Google Identity Services returned>",
+                ["nonceVerifier"] = "<43 base64url characters: the random secret whose SHA-256 hash was the nonce>",
+            },
             Response: TokenPair()),
         [RefreshEndpoint.Name] = new(
             "200",

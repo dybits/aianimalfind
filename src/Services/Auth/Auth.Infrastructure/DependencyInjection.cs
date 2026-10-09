@@ -1,4 +1,5 @@
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Tokens;
@@ -36,21 +37,14 @@ public static class DependencyInjection
         services.AddDbContext<AuthDbContext>((serviceProvider, options) =>
         {
             var database = serviceProvider.GetRequiredService<IOptions<AuthDatabaseOptions>>().Value;
-            options.UseSqlServer(
-                database.ConnectionString,
-                sql =>
-                {
-                    sql.EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: TimeSpan.FromSeconds(30), errorNumbersToAdd: null);
-
-                    // The history table belongs to the service's own schema, not to dbo.
-                    sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, AuthDbContext.Schema);
-                });
+            options.UseAuthSqlServer(database.ConnectionString);
         });
 
         services.AddAuthIdentityCore(configuration)
             .AddEntityFrameworkStores<AuthDbContext>();
 
         services.AddAuthTokens(configuration);
+        services.AddAuthGoogle(configuration);
 
         services.AddMetrics();
         services.TryAddSingleton<AuthMetrics>();

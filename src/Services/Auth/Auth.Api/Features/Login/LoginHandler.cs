@@ -10,8 +10,8 @@ namespace Auth.Api.Features.Login;
 
 /// <summary>
 /// Email and password login. Every path performs exactly one password-hash verification and every failure is the same
-/// static <c>401</c>, so neither the response nor its timing tells an unknown email, a wrong password or a locked
-/// account apart (BR-5). <c>SignInManager</c> is not used: it is cookie-centric and returns before hashing when locked.
+/// static <c>401</c>, so neither the response nor its timing tells an unknown email, an account without a password, a
+/// wrong password or a locked account apart (BR-5). <c>SignInManager</c> is not used: it is cookie-centric and returns before hashing when locked.
 /// <para>
 /// The failed-attempt budget of an account is spent <b>before</b> the password is verified, atomically
 /// (<see cref="ILoginAttemptGate"/>): a burst of parallel guesses cannot verify more passwords than the budget allows,
@@ -82,6 +82,20 @@ internal sealed partial class LoginHandler(
             return Problems.InvalidCredentials();
         }
 
+        // The stamp as it is now, before the password is checked: the refresh session below is bound to it, so a Google link
+        // (new stamp, all sessions revoked) that commits between this read and the session creation still kills the session.
+        var securityStamp = user.SecurityStamp ?? string.Empty;
+
+        // An account without a password (Google sign-in) takes the path of an unknown email: one dummy verification, the
+        // generic 401 and the same floor. It comes before the lock check and before any attempt is reserved, so the
+        // response, its duration and the state of the account do not tell it apart (FEAT-003, US-1 scenario 7).
+        if (user.PasswordHash is null)
+        {
+            dummyHash.Verify(password);
+            audit.LoginFailed(user.Id, email, LoginFailureReason.NoPassword);
+            return Problems.InvalidCredentials();
+        }
+
         // An account that is visibly locked costs no database write.
         if (await userManager.IsLockedOutAsync(user))
         {
@@ -120,7 +134,7 @@ internal sealed partial class LoginHandler(
         entries.Detach(user);
 
         var roles = await userManager.GetRolesAsync(user);
-        var refresh = await refreshTokens.IssueForNewSessionAsync(user.Id, cancellationToken);
+        var refresh = await refreshTokens.IssueForNewSessionAsync(user.Id, securityStamp, cancellationToken);
         var access = accessTokens.Issue(user, [.. roles]);
 
         audit.LoginSucceeded(user.Id, email, refresh.SessionId);

@@ -17,6 +17,9 @@ internal static class RateLimitPolicies
     /// <summary>Policy of <c>POST /api/auth/refresh</c> and <c>POST /api/auth/logout</c>.</summary>
     public const string Refresh = "refresh";
 
+    /// <summary>Policy of <c>POST /api/auth/google</c>.</summary>
+    public const string Google = "google";
+
     public static RateLimitPartition<string> CreateRegister(HttpContext context, RateLimitingOptions options) =>
         Create(context, options.Register);
 
@@ -26,11 +29,15 @@ internal static class RateLimitPolicies
     public static RateLimitPartition<string> CreateRefresh(HttpContext context, RateLimitingOptions options) =>
         Create(context, options.Refresh);
 
+    public static RateLimitPartition<string> CreateGoogle(HttpContext context, RateLimitingOptions options) =>
+        Create(context, options.Google);
+
     internal static RateLimitRule RuleFor(string? policyName, RateLimitingOptions options) => policyName switch
     {
         Register => options.Register,
         Login => options.Login,
         Refresh => options.Refresh,
+        Google => options.Google,
         _ => options.Refresh,
     };
 

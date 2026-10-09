@@ -3,8 +3,12 @@ namespace Auth.Infrastructure.Tokens;
 /// <summary>Issues, rotates and revokes refresh tokens (ADR-0005).</summary>
 public interface IRefreshTokenService
 {
-    /// <summary>Starts a new session for a login and returns its first token. Also cleans up and caps the user's sessions.</summary>
-    Task<IssuedRefreshToken> IssueForNewSessionAsync(Guid userId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Starts a new session for a login and returns its first token. Also cleans up and caps the user's sessions. The session
+    /// is bound to <paramref name="securityStamp"/>, the stamp of the account as the caller read it; if the stamp changes
+    /// afterwards (a Google link, a role revoke) the session can never be rotated (ADR-0010).
+    /// </summary>
+    Task<IssuedRefreshToken> IssueForNewSessionAsync(Guid userId, string securityStamp, CancellationToken cancellationToken);
 
     /// <summary>
     /// Exchanges a token for its successor. Presenting a token that was already consumed revokes the whole session.

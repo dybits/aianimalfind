@@ -1,8 +1,12 @@
 using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Hosting;
+using Auth.Infrastructure.Accounts;
+using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -30,7 +34,8 @@ internal sealed class AuthFlowFixture : IDisposable
         Audit = new AuditHarness();
         Time = new FakeTimeProvider(Start);
         Identity = TestIdentity.Create(timeProvider: Time, loggerFactory: Audit.LoggerFactory);
-        Sessions = new InMemoryRefreshSessionRepository();
+        Sessions = new InMemoryRefreshSessionRepository(
+            userId => Identity.Store.Users.FirstOrDefault(user => user.Id == userId) is { } stored ? stored.SecurityStamp ?? string.Empty : null);
 
         var refreshService = new RefreshTokenService(Sessions, new RandomRefreshTokenGenerator(), Options.Create(new RefreshTokenOptions()), Time, Audit.Audit);
         var issuer = new AccessTokenIssuer(Options.Create(TestSigningKeys.Options()), _keys, Time);
@@ -40,6 +45,20 @@ internal sealed class AuthFlowFixture : IDisposable
         Refresh = new RefreshHandler(refreshService, issuer, Identity.UserManager, Audit.Audit);
         Logout = new LogoutHandler(refreshService);
         Me = new MeHandler(Identity.UserManager);
+
+        // Google sign-in over the same fake database, clock and audit log: the real validator (fake keys), account service and handler.
+        GoogleKeys = new FakeGoogleSigningKeySource();
+        GoogleRedemptions = new InMemoryGoogleSignInRedemptionStore(Time);
+        GoogleAccounts = new GoogleAccountService(Identity.UserManager, Sessions, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Time);
+        Google = new GoogleSignInHandler(
+            new GoogleIdTokenValidator(GoogleKeys, Options.Create(new GoogleOptions { Enabled = true, ClientId = TestGoogleTokens.ClientId }), Time, NullLogger<GoogleIdTokenValidator>.Instance),
+            GoogleRedemptions,
+            GoogleAccounts,
+            Identity.UserManager,
+            Identity.Detacher,
+            issuer,
+            refreshService,
+            Audit.Audit);
     }
 
     public AuditHarness Audit { get; }
@@ -59,6 +78,36 @@ internal sealed class AuthFlowFixture : IDisposable
     public LogoutHandler Logout { get; }
 
     public MeHandler Me { get; }
+
+    public FakeGoogleSigningKeySource GoogleKeys { get; }
+
+    public InMemoryGoogleSignInRedemptionStore GoogleRedemptions { get; }
+
+    public GoogleAccountService GoogleAccounts { get; }
+
+    public GoogleSignInHandler Google { get; }
+
+    /// <summary>A valid fake Google token for the current time of the fixture's clock.</summary>
+    public GoogleTokenBuilder GoogleToken() => TestGoogleTokens.Valid(Time.GetUtcNow());
+
+    public Task<Microsoft.AspNetCore.Http.HttpResults.Results<Ok<TokenResponse>, ProblemHttpResult, ProblemWithRetryAfter>> GoogleSignInResultAsync(string token, string verifier = TestGoogleTokens.Verifier) =>
+        Google.HandleAsync(new GoogleSignInRequest(token, verifier), TestContext.Current.CancellationToken);
+
+    public async Task<TokenResponse> GoogleSignInAsync(string? token = null, string verifier = TestGoogleTokens.Verifier) =>
+        (await GoogleSignInResultAsync(token ?? GoogleToken().Build(), verifier)).Result.ShouldBeOfType<Ok<TokenResponse>>().Value!;
+
+    /// <summary>The HTTP status of a Google sign-in (200, 401, 409, 503).</summary>
+    public async Task<int> GoogleSignInStatusAsync(string token, string verifier = TestGoogleTokens.Verifier)
+    {
+        var result = await GoogleSignInResultAsync(token, verifier);
+        return result.Result switch
+        {
+            Ok<TokenResponse> ok => ok.StatusCode,
+            ProblemHttpResult problem => problem.StatusCode,
+            ProblemWithRetryAfter retry => retry.Problem.StatusCode,
+            _ => 0,
+        };
+    }
 
     public async Task RegisterAsync(string email, string password = Password) =>
         (await Register.HandleAsync(new RegisterRequest(email, password), TestContext.Current.CancellationToken)).Result.ShouldBeOfType<Created<RegisterResponse>>();

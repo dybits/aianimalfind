@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Google sign-in test page (Development only)</title>
+</head>
+<body>
+  <main id="app" data-client-id="{{ClientId}}">
+    <h1>Google sign-in test page</h1>
+    <p>
+      Development only. Signs in with Google, then posts <code>{ idToken, nonceVerifier }</code> to
+      <code>POST /api/auth/google</code> and shows the answer below. The response contains real tokens: copy the access
+      token into Scalar for the Admin checks, and do not share this page's output.
+    </p>
+    <div id="button"></div>
+    <p>
+      <button id="repeat" type="button" disabled>Send the same request again</button>
+      (re-posts the last <code>idToken</code> and <code>nonceVerifier</code>: the answer must be 401, a replay)
+    </p>
+    <p id="status" role="status"></p>
+    <pre id="output"></pre>
+  </main>
+  <script src="/dev/google-signin.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+</html>

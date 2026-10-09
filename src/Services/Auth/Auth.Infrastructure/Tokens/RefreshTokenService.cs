@@ -18,9 +18,12 @@ public sealed class RefreshTokenService(
     /// <summary>Sessions that expired longer ago than this are deleted at login (no background job, ADR-0003).</summary>
     internal static readonly TimeSpan ExpiredSessionRetention = TimeSpan.FromDays(1);
 
-    public async Task<IssuedRefreshToken> IssueForNewSessionAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<IssuedRefreshToken> IssueForNewSessionAsync(Guid userId, string securityStamp, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(securityStamp);
+
         IssuedRefreshToken? issued = null;
+        var stampHash = SecurityStampHasher.Hash(securityStamp);
 
         await repository.ExecuteInTransactionAsync(async operationToken =>
         {
@@ -37,6 +40,7 @@ public sealed class RefreshTokenService(
                 UserId = userId,
                 CreatedAt = now,
                 ExpiresAt = now + settings.Lifetime,
+                StampHash = stampHash,
             };
             var token = new RefreshToken { TokenHash = hash, CreatedAt = now };
 
@@ -74,6 +78,23 @@ public sealed class RefreshTokenService(
             if (!IsActive(stored.Session, now))
             {
                 result = RefreshResult.Rejected(RefreshRejectionReason.RevokedOrExpired);
+                return;
+            }
+
+            // The session must still belong to the account state it was created under: a changed security stamp (Google
+            // link, role revoke) ends it here, before anything is consumed. This also closes the race of a login that read
+            // the account just before the change and created its session just after it.
+            var currentStamp = await repository.GetSecurityStampAsync(stored.Session.UserId, operationToken);
+            if (currentStamp is null)
+            {
+                result = RefreshResult.Rejected(RefreshRejectionReason.UserNotFound);
+                return;
+            }
+
+            if (!SecurityStampHasher.Matches(stored.Session.StampHash, currentStamp))
+            {
+                await repository.RevokeSessionAsync(stored.Session.Id, RevocationReason.SecurityStampChanged, now, operationToken);
+                result = RefreshResult.Rejected(RefreshRejectionReason.SecurityStampChanged);
                 return;
             }
 

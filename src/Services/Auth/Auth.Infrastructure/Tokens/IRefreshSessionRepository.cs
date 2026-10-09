@@ -31,6 +31,18 @@ public interface IRefreshSessionRepository
     /// <summary>The user's sessions that are neither revoked nor expired, oldest first.</summary>
     Task<IReadOnlyList<RefreshSession>> GetActiveSessionsAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The current security stamp of the user, or <see langword="null"/> when the user does not exist (an account without a
+    /// stamp reads as the empty string). The rotation compares it with the stamp the session was created under.
+    /// </summary>
+    Task<string?> GetSecurityStampAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Revokes every active session (not revoked, not expired at <paramref name="now"/>) of the user with one statement and
+    /// returns how many were revoked. It runs on the caller's context, so inside an open transaction it is part of it.
+    /// </summary>
+    Task<int> RevokeAllActiveSessionsAsync(Guid userId, RevocationReason reason, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>Runs the operation in one database transaction, inside the connection's retry strategy.</summary>
     Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken);
 }

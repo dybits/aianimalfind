@@ -57,7 +57,7 @@ internal sealed class LoginFixture : IDisposable
     /// <summary>Lets <c>IssueForNewSessionAsync</c> succeed and returns its call count through the mock.</summary>
     public void AllowSessionCreation() =>
         RefreshTokens
-            .Setup(service => service.IssueForNewSessionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(service => service.IssueForNewSessionAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new IssuedRefreshToken(RefreshTokenValue, TimeSpan.FromDays(14), SessionId));
 
     public Task<Microsoft.AspNetCore.Http.HttpResults.Results<Microsoft.AspNetCore.Http.HttpResults.Ok<TokenResponse>, Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>> LoginAsync(string? email, string? password) =>

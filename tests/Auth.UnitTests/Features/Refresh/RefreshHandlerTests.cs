@@ -88,7 +88,10 @@ public sealed class RefreshHandlerTests : IDisposable
     [InlineData(RefreshRejectionReason.RevokedOrExpired)]
     [InlineData(RefreshRejectionReason.ReuseDetected)]
     [InlineData(RefreshRejectionReason.Indeterminate)]
+    [InlineData(RefreshRejectionReason.SecurityStampChanged)]
+    [InlineData(RefreshRejectionReason.UserNotFound)]
     [Trait("AC", "US-8/S3")]
+    [Trait("AC", "FEAT-003/US-3/S2")]
     public async Task Handle_AnyRejection_Returns401WithTheSameStaticProblem(RefreshRejectionReason reason)
     {
         SetupRotation(RefreshResult.Rejected(reason));
@@ -114,6 +117,24 @@ public sealed class RefreshHandlerTests : IDisposable
         var record = _audit.AuditRecords.ShouldHaveSingleItem();
         record.Id.Id.ShouldBe(1202);
         record.Message.ShouldContain("RevokedOrExpired");
+        record.Message.ShouldNotContain(Presented);
+    }
+
+    [Theory]
+    [InlineData(RefreshRejectionReason.SecurityStampChanged)]
+    [InlineData(RefreshRejectionReason.UserNotFound)]
+    [Trait("AC", "FEAT-003/US-3/S2")]
+    public async Task Handle_StampOrUserRejection_IsAuditedAs1202WithTheReasonAndOnlyThere(RefreshRejectionReason reason)
+    {
+        SetupRotation(RefreshResult.Rejected(reason));
+
+        var problem = (await RefreshAsync()).Result.ShouldBeOfType<ProblemHttpResult>();
+
+        problem.ProblemDetails.Detail.ShouldBe("Invalid refresh token.");
+        problem.ProblemDetails.Detail.ShouldNotBeNull().ShouldNotContain(reason.ToString());
+        var record = _audit.AuditRecords.ShouldHaveSingleItem();
+        record.Id.Id.ShouldBe(1202);
+        record.Message.ShouldContain($"Reason={reason}");
         record.Message.ShouldNotContain(Presented);
     }
 

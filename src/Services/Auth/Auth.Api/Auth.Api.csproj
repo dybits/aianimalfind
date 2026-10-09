@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Development-only Google test page (served only in Development when Google sign-in is enabled). -->
+    <EmbeddedResource Include="Features\DevTools\google-signin.html" LogicalName="Auth.Api.DevTools.google-signin.html" />
+    <EmbeddedResource Include="Features\DevTools\google-signin.js" LogicalName="Auth.Api.DevTools.google-signin.js" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Auth.UnitTests" />
     <!-- Moq (Castle DynamicProxy) must be able to mock the internal Key Vault seam. -->
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />

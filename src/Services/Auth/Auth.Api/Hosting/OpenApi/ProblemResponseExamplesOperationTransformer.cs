@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
@@ -19,7 +20,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     private const string TraceId = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00";
     private const string Rfc9110 = "https://tools.ietf.org/html/rfc9110#section-";
 
-    private static readonly string[] _statusCodes = ["400", "401", "409", "413", "415", "429", "500"];
+    private static readonly string[] _statusCodes = ["400", "401", "409", "413", "415", "429", "500", "503"];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -42,13 +43,67 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             var (name, summary, value) = Example(statusCode, operation.OperationId);
             mediaType.Examples ??= new Dictionary<string, IOpenApiExample>();
             mediaType.Examples[name] = new OpenApiExample { Summary = summary, Value = value };
+
+            foreach (var (extraName, extraSummary, extraValue) in AdditionalExamples(statusCode, operation.OperationId))
+            {
+                mediaType.Examples[extraName] = new OpenApiExample { Summary = extraSummary, Value = extraValue };
+            }
         }
 
         return Task.CompletedTask;
     }
 
+    /// <summary>The further named examples of an operation whose status code has more than one distinct error (Google sign-in).</summary>
+    internal static IEnumerable<(string Name, string Summary, JsonObject Value)> AdditionalExamples(string statusCode, string? operationId)
+    {
+        if (operationId != GoogleSignInEndpoint.Name)
+        {
+            yield break;
+        }
+
+        switch (statusCode)
+        {
+            case "401":
+                yield return (
+                    "GoogleEmailNotVerified",
+                    "Google did not verify the email address",
+                    Problem(401, "Unauthorized", Rfc9110 + "15.5.2", Problems.GoogleEmailNotVerifiedDetail));
+                break;
+
+            case "409":
+                yield return (
+                    "GoogleSubjectConflict",
+                    "The email belongs to an account with another Google identity",
+                    Problem(409, "Conflict", Problems.GoogleSubjectConflictType, Problems.GoogleSubjectConflictDetail));
+                yield return (
+                    "GoogleSignInConflict",
+                    "A concurrent request won the race; try again with a new Google token",
+                    Problem(409, "Conflict", Problems.GoogleRaceConflictType, Problems.GoogleRaceConflictDetail));
+                break;
+        }
+    }
+
     internal static (string Name, string Summary, JsonObject Value) Example(string statusCode, string? operationId) => statusCode switch
     {
+        "400" when operationId is GoogleSignInEndpoint.Name => (
+            "ValidationFailed",
+            "A field is invalid",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject
+            {
+                ["nonceVerifier"] = new JsonArray("NonceVerifier must be exactly 43 base64url characters (32 random bytes)."),
+            })),
+        "401" when operationId is GoogleSignInEndpoint.Name => (
+            "GoogleSignInFailed",
+            "The Google proof is not acceptable (forged, expired, replayed, wrong audience, ...)",
+            Problem(401, "Unauthorized", Rfc9110 + "15.5.2", Problems.GoogleSignInFailedDetail)),
+        "409" when operationId is GoogleSignInEndpoint.Name => (
+            "GoogleLinkNotAllowed",
+            "The email matches a password account that Google may not vouch for",
+            Problem(409, "Conflict", Problems.GoogleLinkNotAllowedType, Problems.GoogleLinkNotAllowedDetail)),
+        "503" => (
+            "GoogleUnavailable",
+            "Google's signing keys cannot be reached",
+            Problem(503, "Service Unavailable", Problems.ServiceUnavailableType, Problems.GoogleUnavailableDetail)),
         "400" when operationId is RegisterEndpoint.Name or LoginEndpoint.Name => (
             "ValidationFailed",
             "A field is invalid",

@@ -23,6 +23,25 @@ namespace Auth.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Auth.Infrastructure.Google.GoogleSignInRedemption", b =>
+                {
+                    b.Property<byte[]>("Nonce")
+                        .HasColumnType("binary(32)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RedeemedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Nonce");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_GoogleSignInRedemptions_ExpiresAt");
+
+                    b.ToTable("GoogleSignInRedemptions", "auth");
+                });
+
             modelBuilder.Entity("Auth.Infrastructure.Identity.AppRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -157,6 +176,10 @@ namespace Auth.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<byte[]>("StampHash")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
@@ -260,7 +283,9 @@ namespace Auth.Infrastructure.Persistence.Migrations
 
                     b.HasKey("LoginProvider", "ProviderKey");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "LoginProvider")
+                        .IsUnique()
+                        .HasDatabaseName("UX_UserLogins_UserId_LoginProvider");
 
                     b.ToTable("UserLogins", "auth");
                 });

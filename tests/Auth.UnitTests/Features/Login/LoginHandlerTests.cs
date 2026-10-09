@@ -123,8 +123,58 @@ public sealed class LoginHandlerTests : IDisposable
 
         await _fixture.LoginAsync(Email, Password);
 
-        _fixture.RefreshTokens.Verify(service => service.IssueForNewSessionAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+        _fixture.RefreshTokens.Verify(service => service.IssueForNewSessionAsync(userId, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-12/S3")]
+    public async Task Handle_CorrectCredentials_BindsTheSessionToTheSecurityStampLoadedBeforeThePasswordCheck()
+    {
+        _fixture.AllowSessionCreation();
+        var user = _fixture.Identity.Store.Users.Single();
+        var stampAtLogin = user.SecurityStamp.ShouldNotBeNull();
+
+        await _fixture.LoginAsync(Email, Password);
+
+        _fixture.RefreshTokens.Verify(service => service.IssueForNewSessionAsync(user.Id, stampAtLogin, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-12/S3")]
+    public async Task Handle_StampChangesAfterTheAccountWasLoaded_TheSessionCarriesTheStampThatWasLoaded()
+    {
+        // A Google link that commits after the account was loaded changes the stamp; the session must keep the old one so
+        // that its first rotation is rejected (the racing login of ADR-0010).
+        using var racing = new LoginFixture(gate: identity => new StampChangingGate(identity.Attempts, identity.Store));
+        await racing.Identity.AddUserAsync(Email, Password);
+        racing.AllowSessionCreation();
+        var stampAtLoad = racing.Identity.Store.Users.Single().SecurityStamp.ShouldNotBeNull();
+
+        await racing.LoginAsync(Email, Password);
+
+        var boundTo = racing.RefreshTokens.Invocations
+            .Single(invocation => invocation.Method.Name == nameof(IRefreshTokenService.IssueForNewSessionAsync))
+            .Arguments[1];
+        boundTo.ShouldBe(stampAtLoad);
+        boundTo.ShouldNotBe(StampChangingGate.StampAfterTheLink);
+        racing.Identity.Store.Users.Single().SecurityStamp.ShouldBe(StampChangingGate.StampAfterTheLink);
+    }
+
+    /// <summary>Changes the stored stamp when the attempt is reserved: the moment after the account was loaded.</summary>
+    private sealed class StampChangingGate(ILoginAttemptGate inner, InMemoryUserStore store) : ILoginAttemptGate
+    {
+        public const string StampAfterTheLink = "stamp-after-the-google-link";
+
+        public Task<AttemptReservation> TryReserveAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            store.Users.Single().SecurityStamp = StampAfterTheLink;
+            return inner.TryReserveAsync(userId, now, cancellationToken);
+        }
+
+        public Task<bool> TryClearAsync(AttemptReservation reservation, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.TryClearAsync(reservation, now, cancellationToken);
+    }
+
 
     [Fact]
     [Trait("AC", "US-5/S2")]

@@ -1,3 +1,4 @@
+using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
@@ -29,6 +30,10 @@ internal sealed class RequestSchemaTransformer : IOpenApiSchemaTransformer
         if (type == typeof(RegisterRequest) || type == typeof(LoginRequest))
         {
             RequireNonNull(schema, "email", "password");
+        }
+        else if (type == typeof(GoogleSignInRequest))
+        {
+            RequireNonNull(schema, "idToken", "nonceVerifier");
         }
         else if (type == typeof(RefreshRequest) || type == typeof(LogoutRequest))
         {

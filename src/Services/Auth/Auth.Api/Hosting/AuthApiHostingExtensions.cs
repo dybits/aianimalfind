@@ -1,4 +1,5 @@
 using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
@@ -88,6 +89,7 @@ internal static class AuthApiHostingExtensions
         services.AddSingleton<DummyPasswordHash>();
         services.AddScoped<RegisterHandler>();
         services.AddScoped<LoginHandler>();
+        services.AddScoped<GoogleSignInHandler>();
         services.AddScoped<RefreshHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<MeHandler>();

@@ -1,10 +1,14 @@
 using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.DevTools;
+using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
 using Auth.Api.Hosting;
+using Auth.Infrastructure.Google;
+using Microsoft.Extensions.Options;
 
 namespace Auth.Api.Features;
 
@@ -28,8 +32,20 @@ internal static class AuthEndpoints
         auth.MapLogout();
         auth.MapMe();
 
+        // The Google endpoint exists only when Google sign-in is enabled; switched off, the route is not there (404).
+        if (IsGoogleEnabled(endpoints))
+        {
+            auth.MapGoogleSignIn();
+        }
+
         endpoints.MapJwks();
+
+        // The manual-test page of the Google sign-in: Development only, and only when Google sign-in is enabled.
+        endpoints.MapDevGoogleSignIn();
 
         return endpoints;
     }
+
+    internal static bool IsGoogleEnabled(IEndpointRouteBuilder endpoints) =>
+        endpoints.ServiceProvider.GetService<IOptions<GoogleOptions>>()?.Value.Enabled ?? false;
 }

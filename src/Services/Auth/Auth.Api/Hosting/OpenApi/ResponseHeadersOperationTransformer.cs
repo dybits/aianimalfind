@@ -28,6 +28,15 @@ internal sealed class ResponseHeadersOperationTransformer : IOpenApiOperationTra
                 });
             }
 
+            if (operation.Responses.TryGetValue("503", out var unavailable))
+            {
+                AddHeader(unavailable, RetryAfter, new OpenApiHeader
+                {
+                    Description = "Seconds to wait before trying again (30).",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+                });
+            }
+
             if (operation.Security is { Count: > 0 } && operation.Responses.TryGetValue("401", out var unauthorized))
             {
                 AddHeader(unauthorized, WwwAuthenticate, new OpenApiHeader

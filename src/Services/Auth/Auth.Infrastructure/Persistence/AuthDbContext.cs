@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence.Configurations;
 using Auth.Infrastructure.Tokens;
@@ -22,6 +23,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
     /// <summary>Refresh tokens (hashes only) of the sessions.</summary>
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    /// <summary>The single-use ledger of redeemed Google sign-in proofs (ADR-0009).</summary>
+    public DbSet<GoogleSignInRedemption> GoogleSignInRedemptions => Set<GoogleSignInRedemption>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -34,5 +38,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         builder.ApplyConfiguration(new AppRoleConfiguration());
         builder.ApplyConfiguration(new RefreshSessionConfiguration());
         builder.ApplyConfiguration(new RefreshTokenConfiguration());
+        builder.ApplyConfiguration(new UserLoginConfiguration());
+        builder.ApplyConfiguration(new GoogleSignInRedemptionConfiguration());
     }
 }

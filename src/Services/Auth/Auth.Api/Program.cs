@@ -25,6 +25,10 @@ try
     app.EnsureKeyVaultIsLastSource();
     app.LogKeyVaultLoaded();
 
+    // Before the database is touched: an enabled Google sign-in without a valid client ID must fail the start without
+    // opening a connection (the options are otherwise only validated when the host starts, after the migrations).
+    app.EnsureGoogleOptionsAreValid();
+
     await app.ApplyMigrationsIfEnabledAsync();
 
     app.UseAuthApi();
