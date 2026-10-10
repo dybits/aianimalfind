@@ -3,6 +3,7 @@ using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Features.Users;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -20,7 +21,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     private const string TraceId = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00";
     private const string Rfc9110 = "https://tools.ietf.org/html/rfc9110#section-";
 
-    private static readonly string[] _statusCodes = ["400", "401", "409", "413", "415", "429", "500", "503"];
+    private static readonly string[] _statusCodes = ["400", "401", "403", "404", "409", "413", "415", "429", "500", "503"];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -56,6 +57,24 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     /// <summary>The further named examples of an operation whose status code has more than one distinct error (Google sign-in).</summary>
     internal static IEnumerable<(string Name, string Summary, JsonObject Value)> AdditionalExamples(string statusCode, string? operationId)
     {
+        if (operationId is GrantRoleEndpoint.Name && statusCode == "409")
+        {
+            yield return (
+                "RoleChangeInProgress",
+                "Another role change holds the role lock",
+                Problem(409, "Conflict", Problems.RoleChangeInProgressType, Problems.RoleChangeInProgressDetail));
+            yield break;
+        }
+
+        if (operationId is RevokeRoleEndpoint.Name && statusCode == "409")
+        {
+            yield return (
+                "RoleChangeInProgress",
+                "Another role change holds the role lock",
+                Problem(409, "Conflict", Problems.RoleChangeInProgressType, Problems.RoleChangeInProgressDetail));
+            yield break;
+        }
+
         if (operationId != GoogleSignInEndpoint.Name)
         {
             yield break;
@@ -100,6 +119,37 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             "GoogleLinkNotAllowed",
             "The email matches a password account that Google may not vouch for",
             Problem(409, "Conflict", Problems.GoogleLinkNotAllowedType, Problems.GoogleLinkNotAllowedDetail)),
+        "400" when operationId is GrantRoleEndpoint.Name or RevokeRoleEndpoint.Name => (
+            "InvalidRole",
+            "The role is not Moderator or Admin",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject
+            {
+                ["role"] = new JsonArray(Problems.InvalidRoleMessage),
+            })),
+        "400" when operationId is ListUsersEndpoint.Name => (
+            "ValidationFailed",
+            "A query parameter is invalid",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject
+            {
+                ["email"] = new JsonArray("Email must be at least 3 characters."),
+                ["pageSize"] = new JsonArray("PageSize must be between 1 and 50."),
+            })),
+        "403" => (
+            "Forbidden",
+            "The caller does not hold the Admin role now",
+            Problem(403, "Forbidden", Problems.ForbiddenType)),
+        "404" => (
+            "UserNotFound",
+            "No account has this id",
+            Problem(404, "Not Found", Problems.NotFoundType, Problems.UserNotFoundDetail)),
+        "409" when operationId is GrantRoleEndpoint.Name => (
+            "RoleNotEligible",
+            "The user has no Google login from an authoritative email",
+            Problem(409, "Conflict", Problems.RoleNotEligibleType, Problems.RoleNotEligibleDetail)),
+        "409" when operationId is RevokeRoleEndpoint.Name => (
+            "LastAdmin",
+            "The revoke would remove the last Admin",
+            Problem(409, "Conflict", Problems.LastAdminType, Problems.LastAdminDetail)),
         "503" => (
             "GoogleUnavailable",
             "Google's signing keys cannot be reached",

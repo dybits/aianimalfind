@@ -51,13 +51,13 @@ public sealed class GoogleEndpointMetadataTests
 
     [Fact]
     [Trait("AC", "FEAT-003/US-4/S3")]
-    public async Task Endpoint_GoogleExplicitlyDisabled_IsNotMappedAndTheOtherFiveApiRoutesStay()
+    public async Task Endpoint_GoogleExplicitlyDisabled_IsNotMappedAndTheOtherApiRoutesStay()
     {
         await using var app = MapApp(enabled: false);
 
         GoogleEndpoint(app).ShouldBeNull();
         TestApp.Endpoints(app).Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/api/auth/login");
-        TestApp.Endpoints(app).Count(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(5);
+        TestApp.Endpoints(app).Count(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(8);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class GoogleEndpointMetadataTests
 
         var endpoint = GoogleEndpoint(app).ShouldNotBeNull();
         endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.ShouldBe(["POST"]);
-        TestApp.Endpoints(app).Count(candidate => candidate.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(6);
+        TestApp.Endpoints(app).Count(candidate => candidate.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(9);
     }
 
     [Fact]

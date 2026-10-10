@@ -3,6 +3,7 @@ using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Features.Users;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -34,6 +35,10 @@ internal sealed class RequestSchemaTransformer : IOpenApiSchemaTransformer
         else if (type == typeof(GoogleSignInRequest))
         {
             RequireNonNull(schema, "idToken", "nonceVerifier");
+        }
+        else if (type == typeof(GrantRoleRequest))
+        {
+            RequireNonNull(schema, "role");
         }
         else if (type == typeof(RefreshRequest) || type == typeof(LogoutRequest))
         {

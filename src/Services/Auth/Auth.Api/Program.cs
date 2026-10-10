@@ -6,8 +6,17 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    // First: the vault must be in the configuration before logging and services read it (ADR-0007, ADR-0008).
+    // Before anything else, offline: the bootstrap email (personal data) may come only from an environment variable or the command
+    // line. A configuration file that holds the key fails the start here, before the vault or the database is touched (DQ3).
+    BootstrapSourceGuard.Ensure(builder.Configuration);
+
+    // Then: the vault must be in the configuration before logging and services read it (ADR-0007, ADR-0008).
     builder.AddAuthKeyVault();
+
+    // Again, now that the vault is the last source: the bootstrap email must never come from the vault either (it would override the
+    // environment variable and survive "remove the variable"). The vault provider is not an allowed source, so a secret named
+    // RoleManagement--BootstrapAdminEmail fails the start here (value-free message).
+    BootstrapSourceGuard.Ensure(builder.Configuration);
 
     builder.Logging.ClearProviders();
     builder.Logging.AddJsonConsole(options =>
@@ -28,6 +37,9 @@ try
     // Before the database is touched: an enabled Google sign-in without a valid client ID must fail the start without
     // opening a connection (the options are otherwise only validated when the host starts, after the migrations).
     app.EnsureGoogleOptionsAreValid();
+
+    // Same for the bootstrap email: validate it before the database is opened and log, masked, that it is configured (2301).
+    app.AnnounceBootstrapAdmin();
 
     await app.ApplyMigrationsIfEnabledAsync();
 

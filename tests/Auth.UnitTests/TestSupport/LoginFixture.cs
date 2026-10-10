@@ -17,16 +17,18 @@ internal sealed class LoginFixture : IDisposable
 {
     public const string RefreshTokenValue = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     public static readonly Guid SessionId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-    // Start of the fake clock: the real time, truncated to whole seconds (JWT times are seconds). Identity compares
-    // lockout end dates with the system clock, so the fake clock must start close to it.
-    public static readonly DateTimeOffset Now = new(DateTimeOffset.UtcNow.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero);
+    // The real time, truncated to whole seconds (JWT times are seconds). Identity compares lockout end dates with the system clock,
+    // so each fixture's fake clock must start close to it. It is read per fixture, never once per process: a static value drifts
+    // away from the system clock during a long test run and made lockout tests that mix both clocks fail on slow agents.
+    public static DateTimeOffset Now => new(DateTimeOffset.UtcNow.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero);
 
     private readonly ConfigurationSigningKeyProvider _keys = TestSigningKeys.Provider();
 
     public LoginFixture(IPasswordHasher<AppUser>? hasher = null, TimeSpan? floor = null, Func<TestIdentity, ILoginAttemptGate>? gate = null)
     {
         Audit = new AuditHarness();
-        Time = new FakeTimeProvider(Now);
+        StartedAt = Now;
+        Time = new FakeTimeProvider(StartedAt);
         Identity = TestIdentity.Create(hasher, Time, Audit.LoggerFactory);
         RefreshTokens = new Mock<IRefreshTokenService>(MockBehavior.Strict);
         Handler = new LoginHandler(
@@ -45,6 +47,9 @@ internal sealed class LoginFixture : IDisposable
     public FakeLogger<LoginHandler> LoginLogger { get; } = new();
 
     public AuditHarness Audit { get; }
+
+    /// <summary>Where this fixture's fake clock started (whole seconds, close to the system clock at construction).</summary>
+    public DateTimeOffset StartedAt { get; }
 
     public FakeTimeProvider Time { get; }
 

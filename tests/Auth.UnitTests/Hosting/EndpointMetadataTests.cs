@@ -28,6 +28,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
         ("POST", "/api/auth/logout", "Logout"),
         ("GET", "/api/auth/me", "GetMe"),
         ("GET", "/.well-known/jwks.json", "GetJwks"),
+        ("GET", "/api/auth/users", "ListUsers"),
+        ("POST", "/api/auth/users/{userId:guid}/roles", "GrantRole"),
+        ("DELETE", "/api/auth/users/{userId:guid}/roles/{role}", "RevokeRole"),
     ];
 
     private WebApplication _app = null!;
@@ -57,7 +60,7 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-3/S2")]
-    public void Endpoints_Mapped_AreExactlyTheSixApiOperationsWithTheirHttpMethods()
+    public void Endpoints_Mapped_AreExactlyTheNineApiOperationsWithTheirHttpMethods()
     {
         var apiRoutes = _endpoints
             .Select(endpoint => endpoint.RoutePattern.RawText!)
@@ -92,6 +95,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
     [InlineData("/api/auth/logout", "Logout")]
     [InlineData("/api/auth/me", "GetMe")]
     [InlineData("/.well-known/jwks.json", "GetJwks")]
+    [InlineData("/api/auth/users", "ListUsers")]
+    [InlineData("/api/auth/users/{userId:guid}/roles", "GrantRole")]
+    [InlineData("/api/auth/users/{userId:guid}/roles/{role}", "RevokeRole")]
     [Trait("AC", "US-3/S2")]
     public void Endpoint_Documented_HasNameSummaryDescriptionAndTag(string route, string name)
     {
@@ -110,6 +116,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
     [InlineData("/api/auth/logout", new[] { 204, 400, 401, 413, 415, 429 })]
     [InlineData("/api/auth/me", new[] { 200, 401 })]
     [InlineData("/.well-known/jwks.json", new[] { 200 })]
+    [InlineData("/api/auth/users", new[] { 200, 400, 401, 403, 429 })]
+    [InlineData("/api/auth/users/{userId:guid}/roles", new[] { 200, 400, 401, 403, 404, 409, 413, 415, 429 })]
+    [InlineData("/api/auth/users/{userId:guid}/roles/{role}", new[] { 200, 400, 401, 403, 404, 409, 429 })]
     [Trait("AC", "US-3/S2")]
     public void Endpoint_Documented_DeclaresEveryStatusCodeItCanReturn(string route, int[] expected)
     {
@@ -204,6 +213,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
     [InlineData("/api/auth/refresh")]
     [InlineData("/api/auth/logout")]
     [InlineData("/api/auth/me")]
+    [InlineData("/api/auth/users")]
+    [InlineData("/api/auth/users/{userId:guid}/roles")]
+    [InlineData("/api/auth/users/{userId:guid}/roles/{role}")]
     [Trait("AC", "US-5/S3")]
     public void Endpoint_UnderTheAuthGroup_AddsTheTraceIdToProblemResults(string route)
     {

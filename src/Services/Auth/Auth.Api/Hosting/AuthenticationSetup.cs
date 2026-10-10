@@ -1,4 +1,7 @@
+using Auth.Api.Hosting.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.Extensions.Options;
 
 namespace Auth.Api.Hosting;
@@ -13,6 +16,12 @@ internal static class AuthenticationSetup
 
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
         services.AddAuthorization(AuthPolicies.Configure);
+
+        // Reads the caller's current roles (scoped: it uses the request's database context).
+        services.AddScoped<IAuthorizationHandler, CurrentRoleAuthorizationHandler>();
+
+        // Audits the calls that authorization forbids on the role management endpoints (1504), then answers as before.
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuditingAuthorizationResultHandler>();
 
         return services;
     }

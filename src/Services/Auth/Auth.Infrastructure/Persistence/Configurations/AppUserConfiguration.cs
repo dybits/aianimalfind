@@ -17,6 +17,7 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Ignore(user => user.PhoneNumberConfirmed);
 
         builder.Property(user => user.CreatedAt).IsRequired();
+        builder.Property(user => user.GoogleEmailAuthoritative).IsRequired();
 
         // Replaces Identity's non-unique index: closes the duplicate-registration race at database level.
         builder.HasIndex(user => user.NormalizedEmail)

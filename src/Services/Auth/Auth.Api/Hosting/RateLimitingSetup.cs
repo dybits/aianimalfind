@@ -21,6 +21,7 @@ internal static class RateLimitingSetup
             options.AddPolicy(RateLimitPolicies.Login, context => RateLimitPolicies.CreateLogin(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Refresh, context => RateLimitPolicies.CreateRefresh(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Google, context => RateLimitPolicies.CreateGoogle(context, Settings(context)));
+            options.AddPolicy(RateLimitPolicies.RoleManagement, context => RateLimitPolicies.CreateRoleManagement(context, Settings(context)));
         });
 
         return services;

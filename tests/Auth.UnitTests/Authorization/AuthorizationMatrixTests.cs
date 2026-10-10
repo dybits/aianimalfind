@@ -37,10 +37,7 @@ public sealed class AuthorizationMatrixTests : IAsyncLifetime
         _app.MapAuthEndpoints();
         _endpoints = TestApp.Endpoints(_app);
 
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddAuthorization(AuthPolicies.Configure);
-        _authorization = services.BuildServiceProvider();
+        _authorization = TestAuthorization.Provider(TestPrincipals.DatabaseMatchingTheTokens());
         return ValueTask.CompletedTask;
     }
 
@@ -121,11 +118,11 @@ public sealed class AuthorizationMatrixTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-9/S3")]
-    public void Endpoints_Mapped_NoneUsesARoleBasedPolicyOrRoles()
+    public void Endpoints_Mapped_NoneUsesARoleClaimOrRolesAttribute()
     {
         var authorizeData = _endpoints.SelectMany(endpoint => endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()).ToList();
 
-        authorizeData.Select(data => data.Policy).Distinct().ShouldBe([AuthPolicies.Authenticated]);
+        authorizeData.Select(data => data.Policy).Distinct().ShouldBe([AuthPolicies.Authenticated, AuthPolicies.Admin], ignoreOrder: true);
         authorizeData.ShouldAllBe(data => string.IsNullOrEmpty(data.Roles));
     }
 

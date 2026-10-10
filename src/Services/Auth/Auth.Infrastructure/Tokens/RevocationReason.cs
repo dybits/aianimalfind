@@ -15,7 +15,8 @@ public enum RevocationReason : byte
     /// <summary>A Google identity was linked to the account: every session that existed before the proof is revoked (D2).</summary>
     GoogleLinked = 4,
 
-    // 5 is reserved for RoleRevoked (FEAT-003 PR B).
+    /// <summary>A role was revoked from the user: every session ends, so the next sign-in carries only the roles held now (ADR-0010, BR-11).</summary>
+    RoleRevoked = 5,
 
     /// <summary>The security stamp changed after the session was created: the session may not be rotated any more (ADR-0010).</summary>
     SecurityStampChanged = 6,

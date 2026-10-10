@@ -50,6 +50,7 @@ internal static class OpenApiSetup
         options.AddOperationTransformer<ProblemResponseExamplesOperationTransformer>();
         options.AddOperationTransformer<SuccessExamplesOperationTransformer>();
         options.AddOperationTransformer<ResponseHeadersOperationTransformer>();
+        options.AddOperationTransformer<QueryParameterDescriptionsOperationTransformer>();
         options.AddSchemaTransformer<RequestSchemaTransformer>();
     }
 }

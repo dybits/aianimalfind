@@ -2,17 +2,42 @@ using System.Collections.Immutable;
 
 namespace Auth.Infrastructure.Identity;
 
-/// <summary>The platform roles and their fixed seed data. No endpoint assigns <see cref="Moderator"/> or <see cref="Admin"/>.</summary>
+/// <summary>
+/// The platform roles and their fixed seed data. Only an Admin grants or revokes <see cref="Moderator"/> or <see cref="Admin"/>
+/// (the role management endpoints) and the first Admin comes from the bootstrap rule; <see cref="User"/> is the baseline that
+/// is neither granted nor revoked.
+/// </summary>
 public static class RoleNames
 {
     /// <summary>The role every new account receives (and the only one it can get).</summary>
     public const string User = "User";
 
-    /// <summary>Reserved for moderation features; not assignable yet.</summary>
+    /// <summary>Moderation. Granted and revoked by an Admin; an Admin passes every Moderator check (D4).</summary>
     public const string Moderator = "Moderator";
 
-    /// <summary>Reserved for administration features; not assignable yet.</summary>
+    /// <summary>Administration, including role management. Granted by an Admin or by the first-Admin bootstrap.</summary>
     public const string Admin = "Admin";
+
+    /// <summary>The roles an Admin can grant and revoke (ordinal names). <see cref="User"/> is not among them.</summary>
+    public static ImmutableArray<string> Grantable { get; } = [Moderator, Admin];
+
+    /// <summary>Orders role names the way the API lists them: User, Moderator, Admin (least to most privileged); unknown names last, alphabetically.</summary>
+    public static IReadOnlyList<string> InCanonicalOrder(IEnumerable<string> roles)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+
+        string[] order = [User, Moderator, Admin];
+        return
+        [
+            .. roles
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(role => Array.IndexOf(order, role) is var index and >= 0 ? index : order.Length)
+                .ThenBy(role => role, StringComparer.Ordinal),
+        ];
+    }
+
+    /// <summary>Whether the text is exactly (ordinal, case-sensitive) the name of a role an Admin can grant or revoke.</summary>
+    public static bool IsGrantable(string? role) => role is not null && Grantable.Contains(role, StringComparer.Ordinal);
 
     /// <summary>
     /// The seeded roles. Ids and concurrency stamps are fixed so that the seed is part of the initial migration

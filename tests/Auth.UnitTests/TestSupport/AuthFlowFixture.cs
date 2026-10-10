@@ -4,10 +4,12 @@ using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Features.Users;
 using Auth.Api.Hosting;
 using Auth.Infrastructure.Accounts;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -29,7 +31,8 @@ internal sealed class AuthFlowFixture : IDisposable
 
     private readonly ConfigurationSigningKeyProvider _keys = TestSigningKeys.Provider();
 
-    public AuthFlowFixture()
+    /// <param name="bootstrapAdminEmail">The configured first-Admin bootstrap email (a fake address), or <see langword="null"/> for none.</param>
+    public AuthFlowFixture(string? bootstrapAdminEmail = null)
     {
         Audit = new AuditHarness();
         Time = new FakeTimeProvider(Start);
@@ -49,7 +52,13 @@ internal sealed class AuthFlowFixture : IDisposable
         // Google sign-in over the same fake database, clock and audit log: the real validator (fake keys), account service and handler.
         GoogleKeys = new FakeGoogleSigningKeySource();
         GoogleRedemptions = new InMemoryGoogleSignInRedemptionStore(Time);
-        GoogleAccounts = new GoogleAccountService(Identity.UserManager, Sessions, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Time);
+        Roles = new InMemoryRoleMembershipRepository(Identity.UserManager, Identity.Store);
+        Bootstrap = new BootstrapAdminRule(Options.Create(new BootstrapAdminOptions { BootstrapAdminEmail = bootstrapAdminEmail }), Roles);
+        RoleService = new RoleManagementService(Roles, Sessions, Identity.Transactions, Time);
+        RoleChanges = new RoleChangeProcessor(RoleService, Audit.Audit);
+        GrantRole = new GrantRoleHandler(RoleChanges);
+        RevokeRole = new RevokeRoleHandler(RoleChanges);
+        GoogleAccounts = new GoogleAccountService(Identity.UserManager, Sessions, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Bootstrap, Time);
         Google = new GoogleSignInHandler(
             new GoogleIdTokenValidator(GoogleKeys, Options.Create(new GoogleOptions { Enabled = true, ClientId = TestGoogleTokens.ClientId }), Time, NullLogger<GoogleIdTokenValidator>.Instance),
             GoogleRedemptions,
@@ -82,6 +91,18 @@ internal sealed class AuthFlowFixture : IDisposable
     public FakeGoogleSigningKeySource GoogleKeys { get; }
 
     public InMemoryGoogleSignInRedemptionStore GoogleRedemptions { get; }
+
+    public InMemoryRoleMembershipRepository Roles { get; }
+
+    public BootstrapAdminRule Bootstrap { get; }
+
+    public RoleManagementService RoleService { get; }
+
+    public RoleChangeProcessor RoleChanges { get; }
+
+    public GrantRoleHandler GrantRole { get; }
+
+    public RevokeRoleHandler RevokeRole { get; }
 
     public GoogleAccountService GoogleAccounts { get; }
 

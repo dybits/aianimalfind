@@ -5,6 +5,7 @@ using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Features.Users;
 using Auth.Infrastructure;
 using Auth.Infrastructure.Audit;
 using FluentValidation;
@@ -50,8 +51,10 @@ internal static class AuthApiHostingExtensions
 
     /// <summary>
     /// The middleware order: forwarded headers first (so HSTS, HTTPS redirection and the rate limiter see the real
-    /// scheme and client IP), then security headers, error handling, status pages, body limit, rate limiter,
-    /// authentication and authorization.
+    /// scheme and client IP), then security headers, error handling, status pages, body limit, authentication, rate limiter
+    /// and authorization. Authentication runs before the rate limiter so that the role management limit can follow the
+    /// authenticated caller (<c>sub</c>) instead of the IP; authorization stays after the limiter, so denied calls are throttled
+    /// too. The other policies still partition by client IP only.
     /// </summary>
     public static WebApplication UseAuthApi(this WebApplication app)
     {
@@ -74,8 +77,8 @@ internal static class AuthApiHostingExtensions
 
         app.UseStatusCodePages();
         app.UseMiddleware<RequestBodyLimitMiddleware>();
-        app.UseRateLimiter();
         app.UseAuthentication();
+        app.UseRateLimiter();
         app.UseAuthorization();
 
         return app;
@@ -93,6 +96,10 @@ internal static class AuthApiHostingExtensions
         services.AddScoped<RefreshHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<MeHandler>();
+        services.AddScoped<RoleChangeProcessor>();
+        services.AddScoped<GrantRoleHandler>();
+        services.AddScoped<RevokeRoleHandler>();
+        services.AddScoped<ListUsersHandler>();
 
         return services;
     }

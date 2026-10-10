@@ -16,7 +16,7 @@ using Microsoft.OpenApi;
 namespace Auth.UnitTests.Hosting;
 
 /// <summary>
-/// The OpenAPI 3.0 document with Google sign-in enabled: seven operations, the Google operation documented like the others
+/// The OpenAPI 3.0 document with Google sign-in enabled: ten operations, the Google operation documented like the others
 /// (summary, description, request and response examples, every status code, headers) and still open to anonymous callers.
 /// </summary>
 public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
@@ -58,11 +58,11 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-003/US-12/S1")]
-    public void Document_WithGoogleEnabled_ListsSevenOperationsIncludingTheGoogleOne()
+    public void Document_WithGoogleEnabled_ListsTenOperationsIncludingTheGoogleOne()
     {
         var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
 
-        paths.Count.ShouldBe(7);
+        paths.Count.ShouldBe(10);
         paths.ShouldContain(Path);
         _document["openapi"]!.GetValue<string>().ShouldStartWith("3.0");
     }
@@ -190,7 +190,7 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-003/US-1/S11")]
-    public void Document_OnlyLogoutAndMeRequireTheBearerTokenEvenWithGoogle()
+    public void Document_OnlyLogoutMeAndTheAdminOperationsRequireTheBearerTokenEvenWithGoogle()
     {
         var secured = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(operation => (path: path.Key, node: operation.Value!)))
@@ -198,7 +198,9 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
             .Select(item => item.path)
             .ToList();
 
-        secured.ShouldBe(["/api/auth/logout", "/api/auth/me"], ignoreOrder: true);
+        secured.ShouldBe(
+            ["/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}"],
+            ignoreOrder: true);
     }
 
     [Fact]

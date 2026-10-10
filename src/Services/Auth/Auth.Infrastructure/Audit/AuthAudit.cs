@@ -35,6 +35,9 @@ public sealed partial class AuthAudit
     /// </summary>
     internal const int GoogleUnavailableAuditId = 3401;
 
+    /// <summary>Neutral id reported by 3901 if counting a no-op grant or revoke fails (a no-op has no audit event; 1501 and 1502 mean granted and revoked).</summary>
+    internal const int RoleNoOpAuditId = 1500;
+
     private readonly ILogger _logger;
     private readonly ILogger _operationalLogger;
     private readonly IClientIpAccessor _clientIp;
@@ -188,6 +191,117 @@ public sealed partial class AuthAudit
     /// <summary>Counts a Google sign-in that answered 503 (the operational log 3401 is written by the key validation).</summary>
     public void GoogleUnavailable() => Write(GoogleUnavailableAuditId, _metrics.GoogleSignInUnavailable);
 
+    /// <summary>1501: a role was granted. Written after the commit; a failing log sink never changes the outcome.</summary>
+    public void RoleGranted(Guid actorId, Guid targetId, string? targetEmail, string role) =>
+        Write(1501, () =>
+        {
+            _metrics.RoleChange("grant", "applied");
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogRoleGranted(_logger, actorId, targetId, EmailMasker.Mask(targetEmail), role, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1502: a role was revoked, the target's security stamp changed and <paramref name="sessionsRevoked"/> refresh sessions ended.</summary>
+    public void RoleRevoked(Guid actorId, Guid targetId, string? targetEmail, string role, int sessionsRevoked) =>
+        Write(1502, () =>
+        {
+            _metrics.RoleChange("revoke", "applied");
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                LogRoleRevoked(_logger, actorId, targetId, EmailMasker.Mask(targetEmail), role, sessionsRevoked, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>A grant or revoke that changed nothing (the role was already in the wanted state): counted, not audited as granted or revoked.</summary>
+    public void RoleChangeNoOp(RoleOperation operation) =>
+        Write(
+            RoleNoOpAuditId, // metric only: no audit entry of its own
+ () => _metrics.RoleChange(MetricName(operation), "noop"));
+
+    /// <summary>
+    /// 1503: a role change was refused. The role name is written only when it is a real role: an invalid name is user input and is
+    /// never logged (<paramref name="role"/> is ignored for <see cref="RoleRefusalReason.InvalidRole"/>).
+    /// </summary>
+    public void RoleChangeRefused(RoleOperation operation, RoleRefusalReason reason, Guid actorId, Guid? targetId, string? targetEmail, string? role) =>
+        Write(1503, () =>
+        {
+            _metrics.RoleChange(MetricName(operation), "refused");
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                LogRoleChangeRefused(
+                    _logger,
+                    operation,
+                    reason,
+                    actorId,
+                    targetId,
+                    EmailMasker.Mask(targetEmail),
+                    reason == RoleRefusalReason.InvalidRole ? "-" : role ?? "-",
+                    _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>
+    /// 1504: a role management call was denied because the caller lacks Admin (self-escalation attempts included). The actor is the
+    /// token's subject when it parses; the target is the id of the route.
+    /// </summary>
+    public void RoleManagementDenied(RoleOperation operation, Guid? actorId, Guid? targetId, string? role) =>
+        Write(1504, () =>
+        {
+            _metrics.RoleChange(MetricName(operation), "denied");
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                LogRoleManagementDenied(_logger, operation, actorId, targetId, role ?? "-", _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1505: the first-Admin bootstrap granted Admin to the configured owner on a Google sign-in.</summary>
+    public void BootstrapApplied(Guid userId, string? email) =>
+        Write(1505, () =>
+        {
+            _metrics.BootstrapAdmin("applied");
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                LogBootstrapApplied(_logger, userId, EmailMasker.Mask(email), _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1506: the configured owner signed in but the bootstrap did not grant Admin (an Admin exists, or the lock timed out).</summary>
+    public void BootstrapIgnored(Guid userId, string? email, BootstrapIgnoredReason reason) =>
+        Write(1506, () =>
+        {
+            _metrics.BootstrapAdmin("ignored");
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogBootstrapIgnored(_logger, reason, userId, EmailMasker.Mask(email), _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1507: an Admin looked users up. Only the kind of filter and the number of results are written, never the filter value or the results.</summary>
+    public void UserLookup(Guid actorId, UserLookupFilter filter, int resultCount) =>
+        Write(1507, () =>
+        {
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogUserLookup(_logger, actorId, filter, resultCount, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>2301: the bootstrap email is configured (operational, masked). Written once at start-up.</summary>
+    public void BootstrapConfigured(string? email) =>
+        Write(2301, () => LogBootstrapConfigured(_operationalLogger, EmailMasker.Mask(email)));
+
+    /// <summary>3502: the role lock timed out (another role change held it for more than 5 seconds).</summary>
+    public void RoleLockTimeout(RoleOperation operation) =>
+        Write(3502, () => LogRoleLockTimeout(_operationalLogger, operation));
+
+    private static string MetricName(RoleOperation operation) => operation switch
+    {
+        RoleOperation.Grant => "grant",
+        RoleOperation.Revoke => "revoke",
+        _ => "lookup",
+    };
+
     /// <summary>
     /// Runs one audit write so that a failing log sink can never change the outcome of the request: the failure is counted
     /// and reported as an operational error (3901, event id and exception type only, no payload), then swallowed.
@@ -252,6 +366,33 @@ public sealed partial class AuthAudit
 
     [LoggerMessage(EventId = 1404, Level = LogLevel.Warning, Message = "Google sign-in rejected. Reason={Reason} UserId={UserId} MaskedEmail={MaskedEmail} ClientIp={ClientIp}")]
     private static partial void LogGoogleRejected(ILogger logger, GoogleRejectionReason reason, Guid? userId, string maskedEmail, string clientIp);
+
+    [LoggerMessage(EventId = 1501, Level = LogLevel.Information, Message = "Role granted. ActorId={ActorId} TargetId={TargetId} MaskedEmail={MaskedEmail} Role={Role} ClientIp={ClientIp}")]
+    private static partial void LogRoleGranted(ILogger logger, Guid actorId, Guid targetId, string maskedEmail, string role, string clientIp);
+
+    [LoggerMessage(EventId = 1502, Level = LogLevel.Warning, Message = "Role revoked. ActorId={ActorId} TargetId={TargetId} MaskedEmail={MaskedEmail} Role={Role} SessionsRevoked={SessionsRevoked} ClientIp={ClientIp}")]
+    private static partial void LogRoleRevoked(ILogger logger, Guid actorId, Guid targetId, string maskedEmail, string role, int sessionsRevoked, string clientIp);
+
+    [LoggerMessage(EventId = 1503, Level = LogLevel.Warning, Message = "Role change refused. Operation={Operation} Reason={Reason} ActorId={ActorId} TargetId={TargetId} MaskedEmail={MaskedEmail} Role={Role} ClientIp={ClientIp}")]
+    private static partial void LogRoleChangeRefused(ILogger logger, RoleOperation operation, RoleRefusalReason reason, Guid actorId, Guid? targetId, string maskedEmail, string role, string clientIp);
+
+    [LoggerMessage(EventId = 1504, Level = LogLevel.Warning, Message = "Role management denied: the caller is not an Admin. Operation={Operation} ActorId={ActorId} TargetId={TargetId} Role={Role} ClientIp={ClientIp}")]
+    private static partial void LogRoleManagementDenied(ILogger logger, RoleOperation operation, Guid? actorId, Guid? targetId, string role, string clientIp);
+
+    [LoggerMessage(EventId = 1505, Level = LogLevel.Warning, Message = "Bootstrap admin applied. UserId={UserId} MaskedEmail={MaskedEmail} ClientIp={ClientIp}")]
+    private static partial void LogBootstrapApplied(ILogger logger, Guid userId, string maskedEmail, string clientIp);
+
+    [LoggerMessage(EventId = 1506, Level = LogLevel.Information, Message = "Bootstrap admin ignored. Reason={Reason} UserId={UserId} MaskedEmail={MaskedEmail} ClientIp={ClientIp}")]
+    private static partial void LogBootstrapIgnored(ILogger logger, BootstrapIgnoredReason reason, Guid userId, string maskedEmail, string clientIp);
+
+    [LoggerMessage(EventId = 1507, Level = LogLevel.Information, Message = "Admin user lookup. ActorId={ActorId} FilterKind={FilterKind} ResultCount={ResultCount} ClientIp={ClientIp}")]
+    private static partial void LogUserLookup(ILogger logger, Guid actorId, UserLookupFilter filterKind, int resultCount, string clientIp);
+
+    [LoggerMessage(EventId = 2301, Level = LogLevel.Information, Message = "Bootstrap admin email configured: {MaskedEmail}")]
+    private static partial void LogBootstrapConfigured(ILogger logger, string maskedEmail);
+
+    [LoggerMessage(EventId = 3502, Level = LogLevel.Warning, Message = "The role lock timed out: another role change was in progress. Operation={Operation}")]
+    private static partial void LogRoleLockTimeout(ILogger logger, RoleOperation operation);
 
     [LoggerMessage(EventId = 3901, Level = LogLevel.Error, Message = "An audit entry could not be written; the request outcome was not changed. AuditEventId={AuditEventId} ExceptionType={ExceptionType}")]
     private static partial void LogAuditWriteFailed(ILogger logger, int auditEventId, string exceptionType);

@@ -88,9 +88,9 @@ public sealed partial class AcceptanceTraceabilityTests
         [12] = 6,
     };
 
-    // FEAT-003 scenarios that have at least one unit test. PR A (Google sign-in) is complete; PR B (roles) adds US-5..US-10,
-    // the role part of US-11 and US-12/S4. Not listed on purpose (manual or documentation only): US-2/S4 and US-2/S6,
-    // US-3/S3, US-4/S5, US-12/S5, US-12/S6.
+    // FEAT-003 scenarios that have at least one unit test. PR A (Google sign-in) and PR B (roles: US-5..US-10, the role part of
+    // US-11 and US-12/S4) are complete. Not listed on purpose (manual or documentation only): US-2/S4 and US-2/S6, US-3/S3,
+    // US-4/S5, US-12/S5, US-12/S6.
     private static readonly string[] _feature003CoveredByUnitTests =
     [
         "FEAT-003/US-1/S1", "FEAT-003/US-1/S2", "FEAT-003/US-1/S3", "FEAT-003/US-1/S4", "FEAT-003/US-1/S5", "FEAT-003/US-1/S6",
@@ -98,8 +98,17 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-003/US-2/S1", "FEAT-003/US-2/S2", "FEAT-003/US-2/S3", "FEAT-003/US-2/S5", "FEAT-003/US-2/S7",
         "FEAT-003/US-3/S1", "FEAT-003/US-3/S2", "FEAT-003/US-3/S4", "FEAT-003/US-3/S5", "FEAT-003/US-3/S6", "FEAT-003/US-3/S7", "FEAT-003/US-3/S8",
         "FEAT-003/US-4/S1", "FEAT-003/US-4/S2", "FEAT-003/US-4/S3", "FEAT-003/US-4/S4",
+        "FEAT-003/US-5/S1", "FEAT-003/US-5/S2", "FEAT-003/US-5/S3", "FEAT-003/US-5/S4", "FEAT-003/US-5/S5", "FEAT-003/US-5/S6", "FEAT-003/US-5/S7",
+        "FEAT-003/US-5/S8", "FEAT-003/US-5/S9", "FEAT-003/US-5/S10", "FEAT-003/US-5/S11", "FEAT-003/US-5/S12", "FEAT-003/US-5/S13",
+        "FEAT-003/US-6/S1", "FEAT-003/US-6/S2", "FEAT-003/US-6/S3", "FEAT-003/US-6/S4", "FEAT-003/US-6/S5", "FEAT-003/US-6/S6", "FEAT-003/US-6/S7",
+        "FEAT-003/US-6/S8", "FEAT-003/US-6/S9", "FEAT-003/US-6/S10",
+        "FEAT-003/US-7/S1", "FEAT-003/US-7/S2", "FEAT-003/US-7/S3", "FEAT-003/US-7/S4", "FEAT-003/US-7/S5", "FEAT-003/US-7/S6", "FEAT-003/US-7/S7",
+        "FEAT-003/US-7/S8",
+        "FEAT-003/US-8/S1", "FEAT-003/US-8/S2", "FEAT-003/US-8/S3", "FEAT-003/US-8/S4", "FEAT-003/US-8/S5",
+        "FEAT-003/US-9/S1", "FEAT-003/US-9/S2", "FEAT-003/US-9/S3", "FEAT-003/US-9/S4",
+        "FEAT-003/US-10/S1", "FEAT-003/US-10/S2", "FEAT-003/US-10/S3", "FEAT-003/US-10/S4", "FEAT-003/US-10/S5", "FEAT-003/US-10/S6",
         "FEAT-003/US-11/S1", "FEAT-003/US-11/S2", "FEAT-003/US-11/S3",
-        "FEAT-003/US-12/S1", "FEAT-003/US-12/S2", "FEAT-003/US-12/S3",
+        "FEAT-003/US-12/S1", "FEAT-003/US-12/S2", "FEAT-003/US-12/S3", "FEAT-003/US-12/S4",
     ];
 
     private static List<string> AllTags() =>

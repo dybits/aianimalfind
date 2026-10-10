@@ -18,6 +18,8 @@ public sealed class AuthMetrics
     private readonly Counter<long> _loginFloorExceeded;
     private readonly Counter<long> _googleSignIns;
     private readonly Counter<long> _auditFailures;
+    private readonly Counter<long> _roleChanges;
+    private readonly Counter<long> _bootstrapAdmin;
 
     public AuthMetrics(IMeterFactory meterFactory)
     {
@@ -32,6 +34,8 @@ public sealed class AuthMetrics
         _loginFloorExceeded = meter.CreateCounter<long>("auth.login.floor_exceeded", description: "Logins that took longer than the minimum response time (the padding could not hide their duration).");
         _googleSignIns = meter.CreateCounter<long>("auth.google_signins", description: "Google sign-in attempts by result (success, rejected, unavailable) and, for a success, kind (new, existing, linked).");
         _auditFailures = meter.CreateCounter<long>("auth.audit_failures", description: "Audit entries that could not be written (the request outcome was not changed).");
+        _roleChanges = meter.CreateCounter<long>("auth.role_changes", description: "Role management calls by operation (grant, revoke, lookup) and result (applied, noop, refused, denied).");
+        _bootstrapAdmin = meter.CreateCounter<long>("auth.bootstrap_admin", description: "First-Admin bootstrap decisions by result (applied, ignored).");
     }
 
     public void Registered() => _registrations.Add(1);
@@ -58,4 +62,12 @@ public sealed class AuthMetrics
 
     /// <summary>An audit entry could not be written.</summary>
     public void AuditFailed() => _auditFailures.Add(1);
+
+    /// <summary>A role management call. <paramref name="operation"/> is <c>grant</c>, <c>revoke</c> or <c>lookup</c>; <paramref name="result"/> is <c>applied</c>, <c>noop</c>, <c>refused</c> or <c>denied</c>.</summary>
+    public void RoleChange(string operation, string result) =>
+        _roleChanges.Add(1, new KeyValuePair<string, object?>("operation", operation), new KeyValuePair<string, object?>("result", result));
+
+    /// <summary>A first-Admin bootstrap decision: <c>applied</c> or <c>ignored</c>.</summary>
+    public void BootstrapAdmin(string result) =>
+        _bootstrapAdmin.Add(1, new KeyValuePair<string, object?>("result", result));
 }

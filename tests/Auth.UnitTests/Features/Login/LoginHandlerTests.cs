@@ -61,8 +61,8 @@ public sealed class LoginHandlerTests : IDisposable
         jwt.Claims.Where(claim => claim.Type == "role").Select(claim => claim.Value).ShouldBe(["User"]);
         jwt.Issuer.ShouldBe(TestSigningKeys.Issuer);
         jwt.Audiences.ShouldBe(["aianimalfind-api"]);
-        new DateTimeOffset(jwt.IssuedAt).ShouldBe(LoginFixture.Now);
-        new DateTimeOffset(jwt.ValidTo).ShouldBe(LoginFixture.Now.AddMinutes(15));
+        new DateTimeOffset(jwt.IssuedAt).ShouldBe(_fixture.StartedAt);
+        new DateTimeOffset(jwt.ValidTo).ShouldBe(_fixture.StartedAt.AddMinutes(15));
     }
 
     [Fact]

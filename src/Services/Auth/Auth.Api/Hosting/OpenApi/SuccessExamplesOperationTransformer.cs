@@ -7,6 +7,7 @@ using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Features.Users;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -50,6 +51,40 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 ["nonceVerifier"] = "<43 base64url characters: the random secret whose SHA-256 hash was the nonce>",
             },
             Response: TokenPair()),
+        [ListUsersEndpoint.Name] = new(
+            "200",
+            Request: null,
+            Response: new JsonObject
+            {
+                ["items"] = new JsonArray(new JsonObject
+                {
+                    ["id"] = "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                    ["email"] = "ben@gmail.com",
+                    ["roles"] = new JsonArray("User", "Moderator"),
+                    ["emailProvenByGoogle"] = true,
+                    ["signInMethods"] = new JsonArray("google"),
+                    ["createdAt"] = "2026-10-04T12:00:00+00:00",
+                }),
+                ["page"] = 1,
+                ["pageSize"] = 20,
+                ["total"] = 1,
+            }),
+        [GrantRoleEndpoint.Name] = new(
+            "200",
+            Request: new JsonObject { ["role"] = "Moderator" },
+            Response: new JsonObject
+            {
+                ["id"] = "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                ["roles"] = new JsonArray("User", "Moderator"),
+            }),
+        [RevokeRoleEndpoint.Name] = new(
+            "200",
+            Request: null,
+            Response: new JsonObject
+            {
+                ["id"] = "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                ["roles"] = new JsonArray("User"),
+            }),
         [RefreshEndpoint.Name] = new(
             "200",
             Request: new JsonObject { ["refreshToken"] = RefreshTokenPlaceholder },

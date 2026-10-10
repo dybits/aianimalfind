@@ -1,5 +1,6 @@
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,9 @@ namespace Auth.Infrastructure.Accounts;
 /// <item>otherwise <b>link</b>: add the login, remove the password (it was never proven to be the owner's), reset the lockout,
 /// change the security stamp and revoke every refresh session. Roles are never touched.</item>
 /// </list>
+/// Every sign-in also records whether Google is the authority for the stored address (<see cref="AppUser.GoogleEmailAuthoritative"/>):
+/// set on create and link, and refreshed on a returning sign-in that reports the stored address. Only such accounts can later be
+/// granted Moderator or Admin (D3, SEC-F3-02).
 /// A unique-index violation or a concurrency failure means a concurrent request won: the attempt is rolled back and run once
 /// more (it then finds the account of the winner); a second conflict is reported as <see cref="GoogleAccountOutcome.Conflict"/>,
 /// never as a server error. The caller issues the tokens afterwards from a fresh read of the account.
@@ -25,6 +29,7 @@ public sealed class GoogleAccountService(
     IRefreshSessionRepository sessions,
     ITransactionRunner transactions,
     IUniqueConstraintDetector uniqueConstraints,
+    IBootstrapAdminRule bootstrap,
     TimeProvider timeProvider) : IGoogleAccountService
 {
     /// <summary>The login provider name stored in <c>UserLogins</c>.</summary>
@@ -86,13 +91,26 @@ public sealed class GoogleAccountService(
         if (linked is not null)
         {
             var emailMatches = string.Equals(EmailNormalizer.Normalize(linked.Email), email, StringComparison.Ordinal);
-            return Attempt.Done(GoogleAccountResolution.Returning(linked.Id, emailMatches));
+
+            // The record of authority follows the latest evidence about the stored address (D3, SEC-F3-02). When Google reports
+            // another address the stored one is neither confirmed nor refuted, so the record stays as it is.
+            if (emailMatches && linked.GoogleEmailAuthoritative != emailAuthoritative)
+            {
+                linked.GoogleEmailAuthoritative = emailAuthoritative;
+                var recorded = await users.UpdateAsync(linked);
+                if (!recorded.Succeeded)
+                {
+                    return Fail(recorded);
+                }
+            }
+
+            return await FinishAsync(GoogleAccountResolution.Returning(linked.Id, emailMatches), linked, email, emailAuthoritative, cancellationToken);
         }
 
         var existing = await users.FindByEmailAsync(email);
         if (existing is null)
         {
-            return await CreateAsync(subject, email);
+            return await CreateAsync(subject, email, emailAuthoritative, cancellationToken);
         }
 
         // 2. The email has an account. If it already has a Google identity, it is another one (this subject was not found).
@@ -109,12 +127,19 @@ public sealed class GoogleAccountService(
             return Attempt.Refused(GoogleAccountResolution.LinkNotAllowed(existing.Id));
         }
 
-        return await LinkAsync(existing, subject, cancellationToken);
+        return await LinkAsync(existing, subject, email, emailAuthoritative, cancellationToken);
     }
 
-    private async Task<Attempt> CreateAsync(string subject, string email)
+    private async Task<Attempt> CreateAsync(string subject, string email, bool emailAuthoritative, CancellationToken cancellationToken)
     {
-        var user = new AppUser { UserName = email, Email = email, EmailConfirmed = true, CreatedAt = timeProvider.GetUtcNow() };
+        var user = new AppUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            GoogleEmailAuthoritative = emailAuthoritative,
+            CreatedAt = timeProvider.GetUtcNow(),
+        };
 
         // No password: the account is reachable only through Google until a later feature offers "set password".
         var created = await users.CreateAsync(user);
@@ -130,10 +155,12 @@ public sealed class GoogleAccountService(
         }
 
         var login = await users.AddLoginAsync(user, new UserLoginInfo(LoginProvider, subject, LoginProvider));
-        return login.Succeeded ? Attempt.Done(GoogleAccountResolution.New(user.Id)) : Fail(login);
+        return login.Succeeded
+            ? await FinishAsync(GoogleAccountResolution.New(user.Id), user, email, emailAuthoritative, cancellationToken)
+            : Fail(login);
     }
 
-    private async Task<Attempt> LinkAsync(AppUser user, string subject, CancellationToken cancellationToken)
+    private async Task<Attempt> LinkAsync(AppUser user, string subject, string email, bool emailAuthoritative, CancellationToken cancellationToken)
     {
         var login = await users.AddLoginAsync(user, new UserLoginInfo(LoginProvider, subject, LoginProvider));
         if (!login.Succeeded)
@@ -156,6 +183,7 @@ public sealed class GoogleAccountService(
 
         // Google proved the email; a password lockout says nothing about the owner of a Google account.
         user.EmailConfirmed = true;
+        user.GoogleEmailAuthoritative = emailAuthoritative; // always true here: the link guard above refuses a non-authoritative address (DQ1)
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
         var updated = await users.UpdateAsync(user);
@@ -174,7 +202,17 @@ public sealed class GoogleAccountService(
         }
 
         var revoked = await sessions.RevokeAllActiveSessionsAsync(user.Id, RevocationReason.GoogleLinked, timeProvider.GetUtcNow(), cancellationToken);
-        return Attempt.Done(GoogleAccountResolution.Linked(user.Id, passwordRemoved, revoked));
+        return await FinishAsync(GoogleAccountResolution.Linked(user.Id, passwordRemoved, revoked), user, email, emailAuthoritative, cancellationToken);
+    }
+
+    /// <summary>
+    /// The last step of every outcome that signs in: the first-Admin bootstrap rule, inside the same transaction (D1). It is never
+    /// reached by a refusal and never by a password sign-in. A rule that does not apply costs no database call.
+    /// </summary>
+    private async Task<Attempt> FinishAsync(GoogleAccountResolution resolution, AppUser user, string email, bool emailAuthoritative, CancellationToken cancellationToken)
+    {
+        var decision = await bootstrap.EvaluateAsync(user.Id, user.Email, email, emailAuthoritative, cancellationToken);
+        return Attempt.Done(resolution.WithBootstrap(decision));
     }
 
     /// <summary>

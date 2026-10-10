@@ -1,6 +1,7 @@
 using Auth.Infrastructure.Accounts;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
 using Auth.UnitTests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -25,13 +26,17 @@ public sealed class GoogleAccountServiceTests : IDisposable
     private readonly TestIdentity _identity = TestIdentity.Create();
     private readonly Mock<IRefreshSessionRepository> _sessions = new(MockBehavior.Strict);
     private readonly Mock<IUniqueConstraintDetector> _detector = new();
+    private readonly Mock<IBootstrapAdminRule> _bootstrap = new();
     private readonly FakeTimeProvider _time = new(_now);
     private readonly GoogleAccountService _service;
 
     public GoogleAccountServiceTests()
     {
         _detector.Setup(detector => detector.IsUniqueViolation(It.IsAny<DbUpdateException>())).Returns(true);
-        _service = new GoogleAccountService(_identity.UserManager, _sessions.Object, _identity.Transactions, _detector.Object, _time);
+        _bootstrap
+            .Setup(rule => rule.EvaluateAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BootstrapOutcome.NotApplicable);
+        _service = new GoogleAccountService(_identity.UserManager, _sessions.Object, _identity.Transactions, _detector.Object, _bootstrap.Object, _time);
     }
 
     public void Dispose() => _identity.Dispose();
@@ -189,6 +194,212 @@ public sealed class GoogleAccountServiceTests : IDisposable
         var result = await ResolveAsync(email: "anna@outlook.com", authoritative: false);
 
         result.Outcome.ShouldBe(GoogleAccountOutcome.Returning);
+    }
+
+    // ---- record of authority (SEC-F3-02, D3) ----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_NewAccount_RecordsWhetherGoogleIsTheAuthorityForTheEmail(bool authoritative)
+    {
+        var result = await ResolveAsync(email: authoritative ? Email : "anna@outlook.com", authoritative: authoritative);
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.New);
+        _identity.Store.Users.ShouldHaveSingleItem().GoogleEmailAuthoritative.ShouldBe(authoritative);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_LinkOfAPasswordAccount_RecordsTheAuthority()
+    {
+        var anna = await AddPasswordAccountAsync();
+        anna.GoogleEmailAuthoritative.ShouldBeFalse();
+        SetupRevoke(anna.Id, 0);
+
+        var result = await ResolveAsync();
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.Linked);
+        _identity.Store.Users.ShouldHaveSingleItem().GoogleEmailAuthoritative.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_LinkNotAllowed_LeavesTheRecordOfAuthorityFalse()
+    {
+        var anna = await AddPasswordAccountAsync("anna@outlook.com");
+
+        var result = await ResolveAsync(email: "anna@outlook.com", authoritative: false);
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.LinkNotAllowed);
+        anna.GoogleEmailAuthoritative.ShouldBeFalse();
+        _identity.Store.LoginsOf(anna.Id).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_ReturningAccountCreatedBeforeTheRecordExisted_IsUpgradedWhenGoogleNowVouchesForTheStoredEmail()
+    {
+        var existing = SeedGoogleAccount();
+        existing.GoogleEmailAuthoritative.ShouldBeFalse();
+
+        var result = await ResolveAsync();
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.Returning);
+        _identity.Store.Users.ShouldHaveSingleItem().GoogleEmailAuthoritative.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_ReturningAccountWhoseStoredEmailGoogleNoLongerVouchesFor_IsDowngraded()
+    {
+        var existing = SeedGoogleAccount();
+        existing.GoogleEmailAuthoritative = true;
+
+        var result = await ResolveAsync(authoritative: false);
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.Returning);
+        existing.GoogleEmailAuthoritative.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_ReturningWithAnotherGoogleEmail_NeitherConfirmsNorRefutesTheStoredOne(bool storedFlag)
+    {
+        var existing = SeedGoogleAccount();
+        existing.GoogleEmailAuthoritative = storedFlag;
+
+        var result = await ResolveAsync(email: "someone.else@gmail.com", authoritative: true);
+
+        result.EmailMatches.ShouldBeFalse();
+        existing.GoogleEmailAuthoritative.ShouldBe(storedFlag);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_ReturningRecordOfAuthorityLosesARaceWithTheLoginGate_RunsAgainAndRecordsIt()
+    {
+        SeedGoogleAccount();
+        _identity.Store.FailNextUpdateWithConcurrency = true;
+
+        var result = await ResolveAsync();
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.Returning);
+        _identity.Transactions.Runs.ShouldBe(2);
+        _identity.Store.Users.Single().GoogleEmailAuthoritative.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public async Task Resolve_ReturningWithUnchangedRecord_WritesNothing()
+    {
+        var existing = SeedGoogleAccount();
+        existing.GoogleEmailAuthoritative = true;
+        var concurrencyStamp = existing.ConcurrencyStamp;
+
+        await ResolveAsync();
+
+        existing.ConcurrencyStamp.ShouldBe(concurrencyStamp);
+    }
+
+    // ---- first-Admin bootstrap (D1) inside the same transaction ----
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S1")]
+    public async Task Resolve_NewAccount_RunsTheBootstrapRuleWithTheStoredEmailTheGoogleEmailAndTheAuthority()
+    {
+        var result = await ResolveAsync();
+
+        var user = _identity.Store.Users.Single();
+        _bootstrap.Verify(rule => rule.EvaluateAsync(user.Id, Email, Email, true, It.IsAny<CancellationToken>()), Times.Once);
+        result.Bootstrap.ShouldBeSameAs(BootstrapOutcome.NotApplicable);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S1")]
+    public async Task Resolve_BootstrapApplied_IsReturnedForTheAuditAfterTheCommit()
+    {
+        _bootstrap
+            .Setup(rule => rule.EvaluateAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BootstrapOutcome.Applied);
+
+        var result = await ResolveAsync();
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.New);
+        result.Bootstrap.Decision.ShouldBe(BootstrapDecision.Applied);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S2")]
+    public async Task Resolve_LinkOfAPasswordAccount_RunsTheBootstrapRuleAfterTheLinkInTheSameTransaction()
+    {
+        var anna = await AddPasswordAccountAsync();
+        SetupRevoke(anna.Id, 1);
+        var order = new List<string>();
+        _bootstrap
+            .Setup(rule => rule.EvaluateAsync(anna.Id, Email, Email, true, It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add($"rule after link={_identity.Store.LoginsOf(anna.Id).Count == 1}, password removed={anna.PasswordHash is null}, runs={_identity.Transactions.Runs}"))
+            .ReturnsAsync(BootstrapOutcome.Applied);
+
+        var result = await ResolveAsync();
+
+        result.Outcome.ShouldBe(GoogleAccountOutcome.Linked);
+        result.Bootstrap.Decision.ShouldBe(BootstrapDecision.Applied);
+        order.ShouldBe(["rule after link=True, password removed=True, runs=1"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S1")]
+    public async Task Resolve_ReturningAccount_RunsTheBootstrapRuleToo()
+    {
+        var existing = SeedGoogleAccount();
+
+        await ResolveAsync();
+
+        _bootstrap.Verify(rule => rule.EvaluateAsync(existing.Id, Email, Email, true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S5")]
+    public async Task Resolve_ReturningAccountWithAnotherGoogleEmail_PassesTheStoredEmailSoTheRuleCanTellThemApart()
+    {
+        var existing = SeedGoogleAccount();
+
+        await ResolveAsync(email: "owner@gmail.com");
+
+        _bootstrap.Verify(rule => rule.EvaluateAsync(existing.Id, Email, "owner@gmail.com", true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S3")]
+    public async Task Resolve_RefusalsAndConflicts_NeverRunTheBootstrapRule()
+    {
+        var anna = await AddPasswordAccountAsync("anna@outlook.com");
+        await ResolveAsync(email: "anna@outlook.com", authoritative: false);
+        SeedGoogleAccount(email: "ben@gmail.com", sub: OtherSub);
+        await ResolveAsync(sub: "third-subject", email: "ben@gmail.com");
+        await ResolveAsync(email: "not-an-email");
+
+        _bootstrap.Verify(
+            rule => rule.EvaluateAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        anna.PasswordHash.ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S1")]
+    public async Task Resolve_BootstrapRuleThatThrows_RollsTheNewAccountBackAndTheErrorSurfaces()
+    {
+        _bootstrap
+            .Setup(rule => rule.EvaluateAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("database down"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => ResolveAsync());
+
+        _identity.Store.Users.ShouldBeEmpty();
     }
 
     // ---- link ----

@@ -20,6 +20,12 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
     private static readonly string[] _apiPaths =
     [
         "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/me", "/.well-known/jwks.json",
+        "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}",
+    ];
+
+    private static readonly string[] _securedPaths =
+    [
+        "/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}",
     ];
 
     private JsonNode _document = null!;
@@ -59,7 +65,7 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-3/S2")]
-    public void Document_Generated_ListsExactlyTheSixApiOperationsAndNoInfrastructureEndpoints()
+    public void Document_Generated_ListsExactlyTheNineApiOperationsAndNoInfrastructureEndpoints()
     {
         var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
 
@@ -156,7 +162,7 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-3/S2")]
-    public void Security_Scheme_IsBearerJwtAndOnlyLogoutAndMeRequireIt()
+    public void Security_Scheme_IsBearerJwtAndOnlyLogoutMeAndTheThreeAdminOperationsRequireIt()
     {
         var scheme = _document["components"]!["securitySchemes"]!["Bearer"]!;
         scheme["type"]!.GetValue<string>().ShouldBe("http");
@@ -169,7 +175,7 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
             .Select(item => item.path)
             .ToList();
 
-        secured.ShouldBe(["/api/auth/logout", "/api/auth/me"], ignoreOrder: true);
+        secured.Distinct().ShouldBe(_securedPaths, ignoreOrder: true);
     }
 
     [Fact]

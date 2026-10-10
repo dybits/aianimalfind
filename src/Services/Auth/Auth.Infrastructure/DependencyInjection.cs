@@ -2,6 +2,7 @@ using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -53,6 +54,17 @@ public static class DependencyInjection
         services.AddScoped<IAuthDatabaseProbe, AuthDatabaseProbe>();
         services.AddScoped<ILoginAttemptGate, EfLoginAttemptGate>();
         services.AddScoped<IUserEntryDetacher, EfUserEntryDetacher>();
+        services.AddScoped<ICurrentRoleReader, EfCurrentRoleReader>();
+        services.AddScoped<IRoleMembershipRepository, EfRoleMembershipRepository>();
+        services.AddScoped<IRoleManagementService, RoleManagementService>();
+        services.AddScoped<IUserDirectory, EfUserDirectory>();
+
+        // The first-Admin bootstrap (D1): the owner email is read only from environment variables or the command line.
+        services.AddOptions<BootstrapAdminOptions>()
+            .Bind(configuration.GetSection(BootstrapAdminOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BootstrapAdminOptions>, BootstrapAdminOptionsValidator>());
+        services.AddScoped<IBootstrapAdminRule, BootstrapAdminRule>();
         services.AddScoped<ITransactionRunner, EfTransactionRunner>();
         services.AddSingleton<IUniqueConstraintDetector, SqlServerUniqueConstraintDetector>();
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();

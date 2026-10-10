@@ -4,6 +4,7 @@ using Auth.Infrastructure.Accounts;
 using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
+using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -91,6 +92,7 @@ internal sealed class GoogleSignInHandler(
         var access = accessTokens.Issue(user, [.. roles]);
 
         WriteSuccessAudit(resolution, user, refresh.SessionId);
+        WriteBootstrapAudit(resolution.Bootstrap, user);
         return TypedResults.Ok(TokenResponse.From(access, refresh));
     }
 
@@ -113,6 +115,27 @@ internal sealed class GoogleSignInHandler(
             default:
                 audit.GoogleRejected(GoogleRejectionReason.Conflict, userId: null, email);
                 return Problems.GoogleRaceConflict();
+        }
+    }
+
+    /// <summary>The first-Admin bootstrap decision of this sign-in, audited after the commit (1505 applied, 1506 ignored).</summary>
+    private void WriteBootstrapAudit(BootstrapOutcome bootstrap, AppUser user)
+    {
+        switch (bootstrap.Decision)
+        {
+            case BootstrapDecision.Applied:
+                audit.BootstrapApplied(user.Id, user.Email);
+                break;
+
+            case BootstrapDecision.Ignored:
+                var reason = bootstrap.IgnoredReason ?? BootstrapIgnoredReason.AdminExists;
+                if (reason == BootstrapIgnoredReason.LockTimeout)
+                {
+                    audit.RoleLockTimeout(RoleOperation.Grant);
+                }
+
+                audit.BootstrapIgnored(user.Id, user.Email, reason);
+                break;
         }
     }
 

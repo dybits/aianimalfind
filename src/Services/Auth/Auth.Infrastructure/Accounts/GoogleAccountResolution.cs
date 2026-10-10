@@ -1,3 +1,5 @@
+using Auth.Infrastructure.Roles;
+
 namespace Auth.Infrastructure.Accounts;
 
 /// <summary>What the account resolution decided for a Google sign-in.</summary>
@@ -55,8 +57,17 @@ public sealed record GoogleAccountResolution
     /// <summary>Only for <see cref="GoogleAccountOutcome.Linked"/>: how many refresh sessions were revoked.</summary>
     public int SessionsRevoked { get; private init; }
 
+    /// <summary>
+    /// What the first-Admin bootstrap did in the same transaction (only ever other than <see cref="BootstrapOutcome.NotApplicable"/>
+    /// for an outcome that signs in). The handler audits it after the commit.
+    /// </summary>
+    public BootstrapOutcome Bootstrap { get; private init; } = BootstrapOutcome.NotApplicable;
+
     /// <summary>True for the three outcomes that sign the user in.</summary>
     public bool SignsIn => Outcome is GoogleAccountOutcome.New or GoogleAccountOutcome.Returning or GoogleAccountOutcome.Linked;
+
+    /// <summary>The same resolution with the decision of the bootstrap rule.</summary>
+    public GoogleAccountResolution WithBootstrap(BootstrapOutcome bootstrap) => this with { Bootstrap = bootstrap };
 
     /// <summary>A new account.</summary>
     public static GoogleAccountResolution New(Guid userId) => new(GoogleAccountOutcome.New) { UserId = userId };

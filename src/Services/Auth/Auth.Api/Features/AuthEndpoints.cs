@@ -6,6 +6,7 @@ using Auth.Api.Features.Login;
 using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
+using Auth.Api.Features.Users;
 using Auth.Api.Hosting;
 using Auth.Infrastructure.Google;
 using Microsoft.Extensions.Options;
@@ -37,6 +38,9 @@ internal static class AuthEndpoints
         {
             auth.MapGoogleSignIn();
         }
+
+        // Role management: Admin only (current roles from the database), its own group and tag.
+        endpoints.MapUsers();
 
         endpoints.MapJwks();
 

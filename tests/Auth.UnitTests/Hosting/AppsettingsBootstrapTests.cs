@@ -1,0 +1,70 @@
+using System.Text.RegularExpressions;
+
+namespace Auth.UnitTests.Hosting;
+
+/// <summary>
+/// The bootstrap email is personal data and lives only in an environment variable or on the command line: no configuration file of the
+/// repository holds the key or any address next to it, and neither does the launch profile or the pipeline.
+/// </summary>
+public sealed class AppsettingsBootstrapTests
+{
+    private static DirectoryInfo Repository()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AIAnimalFind.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
+    private static IEnumerable<string> ConfigurationFiles() =>
+        Directory.EnumerateFiles(Path.Combine(Repository().FullName, "src"), "*.json", SearchOption.AllDirectories)
+            .Where(path => Path.GetFileName(path).StartsWith("appsettings", StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(path).Equals("launchSettings.json", StringComparison.OrdinalIgnoreCase))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S8")]
+    public void ConfigurationFiles_AreFound()
+    {
+        ConfigurationFiles().Select(Path.GetFileName).ShouldContain("appsettings.json");
+        ConfigurationFiles().Select(Path.GetFileName).ShouldContain("appsettings.Development.json");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S8")]
+    public void ConfigurationFiles_NeverMentionTheBootstrapKeyInAnyForm()
+    {
+        foreach (var path in ConfigurationFiles())
+        {
+            var text = File.ReadAllText(path);
+
+            text.ShouldNotContain("BootstrapAdminEmail", Case.Insensitive, Path.GetFileName(path));
+            text.ShouldNotContain("RoleManagement__", Case.Insensitive, Path.GetFileName(path));
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S8")]
+    public void ConfigurationFiles_ContainNoEmailAddressAtAll()
+    {
+        // The Google client id is the only identifier-like value; an address with an @ must not appear in a configuration file.
+        foreach (var path in ConfigurationFiles())
+        {
+            Regex.IsMatch(File.ReadAllText(path), @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").ShouldBeFalse(Path.GetFileName(path));
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-003/US-7/S8")]
+    public void PipelineAndLaunchProfile_DoNotSetTheBootstrapVariable()
+    {
+        var root = Repository().FullName;
+        var pipeline = File.ReadAllText(Path.Combine(root, "azure-pipelines.yml"));
+
+        pipeline.ShouldNotContain("BootstrapAdminEmail", Case.Insensitive);
+        pipeline.ShouldNotContain("RoleManagement__", Case.Insensitive);
+    }
+}

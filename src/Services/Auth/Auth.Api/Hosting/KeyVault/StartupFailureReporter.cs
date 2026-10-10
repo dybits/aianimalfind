@@ -10,7 +10,7 @@ namespace Auth.Api.Hosting.KeyVault;
 internal static class StartupFailureReporter
 {
     /// <summary>
-    /// Recognises <see cref="KeyVaultStartupException"/>, <see cref="OptionsValidationException"/> and an
+    /// Recognises <see cref="KeyVaultStartupException"/>, <see cref="StartupConfigurationException"/>, <see cref="OptionsValidationException"/> and an
     /// <see cref="AggregateException"/> that contains only options validation failures. No stack trace and no inner message
     /// is included.
     /// </summary>
@@ -24,6 +24,10 @@ internal static class StartupFailureReporter
         {
             case KeyVaultStartupException keyVault:
                 message = keyVault.Message;
+                return true;
+
+            case StartupConfigurationException configuration:
+                message = configuration.Message;
                 return true;
 
             case OptionsValidationException validation:

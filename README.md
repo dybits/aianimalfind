@@ -50,6 +50,8 @@ with your `az login` (in Azure: with its managed identity). The non-secret setti
 | `RefreshTokens:Lifetime`, `RefreshTokens:MaxActiveSessionsPerUser` | no | `14.00:00:00`, `10` | Absolute session lifetime (at most 30 days) and active sessions per user |
 | `Lockout:MaxFailedAttempts`, `Lockout:Duration` | no | `5`, `00:15:00` | Account lockout after consecutive failed logins |
 | `RateLimiting:{Register,Login,Refresh}:{PermitLimit,Window,Segments}` | no | `10/1 h`, `20/1 min`, `30/1 min` (6 segments) | Per-IP limits; logout shares the `Refresh` limit |
+| `RateLimiting:RoleManagement:{PermitLimit,Window,Segments}` | no | `30/1 min` (6 segments) | Limit of the role management endpoints, per authenticated caller (the `sub` of the access token), per client IP when there is no valid token |
+| `RoleManagement:BootstrapAdminEmail` | no, but **personal data**: never committed | empty (bootstrap off) | Email of the owner who becomes the first Admin, see "First Admin (bootstrap)". **Environment variable or command line only**: a configuration file that holds the key stops the start |
 | `Database:ApplyMigrationsOnStartup` | no | `false`; `true` in `appsettings.Development.json` | Apply EF Core migrations when the service starts |
 | `ForwardedHeaders:KnownProxies`, `ForwardedHeaders:KnownIPNetworks` | no | empty | Proxies (IP or CIDR) whose `X-Forwarded-For`/`X-Forwarded-Proto` are trusted; with none configured only loopback proxies are trusted, so clients cannot spoof their IP |
 
@@ -233,6 +235,9 @@ In every other environment the OpenAPI document and Scalar are not mapped and re
 | `POST /api/auth/logout` | access token, 30/min/IP (shared with refresh) | `204` | `400`, `401`, `413`, `415`, `429` |
 | `GET /api/auth/me` | access token | `200` `{ id, email, roles, createdAt }` | `401` |
 | `GET /.well-known/jwks.json` | anonymous | `200` public keys, `Cache-Control: public, max-age=300` | - |
+| `GET /api/auth/users?email=&role=&page=&pageSize=` | access token of an **Admin** (checked against the database), 30/min per caller | `200` `{ items: [{ id, email, roles, emailProvenByGoogle, signInMethods, createdAt }], page, pageSize, total }` | `400` field errors, `401`, `403`, `429` |
+| `POST /api/auth/users/{userId}/roles` body `{ "role": "Moderator" }` | **Admin**, 30/min per caller | `200` `{ id, roles }` (also when already held) | `400` field `role`, `401`, `403`, `404` "User not found.", `409`, `413`, `415`, `429` |
+| `DELETE /api/auth/users/{userId}/roles/{role}` | **Admin**, 30/min per caller | `200` `{ id, roles }` (also when not held) | `400`, `401`, `403`, `404`, `409` "The last Admin cannot be removed.", `429` |
 
 **Email rule.** The email is trimmed, normalised with Unicode NFKC and lower-cased; that normalised form is the account key
 for registration, login and the duplicate check, so `ANNA@Example.com`, `anna@example.com` and the full-width spelling
@@ -407,6 +412,85 @@ The feature adds one EF Core migration (`GoogleSignInAndSessionStamp`): a `Stamp
 (one Google identity per account) and the table `auth.GoogleSignInRedemptions` (the single-use ledger; expired rows are
 deleted by the sign-in itself, there is no job). In `Development` it is applied at start-up; see "Run Auth.Api locally".
 
+A second, small migration (`RecordGoogleEmailAuthority`) adds the column `auth.Users.GoogleEmailAuthoritative` (`bit`, existing rows
+`0`). It records whether the account's Google login came from an email that Google vouches for (see "Roles and administration").
+Existing accounts get the record at their **next Google sign-in**; until then they cannot be granted Moderator or Admin.
+
+## Roles and administration
+
+There are three roles: `User` (every account has it, nobody grants or revokes it), `Moderator` and `Admin`. **Admin implies
+Moderator** as a rule of the policies: an Admin passes every Moderator check without holding the role `Moderator`. Tokens and
+`GET /api/auth/me` carry exactly the roles that are stored. A service that validates the access token offline (Main, later) must
+apply the same rule itself: `RequireRole("Moderator", "Admin")` for a Moderator-protected resource and `RequireRole("Admin")`
+for an Admin-protected one; it does not need to call Auth.
+
+Only an **Admin** can use the three endpoints under `/api/auth/users` (see the API table). Auth does not trust the role claim
+of the access token for them: the caller's **current** roles are read from the database on every request and checked again
+inside the transaction of a change, so an Admin who was demoted a minute ago and still holds a valid token gets `403`. A
+Moderator or a User gets `403` for every id, existing or not, before anything is looked up. The role in the URL or body is
+exactly `Moderator` or `Admin` (case-sensitive): `User` and anything else is `400`.
+
+- **Who can receive a staff role.** Only an account that has signed in with Google **and** whose Google email is one that Google
+  vouches for: an ASCII `@gmail.com` / `@googlemail.com` address, or a Google Workspace address in its own hosted domain (the same
+  rule as linking and the bootstrap). Anyone else gets `409` "The user has not verified their email with Google." - a password-only
+  account, or a Google account created from a verified but non-authoritative address (a stale address of a mailbox that may now belong to
+  someone else). The lookup shows the result as `emailProvenByGoogle`. A person who should become a Moderator signs in with Google once
+  (after the migration above), then an Admin grants the role.
+- **The last Admin cannot be removed.** Revoking `Admin` while only one Admin exists is `409` "The last Admin cannot be removed.",
+  also for an Admin who removes themselves. Every grant, revoke and bootstrap takes one database lock (`sp_getapplock`,
+  5 seconds), so two Admins who demote each other at the same moment cannot remove both: the second call is refused with `409`
+  (last Admin) or `403` (its caller already lost Admin), or `409` "Another role change is in progress. Try again." if the lock
+  timed out. An Admin may remove their own `Admin` role when another Admin exists (their sessions end).
+- **Idempotent.** Granting a role the user holds, or revoking one they do not, is `200` with the current roles and writes no
+  "granted" or "revoked" audit entry. Known limitation: if the connection drops exactly while a grant or revoke commits and the
+  database had already committed it, the automatic retry finds the role in its new state and answers `200` as a no-op, so that one
+  change has no `1501`/`1502` entry (the change itself, and for a revoke the stamp and the ended sessions, are in the database).
+- **When a change is felt.** A grant shows at the user's **next refresh or login** (roles are always read from the database when a
+  token is issued). A revoke also changes the user's security stamp and **revokes all their refresh sessions**, so they must sign in
+  again and then receive only the roles they still hold. An access token that was issued earlier stays valid until it expires
+  (at most 15 minutes): this is accepted and also stated in the API description of every role endpoint.
+- **User lookup.** `GET /api/auth/users` returns a page (default 20, at most 50) ordered by email; `email` is a prefix of 3 to 254
+  characters (case-insensitive, matched from the start), `role` filters by role, no filter lists everyone. The response never
+  contains a password hash, security stamp, lockout data or token. Every lookup is audited with the kind of filter and the number
+  of results, never with the term or the list.
+- **Audit and metrics.** Structured entries in the category `AIAnimalFind.Auth.Audit`: `1501` role granted, `1502` role revoked
+  (with the number of ended sessions), `1503` role change refused (`LastAdmin`, `NotEligible`, `InvalidRole`, `LockTimeout`),
+  `1504` role management denied (the caller lacks Admin, self-escalation included), `1505` / `1506` bootstrap applied / ignored,
+  `1507` user lookup; operational `2301` (bootstrap email configured, masked) and `3502` (role lock timeout). Emails are masked
+  (`b***@gmail.com`); the text of an invalid role is never logged. Counters: `auth.role_changes{operation,result}` and
+  `auth.bootstrap_admin{result}`. A failing log sink never changes the outcome of a request (event `3901`).
+- **Rate limit.** 30 requests per minute per caller (`RateLimiting:RoleManagement`); the limiter now runs after authentication so
+  it can count per Admin instead of per address. A denied call is throttled too.
+
+## First Admin (bootstrap)
+
+A fresh platform has no Admin. The owner becomes the first Admin by signing in with Google, once, while the bootstrap email is
+configured. Nothing is granted by a password login, and nothing is written to a database by hand.
+
+1. Choose the Google account of the owner. It must be a Gmail / Googlemail address or a Workspace address whose hosted domain matches
+   (Google must vouch for it) and, for the dev project, one of the test users.
+2. In the PowerShell window that runs Auth set the variable **in that shell only** (or pass `--RoleManagement:BootstrapAdminEmail=<address>`
+   on the command line):
+
+   ```powershell
+   $env:RoleManagement__BootstrapAdminEmail = "<the owner's Gmail address>"
+   dotnet run --project src/Services/Auth/Auth.Api --launch-profile https
+   ```
+
+   The start logs `Bootstrap admin email configured: o***@gmail.com` (event 2301, masked).
+3. The owner signs in with Google (for example on the test page). If a password account for that address exists it is linked
+   first (password removed, sessions revoked), then the account becomes Admin: the new token has the roles `User` and `Admin`
+   (audit `1505`). It happens only when all of these hold: the email is configured; Google reports exactly that email and vouches
+   for it; the account's own stored email is that email; and **no Admin exists**. Otherwise nothing changes (`1506` "ignored" is
+   written when the owner signs in while an Admin exists).
+4. Close the shell (this removes the variable) once the first Admin exists. Leaving it set is harmless, but it is personal data.
+
+**Where the address may come from.** Only the environment variable or the command line. The address is **never committed**: if any
+configuration file (`appsettings*.json`, a user-secrets file) holds the key `RoleManagement:BootstrapAdminEmail`, even empty, Auth
+refuses to start, before the vault or the database is touched, with one line that names the key and the file (never the value),
+exit code 1. An address that is not a single valid email also stops the start, naming only the key. The address is not a secret
+(nothing goes into Key Vault) but it is logged only masked and never appears in a response.
+
 ## Testing
 
 **Policy: unit tests only.** The suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
@@ -420,7 +504,10 @@ generated OpenAPI 3.0 document are asserted on a host that is built but never st
 not cover the live vault: the manual checks M4 and M19 do. The Google sign-in tests build fake Google ID tokens in memory and
 sign them with throw-away RSA keys (a second key plays the attacker); they never contact Google, Azure or a database. What
 they cannot show (the real Google keys and sign-in, the SQL of the replay ledger and of the session revoke, the migration)
-is covered by M5b, M20, M21a, M24 and M25.
+is covered by M5b, M20, M21a, M24 and M25. The role management tests run the real rules over a fake database (the role lock, the
+revoke and the stamp are SQL: M22 and M23), and their authorization matrix evaluates the real endpoint metadata and policies with a
+fake source of the current roles; the bootstrap rule and the configuration-source guard are tested with fake addresses
+(M21b needs the real Google sign-in, M26 is an offline smoke).
 
 What unit tests cannot show (real SQL, the unique index, atomic token consumption, Identity lockout against the real
 store, the rate limiter and authentication middleware over HTTP, TLS/HSTS, Scalar in a browser) is verified by the manual
@@ -448,7 +535,7 @@ service rejects it and stops, because the secrets come only from the vault. The 
 |---|---|---|---|
 | M1 | Healthy against the dev DB | Start (Development, DB awake); `curl.exe -s -i -k $base/health` and `/alive` | `200` body `Healthy` within 30 s of the start (the first start after a pause takes about a minute); `/alive` `200`; JSON log lines in the console |
 | M2 | Production hardening and unhealthy dependency | Production run against the real vault and database (see "Production run" above: `KeyVault__Uri`, `Jwt__Issuer`, no secret variable). Request `/health` (`200` is **not** guaranteed locally, see the note below), `/alive`, `/openapi/v1.json`, `/scalar`, `/does-not-exist`; for HSTS `curl.exe -s -i -k --resolve auth.test:7101:127.0.0.1 https://auth.test:7101/alive`. Then switch Wi-Fi off and request `/health` again; switch Wi-Fi on | `/health` is `200` or `503` with body exactly `Unhealthy` (see the note below), and `503` while offline; the process keeps running either way (the secrets were read once at start-up); `/alive` `200`; docs `404`; `404` is `application/problem+json` with `traceId` and no stack trace; `Strict-Transport-Security` present for `auth.test`; **no `Server` header**; the console log has a warning with the connection failure (not in the response) |
-| M3 | OpenAPI document and Scalar | Development; open `$base/openapi/v1.json`; open `$base/scalar` with the browser console open | `openapi` starts with `3.0`; title `Auth.Api`; exactly the 6 API paths (7 when Google sign-in is enabled: `/api/auth/google` is added; never `/health`, `/alive`, `/openapi`, `/scalar` or `/dev/google-signin`); every operation has summary, description, request example (where there is a body), response example and error codes; `security` only on `logout` and `me`; no private key material; Scalar renders with no console errors |
+| M3 | OpenAPI document and Scalar | Development; open `$base/openapi/v1.json`; open `$base/scalar` with the browser console open | `openapi` starts with `3.0`; title `Auth.Api`; exactly the 9 API paths (10 when Google sign-in is enabled: `/api/auth/google` is added; never `/health`, `/alive`, `/openapi`, `/scalar` or `/dev/google-signin`); every operation has summary, description, request example (where there is a body), response example and error codes; `security` only on `logout`, `me` and the three `/api/auth/users` operations (tag `Users`); no private key material; Scalar renders with no console errors |
 | M4a | `KeyVault:Uri` missing | Production run without `KeyVault__Uri` (no Azure call is made) | Exit code 1; one line `Auth.Api start-up failed: Missing required configuration 'KeyVault:Uri'. ...`; nothing else printed |
 | M4b | Secret missing or disabled in the vault | Vault owner only: `az keyvault secret set-attributes --vault-name kv-aianimalfind-dev-sdc --name ConnectionStrings--AuthDb --enabled false`; start in Development; afterwards `--enabled true` again | Exit code 1; the stderr line `Auth.Api start-up failed: ...` names `ConnectionStrings:AuthDb` and the secret `ConnectionStrings--AuthDb`; no value. The host may first log the same validation failure ("Hosting failed to start") as a JSON line; confirm that line also contains no value |
 | M4c | Vault unreachable or wrong name | `$env:KeyVault__Uri = "https://kv-aianimalfind-nope-sdc.vault.azure.net/"`; start; remove the variable | Exit code 1 within about 30 seconds; the message says the vault is unreachable and names `KeyVault:Uri`; no fallback to another source |
@@ -478,11 +565,18 @@ service rejects it and stops, because the secrets come only from the vault. The 
 | M21a | Linking a password account | `POST /api/auth/register` with your **own Gmail** address and a password; `POST /api/auth/login` (keep the refresh token `R1`); then sign in with Google on the test page using the same Google account | Google sign-in `200` for the **same user id** as the registration, roles `["User"]`; refresh with `R1` is `401`; password login of that email is the generic `401` "Invalid email or password."; the console has audit EventId 1403 with `PasswordRemoved=True` and `SessionsRevoked=1` |
 | M24 | Missing client ID fails closed; switch off | (a) Start with `--Authentication:Google:Enabled=true --Authentication:Google:ClientId=`. (b) Start with `--Authentication:Google:Enabled=false`; `POST /api/auth/google` with any JSON body, `GET /dev/google-signin`, and one password login of an existing password account | (a) Exit code 1 with one line naming `Authentication:Google:ClientId` and no value, before any database call. (b) Auth starts without Google values; both Google URLs `404` `application/problem+json` with a `traceId`; the password login `200` |
 | M25 | Replay of a Google proof | On the test page sign in with Google, then press "Send the same request again" within 5 minutes; then sign in again normally | The repeated request is `401` "Google sign-in failed."; the console has audit EventId 1404 with `Reason=Replay`; the new sign-in is `200` with the same user id (EventId 1401) |
+| M21b | First Admin through the bootstrap (human: the Google clicks; the address is typed by the owner into the shell, never into a file or a chat) | After M21a (the owner's account is linked): `$env:RoleManagement__BootstrapAdminEmail = "<owner Gmail>"` in the shell that runs Auth, start Auth, sign in with Google on the test page with the owner account | The start logs event 2301 `Bootstrap admin email configured: o***@gmail.com`; the sign-in is `200` and the decoded access token has `role` `User` and `Admin`; audit EventId 1505 with the masked email. Close the shell afterwards |
+| M22 | Lookup, grant, revoke (Scalar with the owner's access token) | `GET /api/auth/users?email=<first 3 characters of the second account>`; `GET /api/auth/users` (no filter); `POST /api/auth/users/<second id>/roles` `{"role":"Moderator"}` (the second account must have signed in with Google at least once since the migration `RecordGoogleEmailAuthority`); the second account refreshes; `DELETE /api/auth/users/<second id>/roles/Moderator`; the second account refreshes again. Optional: send the lookup 31 times within a minute with the same token | Lookup `200` with a page of `{ id, email, roles, emailProvenByGoogle, signInMethods, createdAt }` and no hash, stamp, lockout or token member; the unfiltered lookup `200` and audit 1507 `FilterKind=None`; grant `200` `{ id, roles: ["User","Moderator"] }` (audit 1501); the refreshed token has `Moderator`; revoke `200` `{ roles: ["User"] }` (audit 1502 with `SessionsRevoked`); the second refresh is `401`; the 31st lookup is `429` with `Retry-After` while the second account (another caller) is not throttled |
+| M22b | Staff roles are refused to non-Admins and to non-eligible accounts | The second account (a plain User) signs in with Google again and calls `GET /api/auth/users` and `POST /api/auth/users/<owner id>/roles` `{"role":"Admin"}`; the owner grants `Moderator` to a password-only account | Both calls of the User `403` (audit 1504, the owner's roles unchanged); the grant to the password-only account is `409` "The user has not verified their email with Google." (audit 1503 `NotEligible`) |
+| M23 | The last Admin cannot be removed | The owner is the only Admin: `DELETE /api/auth/users/<owner id>/roles/Admin` with the owner's token | `409` "The last Admin cannot be removed."; audit 1503 `LastAdmin`; the owner is still Admin and their refresh token still works |
+| M26 | The bootstrap email in a file stops the start (offline, no Azure call) | Temporarily add `"RoleManagement": { "BootstrapAdminEmail": "x@example.com" }` to `appsettings.Development.json` (a fake address), run `dotnet run --project src/Services/Auth/Auth.Api --launch-profile https`, then restore the file (`git restore src/Services/Auth/Auth.Api/appsettings.Development.json`) | Exit code 1 within a second with one line `Auth.Api start-up failed: Configuration 'RoleManagement:BootstrapAdminEmail' must be set only by an environment variable ... but it is set in the file 'appsettings.Development.json'. Remove it there.`; the address is not printed; no vault or database call is made (no event 2201) |
 
 Run M5b, M20, M21a, M24 and M25 together in **one short session** against the Azure SQL development database and only when
-really needed (the free allowance is limited); stop Auth.Api afterwards so the serverless database can pause. Search the
-captured console output (kept outside the repository, deleted afterwards) for `eyJ`, `nonceVerifier`, `idToken` and your
-full email address: there must be no match (emails appear only masked, `a***@gmail.com`).
+really needed (the free allowance is limited); stop Auth.Api afterwards so the serverless database can pause. The role checks M21b, M22,
+M22b and M23 belong to the second short session (after the migration `RecordGoogleEmailAuthority` is applied, which happens at the first
+Development start). M26 needs no session. Search the captured console output (kept outside the repository, deleted afterwards)
+for `eyJ`, `nonceVerifier`, `idToken` and your full email address: there must be no match (emails appear only masked,
+`a***@gmail.com`).
 
 **Note on M2 (`/health` in a local Production run).** In `Development` the first SQL connection (Microsoft Entra token and,
 after a pause, the serverless resume) happens during start-up because migrations are applied there. In `Production` nothing

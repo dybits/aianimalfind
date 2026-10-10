@@ -3,8 +3,9 @@ using System.Threading.RateLimiting;
 namespace Auth.Api.Hosting;
 
 /// <summary>
-/// The named rate-limit policies. Every policy is a sliding window partitioned by client IP only (never by email or
-/// body), so unknown emails are throttled exactly like known ones. Nothing is queued.
+/// The named rate-limit policies. Every policy is a sliding window; the anonymous endpoints are partitioned by client IP only
+/// (never by email or body), so unknown emails are throttled exactly like known ones. Only the role management policy follows
+/// the authenticated caller. Nothing is queued.
 /// </summary>
 internal static class RateLimitPolicies
 {
@@ -20,6 +21,17 @@ internal static class RateLimitPolicies
     /// <summary>Policy of <c>POST /api/auth/google</c>.</summary>
     public const string Google = "google";
 
+    /// <summary>Policy of the role management endpoints (<c>/api/auth/users</c>): per authenticated caller, else per client IP.</summary>
+    public const string RoleManagement = "role-management";
+
+    /// <summary>Prefix of a partition key made from the access token subject.</summary>
+    internal const string SubjectKeyPrefix = "sub:";
+
+    /// <summary>Prefix of a partition key made from the client IP when there is no authenticated caller.</summary>
+    internal const string IpKeyPrefix = "ip:";
+
+    private const int MaxSubjectLength = 64;
+
     public static RateLimitPartition<string> CreateRegister(HttpContext context, RateLimitingOptions options) =>
         Create(context, options.Register);
 
@@ -32,18 +44,39 @@ internal static class RateLimitPolicies
     public static RateLimitPartition<string> CreateGoogle(HttpContext context, RateLimitingOptions options) =>
         Create(context, options.Google);
 
+    /// <summary>
+    /// The role management partition: the <c>sub</c> claim of an authenticated caller (so one Admin cannot be throttled by, or hide
+    /// behind, another address), otherwise the client IP. Needs the authentication middleware to run before the rate limiter.
+    /// </summary>
+    public static RateLimitPartition<string> CreateRoleManagement(HttpContext context, RateLimitingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var user = context.User;
+        var subject = user.Identity?.IsAuthenticated == true ? user.FindFirst("sub")?.Value : null;
+        var key = subject is { Length: > 0 and <= MaxSubjectLength }
+            ? SubjectKeyPrefix + subject
+            : IpKeyPrefix + HttpContextClientIpAccessor.GetClientIp(context);
+
+        return Window(key, options.RoleManagement);
+    }
+
     internal static RateLimitRule RuleFor(string? policyName, RateLimitingOptions options) => policyName switch
     {
         Register => options.Register,
         Login => options.Login,
         Refresh => options.Refresh,
         Google => options.Google,
+        RoleManagement => options.RoleManagement,
         _ => options.Refresh,
     };
 
     private static RateLimitPartition<string> Create(HttpContext context, RateLimitRule rule) =>
+        Window(HttpContextClientIpAccessor.GetClientIp(context), rule);
+
+    private static RateLimitPartition<string> Window(string key, RateLimitRule rule) =>
         RateLimitPartition.GetSlidingWindowLimiter(
-            HttpContextClientIpAccessor.GetClientIp(context),
+            key,
             _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = rule.PermitLimit,

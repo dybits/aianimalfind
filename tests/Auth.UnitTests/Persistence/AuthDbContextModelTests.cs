@@ -44,6 +44,17 @@ public sealed class AuthDbContextModelTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-003/US-5/S6")]
+    public void Model_User_RecordsTheGoogleEmailAuthorityAsARequiredBit()
+    {
+        var property = DesignModel.FindEntityType(typeof(AppUser)).ShouldNotBeNull().FindProperty(nameof(AppUser.GoogleEmailAuthoritative)).ShouldNotBeNull();
+
+        property.IsNullable.ShouldBeFalse();
+        property.GetColumnType().ShouldBe("bit");
+        new AppUser().GoogleEmailAuthoritative.ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "US-4/S3")]
     public void Model_NormalizedEmail_HasUniqueFilteredIndex()
     {
@@ -211,8 +222,9 @@ public sealed class AuthDbContextModelTests : IDisposable
     public void Migrations_AllMigrations_MatchTheModel()
     {
         _context.Database.HasPendingModelChanges().ShouldBeFalse();
-        _context.Database.GetMigrations().ToList().Count.ShouldBe(2);
+        _context.Database.GetMigrations().ToList().Count.ShouldBe(3);
         _context.Database.GetMigrations().First().ShouldEndWith("_InitialAuthSchema");
-        _context.Database.GetMigrations().Last().ShouldEndWith("_GoogleSignInAndSessionStamp");
+        _context.Database.GetMigrations().Skip(1).First().ShouldEndWith("_GoogleSignInAndSessionStamp");
+        _context.Database.GetMigrations().Last().ShouldEndWith("_RecordGoogleEmailAuthority");
     }
 }

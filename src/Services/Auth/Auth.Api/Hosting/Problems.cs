@@ -25,6 +25,17 @@ internal static class Problems
     internal const string GoogleRaceConflictType = "https://aianimalfind.dev/problems/sign-in-conflict";
     internal const string ServiceUnavailableType = "https://tools.ietf.org/html/rfc9110#section-15.6.4";
 
+    internal const string ForbiddenType = "https://tools.ietf.org/html/rfc9110#section-15.5.4";
+    internal const string NotFoundType = "https://tools.ietf.org/html/rfc9110#section-15.5.5";
+    internal const string UserNotFoundDetail = "User not found.";
+    internal const string LastAdminDetail = "The last Admin cannot be removed.";
+    internal const string RoleNotEligibleDetail = "The user has not verified their email with Google.";
+    internal const string RoleChangeInProgressDetail = "Another role change is in progress. Try again.";
+    internal const string InvalidRoleMessage = "Role must be Moderator or Admin.";
+    internal const string LastAdminType = "https://aianimalfind.dev/problems/last-admin";
+    internal const string RoleNotEligibleType = "https://aianimalfind.dev/problems/role-not-eligible";
+    internal const string RoleChangeInProgressType = "https://aianimalfind.dev/problems/role-change-in-progress";
+
     /// <summary>How long a client should wait before retrying a Google sign-in that failed because Google's keys are unavailable.</summary>
     internal static readonly TimeSpan GoogleRetryAfter = TimeSpan.FromSeconds(30);
 
@@ -73,6 +84,40 @@ internal static class Problems
             detail: GoogleUnavailableDetail,
             type: ServiceUnavailableType),
         GoogleRetryAfter);
+
+    /// <summary>The caller is authenticated but no longer holds Admin (re-checked under the role lock). No detail is given.</summary>
+    public static ProblemHttpResult Forbidden() => TypedResults.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Forbidden",
+        type: ForbiddenType);
+
+    /// <summary>The target account of a role change does not exist (only ever answered to an Admin).</summary>
+    public static ProblemHttpResult UserNotFound() => TypedResults.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Not Found",
+        detail: UserNotFoundDetail,
+        type: NotFoundType);
+
+    /// <summary>The revoke would leave the platform without an Admin.</summary>
+    public static ProblemHttpResult LastAdmin() => TypedResults.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Conflict",
+        detail: LastAdminDetail,
+        type: LastAdminType);
+
+    /// <summary>Moderator and Admin need an account whose Google login came from an authoritative email (D3).</summary>
+    public static ProblemHttpResult RoleNotEligible() => TypedResults.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Conflict",
+        detail: RoleNotEligibleDetail,
+        type: RoleNotEligibleType);
+
+    /// <summary>The role lock timed out because another role change was running.</summary>
+    public static ProblemHttpResult RoleChangeInProgress() => TypedResults.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Conflict",
+        detail: RoleChangeInProgressDetail,
+        type: RoleChangeInProgressType);
 
     /// <summary>An internal failure. No detail is given; the cause is in the log.</summary>
     public static ProblemHttpResult ServerError() => TypedResults.Problem(
