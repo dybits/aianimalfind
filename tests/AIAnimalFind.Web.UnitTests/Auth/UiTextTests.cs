@@ -26,6 +26,12 @@ public sealed class UiTextTests
         { UiText.ThrottledWithoutWait, "Too many attempts. Please wait a minute and try again." },
         { UiText.SignUpThrottled("30 minutes"), "Too many sign-up attempts. Try again in 30 minutes." },
         { UiText.Throttled("45 seconds"), "Too many attempts. Try again in 45 seconds." },
+        { UiText.GoogleLinkNote, "If you already have a password account with this Gmail address, signing in with Google links it and your password stops working." },
+        { UiText.GoogleNotAvailable, "Google sign-in is not available right now." },
+        { UiText.GoogleEmailNotVerified, "Google says your email address is not verified. Verify it with Google and try again." },
+        { UiText.GoogleFailed, "Google sign-in failed. Please try again." },
+        { UiText.GoogleConflict, "We could not sign you in with this Google account. Try again, or contact support if it keeps happening." },
+        { UiText.GoogleUnavailable, "Google sign-in is temporarily unavailable. You can still sign in with your email and password." },
     };
 
     [Theory]

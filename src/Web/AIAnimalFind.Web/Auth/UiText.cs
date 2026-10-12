@@ -36,6 +36,21 @@ internal static class UiText
     public const string AdminComingSoon = "User and role management is coming soon.";
     public const string AccessDenied = "Access denied";
 
+    // US-3 Google sign-in.
+
+    /// <summary>
+    /// The static note under the Google button on /login and /register (Gate 2 Q1 a, 2026-10-12): Auth does not say whether a
+    /// sign-in linked an existing account, so the person is told before the click. Wrong once a password can be kept next to
+    /// Google (planned PR C): change this one constant and its test row.
+    /// </summary>
+    public const string GoogleLinkNote = "If you already have a password account with this Gmail address, signing in with Google links it and your password stops working.";
+
+    public const string GoogleNotAvailable = "Google sign-in is not available right now.";
+    public const string GoogleEmailNotVerified = "Google says your email address is not verified. Verify it with Google and try again.";
+    public const string GoogleFailed = "Google sign-in failed. Please try again.";
+    public const string GoogleConflict = "We could not sign you in with this Google account. Try again, or contact support if it keeps happening.";
+    public const string GoogleUnavailable = "Google sign-in is temporarily unavailable. You can still sign in with your email and password.";
+
     // US-2 / US-7 summaries.
     public const string InvalidCredentials = "Invalid email or password.";
     public const string AccountExists = "An account with this email already exists.";

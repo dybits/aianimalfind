@@ -12,6 +12,12 @@ internal interface IAuthApiClient
     /// <summary><c>POST /api/auth/login</c>.</summary>
     Task<AuthResult<AuthTokenPair>> LoginAsync(string email, string password, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// <c>POST /api/auth/google</c> with the Google ID token and the nonce verifier of the same attempt. No Bearer token and no
+    /// role: the answer is the same token pair as the password login.
+    /// </summary>
+    Task<AuthResult<AuthTokenPair>> GoogleSignInAsync(string idToken, string nonceVerifier, CancellationToken cancellationToken);
+
     /// <summary><c>POST /api/auth/refresh</c>: the refresh token is single use.</summary>
     Task<AuthResult<AuthTokenPair>> RefreshAsync(string refreshToken, CancellationToken cancellationToken);
 

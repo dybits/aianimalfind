@@ -10,6 +10,12 @@ internal sealed record CredentialsWire(string Email, string Password)
     public override string ToString() => "[redacted]";
 }
 
+internal sealed record GoogleSignInWire(string IdToken, string NonceVerifier)
+{
+    // Secret: neither the ID token nor the nonce verifier may reach a log through string formatting.
+    public override string ToString() => "[redacted]";
+}
+
 internal sealed record RefreshTokenWire(string RefreshToken)
 {
     // Secret: the refresh token must never reach a log through string formatting.
@@ -43,6 +49,8 @@ internal sealed class MeWire
 internal sealed class ProblemWire
 {
     public Dictionary<string, string[]?>? Errors { get; init; }
+
+    public string? Detail { get; init; }
 
     public string? TraceId { get; init; }
 }

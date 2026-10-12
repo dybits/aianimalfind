@@ -49,6 +49,9 @@ internal static partial class WebLog
         AuthFailureKind.InvalidCredentials => "invalid-credentials",
         AuthFailureKind.Conflict => "conflict",
         AuthFailureKind.Throttled => "throttled",
+        AuthFailureKind.GoogleRejected => "google-rejected",
+        AuthFailureKind.GoogleUnverified => "google-unverified",
+        AuthFailureKind.GoogleDisabled => "google-disabled",
         _ => "unavailable",
     };
 

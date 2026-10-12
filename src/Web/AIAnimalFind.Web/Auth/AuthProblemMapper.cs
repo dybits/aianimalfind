@@ -23,17 +23,24 @@ internal static class AuthProblemMapper
     /// <param name="statusCode">The HTTP status, or <see langword="null"/> when Auth did not answer (timeout, no connection).</param>
     /// <param name="fieldErrors">The <c>errors</c> of a 400 (field name to messages), or <see langword="null"/>.</param>
     /// <param name="retryAfter">The parsed <c>Retry-After</c> of a 429, or <see langword="null"/>.</param>
+    /// <param name="googleEmailNotVerified">Only for a Google 401: Auth said the Google email address is not verified.</param>
     public static AuthFailure Map(
         AuthFlow flow,
         int? statusCode,
         IReadOnlyDictionary<string, string[]>? fieldErrors = null,
-        TimeSpan? retryAfter = null)
+        TimeSpan? retryAfter = null,
+        bool googleEmailNotVerified = false)
     {
         return statusCode switch
         {
             400 => MapBadRequest(fieldErrors),
             401 when flow == AuthFlow.Login => AuthFailure.OfSummary(AuthFailureKind.InvalidCredentials, UiText.InvalidCredentials),
+            401 when flow == AuthFlow.Google && googleEmailNotVerified => AuthFailure.OfSummary(AuthFailureKind.GoogleUnverified, UiText.GoogleEmailNotVerified),
+            401 when flow == AuthFlow.Google => AuthFailure.OfSummary(AuthFailureKind.GoogleRejected, UiText.GoogleFailed),
+            404 when flow == AuthFlow.Google => AuthFailure.OfSummary(AuthFailureKind.GoogleDisabled, UiText.GoogleNotAvailable),
             409 when flow == AuthFlow.Register => AuthFailure.OfSummary(AuthFailureKind.Conflict, UiText.AccountExists),
+            409 when flow == AuthFlow.Google => AuthFailure.OfSummary(AuthFailureKind.Conflict, UiText.GoogleConflict),
+            503 when flow == AuthFlow.Google => AuthFailure.OfSummary(AuthFailureKind.GoogleUnavailable, UiText.GoogleUnavailable),
             413 or 415 => AuthFailure.OfSummary(AuthFailureKind.Validation, UiText.ReloadAndTryAgain),
             429 => MapThrottled(flow, retryAfter),
             _ => AuthFailure.OfSummary(AuthFailureKind.Unavailable, UiText.Unavailable),

@@ -33,8 +33,7 @@ public sealed partial class AcceptanceTraceabilityTests
     // Scenarios that wait for PR B (Google sign-in). PR B empties this list and tags the tests.
     private static readonly string[] _pendingPrB =
     [
-        "FEAT-004/US-3/S1", "FEAT-004/US-3/S2", "FEAT-004/US-3/S3", "FEAT-004/US-3/S4", "FEAT-004/US-3/S5", "FEAT-004/US-3/S6",
-        "FEAT-004/US-3/S7", "FEAT-004/US-3/S8", "FEAT-004/US-3/S10", "FEAT-004/US-3/S11",
+        "FEAT-004/US-3/S2", "FEAT-004/US-3/S4",
         "FEAT-004/US-8/S6",
     ];
 
