@@ -77,6 +77,11 @@ public sealed class SignOutEndpointTests : IDisposable
         var (status, location) = await ExecuteAsync(result);
         status.ShouldBe(400);
         location.ShouldBeEmpty();
+        _http.Response.Body.Position = 0;
+        var body = new StreamReader(_http.Response.Body).ReadToEnd();
+        body.ShouldContain("Something went wrong. Please reload the page and try again.");
+        body.ShouldNotContain("antiforgery", Case.Insensitive);
+        body.ShouldNotContain("bad token");
         _client.VerifyNoOtherCalls();
         VerifySignedOut(Times.Never());
         _logs.Collector.GetSnapshot().ShouldNotContain(r => r.Id.Id == 7301);

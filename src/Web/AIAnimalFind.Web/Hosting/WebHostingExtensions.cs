@@ -111,6 +111,7 @@ internal static class WebHostingExtensions
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
+        app.UseMiddleware<AntiforgeryFailureMiddleware>();
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.Options;
 
 namespace AIAnimalFind.Web.Auth;
@@ -22,6 +23,13 @@ internal sealed class SessionCookieEvents(
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        // Static assets are public and cacheable: they never refresh a session (no 7203 noise while Auth is down, and no renewed
+        // cookie on a response that a cache may keep). The next page request does the refresh.
+        if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<StaticAssetDescriptor>() is not null)
+        {
+            return;
+        }
 
         var now = time.GetUtcNow();
         var properties = context.Properties;

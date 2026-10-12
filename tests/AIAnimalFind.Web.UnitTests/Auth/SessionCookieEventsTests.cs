@@ -275,6 +275,22 @@ public sealed class SessionCookieEventsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-004/US-4/S1")]
+    public async Task ValidatePrincipal_StaticAssetEndpoint_NeverRefreshesAndLogsNothing()
+    {
+        var (context, http) = Context(TimeSpan.FromSeconds(30));
+        var descriptor = (Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor));
+        http.SetEndpoint(new Microsoft.AspNetCore.Http.Endpoint(_ => Task.CompletedTask, new Microsoft.AspNetCore.Http.EndpointMetadataCollection(descriptor), "asset"));
+
+        await Events().ValidatePrincipal(context);
+
+        context.Principal.ShouldNotBeNull();
+        context.ShouldRenew.ShouldBeFalse();
+        _coordinator.VerifyNoOtherCalls();
+        _logger.Collector.GetSnapshot().ShouldBeEmpty();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-004/US-4/S2")]
     public async Task ValidatePrincipal_PastTheAbsoluteEnd_IsRejectedWithoutCallingAuth()
     {

@@ -1,3 +1,4 @@
+using AIAnimalFind.Web.Hosting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -43,7 +44,7 @@ internal static class SignOutEndpoint
         catch (AntiforgeryValidationException)
         {
             // A cross-site or stale request: nothing changes, not even the session.
-            return TypedResults.BadRequest();
+            return new GenericErrorResult();
         }
 
         var accessToken = await context.GetTokenAsync(SessionCookie.Scheme, SessionCookie.AccessTokenName);
@@ -67,6 +68,12 @@ internal static class SignOutEndpoint
 
         WebLog.SignedOut(loggerFactory.CreateLogger(typeof(SignOutEndpoint).FullName!), sessionId, serverConfirmed);
         return new SeeOtherResult(serverConfirmed ? "/" : "/?" + LocalOnlyQuery);
+    }
+
+    /// <summary>The generic page with status 400, for a failed antiforgery check.</summary>
+    private sealed class GenericErrorResult : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext) => GenericErrorPage.WriteAsync(httpContext, StatusCodes.Status400BadRequest);
     }
 
     /// <summary>A 303 so that the browser follows with a GET (the post is never repeated by Back or reload).</summary>
