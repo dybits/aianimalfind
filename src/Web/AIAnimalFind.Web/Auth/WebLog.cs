@@ -70,6 +70,9 @@ internal static partial class WebLog
     [LoggerMessage(EventId = 7203, Level = LogLevel.Warning, Message = "Session {SessionId} refresh deferred: {Reason}.")]
     private static partial void SessionRefreshDeferredCore(ILogger logger, string sessionId, string reason);
 
+    [LoggerMessage(EventId = 7501, Level = LogLevel.Warning, Message = "The error page was shown for request {RequestId}.")]
+    public static partial void UnexpectedErrorShown(ILogger logger, string requestId);
+
     [LoggerMessage(EventId = 7401, Level = LogLevel.Warning, Message = "Auth call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Auth trace id {TraceId}.")]
     private static partial void AuthCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId);
 }

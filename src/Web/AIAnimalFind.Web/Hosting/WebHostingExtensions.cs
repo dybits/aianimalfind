@@ -98,9 +98,16 @@ internal static class WebHostingExtensions
     {
         ArgumentNullException.ThrowIfNull(app);
 
+        // Order of design section 2.2. HSTS (outside Development) is part of the security headers.
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseExceptionHandler("/error", createScopeForErrors: true);
+        app.UseHttpsRedirection();
+        app.UseStatusCodePagesWithReExecute("/not-found");
+
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
+        app.UseMiddleware<NoStoreMiddleware>();
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>();

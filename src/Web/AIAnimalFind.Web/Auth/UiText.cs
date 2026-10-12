@@ -23,6 +23,10 @@ internal static class UiText
     /// <summary>Used when Auth rejects the password with a text Web does not know.</summary>
     public const string PasswordInvalid = "Enter a valid password.";
 
+    // Error pages (US-7).
+    public const string UnexpectedError = "Something went wrong. Please reload the page.";
+    public const string PageNotFound = "Page not found";
+
     // US-2 / US-7 summaries.
     public const string InvalidCredentials = "Invalid email or password.";
     public const string AccountExists = "An account with this email already exists.";
