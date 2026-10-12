@@ -73,6 +73,27 @@ internal sealed class SignInService(
         return outcome is SignInOutcome.Failed ? new SignInOutcome.AccountCreatedPleaseSignIn(trimmedEmail) : outcome;
     }
 
+    public async Task<SignInOutcome> SignInWithGoogleAsync(
+        HttpContext httpContext,
+        string idToken,
+        string nonceVerifier,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentException.ThrowIfNullOrEmpty(idToken);
+        ArgumentException.ThrowIfNullOrEmpty(nonceVerifier);
+
+        var google = await client.GoogleSignInAsync(idToken, nonceVerifier, cancellationToken);
+        if (!google.IsSuccess)
+        {
+            // The email is unknown until Auth has accepted the proof; the log shows the masked placeholder.
+            return Fail(SignInMethod.Google, MapGoogle(google.Failure), email: null, google.Failure.TraceId);
+        }
+
+        return await CompleteSignInAsync(httpContext, google.Value, SignInMethod.Google, email: null, returnUrl, cancellationToken);
+    }
+
     /// <summary>
     /// Reads the account with the new access token, builds the ticket and sets the session cookie. When the account cannot be read
     /// the new session is revoked on a best-effort basis and nothing is signed in.
@@ -81,7 +102,7 @@ internal sealed class SignInService(
         HttpContext httpContext,
         AuthTokenPair tokens,
         SignInMethod method,
-        string email,
+        string? email,
         string? returnUrl,
         CancellationToken cancellationToken)
     {
@@ -89,7 +110,7 @@ internal sealed class SignInService(
         if (!me.IsSuccess)
         {
             await client.LogoutAsync(tokens.AccessToken, tokens.RefreshToken, cancellationToken);
-            return Fail(method, AuthProblemMapper.Map(AuthFlow.Login, null), email, me.Failure.TraceId);
+            return Fail(method, AuthProblemMapper.Map(method == SignInMethod.Google ? AuthFlow.Google : AuthFlow.Login, null), email, me.Failure.TraceId);
         }
 
         var ticket = tickets.Create(tokens, me.Value, tickets.AbsoluteEnd(tokens));
@@ -101,6 +122,18 @@ internal sealed class SignInService(
 
     private static AuthFailure Map(AuthFlow flow, AuthCallFailure failure) =>
         AuthProblemMapper.Map(flow, failure.MappableStatus, failure.FieldErrors, failure.RetryAfter);
+
+    /// <summary>
+    /// Like <see cref="Map"/>, but a 503 keeps its status (Auth says Google's keys are unreachable, which has its own text);
+    /// every other server error and a missing answer still map to the generic text.
+    /// </summary>
+    private static AuthFailure MapGoogle(AuthCallFailure failure) =>
+        AuthProblemMapper.Map(
+            AuthFlow.Google,
+            failure.Reason == AuthUnavailableReason.ServerError ? failure.StatusCode : failure.MappableStatus,
+            failure.FieldErrors,
+            failure.RetryAfter,
+            failure.GoogleEmailNotVerified);
 
     private SignInOutcome.Failed Fail(SignInMethod method, AuthFailure failure, string? email, string? traceId)
     {

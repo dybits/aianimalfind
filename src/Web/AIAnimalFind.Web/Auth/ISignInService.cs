@@ -8,4 +8,10 @@ internal interface ISignInService
 
     /// <summary>Checks the input, registers at Auth, then signs in with the same values.</summary>
     Task<SignInOutcome> RegisterAndSignInAsync(HttpContext httpContext, string? email, string? password, string? returnUrl, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Signs in with a Google ID token and the nonce verifier of the same attempt (the caller has checked their shape). Neither
+    /// value is kept, logged or part of an outcome; no role is ever sent, the roles are what Auth returns.
+    /// </summary>
+    Task<SignInOutcome> SignInWithGoogleAsync(HttpContext httpContext, string idToken, string nonceVerifier, string? returnUrl, CancellationToken cancellationToken);
 }
