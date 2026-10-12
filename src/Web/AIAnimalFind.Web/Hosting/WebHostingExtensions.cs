@@ -54,6 +54,30 @@ internal static class WebHostingExtensions
 
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
+        services.AddAuthApiClient();
+
+        return services;
+    }
+
+    /// <summary>
+    /// The typed client for Auth (design section 3.3): no cookies, no redirects, no retry or resilience handler, one timeout per
+    /// call, a 64 KB response cap, and the browser address forwarded as <c>X-Forwarded-For</c>.
+    /// </summary>
+    internal static IServiceCollection AddAuthApiClient(this IServiceCollection services)
+    {
+        services.AddHttpContextAccessor();
+        services.AddTransient<ClientIpForwardingHandler>();
+
+        services.AddHttpClient<IAuthApiClient, AuthApiClient>((provider, client) =>
+                AuthApiClient.Configure(client, provider.GetRequiredService<IOptions<AuthApiOptions>>().Value))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            })
+            .AddHttpMessageHandler<ClientIpForwardingHandler>();
+
         return services;
     }
 
