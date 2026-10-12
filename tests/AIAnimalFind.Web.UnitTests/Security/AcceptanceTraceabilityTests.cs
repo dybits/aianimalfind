@@ -10,9 +10,10 @@ namespace AIAnimalFind.Web.UnitTests.Security;
 /// Tags carry the feature (<c>FEAT-004/US-1/S2</c>) and only the <c>FEAT-004/</c> prefix is accepted here.
 /// <para>
 /// Manual only (no unit test): US-1/S7 (the double-submit guard is JavaScript; a bUnit test still asserts the
-/// <c>data-</c> hook and is tagged, so the scenario is listed as covered). Pending PR B (Google sign-in): all of US-3 and
-/// US-8/S6 (the nonce verifier lives in the Google script). The JavaScript itself, real browser cookies and CSP enforcement,
-/// multi-tab refresh against real Auth and the keyboard and screen-reader pass are manual checks of Session WA.
+/// <c>data-</c> hook and is tagged, so the scenario is listed as covered). US-3 and US-8/S6 are covered by the server side
+/// (endpoint, client, mapper, button markup) and by hygiene tests of <c>google-signin.js</c>; the script's behaviour (GIS, the
+/// fresh verifier per attempt) is a manual check. The JavaScript itself, real browser cookies and CSP enforcement, multi-tab
+/// refresh against real Auth, real Google and the keyboard and screen-reader pass are manual checks of Sessions WA and WB.
 /// </para>
 /// </summary>
 public sealed partial class AcceptanceTraceabilityTests
@@ -29,13 +30,6 @@ public sealed partial class AcceptanceTraceabilityTests
         [7] = 4,
         [8] = 8,
     };
-
-    // Scenarios that wait for PR B (Google sign-in). PR B empties this list and tags the tests.
-    private static readonly string[] _pendingPrB =
-    [
-        "FEAT-004/US-3/S4",
-        "FEAT-004/US-8/S6",
-    ];
 
     private static List<string> AllScenarios() =>
     [
@@ -91,22 +85,10 @@ public sealed partial class AcceptanceTraceabilityTests
     public void Scenarios_ThatUnitTestsMustCover_EachHaveAtLeastOneTaggedTest()
     {
         var tags = AllTags().ToHashSet();
-        var required = AllScenarios().Except(_pendingPrB).ToList();
+        var required = AllScenarios();
 
-        required.Count.ShouldBe(58 - _pendingPrB.Length);
+        required.Count.ShouldBe(58);
         required.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-004/NFR-Traceability")]
-    public void PendingScenarios_AreTheGoogleSignInOnesAndHaveNoTestsYet()
-    {
-        var all = AllScenarios();
-        _pendingPrB.ShouldAllBe(tag => all.Contains(tag));
-        _pendingPrB.Distinct().Count().ShouldBe(_pendingPrB.Length);
-
-        var tags = AllTags().ToHashSet();
-        _pendingPrB.Where(tags.Contains).ShouldBeEmpty("a pending scenario that now has a test must be removed from the pending list");
     }
 
     [Theory]

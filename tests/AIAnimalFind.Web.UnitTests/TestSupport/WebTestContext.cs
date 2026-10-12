@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Hosting;
 using Bunit;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace AIAnimalFind.Web.UnitTests.TestSupport;
 
@@ -20,10 +22,18 @@ public abstract class WebTestContext : BunitContext
 {
     private static readonly Guid _userId = Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10");
 
+    /// <summary>The public client id used when a test switches Google sign-in on (the same shape as the real one).</summary>
+    protected const string TestGoogleClientId = "729125883378-vd577nc3pg89euvahc5hglee0gk50bpp.apps.googleusercontent.com";
+
     protected WebTestContext()
     {
         Services.AddSingleton<AntiforgeryStateProvider, FakeAntiforgeryStateProvider>();
+        SetGoogle(enabled: false);
     }
+
+    /// <summary>Switches Google sign-in on or off for the components rendered afterwards (off is the default, as in the base settings).</summary>
+    protected void SetGoogle(bool enabled, string? clientId = null) =>
+        Services.AddSingleton<IOptions<GoogleOptions>>(Options.Create(new GoogleOptions { Enabled = enabled, ClientId = enabled ? clientId ?? TestGoogleClientId : null }));
 
     /// <summary>A signed-in user built the way the session cookie builds it.</summary>
     internal static ClaimsPrincipal User(string email = "anna.k@example.com", params string[] roles) =>

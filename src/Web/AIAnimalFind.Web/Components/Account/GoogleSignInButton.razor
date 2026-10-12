@@ -1,0 +1,31 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting
+@using Microsoft.Extensions.Options
+@inject IOptions<GoogleOptions> Google
+@inject AntiforgeryStateProvider Antiforgery
+
+@if (Google.Value.Enabled)
+{
+    @* Hidden until google-signin.js runs, so without script nothing of the Google area shows. The script loads Google's library only now,
+       on this page (BR-10). The attributes carry public values and the antiforgery request token; the nonce verifier of an attempt is
+       created by the script and never appears in markup. *@
+    <section class="google-signin" aria-label="Sign in with Google" hidden data-google-signin
+             data-client-id="@Google.Value.ClientId" data-endpoint="@GoogleSignInEndpoint.Route" data-return-url="@SafeReturnUrl"
+             data-csrf-token="@CsrfToken" data-csrf-header="@SessionCookie.AntiforgeryHeaderName"
+             data-error-text="@UiText.Unavailable" data-unavailable-text="@UiText.GoogleNotAvailable">
+        <div class="google-signin-button" data-google-button></div>
+        <p class="google-status" role="status" aria-live="polite" data-google-status></p>
+        <p class="hint" data-google-note>@UiText.GoogleLinkNote</p>
+    </section>
+    <script type="module" src="/@Assets["js/google-signin.js"]"></script>
+}
+
+@code {
+    /// <summary>The page the person wanted; handed to the script only after <see cref="ReturnUrlPolicy"/> accepts it.</summary>
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+
+    private string? SafeReturnUrl => ReturnUrlPolicy.IsAllowed(ReturnUrl) ? ReturnUrl : null;
+
+    private string? CsrfToken => Antiforgery.GetAntiforgeryToken()?.Value;
+}
