@@ -34,7 +34,7 @@ public sealed partial class AcceptanceTraceabilityTests
     private static readonly string[] _pendingPrB =
     [
         "FEAT-004/US-3/S1", "FEAT-004/US-3/S2", "FEAT-004/US-3/S3", "FEAT-004/US-3/S4", "FEAT-004/US-3/S5", "FEAT-004/US-3/S6",
-        "FEAT-004/US-3/S7", "FEAT-004/US-3/S8", "FEAT-004/US-3/S9", "FEAT-004/US-3/S10", "FEAT-004/US-3/S11",
+        "FEAT-004/US-3/S7", "FEAT-004/US-3/S8", "FEAT-004/US-3/S10", "FEAT-004/US-3/S11",
         "FEAT-004/US-8/S6",
     ];
 
@@ -105,7 +105,6 @@ public sealed partial class AcceptanceTraceabilityTests
         var all = AllScenarios();
         _pendingPrB.ShouldAllBe(tag => all.Contains(tag));
         _pendingPrB.Distinct().Count().ShouldBe(_pendingPrB.Length);
-        _pendingPrB.Where(tag => tag.StartsWith("FEAT-004/US-3/", StringComparison.Ordinal)).Count().ShouldBe(_scenarioCounts[3]);
 
         var tags = AllTags().ToHashSet();
         _pendingPrB.Where(tags.Contains).ShouldBeEmpty("a pending scenario that now has a test must be removed from the pending list");

@@ -52,6 +52,11 @@ internal static class WebHostingExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<SessionOptions>, SessionOptionsValidator>();
 
+        services.AddOptions<GoogleOptions>()
+            .Bind(configuration.GetSection(GoogleOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<GoogleOptions>, GoogleOptionsValidator>();
+
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
         services.AddAuthApiClient();
@@ -92,6 +97,7 @@ internal static class WebHostingExtensions
 
         _ = services.GetRequiredService<IOptions<AuthApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
     }
 
     public static WebApplication UseWeb(this WebApplication app)

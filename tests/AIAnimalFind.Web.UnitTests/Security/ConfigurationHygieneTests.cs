@@ -10,7 +10,7 @@ namespace AIAnimalFind.Web.UnitTests.Security;
 /// </summary>
 public sealed partial class ConfigurationHygieneTests
 {
-    // Configuration keys the Web settings files may contain (PR A). PR B adds the public Google client id.
+    // Configuration keys the Web settings files may contain (PR A plus the public Google switch and client id of PR B).
     private static readonly string[] _allowedKeyPrefixes =
     [
         "Logging:",
@@ -21,6 +21,8 @@ public sealed partial class ConfigurationHygieneTests
         "Session:RefreshBeforeExpiry",
         "Session:RefreshResultCacheDuration",
         "Session:RefreshFailureBackoff",
+        "Authentication:Google:Enabled",
+        "Authentication:Google:ClientId",
     ];
 
     private static readonly string[] _forbiddenKeyWords = ["KeyVault", "ConnectionStrings", "Secret", "Password", "Token", "ApiKey", "PrivateKey", "Certificate"];

@@ -92,6 +92,26 @@ public sealed class WebHostingTests
 
     [Fact]
     [Trait("AC", "FEAT-004/US-8/S8")]
+    public void EnsureOptionsAreValid_GoogleEnabledWithoutClientId_FailsNamingOnlyTheKeys()
+    {
+        using var provider = Services(("AuthApi:BaseUrl", "https://localhost:7101/"), ("Authentication:Google:Enabled", "true"));
+
+        var failure = Should.Throw<OptionsValidationException>(provider.EnsureOptionsAreValid);
+
+        failure.Failures.ShouldHaveSingleItem().ShouldContain("Authentication:Google:ClientId");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S9")]
+    public void AddWeb_GoogleIsOffUnlessConfigured()
+    {
+        using var provider = Services(("AuthApi:BaseUrl", "https://localhost:7101/"));
+
+        provider.GetRequiredService<IOptions<GoogleOptions>>().Value.Enabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S8")]
     public void EnsureOptionsAreValid_ValidSettings_Passes()
     {
         using var provider = Services(("AuthApi:BaseUrl", "https://localhost:7101/"));
