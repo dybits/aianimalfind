@@ -50,7 +50,7 @@ public sealed class SessionRefreshCoordinatorTests
         var coordinator = Create();
 
         var calls = Enumerable.Range(0, callers).Select(_ => coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None)).ToList();
-        await entered.Task;
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         release.SetResult(AuthResult<AuthTokenPair>.Success(Pair("new")));
         var results = await Task.WhenAll(calls).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
@@ -135,7 +135,8 @@ public sealed class SessionRefreshCoordinatorTests
         var coordinator = Create();
         var results = await Task.WhenAll(
             coordinator.RefreshAsync("sid-a", "RT-a", CancellationToken.None),
-            coordinator.RefreshAsync("sid-b", "RT-b", CancellationToken.None));
+            coordinator.RefreshAsync("sid-b", "RT-b", CancellationToken.None))
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         results.ShouldAllBe(r => r is SessionRefreshResult.Refreshed);
         inside.ShouldBe(2);
@@ -303,7 +304,7 @@ public sealed class SessionRefreshCoordinatorTests
         using var waiterCancellation = new CancellationTokenSource();
 
         var holder = coordinator.RefreshAsync("sid-1", "RT-old", holderCancellation.Token);
-        await entered.Task;
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var waiter = coordinator.RefreshAsync("sid-1", "RT-old", waiterCancellation.Token);
         await waiterCancellation.CancelAsync();
         await holderCancellation.CancelAsync();
@@ -350,7 +351,7 @@ public sealed class SessionRefreshCoordinatorTests
         });
         SetupMe("AT-new", AuthResult<AuthMe>.Success(Me()));
         var holder = coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None);
-        await entered.Task;
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         await Should.ThrowAsync<OperationCanceledException>(async () => await coordinator.RefreshAsync("sid-1", "RT-other", cancellation.Token));
 
