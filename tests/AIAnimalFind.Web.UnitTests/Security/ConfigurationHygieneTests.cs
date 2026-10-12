@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AIAnimalFind.Web.UnitTests.TestSupport;
@@ -193,17 +192,13 @@ public sealed partial class ConfigurationHygieneTests
 
     [Fact]
     [Trait("AC", "FEAT-004/US-8/S8")]
-    public void Assembly_HasNoSecretShapedStringConstants()
+    public void ShippedFiles_HaveNoTokenShapedOrKeyShapedLiteral()
     {
-        const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-        var constants = typeof(Program).Assembly.GetTypes()
-            .SelectMany(type => type.GetFields(all))
-            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
-            .Select(field => (string)field.GetRawConstantValue()!)
-            .ToList();
+        var secretShaped = new Regex("\"eyJ|PRIVATE KEY|client_secret|AccountKey=|SharedAccessSignature", RegexOptions.CultureInvariant);
 
-        constants.ShouldNotBeEmpty();
-        constants.ShouldNotContain(value => value.StartsWith("eyJ", StringComparison.Ordinal));
-        constants.ShouldNotContain(value => value.Contains("BEGIN PRIVATE KEY", StringComparison.Ordinal));
+        SourceTree.ShippedFiles()
+            .Where(file => secretShaped.IsMatch(File.ReadAllText(file)))
+            .Select(file => Path.GetRelativePath(SourceTree.WebProject, file))
+            .ShouldBeEmpty();
     }
 }

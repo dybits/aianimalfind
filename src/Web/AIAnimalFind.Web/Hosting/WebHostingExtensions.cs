@@ -100,6 +100,10 @@ internal static class WebHostingExtensions
 
         // Order of design section 2.2. HSTS (outside Development) is part of the security headers.
         app.UseMiddleware<SecurityHeadersMiddleware>();
+
+        // Right after the headers and before everything that can answer on its own (redirect to https, the login redirect of a
+        // protected page, error pages): no response of this app is cached unless an endpoint chose a cache policy itself.
+        app.UseMiddleware<NoStoreMiddleware>();
         app.UseExceptionHandler("/error", createScopeForErrors: true);
         app.UseHttpsRedirection();
         app.UseStatusCodePagesWithReExecute("/not-found");
@@ -107,7 +111,6 @@ internal static class WebHostingExtensions
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
-        app.UseMiddleware<NoStoreMiddleware>();
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
