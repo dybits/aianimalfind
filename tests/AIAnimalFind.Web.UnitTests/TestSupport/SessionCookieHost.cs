@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 
 namespace AIAnimalFind.Web.UnitTests.TestSupport;
 
@@ -34,6 +35,9 @@ internal sealed class SessionCookieHost : IDisposable
         services.AddSingleton<TimeProvider>(time);
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddSessionAuthentication();
+
+        // The cookie round trips never refresh: the coordinator is a mock unless a test replaces it.
+        services.AddSingleton(Mock.Of<ISessionRefreshCoordinator>());
         configure?.Invoke(services);
 
         return new SessionCookieHost(services.BuildServiceProvider(), time);
