@@ -55,6 +55,7 @@ internal static class WebHostingExtensions
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
         services.AddAuthApiClient();
+        services.AddSessionAuthentication();
 
         return services;
     }
@@ -96,6 +97,10 @@ internal static class WebHostingExtensions
     public static WebApplication UseWeb(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.UseAntiforgery();
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
