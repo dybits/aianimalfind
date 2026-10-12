@@ -1,0 +1,31 @@
+<div class="field">
+    <label for="@Id">Email</label>
+    <input type="email" id="@Id" name="@Name" value="@Value" autocomplete="email" inputmode="email"
+           autocapitalize="none" spellcheck="false"
+           aria-describedby="@(HasError ? ErrorId : null)" aria-invalid="@(HasError ? "true" : null)"
+           autofocus="@Autofocus" />
+    <FieldMessage Id="@ErrorId" Message="@Error" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "email";
+
+    /// <summary>The form field name that binds to the page model, for example <c>Input.Email</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "Input.Email";
+
+    /// <summary>The email as the person typed it. The email is shown again after a failed attempt (the password never is).</summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public bool Autofocus { get; set; }
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+
+    private string ErrorId => Id + "-error";
+}

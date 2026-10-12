@@ -27,6 +27,11 @@ internal static class UiText
     public const string UnexpectedError = "Something went wrong. Please reload the page.";
     public const string PageNotFound = "Page not found";
 
+    // Notices.
+    public const string SessionEnded = "Your session has ended. Please sign in again.";
+    public const string GoogleHint = "Signed up with Google? Use the Google button instead.";
+    public const string CanRetryNow = "You can try again now.";
+
     // US-2 / US-7 summaries.
     public const string InvalidCredentials = "Invalid email or password.";
     public const string AccountExists = "An account with this email already exists.";
@@ -35,6 +40,9 @@ internal static class UiText
     public const string ReloadAndTryAgain = "Something went wrong. Please reload the page and try again.";
     public const string Unavailable = "Sign-in is temporarily unavailable. Please try again in a moment.";
     public const string ThrottledWithoutWait = "Too many attempts. Please wait a minute and try again.";
+
+    /// <summary>Announced politely when the countdown after a 429 starts ("You can try again in 45 seconds.").</summary>
+    public static string CanRetryIn(string wait) => $"You can try again in {wait}.";
 
     /// <summary>The 429 message of the registration form with the wait written out ("30 minutes").</summary>
     public static string SignUpThrottled(string wait) => $"Too many sign-up attempts. Try again in {wait}.";

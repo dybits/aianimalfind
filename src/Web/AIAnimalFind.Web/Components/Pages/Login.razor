@@ -1,0 +1,40 @@
+@page "/login"
+@using AIAnimalFind.Web.Auth
+@attribute [AllowAnonymous]
+@* Public on purpose: this is where an anonymous person signs in. A signed-in person is sent on. *@
+@inject RedirectManager Redirect
+
+<PageTitle>Sign in</PageTitle>
+
+<h1>Sign in</h1>
+
+@if (string.Equals(Reason, SessionCookie.SessionEndedReason, StringComparison.Ordinal))
+{
+    <p class="notice" role="status">@UiText.SessionEnded</p>
+}
+
+<LoginForm ReturnUrl="@ReturnUrl" />
+
+<div class="secondary-links">
+    <p class="hint">@UiText.GoogleHint</p>
+    <p>No account yet? <a href="/register">Create account</a></p>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "reason")]
+    private string? Reason { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext?.User.Identity?.IsAuthenticated == true)
+        {
+            Redirect.RedirectTo(ReturnUrlPolicy.Resolve(ReturnUrl));
+        }
+    }
+}

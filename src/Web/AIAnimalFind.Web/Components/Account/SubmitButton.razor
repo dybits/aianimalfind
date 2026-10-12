@@ -1,0 +1,25 @@
+@using AIAnimalFind.Web.Auth
+
+<button type="submit" class="button" disabled="@IsThrottled" data-retry-after="@RetrySeconds"
+        data-wait-text="@WaitText" data-ready-text="@UiText.CanRetryNow">@Label</button>
+@if (IsThrottled)
+{
+    @* The visual countdown is hidden from assistive technology; the polite status line announces the start and the end. *@
+    <span class="retry-timer" aria-hidden="true" data-retry-timer></span>
+    <p class="visually-hidden" role="status" aria-live="polite" data-retry-status></p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The wait after a 429: the button starts disabled and a script enables it when the time has passed.</summary>
+    [Parameter]
+    public TimeSpan? RetryAfter { get; set; }
+
+    private bool IsThrottled => RetryAfter is { } wait && wait > TimeSpan.Zero;
+
+    private int? RetrySeconds => IsThrottled ? (int)Math.Ceiling(RetryAfter!.Value.TotalSeconds) : null;
+
+    private string? WaitText => IsThrottled ? UiText.CanRetryIn(Auth.RetryAfter.Describe(RetryAfter!.Value)) : null;
+}

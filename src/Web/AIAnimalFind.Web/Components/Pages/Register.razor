@@ -1,0 +1,104 @@
+@page "/register"
+@using AIAnimalFind.Web.Auth
+@attribute [AllowAnonymous]
+@* Public on purpose: this is where an anonymous person creates an account. A signed-in person is sent on. *@
+@inject ISignInService SignIn
+@inject RedirectManager Redirect
+
+<PageTitle>Create account</PageTitle>
+
+<h1>Create account</h1>
+
+@if (_createdEmail is not null)
+{
+    <p class="notice" role="status">@UiText.AccountCreatedPleaseSignIn</p>
+
+    @* The sign-in form of the login page: it posts to /login and shows the email again (never put into a URL). *@
+    <LoginForm Action="/login" InitialEmail="@_createdEmail" />
+}
+else
+{
+    <EditForm Model="_input" FormName="register" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
+        <ErrorSummary Id="register-errors" Messages="_summary" />
+        @if (_failure?.Kind == AuthFailureKind.Conflict)
+        {
+            <p class="conflict-links"><a href="/login">Sign in</a></p>
+        }
+
+        <EmailInput Id="email" Name="Input.Email" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
+
+        <PasswordInput Id="password" Name="Input.Password" AutoComplete="new-password" Describes="password-rules"
+                       Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)">
+            <p class="hint" id="password-rules">@UiText.PasswordRules</p>
+        </PasswordInput>
+
+        <SubmitButton Label="Create account" RetryAfter="_failure?.RetryAfter" />
+    </EditForm>
+
+    <div class="secondary-links">
+        <p>Already have an account? <a href="/login">Sign in</a></p>
+    </div>
+}
+
+@code {
+    private RegisterInput _input = new();
+    private AuthFailure? _failure;
+    private IReadOnlyList<string> _summary = [];
+    private string? _createdEmail;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "register")]
+    private RegisterInput? Input { get; set; }
+
+    private string? FocusField =>
+        _failure is null ? null
+        : _failure.FieldErrors.ContainsKey(AuthFailure.EmailField) ? AuthFailure.EmailField
+        : _failure.FieldErrors.ContainsKey(AuthFailure.PasswordField) ? AuthFailure.PasswordField
+        : _failure.Kind == AuthFailureKind.Conflict ? AuthFailure.EmailField
+        : null;
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext?.User.Identity?.IsAuthenticated == true)
+        {
+            Redirect.RedirectTo(ReturnUrlPolicy.DefaultPath);
+            return;
+        }
+
+        _input = Input ??= new RegisterInput();
+    }
+
+    private string? FieldError(string field) =>
+        _failure is not null && _failure.FieldErrors.TryGetValue(field, out var message) ? message : null;
+
+    private async Task HandleSubmitAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var outcome = await SignIn.RegisterAndSignInAsync(HttpContext, _input.Email, _input.Password, returnUrl: null, HttpContext.RequestAborted);
+
+        // The password is dropped whatever happens; it is never part of the page that comes back.
+        _input.Password = null;
+
+        switch (outcome)
+        {
+            case SignInOutcome.Succeeded succeeded:
+                Redirect.RedirectTo(succeeded.RedirectUrl);
+                return;
+
+            case SignInOutcome.AccountCreatedPleaseSignIn created:
+                _createdEmail = created.Email;
+                return;
+
+            case SignInOutcome.Failed failed:
+                _failure = failed.Failure;
+                _summary = failed.Failure.Summary is { } text ? [text] : [];
+                return;
+        }
+    }
+}

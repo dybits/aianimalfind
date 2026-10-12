@@ -17,6 +17,7 @@ internal static class SessionAuthenticationExtensions
         services.AddSingleton<SessionTicketFactory>();
         services.AddSingleton<ISessionRefreshCoordinator, SessionRefreshCoordinator>();
         services.AddScoped<ISignInService, SignInService>();
+        services.AddScoped<RedirectManager>();
 
         services.AddAuthentication(SessionCookie.Scheme).AddCookie(SessionCookie.Scheme);
 
