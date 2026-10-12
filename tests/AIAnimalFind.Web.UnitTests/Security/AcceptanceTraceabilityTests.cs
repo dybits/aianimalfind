@@ -10,8 +10,9 @@ namespace AIAnimalFind.Web.UnitTests.Security;
 /// Tags carry the feature (<c>FEAT-004/US-1/S2</c>) and only the <c>FEAT-004/</c> prefix is accepted here.
 /// <para>
 /// Manual only (no unit test): US-1/S7 (the double-submit guard is JavaScript; a bUnit test still asserts the
-/// <c>data-</c> hook and is tagged, so the scenario is also listed as covered). In PR A, all of US-3 (Google sign-in) is
-/// pending PR B.
+/// <c>data-</c> hook and is tagged, so the scenario is listed as covered). Pending PR B (Google sign-in): all of US-3 and
+/// US-8/S6 (the nonce verifier lives in the Google script). The JavaScript itself, real browser cookies and CSP enforcement,
+/// multi-tab refresh against real Auth and the keyboard and screen-reader pass are manual checks of Session WA.
 /// </para>
 /// </summary>
 public sealed partial class AcceptanceTraceabilityTests
@@ -29,15 +30,18 @@ public sealed partial class AcceptanceTraceabilityTests
         [8] = 8,
     };
 
-    // Scenarios that wait for PR B (Google sign-in): all of US-3.
+    // Scenarios that wait for PR B (Google sign-in). PR B empties this list and tags the tests.
     private static readonly string[] _pendingPrB =
     [
         "FEAT-004/US-3/S1", "FEAT-004/US-3/S2", "FEAT-004/US-3/S3", "FEAT-004/US-3/S4", "FEAT-004/US-3/S5", "FEAT-004/US-3/S6",
         "FEAT-004/US-3/S7", "FEAT-004/US-3/S8", "FEAT-004/US-3/S9", "FEAT-004/US-3/S10", "FEAT-004/US-3/S11",
+        "FEAT-004/US-8/S6",
     ];
 
-    // Scenarios that have at least one unit test (grows with every task of PR A).
-    private static readonly string[] _coveredByUnitTests = [];
+    private static List<string> AllScenarios() =>
+    [
+        .. _scenarioCounts.SelectMany(story => Enumerable.Range(1, story.Value).Select(number => $"FEAT-004/US-{story.Key}/S{number}")),
+    ];
 
     private static List<string> AllTags() =>
     [
@@ -68,6 +72,13 @@ public sealed partial class AcceptanceTraceabilityTests
 
     [Fact]
     [Trait("AC", "FEAT-004/NFR-Traceability")]
+    public void StoryCounts_AreTheFiftyEightScenariosOfTheStory()
+    {
+        AllScenarios().Count.ShouldBe(58);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/NFR-Traceability")]
     public void Tags_Used_AreScenariosOfTheStoryOrNamedRulesAndNeverOutOfRange()
     {
         foreach (var tag in AllTags().Distinct())
@@ -81,17 +92,23 @@ public sealed partial class AcceptanceTraceabilityTests
     public void Scenarios_ThatUnitTestsMustCover_EachHaveAtLeastOneTaggedTest()
     {
         var tags = AllTags().ToHashSet();
+        var required = AllScenarios().Except(_pendingPrB).ToList();
 
-        _coveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+        required.Count.ShouldBe(58 - _pendingPrB.Length);
+        required.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("AC", "FEAT-004/NFR-Traceability")]
-    public void PendingScenarios_AreExactlyTheGoogleSignInStory()
+    public void PendingScenarios_AreTheGoogleSignInOnesAndHaveNoTestsYet()
     {
-        _pendingPrB.Length.ShouldBe(_scenarioCounts[3]);
-        _pendingPrB.ShouldAllBe(tag => tag.StartsWith("FEAT-004/US-3/", StringComparison.Ordinal));
-        AllTags().Where(tag => tag.StartsWith("FEAT-004/US-3/", StringComparison.Ordinal)).ShouldBeEmpty("PR B adds the Google tests");
+        var all = AllScenarios();
+        _pendingPrB.ShouldAllBe(tag => all.Contains(tag));
+        _pendingPrB.Distinct().Count().ShouldBe(_pendingPrB.Length);
+        _pendingPrB.Where(tag => tag.StartsWith("FEAT-004/US-3/", StringComparison.Ordinal)).Count().ShouldBe(_scenarioCounts[3]);
+
+        var tags = AllTags().ToHashSet();
+        _pendingPrB.Where(tags.Contains).ShouldBeEmpty("a pending scenario that now has a test must be removed from the pending list");
     }
 
     [Theory]

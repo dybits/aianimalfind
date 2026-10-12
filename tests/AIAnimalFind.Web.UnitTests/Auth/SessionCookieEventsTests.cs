@@ -121,6 +121,27 @@ public sealed class SessionCookieEventsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-004/US-6/S5")]
+    [Trait("AC", "FEAT-004/US-5/S5")]
+    public async Task ValidatePrincipal_AdminRoleRevoked_TheRoleIsGoneAfterTheNextRefreshNotBefore()
+    {
+        // Before the refresh the cookie still says Admin: the placeholder holds no data, and Auth checks the current roles on every API call.
+        var (before, _) = Context(TimeSpan.FromMinutes(10), roles: ["User", "Admin"]);
+        await Events().ValidatePrincipal(before);
+        before.Principal!.IsInRole("Admin").ShouldBeTrue();
+        _coordinator.VerifyNoOtherCalls();
+
+        var (due, _) = Context(TimeSpan.FromSeconds(30), roles: ["User", "Admin"]);
+        _coordinator.Setup(c => c.RefreshAsync("sid-1", "RT-old", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SessionRefreshResult.Refreshed(NewPair(), NewMe("User")));
+
+        await Events().ValidatePrincipal(due);
+
+        due.Principal!.IsInRole("Admin").ShouldBeFalse();
+        due.Principal.FindAll("role").Select(c => c.Value).ShouldBe(["User"]);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-004/US-4/S1")]
     public async Task ValidatePrincipal_AccessTokenExactlyAtTheThreshold_IsRefreshed()
     {
