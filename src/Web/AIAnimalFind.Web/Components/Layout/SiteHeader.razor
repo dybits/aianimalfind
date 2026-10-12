@@ -1,0 +1,63 @@
+@using AIAnimalFind.Web.Auth
+
+<header class="site-header">
+    <a class="brand" href="/">AIAnimalFind</a>
+    <nav aria-label="Main">
+        <details class="menu">
+            <summary>Menu</summary>
+            <ul class="menu-list">
+                @if (_user is { Identity.IsAuthenticated: true })
+                {
+                    <li class="account">
+                        <span class="email" title="@_email">@_email</span>
+                        <ul class="roles" aria-label="Roles">
+                            @foreach (var role in _roles)
+                            {
+                                <li>@role</li>
+                            }
+                        </ul>
+                    </li>
+                    @if (_isAdmin)
+                    {
+                        <li><a href="/admin">Admin</a></li>
+                    }
+                    <li>
+                        <form method="post" action="/account/logout">
+                            <AntiforgeryToken />
+                            <button type="submit" class="link-button">Sign out</button>
+                        </form>
+                    </li>
+                }
+                else
+                {
+                    <li><a href="/login">Sign in</a></li>
+                    <li><a href="/register">Create account</a></li>
+                }
+            </ul>
+        </details>
+    </nav>
+</header>
+
+@code {
+    private System.Security.Claims.ClaimsPrincipal? _user;
+    private string _email = string.Empty;
+    private IReadOnlyList<string> _roles = [];
+    private bool _isAdmin;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        if (_user?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        // Only the email and the roles from the session are shown: never the subject, the session id or a token.
+        _email = _user.FindFirst(SessionCookie.EmailClaim)?.Value ?? string.Empty;
+        _roles = _user.FindAll(SessionCookie.RoleClaim).Select(claim => claim.Value).ToList();
+        _isAdmin = _roles.Contains(SessionCookie.AdminRole, StringComparer.Ordinal);
+    }
+}

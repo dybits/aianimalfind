@@ -3,6 +3,7 @@
 AI-powered platform for lost and found pets. Users publish lost and found listings; an AI service matches them.
 This repository currently contains the solution foundation and the first service, **Auth.Api**: accounts with email and
 password, JWT access tokens, rotating refresh tokens and a public key set (JWKS) for other services.
+The Blazor web app **AIAnimalFind.Web** (register, password sign-in, session, sign out) is described in [Running Web locally](#running-web-locally).
 
 ## Prerequisites
 
@@ -491,9 +492,61 @@ refuses to start, before the vault or the database is touched, with one line tha
 exit code 1. An address that is not a single valid email also stops the start, naming only the key. The address is not a secret
 (nothing goes into Key Vault) but it is logged only masked and never appears in a response.
 
+## Running Web locally
+
+`src/Web/AIAnimalFind.Web` is the Blazor Web App (English UI): register, sign in with a password, a protected `/account`
+page, an `/admin` placeholder for the role `Admin`, and sign out. Google sign-in follows in a separate change. All pages are
+**static server rendering** (no circuit, no WebSocket); a few small scripts under `wwwroot/js` add the show/hide password
+button, a double-submit guard and the countdown after "too many attempts". Every page also works without them.
+
+Web is the **only** caller of Auth (a server-side "backend for frontend", ADR-0011): the browser never talks to Auth, so Auth
+needs no CORS and no change. Web holds **no secret, no Key Vault provider and needs no `az login`**; the only setting is the
+address of Auth.
+
+```powershell
+# Start order: Auth first, then Web (two shells).
+dotnet run --project src/Services/Auth/Auth.Api --launch-profile https     # needs az login, see "Run Auth.Api locally"
+dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https       # needs nothing from Azure
+```
+
+| What | Value |
+|---|---|
+| Web URL | `https://localhost:7201` (`http://localhost:5201` only redirects to https) |
+| Auth address | `AuthApi:BaseUrl`, `https://localhost:7101/` in `appsettings.Development.json`. Outside Development there is no default and the start fails with one line that names the key |
+| Other settings | `AuthApi:Timeout` (65 s, above Auth's 60 s database connect timeout), `AuthApi:LogoutTimeout` (10 s), `Session:RefreshBeforeExpiry` (1 min), `Session:RefreshResultCacheDuration` (30 s), `Session:RefreshFailureBackoff` (30 s). All are validated at start |
+| Cookies | `__Host-aaf.session` (the signed-in session, HttpOnly, Secure, SameSite=Lax, encrypted, ends with Auth's 14-day limit, in chunks `C1`, `C2` when it is large) and `__Host-aaf.af` (anti-forgery, SameSite=Strict). No other cookie, no browser storage |
+| Data Protection keys | The session cookie is encrypted with ASP.NET Core Data Protection, application name `AIAnimalFind.Web`. On Windows the key ring is in `%LOCALAPPDATA%\ASP.NET\DataProtection-Keys` (encrypted with DPAPI); on Linux and macOS it is `~/.aspnet/DataProtection-Keys` and **not encrypted at rest** (developer machines only). If the keys are deleted, everybody is signed out |
+| Instances | Run **one** Web instance: the lock that stops two tabs from refreshing the same token at the same time is in process. Scale-out needs a shared key ring and a distributed lock (hosting feature) |
+
+The browser needs HTTPS because the cookies use the `__Host-` prefix; `dotnet dev-certs https --trust` trusts the development
+certificate once. Web sends a strict content security policy (own scripts and styles only), `nosniff`, `X-Frame-Options: DENY`,
+a referrer policy, and `Cache-Control: no-store` on every page, so the Back button never shows a protected page after sign out.
+HSTS is added outside Development.
+
+### Web manual checks (Session WA)
+
+Unit tests (`tests/AIAnimalFind.Web.UnitTests`, xUnit v3, Shouldly, Moq and bUnit for the components) cover the logic, the cookie
+round trip through the real cookie handler, the headers and the markup rules. A browser, a running Auth and the Azure SQL
+development database are needed for the checks below; run them once per change in **one short session** and stop Auth afterwards
+so the serverless database can pause. Start Auth with `--Jwt:AccessTokenLifetime=00:02:00` (2 minutes: Web refreshes when less than 1 minute is left, so with 1 minute every request would refresh at once and the token would never be seen expiring) so that the refresh can be seen in
+two minutes. Never paste a token, a cookie value or a full email into a report.
+
+| # | Check | Expected |
+|---|---|---|
+| W1 | After sign in, DevTools, Application: cookies and storage | `__Host-aaf.session` is HttpOnly, Secure, SameSite=Lax, Path=/, expires in about 14 days; `__Host-aaf.af` is Strict; local storage, session storage and IndexedDB are empty; the page source contains no token (`eyJ`) |
+| W2 | Open `/`, `/login`, `/register`, `/access-denied` and an unknown path with the console open | No content security policy violation; the response headers carry the policy and `Cache-Control: no-store`; no request goes to another origin |
+| W3 | Register a new test account | You land on `/account` ("Welcome, ...") and the header shows the email and `User` |
+| W4 | Start Web with `--Logging:LogLevel:AIAnimalFind.Web=Debug` to see EventId 7201. Two tabs on `/account`, wait more than 2 minutes, reload both together (twice) | Both stay signed in; Auth's log shows one refresh (1201) per rotation and no reuse (1203) |
+| W5 | Close the browser completely and open `/account` after more than a minute | Still signed in |
+| W6 | Sign out and press Back. Then sign in again, stop Auth and sign out | After sign out Back shows the anonymous page; with Auth stopped you land on the home page with "You were signed out on this device." |
+| W9 | Keyboard only at 360 px width, with a screen reader: `/login` and `/register` | Skip link, labels, show/hide button (name and pressed state), messages next to the fields and announced, the header menu opens as a disclosure, no horizontal scroll |
+| W10 | After the session, search the console output files of Web and Auth for `eyJ`, `refresh_token`, a password you typed and the full test email; delete the files | No match (an email only appears masked, `a***@example.com`) |
+
+The checks for a session ended by a revoked role (W7) and for Google sign-in (W8) belong to the Google change.
+
 ## Testing
 
-**Policy: unit tests only.** The suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
+**Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
 database, Azure or Key Vault (the vault connector and the credential are mocked or never constructed). There are no
 integration or end-to-end tests. Logic is tested through its seams:
 handlers are called as methods, ASP.NET Identity runs for real over an in-memory store, the refresh-token rules run over
@@ -508,6 +561,8 @@ is covered by M5b, M20, M21a, M24 and M25. The role management tests run the rea
 revoke and the stamp are SQL: M22 and M23), and their authorization matrix evaluates the real endpoint metadata and policies with a
 fake source of the current roles; the bootstrap rule and the configuration-source guard are tested with fake addresses
 (M21b needs the real Google sign-in, M26 is an offline smoke).
+
+The Web suite (`tests/AIAnimalFind.Web.UnitTests`, xUnit v3, Shouldly, Moq, bUnit) follows the same policy: components are rendered with bUnit, the session cookie runs through the real ASP.NET Core cookie handler with an in-memory key ring and a fake clock, Auth is a Moq mock or a stub HTTP handler, and tests carry `[Trait("AC", "FEAT-004/US-n/Sk")]` (checked by `AcceptanceTraceabilityTests`). The JavaScript, browser cookie handling, CSP enforcement in a browser and the multi-tab refresh against a real Auth are the manual checks above.
 
 What unit tests cannot show (real SQL, the unique index, atomic token consumption, Identity lockout against the real
 store, the rate limiter and authentication middleware over HTTP, TLS/HSTS, Scalar in a browser) is verified by the manual

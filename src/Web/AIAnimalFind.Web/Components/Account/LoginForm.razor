@@ -1,0 +1,81 @@
+@using AIAnimalFind.Web.Auth
+@inject ISignInService SignIn
+@inject RedirectManager Redirect
+
+<EditForm Model="_input" FormName="login" OnSubmit="HandleSubmitAsync" method="post" action="@Action" novalidate data-submit-once>
+    <ErrorSummary Id="login-errors" Messages="_summary" />
+
+    <EmailInput Id="email" Name="Input.Email" Describes="@SummaryId" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
+
+    <PasswordInput Id="password" Name="Input.Password" AutoComplete="current-password" Describes="@SummaryId"
+                   Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)" />
+
+    <SubmitButton Label="Sign in" RetryAfter="_failure?.RetryAfter" />
+</EditForm>
+
+@code {
+    private LoginInput _input = new();
+    private AuthFailure? _failure;
+    private IReadOnlyList<string> _summary = [];
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "login")]
+    private LoginInput? Input { get; set; }
+
+    /// <summary>Where the form posts to. Empty posts to the current page; the registration page sets it to <c>/login</c>.</summary>
+    [Parameter]
+    public string? Action { get; set; }
+
+    /// <summary>The email shown first (after a registration whose automatic sign-in did not complete). Never put into a URL.</summary>
+    [Parameter]
+    public string? InitialEmail { get; set; }
+
+    /// <summary>The page the person wanted; only used after the policy has accepted it.</summary>
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+
+    // The summary is named by the focused field, so a screen reader reads the message when focus lands there.
+    private string? SummaryId => _summary.Count > 0 ? "login-errors" : null;
+
+    private string? FocusField =>
+        _failure is null ? null
+        : _failure.FieldErrors.ContainsKey(AuthFailure.EmailField) ? AuthFailure.EmailField
+        : _failure.FieldErrors.ContainsKey(AuthFailure.PasswordField) ? AuthFailure.PasswordField
+        : _failure.Kind == AuthFailureKind.InvalidCredentials ? AuthFailure.EmailField
+        : null;
+
+    protected override void OnInitialized()
+    {
+        _input = Input ??= new LoginInput { Email = InitialEmail };
+    }
+
+    private string? FieldError(string field) =>
+        _failure is not null && _failure.FieldErrors.TryGetValue(field, out var message) ? message : null;
+
+    private async Task HandleSubmitAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var outcome = await SignIn.SignInWithPasswordAsync(HttpContext, _input.Email, _input.Password, ReturnUrl, HttpContext.RequestAborted);
+
+        // The password is dropped whatever happens; it is never part of the page that comes back.
+        _input.Password = null;
+
+        switch (outcome)
+        {
+            case SignInOutcome.Succeeded succeeded:
+                Redirect.RedirectTo(succeeded.RedirectUrl);
+                return;
+
+            case SignInOutcome.Failed failed:
+                _failure = failed.Failure;
+                _summary = failed.Failure.Summary is { } text ? [text] : [];
+                return;
+        }
+    }
+}

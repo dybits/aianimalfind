@@ -1,0 +1,10 @@
+@page "/admin"
+@using AIAnimalFind.Web.Auth
+@attribute [Authorize(Policy = SessionCookie.AdminPolicy)]
+@* Convenience only (BR-7): Auth checks the current roles on every API call. A signed-in non-admin is sent to /access-denied. *@
+
+<PageTitle>Administration</PageTitle>
+
+<h1>Administration</h1>
+
+<p>@UiText.AdminComingSoon</p>

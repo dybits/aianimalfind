@@ -1,0 +1,162 @@
+using System.Reflection;
+using System.Security.Claims;
+using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Components.Pages;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using AdminIndex = AIAnimalFind.Web.Components.Pages.Admin.Index;
+
+namespace AIAnimalFind.Web.UnitTests.Components;
+
+public sealed class ProtectedPagesTests : WebTestContext
+{
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S1")]
+    public void Account_ShowsTheWelcomeHeadingWithTheEmailAndTheComingSoonText()
+    {
+        var cut = Render<Account>(p => p.AddCascadingValue(State(User("anna.k@example.com"))));
+
+        cut.FindAll("h1").Count.ShouldBe(1);
+        cut.Find("h1").TextContent.ShouldBe("Welcome, anna.k@example.com");
+        cut.Markup.ShouldContain("Listings are coming soon.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S1")]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public void Account_EmailWithMarkup_IsEncoded()
+    {
+        var cut = Render<Account>(p => p.AddCascadingValue(State(User("<img src=x onerror=alert(1)>@e.com"))));
+
+        cut.FindAll("img").ShouldBeEmpty();
+        cut.Find("h1").TextContent.ShouldBe("Welcome, <img src=x onerror=alert(1)>@e.com");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S1")]
+    public void Account_WithoutAuthenticationState_RendersAnEmptyWelcomeNotACrash()
+    {
+        Render<Account>().Find("h1").TextContent.Trim().ShouldBe("Welcome,");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S3")]
+    public void Admin_ShowsTheAdministrationHeadingAndText()
+    {
+        var cut = Render<AdminIndex>();
+
+        cut.FindAll("h1").Select(h => h.TextContent).ShouldBe(["Administration"]);
+        cut.Markup.ShouldContain("User and role management is coming soon.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S4")]
+    public void AccessDenied_ShowsAccessDeniedAndNoAdminContent()
+    {
+        var cut = Render<AccessDenied>();
+
+        cut.FindAll("h1").Select(h => h.TextContent).ShouldBe(["Access denied"]);
+        cut.Markup.ShouldNotContain("Administration");
+        cut.Markup.ShouldNotContain("role management");
+        cut.Find("a").GetAttribute("href").ShouldBe("/");
+    }
+}
+
+/// <summary>The authorization matrix of every routable component: what each page demands, and who passes.</summary>
+public sealed class PageAuthorizationMatrixTests : IDisposable
+{
+    private static readonly string[] _user = ["User"];
+    private static readonly string[] _userModerator = ["User", "Moderator"];
+    private static readonly string[] _admin = ["Admin"];
+
+    private readonly SessionCookieHost _host = SessionCookieHost.Create();
+
+    public void Dispose() => _host.Dispose();
+
+    private sealed record Expectation(bool AllowAnonymous, bool RequiresAuthorization, string? Policy);
+
+    // The decision for every route, by design (02-architecture.md section 3.1). A new page must be added here on purpose.
+    private static readonly Dictionary<string, Expectation> _expected = new(StringComparer.Ordinal)
+    {
+        ["/"] = new(AllowAnonymous: true, RequiresAuthorization: false, Policy: null),
+        ["/login"] = new(true, false, null),
+        ["/register"] = new(true, false, null),
+        ["/access-denied"] = new(true, false, null),
+        ["/error"] = new(true, false, null),
+        ["/not-found"] = new(true, false, null),
+        ["/account"] = new(false, true, null),
+        ["/admin"] = new(false, true, "Admin"),
+    };
+
+    private static List<(string Route, Type Component)> Routes() =>
+        typeof(Program).Assembly.GetTypes()
+            .SelectMany(type => type.GetCustomAttributes<RouteAttribute>().Select(route => (route.Template, type)))
+            .ToList();
+
+    private static ClaimsPrincipal Principal(params string[] roles) =>
+        SessionTicketFactory.CreatePrincipal(new AuthMe(Guid.NewGuid(), "anna.k@example.com", roles), "sid-matrix-0123456789");
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S4")]
+    public void Routes_AreExactlyTheDecidedOnes()
+    {
+        Routes().Select(r => r.Route).Order(StringComparer.Ordinal).ShouldBe(_expected.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-6/S4")]
+    [Trait("AC", "FEAT-004/US-6/S2")]
+    public void EveryRoutableComponent_HasTheDecidedAuthorizationAttributes()
+    {
+        foreach (var (route, component) in Routes())
+        {
+            var expected = _expected[route];
+            var authorize = component.GetCustomAttributes<AuthorizeAttribute>().ToList();
+            var anonymous = component.GetCustomAttributes<AllowAnonymousAttribute>().Any();
+
+            anonymous.ShouldBe(expected.AllowAnonymous, $"{route}: AllowAnonymous");
+            (authorize.Count > 0).ShouldBe(expected.RequiresAuthorization, $"{route}: Authorize");
+            authorize.SingleOrDefault()?.Policy.ShouldBe(expected.Policy, $"{route}: policy");
+            (anonymous && authorize.Count > 0).ShouldBeFalse($"{route}: never both");
+        }
+    }
+
+    public static TheoryData<string, bool, bool, bool, bool> Matrix => new()
+    {
+        // route, anonymous, User, User+Moderator, Admin
+        { "/", true, true, true, true },
+        { "/login", true, true, true, true },
+        { "/register", true, true, true, true },
+        { "/access-denied", true, true, true, true },
+        { "/error", true, true, true, true },
+        { "/not-found", true, true, true, true },
+        { "/account", false, true, true, true },
+        { "/admin", false, false, false, true },
+    };
+
+    [Theory]
+    [Trait("AC", "FEAT-004/US-6/S2")]
+    [Trait("AC", "FEAT-004/US-6/S3")]
+    [Trait("AC", "FEAT-004/US-6/S4")]
+    [MemberData(nameof(Matrix))]
+    public async Task EveryRoute_IsOpenedByExactlyTheDecidedPrincipals(string route, bool anonymous, bool user, bool userModerator, bool admin)
+    {
+        var component = Routes().Single(r => r.Route == route).Component;
+        var authorizeData = component.GetCustomAttributes<AuthorizeAttribute>().Cast<IAuthorizeData>().ToList();
+        var policy = await AuthorizationPolicy.CombineAsync(_host.Services.GetRequiredService<IAuthorizationPolicyProvider>(), authorizeData);
+        var authorization = _host.Services.GetRequiredService<IAuthorizationService>();
+
+        async Task<bool> OpensAsync(ClaimsPrincipal principal) =>
+            component.GetCustomAttributes<AllowAnonymousAttribute>().Any() || (policy is not null && (await authorization.AuthorizeAsync(principal, policy)).Succeeded);
+
+        (await OpensAsync(Anonymous())).ShouldBe(anonymous, $"{route}: anonymous");
+        (await OpensAsync(Principal(_user))).ShouldBe(user, $"{route}: User");
+        (await OpensAsync(Principal(_userModerator))).ShouldBe(userModerator, $"{route}: User+Moderator");
+        (await OpensAsync(Principal(_admin))).ShouldBe(admin, $"{route}: Admin");
+    }
+
+    private static ClaimsPrincipal Anonymous() => new(new ClaimsIdentity());
+}

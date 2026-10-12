@@ -1,0 +1,239 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+
+namespace AIAnimalFind.Web.Auth;
+
+/// <summary>
+/// The typed <see cref="HttpClient"/> for Auth. It never retries (a repeated refresh would trigger Auth's reuse detection, a
+/// repeated login or registration would be counted twice), never follows redirects, sends no cookies, and answers with an
+/// <see cref="AuthResult{T}"/> that holds no response text.
+/// </summary>
+internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> options, ILogger<AuthApiClient> logger) : IAuthApiClient
+{
+    /// <summary>The largest response body read (a token pair is below 2 KB).</summary>
+    internal const long MaxResponseBytes = 64 * 1024;
+
+    internal const string RegisterOperation = "register";
+    internal const string LoginOperation = "login";
+    internal const string RefreshOperation = "refresh";
+    internal const string MeOperation = "me";
+    internal const string LogoutOperation = "logout";
+
+    private const int MaxFieldErrors = 10;
+    private const int MaxTraceIdLength = 64;
+
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Configures the <see cref="HttpClient"/> (used by the DI registration and by the unit tests): base address, no
+    /// <see cref="HttpClient.Timeout"/> (each call has its own), and the response size cap.
+    /// </summary>
+    internal static void Configure(HttpClient client, AuthApiOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(options);
+
+        client.BaseAddress = new Uri(options.BaseUrl!, UriKind.Absolute);
+        client.Timeout = Timeout.InfiniteTimeSpan;
+        client.MaxResponseContentBufferSize = MaxResponseBytes;
+    }
+
+    public Task<AuthResult<AuthUnit>> RegisterAsync(string email, string password, CancellationToken cancellationToken)
+    {
+        var request = Json(HttpMethod.Post, "api/auth/register", new CredentialsWire(email, password));
+        return SendAsync(request, RegisterOperation, options.Value.Timeout, HttpStatusCode.Created, NoBody, cancellationToken);
+    }
+
+    public Task<AuthResult<AuthTokenPair>> LoginAsync(string email, string password, CancellationToken cancellationToken)
+    {
+        var request = Json(HttpMethod.Post, "api/auth/login", new CredentialsWire(email, password));
+        return SendAsync(request, LoginOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
+    }
+
+    public Task<AuthResult<AuthTokenPair>> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        var request = Json(HttpMethod.Post, "api/auth/refresh", new RefreshTokenWire(refreshToken));
+        return SendAsync(request, RefreshOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
+    }
+
+    public Task<AuthResult<AuthMe>> MeAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "api/auth/me");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return SendAsync(request, MeOperation, options.Value.Timeout, HttpStatusCode.OK, ReadMeAsync, cancellationToken);
+    }
+
+    public Task<AuthResult<AuthUnit>> LogoutAsync(string accessToken, string refreshToken, CancellationToken cancellationToken)
+    {
+        var request = Json(HttpMethod.Post, "api/auth/logout", new RefreshTokenWire(refreshToken));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return SendAsync(request, LogoutOperation, options.Value.LogoutTimeout, HttpStatusCode.NoContent, NoBody, cancellationToken);
+    }
+
+    private static HttpRequestMessage Json<T>(HttpMethod method, string path, T body) =>
+        new(method, path) { Content = JsonContent.Create(body, options: _json) };
+
+    private static Task<AuthUnit> NoBody(HttpResponseMessage response, CancellationToken cancellationToken) =>
+        Task.FromResult(new AuthUnit());
+
+    private static async Task<AuthTokenPair?> ReadTokensAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var wire = await response.Content.ReadFromJsonAsync<TokenWire>(_json, cancellationToken);
+        if (wire is null
+            || string.IsNullOrEmpty(wire.AccessToken)
+            || string.IsNullOrEmpty(wire.RefreshToken)
+            || wire.ExpiresIn <= 0
+            || wire.RefreshTokenExpiresIn <= 0)
+        {
+            return null;
+        }
+
+        return new AuthTokenPair(wire.AccessToken, wire.RefreshToken, wire.ExpiresIn, wire.RefreshTokenExpiresIn);
+    }
+
+    private static async Task<AuthMe?> ReadMeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var wire = await response.Content.ReadFromJsonAsync<MeWire>(_json, cancellationToken);
+        if (wire is null || wire.Id == Guid.Empty || string.IsNullOrWhiteSpace(wire.Email))
+        {
+            return null;
+        }
+
+        var roles = (wire.Roles ?? []).Where(role => !string.IsNullOrWhiteSpace(role)).Select(role => role!).ToList();
+        return new AuthMe(wire.Id, wire.Email, roles);
+    }
+
+    private async Task<AuthResult<T>> SendAsync<T>(
+        HttpRequestMessage request,
+        string operation,
+        TimeSpan timeout,
+        HttpStatusCode successStatus,
+        Func<HttpResponseMessage, CancellationToken, Task<T?>> readBody,
+        CancellationToken cancellationToken)
+    {
+        using (request)
+        {
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutSource.CancelAfter(timeout);
+
+            try
+            {
+                using var response = await http.SendAsync(request, timeoutSource.Token);
+                return await HandleAsync(response, operation, successStatus, readBody, timeoutSource.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Not the caller: the per-call timeout elapsed.
+                return Unavailable<T>(operation, AuthUnavailableReason.Timeout, null, null, nameof(TimeoutException));
+            }
+            catch (HttpRequestException exception)
+            {
+                return Unavailable<T>(operation, AuthUnavailableReason.ConnectionFailed, null, null, exception.GetType().Name);
+            }
+        }
+    }
+
+    private async Task<AuthResult<T>> HandleAsync<T>(
+        HttpResponseMessage response,
+        string operation,
+        HttpStatusCode successStatus,
+        Func<HttpResponseMessage, CancellationToken, Task<T?>> readBody,
+        CancellationToken cancellationToken)
+    {
+        var status = (int)response.StatusCode;
+
+        if (response.StatusCode == successStatus)
+        {
+            try
+            {
+                var value = await readBody(response, cancellationToken);
+                if (value is not null)
+                {
+                    return AuthResult<T>.Success(value);
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+            {
+                return Unavailable<T>(operation, AuthUnavailableReason.InvalidResponse, status, null, exception.GetType().Name);
+            }
+
+            return Unavailable<T>(operation, AuthUnavailableReason.InvalidResponse, status, null, null);
+        }
+
+        var problem = await ReadProblemAsync(response, cancellationToken);
+
+        if (status >= 500)
+        {
+            return Unavailable<T>(operation, AuthUnavailableReason.ServerError, status, problem.TraceId, null);
+        }
+
+        var retryAfter = status == StatusCodes.Status429TooManyRequests ? ReadRetryAfter(response) : null;
+        var failure = new AuthCallFailure(status, problem.FieldErrors, retryAfter, problem.TraceId, null);
+
+        if (!IsExpectedFailure(status))
+        {
+            WebLog.AuthCallFailed(logger, operation, status, "unexpected-status", null, problem.TraceId);
+        }
+
+        return AuthResult<T>.Failed(failure);
+    }
+
+    private static bool IsExpectedFailure(int status) =>
+        status is StatusCodes.Status400BadRequest
+            or StatusCodes.Status401Unauthorized
+            or StatusCodes.Status409Conflict
+            or StatusCodes.Status413PayloadTooLarge
+            or StatusCodes.Status415UnsupportedMediaType
+            or StatusCodes.Status429TooManyRequests;
+
+    private AuthResult<T> Unavailable<T>(string operation, AuthUnavailableReason reason, int? status, string? traceId, string? exceptionType)
+    {
+        WebLog.AuthCallFailed(logger, operation, status, ReasonName(reason), exceptionType, traceId);
+        return AuthResult<T>.Failed(AuthCallFailure.Unavailable(reason, status, traceId));
+    }
+
+    private static string ReasonName(AuthUnavailableReason reason) => reason switch
+    {
+        AuthUnavailableReason.Timeout => "timeout",
+        AuthUnavailableReason.ConnectionFailed => "connection-failed",
+        AuthUnavailableReason.ServerError => "server-error",
+        _ => "invalid-response",
+    };
+
+    private static TimeSpan? ReadRetryAfter(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Retry-After", out var values) ? RetryAfter.Parse(values.FirstOrDefault()) : null;
+
+    /// <summary>Reads only <c>errors</c> and <c>traceId</c> of a ProblemDetails; any other content, or none, gives nothing.</summary>
+    private static async Task<(IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId)> ReadProblemAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var wire = await response.Content.ReadFromJsonAsync<ProblemWire>(_json, cancellationToken);
+            if (wire is null)
+            {
+                return (AuthCallFailure.NoFieldErrors, null);
+            }
+
+            var errors = (wire.Errors ?? [])
+                .Where(entry => entry.Value is not null)
+                .Take(MaxFieldErrors)
+                .ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal);
+            return (errors, SafeTraceId(wire.TraceId));
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            return (AuthCallFailure.NoFieldErrors, null);
+        }
+    }
+
+    /// <summary>Keeps a trace id only when it is short and made of identifier characters, so it is safe to log.</summary>
+    private static string? SafeTraceId(string? value) =>
+        !string.IsNullOrEmpty(value) && value.Length <= MaxTraceIdLength && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':' or '.')
+            ? value
+            : null;
+}

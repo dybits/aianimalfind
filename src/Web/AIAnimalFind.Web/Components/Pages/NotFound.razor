@@ -1,0 +1,24 @@
+@page "/not-found"
+@using AIAnimalFind.Web.Auth
+@attribute [AllowAnonymous]
+@* Public on purpose: the status code pages re-execute here for any empty error response. *@
+
+<PageTitle>@Heading</PageTitle>
+
+<h1>@Heading</h1>
+@if (!IsNotFound)
+{
+    <p>@UiText.ReloadAndTryAgain</p>
+}
+
+<p><a href="/">Go to the home page</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    // The status code pages re-execute this page for every empty error response; only a 404 is really "not found".
+    private bool IsNotFound => HttpContext is null || HttpContext.Response.StatusCode == StatusCodes.Status404NotFound || HttpContext.Response.StatusCode == StatusCodes.Status200OK;
+
+    private string Heading => IsNotFound ? UiText.PageNotFound : "Something went wrong";
+}

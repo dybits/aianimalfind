@@ -1,0 +1,152 @@
+using System.Reflection;
+using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Components.Account;
+using AIAnimalFind.Web.Components.Layout;
+using AIAnimalFind.Web.Components.Pages;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using AdminIndex = AIAnimalFind.Web.Components.Pages.Admin.Index;
+
+namespace AIAnimalFind.Web.UnitTests.Security;
+
+/// <summary>
+/// Every page and shared component in its main states renders markup that the strict content security policy accepts: no script
+/// element, no inline style, no event handler attribute, no script URL (US-8/S4). Hooks for scripts are <c>data-</c> attributes.
+/// </summary>
+public sealed class MarkupHygieneTests : WebTestContext
+{
+    private readonly Mock<ISignInService> _signIn = new();
+    private readonly DefaultHttpContext _http = new();
+
+    public MarkupHygieneTests()
+    {
+        Services.AddSingleton(_signIn.Object);
+        Services.AddSingleton<RedirectManager>();
+    }
+
+    private static void AssertClean(IRenderedComponent<IComponent> cut, string state)
+    {
+        cut.FindAll("script").ShouldBeEmpty($"{state}: script element");
+        cut.FindAll("link, style, iframe, object, embed, base").ShouldBeEmpty($"{state}: embedded resource element");
+
+        foreach (var element in cut.FindAll("*"))
+        {
+            foreach (var attribute in element.Attributes)
+            {
+                attribute.Name.StartsWith("on", StringComparison.OrdinalIgnoreCase).ShouldBeFalse($"{state}: <{element.LocalName} {attribute.Name}>");
+                attribute.Name.ShouldNotBe("style", $"{state}: <{element.LocalName}> style attribute");
+                if (attribute.Name is "href" or "src" or "action" or "formaction")
+                {
+                    attribute.Value.TrimStart().StartsWith("javascript:", StringComparison.OrdinalIgnoreCase).ShouldBeFalse($"{state}: script URL");
+                }
+            }
+        }
+
+        cut.FindAll("h1").Count.ShouldBeLessThanOrEqualTo(1, $"{state}: one h1");
+    }
+
+    private static DefaultHttpContext Http(int status = 200) => new() { Response = { StatusCode = status } };
+
+    private void SetupOutcome(SignInOutcome outcome)
+    {
+        _signIn.Setup(s => s.SignInWithPasswordAsync(It.IsAny<HttpContext>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(outcome);
+        _signIn.Setup(s => s.RegisterAndSignInAsync(It.IsAny<HttpContext>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(outcome);
+    }
+
+    private IRenderedComponent<TPage> RenderAt<TPage>(string uri)
+        where TPage : IComponent
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(uri);
+        return Render<TPage>(p => p.AddCascadingValue(_http));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public void StaticPages_AreClean()
+    {
+        AssertClean(Render<Home>(p => p.AddCascadingValue(State(Anonymous()))), "home anonymous");
+        AssertClean(Render<Home>(p => p.AddCascadingValue(State(User()))), "home signed in");
+        AssertClean(Render<Account>(p => p.AddCascadingValue(State(User("<b>x</b>@e.com")))), "account");
+        AssertClean(Render<AdminIndex>(), "admin");
+        AssertClean(Render<AccessDenied>(), "access denied");
+        AssertClean(Render<Error>(p => p.AddCascadingValue(Http(500))), "error");
+        AssertClean(Render<NotFound>(p => p.AddCascadingValue(Http(404))), "not found");
+        AssertClean(Render<NotFound>(p => p.AddCascadingValue(Http(400))), "not found as error");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public void Layout_AndHeader_AreClean()
+    {
+        AssertClean(Render<SiteHeader>(p => p.AddCascadingValue(State(Anonymous()))), "header anonymous");
+        AssertClean(Render<SiteHeader>(p => p.AddCascadingValue(State(User("<script>alert(1)</script>@e.com", "User", "Admin")))), "header admin with markup email");
+        AssertClean(Render<MainLayout>(p => p.Add(x => x.Body, (RenderFragment)(b => b.AddMarkupContent(0, "<h1>Body</h1>"))).AddCascadingValue(State(User()))), "layout");
+        AssertClean(Render<SkipLink>(), "skip link");
+        AssertClean(Render<ErrorSummary>(p => p.Add(x => x.Messages, ["<script>alert(1)</script>"])), "error summary");
+        AssertClean(Render<PasswordInput>(p => p.Add(x => x.Error, "x")), "password input");
+        AssertClean(Render<SubmitButton>(p => p.Add(x => x.Label, "Go").Add(x => x.RetryAfter, TimeSpan.FromSeconds(30))), "submit button throttled");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public async Task LoginPage_InItsStates_IsClean()
+    {
+        AssertClean(RenderAt<Login>("/login"), "login");
+        AssertClean(RenderAt<Login>("/login?reason=session-ended&returnUrl=%2Faccount"), "login session ended");
+        AssertClean(RenderAt<Login>("/login?reason=%3Cscript%3E&returnUrl=javascript%3Aalert(1)"), "login hostile query");
+
+        foreach (var failure in new[]
+        {
+            AuthFailure.OfFields(new Dictionary<string, string> { ["email"] = UiText.EmailRequired, ["password"] = UiText.PasswordRequired }),
+            AuthFailure.OfSummary(AuthFailureKind.InvalidCredentials, UiText.InvalidCredentials),
+            AuthFailure.OfSummary(AuthFailureKind.Throttled, UiText.Throttled("45 seconds"), TimeSpan.FromSeconds(45)),
+        })
+        {
+            SetupOutcome(new SignInOutcome.Failed(failure));
+            var cut = RenderAt<Login>("/login");
+            await cut.Find("form").SubmitAsync();
+            AssertClean(cut, $"login {failure.Kind}");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public async Task RegisterPage_InItsStates_IsClean()
+    {
+        AssertClean(RenderAt<Register>("/register"), "register");
+
+        foreach (var outcome in new SignInOutcome[]
+        {
+            new SignInOutcome.Failed(AuthFailure.OfSummary(AuthFailureKind.Conflict, UiText.AccountExists)),
+            new SignInOutcome.Failed(AuthFailure.OfFields(new Dictionary<string, string> { ["password"] = UiText.PasswordTooShort })),
+            new SignInOutcome.Failed(AuthFailure.OfSummary(AuthFailureKind.Throttled, UiText.SignUpThrottled("30 minutes"), TimeSpan.FromMinutes(30))),
+            new SignInOutcome.AccountCreatedPleaseSignIn("<script>x</script>@example.com"),
+        })
+        {
+            SetupOutcome(outcome);
+            var cut = RenderAt<Register>("/register");
+            await cut.Find("form").SubmitAsync();
+            AssertClean(cut, $"register {outcome.GetType().Name}");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S1")]
+    public async Task PasswordFields_NeverCarryAValue_InAnyRenderedState()
+    {
+        SetupOutcome(new SignInOutcome.Failed(AuthFailure.OfSummary(AuthFailureKind.InvalidCredentials, UiText.InvalidCredentials)));
+        var login = RenderAt<Login>("/login");
+        var input = typeof(LoginForm).GetProperty("Input", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(login.FindComponent<LoginForm>().Instance).ShouldBeOfType<LoginInput>();
+        input.Password = "Typed-Password-9";
+        await login.Find("form").SubmitAsync();
+
+        login.Markup.ShouldNotContain("Typed-Password-9");
+        login.FindAll("input[type=password]").ShouldAllBe(i => !i.HasAttribute("value"));
+        login.FindAll("input[type=text]").ShouldBeEmpty();
+    }
+}
