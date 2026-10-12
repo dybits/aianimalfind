@@ -196,6 +196,13 @@ public sealed class CredentialsValidatorTests
 
     [Fact]
     [Trait("AC", "FEAT-004/US-2/S4")]
+    public void ValidateLogin_PaddedEmail_IsMeasuredTrimmed()
+    {
+        CredentialsValidator.ValidateLogin("  " + LongEmail(254) + "  ", GoodPassword).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-2/S4")]
     public void ValidateLogin_WeakButPresentPassword_IsNotJudged()
     {
         // Login must not apply the registration rules (an old or odd password still reaches Auth).

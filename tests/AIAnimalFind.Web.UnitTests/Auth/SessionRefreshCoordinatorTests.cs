@@ -52,7 +52,7 @@ public sealed class SessionRefreshCoordinatorTests
         var calls = Enumerable.Range(0, callers).Select(_ => coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None)).ToList();
         await entered.Task;
         release.SetResult(AuthResult<AuthTokenPair>.Success(Pair("new")));
-        var results = await Task.WhenAll(calls);
+        var results = await Task.WhenAll(calls).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         results.ShouldAllBe(r => r is SessionRefreshResult.Refreshed);
         results.Cast<SessionRefreshResult.Refreshed>().Select(r => r.Tokens.RefreshToken).Distinct().ShouldBe(["RT-new"]);
@@ -152,6 +152,19 @@ public sealed class SessionRefreshCoordinatorTests
 
         result.ShouldBe(new SessionRefreshResult.Ended("refresh-401"));
         _client.Verify(c => c.MeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-4/S3")]
+    public async Task RefreshAsync_RefreshAnswered200ButUnreadable_EndsTheSessionBecauseTheTokenIsConsumed()
+    {
+        SetupRefresh("RT-old", Unavailable<AuthTokenPair>(AuthUnavailableReason.InvalidResponse));
+        var coordinator = Create();
+
+        var result = await coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None);
+
+        result.ShouldBe(new SessionRefreshResult.Ended("refresh-unreadable"));
+        _client.Verify(c => c.RefreshAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

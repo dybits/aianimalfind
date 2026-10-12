@@ -106,7 +106,7 @@ internal static class WebHostingExtensions
         app.UseMiddleware<NoStoreMiddleware>();
         app.UseExceptionHandler("/error", createScopeForErrors: true);
         app.UseHttpsRedirection();
-        app.UseStatusCodePagesWithReExecute("/not-found");
+        app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
         app.UseAuthentication();
         app.UseAuthorization();

@@ -155,7 +155,9 @@ public sealed partial class ConfigurationHygieneTests
 
         var scripts = Regex.Matches(app, "<script[^>]*>", RegexOptions.IgnoreCase).Select(m => m.Value).ToList();
         scripts.ShouldNotBeEmpty();
-        scripts.ShouldAllBe(tag => tag.Contains("type=\"module\"", StringComparison.Ordinal) && tag.Contains("src=\"@Assets[\"js/", StringComparison.Ordinal));
+        scripts.ShouldAllBe(tag => tag.Contains("type=\"module\"", StringComparison.Ordinal) && tag.Contains("src=\"/@Assets[\"js/", StringComparison.Ordinal));
+        app.ShouldNotContain("<base", Case.Insensitive);
+        Regex.Matches(app, "(href|src)=\"([^\"]*)\"").Select(m => m.Groups[2].Value).Where(v => v.Contains("Assets", StringComparison.Ordinal)).ShouldAllBe(v => v.StartsWith('/'));
         app.ShouldContain("lang=\"en\"");
         app.ShouldNotContain("https://", Case.Insensitive);
     }

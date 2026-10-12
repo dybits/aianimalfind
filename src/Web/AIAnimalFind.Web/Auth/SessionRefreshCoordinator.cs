@@ -112,6 +112,7 @@ internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
         {
             return refresh.Failure switch
             {
+                { Reason: AuthUnavailableReason.InvalidResponse } => new SessionRefreshResult.Ended(SessionRefreshResult.EndedByUnreadableRefresh),
                 { IsUnavailable: false, StatusCode: StatusCodes.Status401Unauthorized } => new SessionRefreshResult.Ended(SessionRefreshResult.EndedByRefresh),
                 { IsUnavailable: true } or { StatusCode: StatusCodes.Status429TooManyRequests or >= 500 } => new SessionRefreshResult.Deferred(SessionRefreshResult.DeferredUnavailable),
                 _ => new SessionRefreshResult.Deferred(SessionRefreshResult.DeferredRejected),

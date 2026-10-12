@@ -36,8 +36,11 @@ internal sealed class SessionCookieHost : IDisposable
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddSessionAuthentication();
 
-        // The cookie round trips never refresh: the coordinator is a mock unless a test replaces it.
-        services.AddSingleton(Mock.Of<ISessionRefreshCoordinator>());
+        // The cookie round trips never refresh: the coordinator answers "deferred" (keep the session) unless a test replaces it.
+        var coordinator = new Mock<ISessionRefreshCoordinator>(MockBehavior.Strict);
+        coordinator.Setup(c => c.RefreshAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SessionRefreshResult.Deferred(SessionRefreshResult.DeferredUnavailable));
+        services.AddSingleton(coordinator.Object);
         configure?.Invoke(services);
 
         return new SessionCookieHost(services.BuildServiceProvider(), time);

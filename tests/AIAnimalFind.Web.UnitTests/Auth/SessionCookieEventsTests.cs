@@ -244,6 +244,37 @@ public sealed class SessionCookieEventsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-004/US-4/S1")]
+    public async Task ValidatePrincipal_RequestAbortedWhileWaiting_ReturnsQuietlyAndKeepsTheTicket()
+    {
+        var (context, http) = Context(TimeSpan.FromSeconds(30));
+        using var aborted = new CancellationTokenSource();
+        http.RequestAborted = aborted.Token;
+        _coordinator.Setup(c => c.RefreshAsync("sid-1", "RT-old", It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await aborted.CancelAsync();
+                throw new OperationCanceledException(aborted.Token);
+            });
+
+        await Events().ValidatePrincipal(context);
+
+        context.Principal.ShouldNotBeNull();
+        context.ShouldRenew.ShouldBeFalse();
+        _logger.Collector.GetSnapshot().ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-4/S1")]
+    public async Task ValidatePrincipal_NullCoordinatorResult_Throws()
+    {
+        var (context, _) = Context(TimeSpan.FromSeconds(30));
+        _coordinator.Setup(c => c.RefreshAsync("sid-1", "RT-old", It.IsAny<CancellationToken>())).ReturnsAsync((SessionRefreshResult)null!);
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => await Events().ValidatePrincipal(context));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-004/US-4/S2")]
     public async Task ValidatePrincipal_PastTheAbsoluteEnd_IsRejectedWithoutCallingAuth()
     {

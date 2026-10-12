@@ -201,6 +201,9 @@ public sealed class LoginPageTests : WebTestContext
         cut.Find("input#email").GetAttribute("value").ShouldBe("anna.k@example.com");
         cut.Find("input#password").HasAttribute("value").ShouldBeFalse();
         cut.Markup.ShouldNotContain("Wrong-Password-1");
+        // The focused field names the summary, so the message is read when focus lands there.
+        cut.Find("input#email").GetAttribute("aria-describedby").ShouldBe("login-errors");
+        cut.Find("input#password").GetAttribute("aria-describedby").ShouldBe("login-errors");
         cut.FindAll("input[autofocus]").Select(i => i.Id).ShouldBe(["email"]);
         cut.FindAll(".field-error").ShouldBeEmpty();
     }

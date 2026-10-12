@@ -25,9 +25,9 @@ else
             <p class="conflict-links"><a href="/login">Sign in</a></p>
         }
 
-        <EmailInput Id="email" Name="Input.Email" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
+        <EmailInput Id="email" Name="Input.Email" Describes="@SummaryId" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
 
-        <PasswordInput Id="password" Name="Input.Password" AutoComplete="new-password" Describes="password-rules"
+        <PasswordInput Id="password" Name="Input.Password" AutoComplete="new-password" Describes="@(SummaryId is null ? "password-rules" : "register-errors password-rules")"
                        Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)">
             <p class="hint" id="password-rules">@UiText.PasswordRules</p>
         </PasswordInput>
@@ -51,6 +51,9 @@ else
 
     [SupplyParameterFromForm(FormName = "register")]
     private RegisterInput? Input { get; set; }
+
+    // The summary is named by the focused field, so a screen reader reads the message when focus lands there.
+    private string? SummaryId => _summary.Count > 0 ? "register-errors" : null;
 
     private string? FocusField =>
         _failure is null ? null

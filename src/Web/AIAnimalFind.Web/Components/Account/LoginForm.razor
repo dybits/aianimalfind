@@ -5,9 +5,9 @@
 <EditForm Model="_input" FormName="login" OnSubmit="HandleSubmitAsync" method="post" action="@Action" novalidate data-submit-once>
     <ErrorSummary Id="login-errors" Messages="_summary" />
 
-    <EmailInput Id="email" Name="Input.Email" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
+    <EmailInput Id="email" Name="Input.Email" Describes="@SummaryId" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
 
-    <PasswordInput Id="password" Name="Input.Password" AutoComplete="current-password"
+    <PasswordInput Id="password" Name="Input.Password" AutoComplete="current-password" Describes="@SummaryId"
                    Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)" />
 
     <SubmitButton Label="Sign in" RetryAfter="_failure?.RetryAfter" />
@@ -35,6 +35,9 @@
     /// <summary>The page the person wanted; only used after the policy has accepted it.</summary>
     [Parameter]
     public string? ReturnUrl { get; set; }
+
+    // The summary is named by the focused field, so a screen reader reads the message when focus lands there.
+    private string? SummaryId => _summary.Count > 0 ? "login-errors" : null;
 
     private string? FocusField =>
         _failure is null ? null

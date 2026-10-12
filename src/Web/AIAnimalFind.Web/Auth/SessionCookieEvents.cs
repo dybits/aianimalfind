@@ -46,7 +46,17 @@ internal sealed class SessionCookieEvents(
             return;
         }
 
-        var result = await coordinator.RefreshAsync(sessionId, refreshToken, context.HttpContext.RequestAborted);
+        SessionRefreshResult result;
+        try
+        {
+            result = await coordinator.RefreshAsync(sessionId, refreshToken, context.HttpContext.RequestAborted);
+        }
+        catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The browser went away while this request waited: nothing to decide, and no error to log.
+            return;
+        }
+
         switch (result)
         {
             case SessionRefreshResult.Refreshed refreshed:
@@ -64,6 +74,9 @@ internal sealed class SessionCookieEvents(
                 // Auth is busy or away: the person stays signed in with the old access token and a later request tries again.
                 WebLog.SessionRefreshDeferred(logger, sessionId, deferred.Reason);
                 break;
+
+            default:
+                throw new InvalidOperationException("The refresh coordinator returned an unknown result.");
         }
     }
 

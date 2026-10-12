@@ -156,6 +156,7 @@ public sealed class RegisterPageTests : WebTestContext
         cut.Find(".conflict-links a").TextContent.ShouldBe("Sign in");
         cut.Find("input#password").HasAttribute("value").ShouldBeFalse();
         cut.Markup.ShouldNotContain("Sunny-Meadow-42");
+        cut.Find("input#email").GetAttribute("aria-describedby").ShouldBe("register-errors");
         cut.FindAll("input[autofocus]").Select(i => i.Id).ShouldBe(["email"]);
     }
 

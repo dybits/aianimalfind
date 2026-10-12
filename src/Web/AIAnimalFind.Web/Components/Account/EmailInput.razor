@@ -2,7 +2,7 @@
     <label for="@Id">Email</label>
     <input type="email" id="@Id" name="@Name" value="@Value" autocomplete="email" inputmode="email"
            autocapitalize="none" spellcheck="false"
-           aria-describedby="@(HasError ? ErrorId : null)" aria-invalid="@(HasError ? "true" : null)"
+           aria-describedby="@DescribedBy" aria-invalid="@(HasError ? "true" : null)"
            autofocus="@Autofocus" />
     <FieldMessage Id="@ErrorId" Message="@Error" />
 </div>
@@ -24,6 +24,12 @@
 
     [Parameter]
     public bool Autofocus { get; set; }
+
+    /// <summary>Extra ids for aria-describedby, for example the id of the error summary above the form.</summary>
+    [Parameter]
+    public string? Describes { get; set; }
+
+    private string? DescribedBy => string.Join(' ', new[] { Describes, HasError ? ErrorId : null }.Where(id => !string.IsNullOrEmpty(id))) is { Length: > 0 } ids ? ids : null;
 
     private bool HasError => !string.IsNullOrEmpty(Error);
 

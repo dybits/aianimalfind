@@ -10,6 +10,10 @@ internal abstract record SessionRefreshResult
     public const string EndedByMe = "me-401";
 
     /// <summary>Reason of <see cref="Deferred"/>: Auth did not answer, answered 5xx or 429.</summary>
+    /// <summary>Cause of <see cref="Ended"/>: the refresh answered 200 but the body was unusable. Auth already consumed the token, so a retry would be a reuse.</summary>
+    public const string EndedByUnreadableRefresh = "refresh-unreadable";
+
+    /// <summary>Reason of <see cref="Deferred"/>: Auth did not answer, answered 5xx or 429.</summary>
     public const string DeferredUnavailable = "unavailable";
 
     /// <summary>Reason of <see cref="Deferred"/>: Auth answered something unexpected (not 401, not a success).</summary>

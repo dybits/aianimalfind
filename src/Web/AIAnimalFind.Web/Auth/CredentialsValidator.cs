@@ -58,7 +58,7 @@ internal static class CredentialsValidator
         {
             errors[AuthFailure.EmailField] = UiText.EmailRequired;
         }
-        else if (email.Length > EmailMaxLength)
+        else if (email.Trim().Length > EmailMaxLength)
         {
             errors[AuthFailure.EmailField] = UiText.EmailTooLong;
         }
