@@ -1,0 +1,13 @@
+@if (!string.IsNullOrEmpty(Message))
+{
+    <p class="field-error" id="@Id"><span class="visually-hidden">Error: </span>@Message</p>
+}
+
+@code {
+    /// <summary>The id that the input names in aria-describedby.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Message { get; set; }
+}

@@ -1,0 +1,18 @@
+@if (Messages.Count > 0)
+{
+    <div class="error-summary" role="alert" id="@Id">
+        @foreach (var message in Messages)
+        {
+            <p><span class="visually-hidden">Error: </span>@message</p>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The messages that are not tied to a field (for example "Invalid email or password.").</summary>
+    [Parameter]
+    public IReadOnlyList<string> Messages { get; set; } = [];
+
+    [Parameter]
+    public string? Id { get; set; }
+}
