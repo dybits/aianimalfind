@@ -3,7 +3,7 @@
 AI-powered platform for lost and found pets. Users publish lost and found listings; an AI service matches them.
 This repository currently contains the solution foundation and the first service, **Auth.Api**: accounts with email and
 password, JWT access tokens, rotating refresh tokens and a public key set (JWKS) for other services.
-The Blazor web app **AIAnimalFind.Web** (register, password sign-in, session, sign out) is described in [Running Web locally](#running-web-locally).
+The Blazor web app **AIAnimalFind.Web** (register, password and Google sign-in, session, sign out) is described in [Running Web locally](#running-web-locally).
 
 ## Prerequisites
 
@@ -494,14 +494,14 @@ exit code 1. An address that is not a single valid email also stops the start, n
 
 ## Running Web locally
 
-`src/Web/AIAnimalFind.Web` is the Blazor Web App (English UI): register, sign in with a password, a protected `/account`
-page, an `/admin` placeholder for the role `Admin`, and sign out. Google sign-in follows in a separate change. All pages are
+`src/Web/AIAnimalFind.Web` is the Blazor Web App (English UI): register, sign in with a password or with Google, a protected
+`/account` page, an `/admin` placeholder for the role `Admin`, and sign out. All pages are
 **static server rendering** (no circuit, no WebSocket); a few small scripts under `wwwroot/js` add the show/hide password
 button, a double-submit guard and the countdown after "too many attempts". Every page also works without them.
 
 Web is the **only** caller of Auth (a server-side "backend for frontend", ADR-0011): the browser never talks to Auth, so Auth
-needs no CORS and no change. Web holds **no secret, no Key Vault provider and needs no `az login`**; the only setting is the
-address of Auth.
+needs no CORS and no change. Web holds **no secret, no Key Vault provider and needs no `az login`**; the settings are the
+address of Auth and, for Google sign-in, the **public** OAuth client ID.
 
 ```powershell
 # Start order: Auth first, then Web (two shells).
@@ -513,13 +513,15 @@ dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https       # nee
 |---|---|
 | Web URL | `https://localhost:7201` (`http://localhost:5201` only redirects to https) |
 | Auth address | `AuthApi:BaseUrl`, `https://localhost:7101/` in `appsettings.Development.json`. Outside Development there is no default and the start fails with one line that names the key |
+| Google sign-in | `Authentication:Google:Enabled` (`false` in `appsettings.json`, `true` in `appsettings.Development.json`) and `Authentication:Google:ClientId` (the public client ID, **the same value as in Auth's `appsettings.Development.json`**; not a secret, no client secret exists in Web). When enabled the ID must look like `<digits>-<id>.apps.googleusercontent.com`, otherwise the start fails naming the key. When disabled there is no Google button, no `/account/google` endpoint and no Google source in the content security policy. See "Google sign-in in Web" |
 | Other settings | `AuthApi:Timeout` (65 s, above Auth's 60 s database connect timeout), `AuthApi:LogoutTimeout` (10 s), `Session:RefreshBeforeExpiry` (1 min), `Session:RefreshResultCacheDuration` (30 s), `Session:RefreshFailureBackoff` (30 s). All are validated at start |
 | Cookies | `__Host-aaf.session` (the signed-in session, HttpOnly, Secure, SameSite=Lax, encrypted, ends with Auth's 14-day limit, in chunks `C1`, `C2` when it is large) and `__Host-aaf.af` (anti-forgery, SameSite=Strict). No other cookie, no browser storage |
 | Data Protection keys | The session cookie is encrypted with ASP.NET Core Data Protection, application name `AIAnimalFind.Web`. On Windows the key ring is in `%LOCALAPPDATA%\ASP.NET\DataProtection-Keys` (encrypted with DPAPI); on Linux and macOS it is `~/.aspnet/DataProtection-Keys` and **not encrypted at rest** (developer machines only). If the keys are deleted, everybody is signed out |
 | Instances | Run **one** Web instance: the lock that stops two tabs from refreshing the same token at the same time is in process. Scale-out needs a shared key ring and a distributed lock (hosting feature) |
 
 The browser needs HTTPS because the cookies use the `__Host-` prefix; `dotnet dev-certs https --trust` trusts the development
-certificate once. Web sends a strict content security policy (own scripts and styles only), `nosniff`, `X-Frame-Options: DENY`,
+certificate once. Web sends a strict content security policy (own scripts and styles only; `/login` and `/register` also allow the Google
+Identity Services sources when Google sign-in is on), `nosniff`, `X-Frame-Options: DENY`,
 a referrer policy, and `Cache-Control: no-store` on every page, so the Back button never shows a protected page after sign out.
 HSTS is added outside Development.
 
@@ -542,7 +544,38 @@ two minutes. Never paste a token, a cookie value or a full email into a report.
 | W9 | Keyboard only at 360 px width, with a screen reader: `/login` and `/register` | Skip link, labels, show/hide button (name and pressed state), messages next to the fields and announced, the header menu opens as a disclosure, no horizontal scroll |
 | W10 | After the session, search the console output files of Web and Auth for `eyJ`, `refresh_token`, a password you typed and the full test email; delete the files | No match (an email only appears masked, `a***@example.com`) |
 
-The checks for a session ended by a revoked role (W7) and for Google sign-in (W8) belong to the Google change.
+The check for a session ended by a revoked role (W7) needs an Admin who can revoke a role, and Admin accounts are Google-only, so
+it runs with the Google checks below (Session WB).
+
+### Google sign-in in Web
+
+The Google button is shown on `/login` and `/register` (the official Google Identity Services button, English, explicit click, no
+One Tap). The page script creates a **new nonce verifier for every attempt** (32 random bytes, base64url) and keeps it in one
+JavaScript variable only: it is never written to the page, a cookie, browser storage, a URL or a log. The script sends the Google ID
+token and the verifier once, as JSON, with the anti-forgery header, to Web's own `POST /account/google`; Web forwards them to Auth's
+`POST /api/auth/google`, reads the account with `GET /api/auth/me`, and sets the same session cookie as a password sign-in. Web sends
+no role; the roles are what Auth returns. Under the button a fixed note says that signing in with Google links an existing password
+account with the same Gmail address and that the password then stops working.
+
+**One-time human step (Google Cloud console).** Open the existing Development OAuth client (the one Auth uses) and add
+`https://localhost:7201` to **Authorised JavaScript origins**. No redirect URI and no secret are needed. If the Google button reports an
+origin mismatch, also add the port-less `https://localhost`. While the Google project is in **Testing** mode only the listed test users
+can sign in (the two FEAT-003 test accounts). Web uses the same public client ID as Auth, so Auth's `Authentication:Google:ClientId`
+check (`aud`/`azp`) accepts the token without any change in Auth.
+
+Google sign-in is off whenever `Authentication:Google:Enabled` is `false` (start Web with `--Authentication:Google:Enabled=false` to see
+the password-only pages). If Google or its script cannot be reached, the area shows "Google sign-in is not available right now." and the
+password form keeps working.
+
+Manual checks of Session WB (browser, real Google, Auth against the development database, one short session):
+
+| # | Check | Expected |
+|---|---|---|
+| W2 (Google part) | `/login` and `/register` with the console open; then `/`, `/account` | The button renders, the note under it reads exactly the approved text, no content security policy violation; the response headers of exactly these two pages carry the Google policy, `Referrer-Policy: strict-origin-when-cross-origin` and `Cross-Origin-Opener-Policy: same-origin-allow-popups`; every other page has the default policy and loads nothing from Google |
+| W8 | Sign in with a Google test account on `/login` (and once on `/register`); sign out; sign in again; stop Auth and try once; start Auth and retry | You land on `/account` with your Gmail address and `User` in the header; storage is empty and no ID token or verifier is in a URL or cookie; one `POST /account/google` with a JSON body per attempt; the retry sends a **different** `nonceVerifier` (compare in the Network tab, do not copy it); with Auth stopped you see "Sign-in is temporarily unavailable. Please try again in a moment." |
+| W8b | DevTools, block `accounts.google.com`, reload `/login` | "Google sign-in is not available right now."; the password form works |
+| W7 | A Moderator role is granted to the second test account by the Admin (Auth's `/dev/google-signin` page and Scalar), then revoked; reload `/account` in the second account's browser after the access-token lifetime | The header shows `Moderator`; after the revoke you are sent to `/login` with "Your session has ended. Please sign in again." |
+| W10 | Search the console output files of Web and Auth for `eyJ`, `idToken`, `nonceVerifier`, `credential` and both full Gmail addresses; delete the files | No match |
 
 ## Testing
 
