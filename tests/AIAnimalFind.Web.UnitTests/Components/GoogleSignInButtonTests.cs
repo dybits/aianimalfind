@@ -24,8 +24,11 @@ public sealed class GoogleSignInButtonTests : WebTestContext
         Services.AddSingleton<RedirectManager>();
     }
 
-    private IRenderedComponent<GoogleSignInButton> RenderButton(string? returnUrl = null) =>
-        Render<GoogleSignInButton>(parameters => parameters.Add(x => x.ReturnUrl, returnUrl));
+    private IRenderedComponent<GoogleSignInButton> RenderButton(string? returnUrl = null, string path = "/login")
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        return Render<GoogleSignInButton>(parameters => parameters.Add(x => x.ReturnUrl, returnUrl));
+    }
 
     private IRenderedComponent<Login> RenderLogin(string uri = "/login")
     {
@@ -33,7 +36,11 @@ public sealed class GoogleSignInButtonTests : WebTestContext
         return Render<Login>(parameters => parameters.AddCascadingValue(_http));
     }
 
-    private IRenderedComponent<Register> RenderRegister() => Render<Register>(parameters => parameters.AddCascadingValue(_http));
+    private IRenderedComponent<Register> RenderRegister()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/register");
+        return Render<Register>(parameters => parameters.AddCascadingValue(_http));
+    }
 
     // ---- the component ----
 
@@ -166,6 +173,36 @@ public sealed class GoogleSignInButtonTests : WebTestContext
 
         cut.FindAll("script").Count.ShouldBe(1, "only the module script, never one injected through the client id");
         cut.Find("section").GetAttribute("data-client-id").ShouldBe("x\"><script>alert(1)</script>");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-004/US-3/S9")]
+    [Trait("AC", "FEAT-004/BR-10")]
+    [InlineData("/login/")]
+    [InlineData("/login/x")]
+    [InlineData("/")]
+    [InlineData("/account")]
+    [InlineData("/loginx")]
+    public void Render_PathWithoutTheGoogleCspProfile_RendersNothingAndLoadsNoScript(string path)
+    {
+        SetGoogle(enabled: true);
+
+        var cut = RenderButton(path: path);
+
+        cut.Markup.Trim().ShouldBeEmpty();
+        cut.FindAll("script").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-004/BR-10")]
+    [InlineData("/LOGIN")]
+    [InlineData("/register?x=1")]
+    [InlineData("/login?returnUrl=%2Fadmin#top")]
+    public void Render_ProfilePathInOtherCaseOrWithQuery_RendersTheArea(string path)
+    {
+        SetGoogle(enabled: true);
+
+        RenderButton(path: path).FindAll("[data-google-signin]").ShouldHaveSingleItem();
     }
 
     [Fact]

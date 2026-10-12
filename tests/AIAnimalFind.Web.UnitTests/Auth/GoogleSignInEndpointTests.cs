@@ -39,9 +39,9 @@ public sealed class GoogleSignInEndpointTests
     private void SetupSignIn(SignInOutcome outcome, string? returnUrl = null) =>
         _signIn.Setup(s => s.SignInWithGoogleAsync(_http, IdToken, Verifier, returnUrl, It.IsAny<CancellationToken>())).ReturnsAsync(outcome);
 
-    private async Task<(int Status, JsonElement Json, string Raw)> RunAsync()
+    private async Task<(int Status, JsonElement Json, string Raw)> RunAsync(IAntiforgery? antiforgery = null)
     {
-        var result = await GoogleSignInEndpoint.HandleAsync(_http, _antiforgery.Object, _signIn.Object);
+        var result = await GoogleSignInEndpoint.HandleAsync(_http, antiforgery ?? _antiforgery.Object, _signIn.Object);
         _http.Response.Body = new MemoryStream();
         await result.ExecuteAsync(_http);
         _http.Response.Body.Position = 0;
@@ -99,31 +99,49 @@ public sealed class GoogleSignInEndpointTests
         _signIn.Verify(s => s.SignInWithGoogleAsync(_http, IdToken, Verifier, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
+    [Theory]
     [Trait("AC", "FEAT-004/US-3/S2")]
-    public async Task HandleAsync_AlreadySignedIn_AnswersWithAValidatedPathAndDoesNotCallAuth()
+    [InlineData("https://evil.example/x")]
+    [InlineData("/admin")]
+    [InlineData(null)]
+    public async Task HandleAsync_AlreadySignedIn_AnswersWithTheDefaultPathBeforeAntiforgeryAndDoesNotCallAuth(string? returnUrl)
     {
+        var strict = new Mock<IAntiforgery>(MockBehavior.Strict);
         _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sid", "sid-1")], SessionCookie.Scheme));
-        SetBody(Body(returnUrl: "https://evil.example/x"));
+        SetBody(Body(returnUrl: returnUrl));
 
-        var (status, json, _) = await RunAsync();
+        var (status, json, _) = await RunAsync(strict.Object);
 
         status.ShouldBe(200);
         json.GetProperty("redirectUrl").GetString().ShouldBe("/account");
         VerifyNoAuthCall();
+        _http.Response.Headers.ContainsKey("Set-Cookie").ShouldBeFalse();
     }
 
     [Fact]
     [Trait("AC", "FEAT-004/US-3/S2")]
-    public async Task HandleAsync_AlreadySignedInWithASafeReturnUrl_GoesThere()
+    public async Task HandleAsync_AlreadySignedInWithAStaleAntiforgeryToken_StillAnswersWithTheLocalPath()
+    {
+        var strict = new Mock<IAntiforgery>(MockBehavior.Strict);
+        strict.Setup(a => a.ValidateRequestAsync(It.IsAny<HttpContext>())).ThrowsAsync(new AntiforgeryValidationException("stale"));
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sid", "sid-1")], SessionCookie.Scheme));
+        SetBody(Body());
+
+        var (status, json, _) = await RunAsync(strict.Object);
+
+        status.ShouldBe(200);
+        json.GetProperty("redirectUrl").GetString().ShouldBe("/account");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S3")]
+    public async Task HandleAsync_SignedInButCrossSite_IsStillRefused()
     {
         _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sid", "sid-1")], SessionCookie.Scheme));
-        SetBody(Body(returnUrl: "/admin"));
+        _http.Request.Headers["Sec-Fetch-Site"] = "cross-site";
+        SetBody(Body());
 
-        var (_, json, _) = await RunAsync();
-
-        json.GetProperty("redirectUrl").GetString().ShouldBe("/admin");
-        VerifyNoAuthCall();
+        (await RunAsync()).Status.ShouldBe(400);
     }
 
     [Fact]

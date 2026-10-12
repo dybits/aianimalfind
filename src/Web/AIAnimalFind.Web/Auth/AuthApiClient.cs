@@ -186,7 +186,8 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
             && string.Equals(problem.Detail, GoogleEmailNotVerifiedDetail, StringComparison.Ordinal);
         var failure = new AuthCallFailure(status, problem.FieldErrors, retryAfter, problem.TraceId, null, emailNotVerified);
 
-        if (!IsExpectedFailure(status))
+        // A 404 is how Auth says "Google sign-in is switched off": expected for the Google operation only.
+        if (!IsExpectedFailure(status) && !(status == StatusCodes.Status404NotFound && operation == GoogleOperation))
         {
             WebLog.AuthCallFailed(logger, operation, status, "unexpected-status", null, problem.TraceId);
         }

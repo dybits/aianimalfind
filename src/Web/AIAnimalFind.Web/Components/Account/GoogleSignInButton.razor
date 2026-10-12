@@ -3,8 +3,9 @@
 @using Microsoft.Extensions.Options
 @inject IOptions<GoogleOptions> Google
 @inject AntiforgeryStateProvider Antiforgery
+@inject NavigationManager Navigation
 
-@if (Google.Value.Enabled)
+@if (Google.Value.Enabled && CspProfiles.UsesGoogleProfile(CurrentPath))
 {
     @* Hidden until google-signin.js runs, so without script nothing of the Google area shows. The script loads Google's library only now,
        on this page (BR-10). The attributes carry public values and the antiforgery request token; the nonce verifier of an attempt is
@@ -24,6 +25,10 @@
     /// <summary>The page the person wanted; handed to the script only after <see cref="ReturnUrlPolicy"/> accepts it.</summary>
     [Parameter]
     public string? ReturnUrl { get; set; }
+
+    // The area only exists where the Google CSP profile applies (exact /login and /register): elsewhere (for example /login/)
+    // Google's script would be blocked and the area would be broken.
+    private PathString CurrentPath => new("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]);
 
     private string? SafeReturnUrl => ReturnUrlPolicy.IsAllowed(ReturnUrl) ? ReturnUrl : null;
 

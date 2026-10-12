@@ -53,6 +53,13 @@ internal static class GoogleSignInEndpoint
             return Json(StatusCodes.Status400BadRequest, GoogleSignInResponse.Error(UiText.ReloadAndTryAgain));
         }
 
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            // Already signed in (for example in another tab): nothing to prove, nothing sent to Auth, no state changed, and only
+            // the fixed local path is returned. This comes before the antiforgery check so a stale token cannot show an error.
+            return Json(StatusCodes.Status200OK, GoogleSignInResponse.Redirect(ReturnUrlPolicy.DefaultPath));
+        }
+
         try
         {
             await antiforgery.ValidateRequestAsync(context);
@@ -72,12 +79,6 @@ internal static class GoogleSignInEndpoint
         if (request is null || !request.IsWellFormed)
         {
             return Json(StatusCodes.Status400BadRequest, GoogleSignInResponse.Error(UiText.BadRequest));
-        }
-
-        if (context.User.Identity?.IsAuthenticated == true)
-        {
-            // Already signed in (for example in another tab): nothing to prove, nothing sent to Auth.
-            return Json(StatusCodes.Status200OK, GoogleSignInResponse.Redirect(ReturnUrlPolicy.Resolve(request.ReturnUrl)));
         }
 
         var outcome = await signIn.SignInWithGoogleAsync(context, request.IdToken!, request.NonceVerifier!, request.ReturnUrl, context.RequestAborted);

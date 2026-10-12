@@ -143,4 +143,18 @@ public sealed class GoogleAuthApiClientTests
         result.Failure.ToString().ShouldNotContain(Verifier);
         new GoogleSignInWire(IdToken, Verifier).ToString().ShouldBe("[redacted]");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S9")]
+    public async Task GoogleSignInAsync_404_IsExpectedAndNotLogged_ButOtherOperationsStillLogIt()
+    {
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.NotFound, """{"status":404}""");
+
+        var google = await Create(handler).GoogleSignInAsync(IdToken, Verifier, CancellationToken.None);
+        google.Failure.MappableStatus.ShouldBe(404);
+        _logger.Collector.GetSnapshot().ShouldBeEmpty();
+
+        await Create(StubHttpMessageHandler.Responding(HttpStatusCode.NotFound, """{"status":404}""")).MeAsync("AT", CancellationToken.None);
+        _logger.Collector.GetSnapshot().ShouldHaveSingleItem().Id.Id.ShouldBe(7401);
+    }
 }
