@@ -205,7 +205,7 @@ public sealed class AuthFlowEdgeCaseTests
         }
     }
 
-    [Fact(Skip = "DEFECT QA-m1 (minor): EmailMask takes the first UTF-16 unit, so an address starting with an astral character is logged with a lone surrogate. Un-skip when EmailMask uses the first Rune.")]
+    [Fact]
     [Trait("AC", "FEAT-004/US-8/S5")]
     public void Mask_AddressWithUnicodeOrSurrogateFirstCharacter_NeverSplitsAPair()
     {

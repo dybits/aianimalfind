@@ -528,15 +528,15 @@ HSTS is added outside Development.
 Unit tests (`tests/AIAnimalFind.Web.UnitTests`, xUnit v3, Shouldly, Moq and bUnit for the components) cover the logic, the cookie
 round trip through the real cookie handler, the headers and the markup rules. A browser, a running Auth and the Azure SQL
 development database are needed for the checks below; run them once per change in **one short session** and stop Auth afterwards
-so the serverless database can pause. Start Auth with `--Jwt:AccessTokenLifetime=00:01:00` so that the refresh can be seen in
-a minute. Never paste a token, a cookie value or a full email into a report.
+so the serverless database can pause. Start Auth with `--Jwt:AccessTokenLifetime=00:02:00` (2 minutes: Web refreshes when less than 1 minute is left, so with 1 minute every request would refresh at once and the token would never be seen expiring) so that the refresh can be seen in
+two minutes. Never paste a token, a cookie value or a full email into a report.
 
 | # | Check | Expected |
 |---|---|---|
 | W1 | After sign in, DevTools, Application: cookies and storage | `__Host-aaf.session` is HttpOnly, Secure, SameSite=Lax, Path=/, expires in about 14 days; `__Host-aaf.af` is Strict; local storage, session storage and IndexedDB are empty; the page source contains no token (`eyJ`) |
 | W2 | Open `/`, `/login`, `/register`, `/access-denied` and an unknown path with the console open | No content security policy violation; the response headers carry the policy and `Cache-Control: no-store`; no request goes to another origin |
 | W3 | Register a new test account | You land on `/account` ("Welcome, ...") and the header shows the email and `User` |
-| W4 | Two tabs on `/account`, wait more than a minute, reload both together (twice) | Both stay signed in; Auth's log shows one refresh (1201) per rotation and no reuse (1203) |
+| W4 | Start Web with `--Logging:LogLevel:AIAnimalFind.Web=Debug` to see EventId 7201. Two tabs on `/account`, wait more than 2 minutes, reload both together (twice) | Both stay signed in; Auth's log shows one refresh (1201) per rotation and no reuse (1203) |
 | W5 | Close the browser completely and open `/account` after more than a minute | Still signed in |
 | W6 | Sign out and press Back. Then sign in again, stop Auth and sign out | After sign out Back shows the anonymous page; with Auth stopped you land on the home page with "You were signed out on this device." |
 | W9 | Keyboard only at 360 px width, with a screen reader: `/login` and `/register` | Skip link, labels, show/hide button (name and pressed state), messages next to the fields and announced, the header menu opens as a disclosure, no horizontal scroll |

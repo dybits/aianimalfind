@@ -20,6 +20,8 @@ internal static class EmailMask
             return MaskText;
         }
 
-        return string.Concat(trimmed.AsSpan(0, 1), MaskText, trimmed.AsSpan(at));
+        // The first character is a whole code point: an astral character must not be cut into a lone surrogate.
+        var first = trimmed.EnumerateRunes().First();
+        return string.Concat(first.ToString(), MaskText, trimmed.AsSpan(at));
     }
 }
