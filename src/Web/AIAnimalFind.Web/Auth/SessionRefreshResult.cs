@@ -12,10 +12,13 @@ internal abstract record SessionRefreshResult
     /// <summary>Cause of <see cref="Ended"/>: the refresh answered 200 but the body was unusable. Auth already consumed the token, so a retry would be a reuse.</summary>
     public const string EndedByUnreadableRefresh = "refresh-unreadable";
 
+    /// <summary>Cause of <see cref="Ended"/>: Auth refused the refresh request itself (400, 413 or 415), which it never does for a good request; retrying cannot help.</summary>
+    public const string EndedByRejectedRefresh = "refresh-rejected";
+
     /// <summary>Reason of <see cref="Deferred"/>: Auth did not answer, answered 5xx or 429.</summary>
     public const string DeferredUnavailable = "unavailable";
 
-    /// <summary>Reason of <see cref="Deferred"/>: Auth answered something unexpected (not 401, not a success).</summary>
+    /// <summary>Reason of <see cref="Deferred"/>: Auth answered something unexpected (not 401, 400, 413 or 415, not a success).</summary>
     public const string DeferredRejected = "rejected";
 
     /// <summary>Reason of <see cref="Deferred"/>: a recent attempt failed, so no new call is made yet.</summary>
@@ -31,7 +34,7 @@ internal abstract record SessionRefreshResult
     internal sealed record Refreshed(AuthTokenPair Tokens, AuthMe? Me) : SessionRefreshResult;
 
     /// <summary>Auth proved that the session is over (401). The person has to sign in again.</summary>
-    /// <param name="Cause">One of <see cref="EndedByRefresh"/> and <see cref="EndedByMe"/>.</param>
+    /// <param name="Cause">One of <see cref="EndedByRefresh"/>, <see cref="EndedByMe"/>, <see cref="EndedByUnreadableRefresh"/> and <see cref="EndedByRejectedRefresh"/>.</param>
     internal sealed record Ended(string Cause) : SessionRefreshResult;
 
     /// <summary>The refresh could not be done now; the session stays and a later request tries again.</summary>

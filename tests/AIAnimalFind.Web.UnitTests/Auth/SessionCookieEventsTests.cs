@@ -202,6 +202,7 @@ public sealed class SessionCookieEventsTests
     [Trait("AC", "FEAT-004/US-5/S6")]
     [InlineData("refresh-401")]
     [InlineData("me-401")]
+    [InlineData("refresh-rejected")]
     public async Task ValidatePrincipal_Ended_RejectsSignsOutMarksTheRequestAndLogs7202(string cause)
     {
         var (context, http) = Context(TimeSpan.FromSeconds(30));

@@ -250,6 +250,25 @@ public sealed class SessionRefreshCoordinatorTests
         other.ShouldBeOfType<SessionRefreshResult.Refreshed>();
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-004/US-4/S3")]
+    [InlineData(400)]
+    [InlineData(413)]
+    [InlineData(415)]
+    public async Task RefreshAsync_AuthRefusesTheRequestItself_EndsTheSessionAndDoesNotRetry(int status)
+    {
+        SetupRefresh("RT-old", Fail<AuthTokenPair>(status));
+        var coordinator = Create();
+
+        var result = await coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None);
+        var again = await coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None);
+
+        result.ShouldBe(new SessionRefreshResult.Ended("refresh-rejected"));
+        again.ShouldBe(result);
+        _client.Verify(c => c.RefreshAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        _client.Verify(c => c.MeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-004/US-4/S5")]
     public async Task RefreshAsync_UnexpectedStatus_IsDeferredAsRejected()
