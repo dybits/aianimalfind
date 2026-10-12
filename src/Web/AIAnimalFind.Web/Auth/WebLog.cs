@@ -73,6 +73,11 @@ internal static partial class WebLog
     [LoggerMessage(EventId = 7501, Level = LogLevel.Warning, Message = "The error page was shown for request {RequestId}.")]
     public static partial void UnexpectedErrorShown(ILogger logger, string requestId);
 
+    public static void SignedOut(ILogger logger, string sessionId, bool serverConfirmed) => SignedOutCore(logger, sessionId, serverConfirmed);
+
+    [LoggerMessage(EventId = 7301, Level = LogLevel.Information, Message = "Session {SessionId} signed out, server confirmed {ServerConfirmed}.")]
+    private static partial void SignedOutCore(ILogger logger, string sessionId, bool serverConfirmed);
+
     [LoggerMessage(EventId = 7401, Level = LogLevel.Warning, Message = "Auth call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Auth trace id {TraceId}.")]
     private static partial void AuthCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId);
 }

@@ -111,6 +111,7 @@ internal static class WebHostingExtensions
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
+        app.MapSignOut();
 
         return app;
     }

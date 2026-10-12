@@ -31,6 +31,10 @@ internal static class UiText
     public const string SessionEnded = "Your session has ended. Please sign in again.";
     public const string GoogleHint = "Signed up with Google? Use the Google button instead.";
     public const string CanRetryNow = "You can try again now.";
+    public const string SignedOutLocally = "You were signed out on this device.";
+    public const string ListingsComingSoon = "Listings are coming soon.";
+    public const string AdminComingSoon = "User and role management is coming soon.";
+    public const string AccessDenied = "Access denied";
 
     // US-2 / US-7 summaries.
     public const string InvalidCredentials = "Invalid email or password.";

@@ -1,5 +1,42 @@
 @page "/"
+@using AIAnimalFind.Web.Auth
+@attribute [AllowAnonymous]
+@* Public on purpose: the landing page. It shows links for the current state and nothing personal. *@
 
 <PageTitle>AIAnimalFind</PageTitle>
 
 <h1>AIAnimalFind</h1>
+
+@if (string.Equals(SignedOut, "local", StringComparison.Ordinal))
+{
+    <p class="notice" role="status">@UiText.SignedOutLocally</p>
+}
+
+<p>AIAnimalFind helps people reunite lost and found pets.</p>
+
+@if (_signedIn)
+{
+    <p><a class="button" href="/account">Go to your account</a></p>
+}
+else
+{
+    <p>
+        <a class="button" href="/login">Sign in</a>
+        <a href="/register">Create account</a>
+    </p>
+}
+
+@code {
+    private bool _signedIn;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [SupplyParameterFromQuery(Name = "signedOut")]
+    private string? SignedOut { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _signedIn = AuthenticationState is not null && (await AuthenticationState).User.Identity?.IsAuthenticated == true;
+    }
+}
