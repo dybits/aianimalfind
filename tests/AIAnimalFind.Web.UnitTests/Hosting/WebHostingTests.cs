@@ -172,4 +172,45 @@ public sealed class WebHostingTests
         routes.ShouldContain("/not-found");
         routes.ShouldContain("/");
     }
+
+    private static async Task<List<RouteEndpoint>> MappedEndpointsAsync(params (string Key, string Value)[] settings)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(Program).Assembly.GetName().Name, EnvironmentName = "Development" });
+        var values = new Dictionary<string, string?> { ["AuthApi:BaseUrl"] = "https://localhost:7101/" };
+        foreach (var (key, value) in settings)
+        {
+            values[key] = value;
+        }
+
+        builder.Configuration.AddInMemoryCollection(values);
+        builder.Logging.ClearProviders();
+        builder.Services.AddWeb(builder.Configuration);
+        await using var app = builder.Build();
+        app.UseWeb();
+        return [.. ((IEndpointRouteBuilder)app).DataSources.SelectMany(d => d.Endpoints).OfType<RouteEndpoint>()];
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S9")]
+    public async Task UseWeb_GoogleDisabled_DoesNotMapTheGoogleEndpoint()
+    {
+        var endpoints = await MappedEndpointsAsync(("Authentication:Google:Enabled", "false"));
+
+        endpoints.Select(e => e.RoutePattern.RawText).ShouldNotContain("/account/google");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S1")]
+    public async Task UseWeb_GoogleEnabled_MapsTheAnonymousPostOnlyGoogleEndpoint()
+    {
+        var endpoints = await MappedEndpointsAsync(
+            ("Authentication:Google:Enabled", "true"),
+            ("Authentication:Google:ClientId", "729125883378-vd577nc3pg89euvahc5hglee0gk50bpp.apps.googleusercontent.com"));
+
+        var google = endpoints.Single(e => e.RoutePattern.RawText == "/account/google");
+        google.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()!.HttpMethods.ShouldBe(["POST"]);
+        google.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>().ShouldNotBeNull();
+        google.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>().ShouldBeNull();
+        google.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IExcludeFromDescriptionMetadata>()!.ExcludeFromDescription.ShouldBeTrue();
+    }
 }
