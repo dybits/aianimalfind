@@ -1,0 +1,23 @@
+@page "/account"
+@using AIAnimalFind.Web.Auth
+@attribute [Authorize]
+@* Protected placeholder: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. *@
+
+<PageTitle>Your account</PageTitle>
+
+<h1>Welcome, @_email</h1>
+
+<p>@UiText.ListingsComingSoon</p>
+
+@code {
+    private string _email = string.Empty;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        _email = user?.FindFirst(SessionCookie.EmailClaim)?.Value ?? string.Empty;
+    }
+}
