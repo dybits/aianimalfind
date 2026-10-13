@@ -30,7 +30,14 @@ public sealed class MarkupHygieneTests : WebTestContext
 
     private static void AssertClean(IRenderedComponent<IComponent> cut, string state)
     {
-        cut.FindAll("script").ShouldBeEmpty($"{state}: script element");
+        // The only script element a component may emit is a module loaded from this site's js folder (the Google button).
+        foreach (var script in cut.FindAll("script"))
+        {
+            script.GetAttribute("type").ShouldBe("module", $"{state}: script type");
+            script.GetAttribute("src").ShouldNotBeNull($"{state}: script src").ShouldStartWith("/js/", customMessage: $"{state}: script source");
+            script.TextContent.ShouldBeEmpty($"{state}: inline script body");
+        }
+
         cut.FindAll("link, style, iframe, object, embed, base").ShouldBeEmpty($"{state}: embedded resource element");
 
         foreach (var element in cut.FindAll("*"))
@@ -132,6 +139,24 @@ public sealed class MarkupHygieneTests : WebTestContext
             await cut.Find("form").SubmitAsync();
             AssertClean(cut, $"register {outcome.GetType().Name}");
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    [Trait("AC", "FEAT-004/US-3/S1")]
+    public async Task GoogleArea_OnLoginAndRegister_IsCleanInItsStates()
+    {
+        SetGoogle(enabled: true, clientId: "x\"><script>alert(1)</script>");
+
+        AssertClean(RenderAt<Login>("/login"), "login with Google");
+        AssertClean(RenderAt<Login>("/login?returnUrl=javascript%3Aalert(1)"), "login with Google, hostile return url");
+        AssertClean(RenderAt<Register>("/register"), "register with Google");
+
+        SetupOutcome(new SignInOutcome.Failed(AuthFailure.OfSummary(AuthFailureKind.Conflict, UiText.AccountExists)));
+        var duplicate = RenderAt<Register>("/register");
+        await duplicate.Find("form").SubmitAsync();
+        AssertClean(duplicate, "register duplicate with Google");
+        duplicate.FindAll(".conflict-links a").Count.ShouldBe(2);
     }
 
     [Fact]

@@ -114,6 +114,13 @@ internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
             {
                 { Reason: AuthUnavailableReason.InvalidResponse } => new SessionRefreshResult.Ended(SessionRefreshResult.EndedByUnreadableRefresh),
                 { IsUnavailable: false, StatusCode: StatusCodes.Status401Unauthorized } => new SessionRefreshResult.Ended(SessionRefreshResult.EndedByRefresh),
+
+                // Auth only answers these to a body it cannot accept, which Web never sends: a session that Auth refuses to
+                // refresh for good must not stay signed in on the page until its absolute end (SEC-F4A-06).
+                {
+                    IsUnavailable: false,
+                    StatusCode: StatusCodes.Status400BadRequest or StatusCodes.Status413PayloadTooLarge or StatusCodes.Status415UnsupportedMediaType,
+                } => new SessionRefreshResult.Ended(SessionRefreshResult.EndedByRejectedRefresh),
                 { IsUnavailable: true } or { StatusCode: StatusCodes.Status429TooManyRequests or >= 500 } => new SessionRefreshResult.Deferred(SessionRefreshResult.DeferredUnavailable),
                 _ => new SessionRefreshResult.Deferred(SessionRefreshResult.DeferredRejected),
             };

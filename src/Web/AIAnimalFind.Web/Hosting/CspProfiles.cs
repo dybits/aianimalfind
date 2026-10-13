@@ -1,6 +1,6 @@
 namespace AIAnimalFind.Web.Hosting;
 
-/// <summary>The Content-Security-Policy values (design section 7.3). One profile exists so far; the Google profile arrives with Google sign-in.</summary>
+/// <summary>The Content-Security-Policy values (design section 7.3): the default profile, and the Google profile of the two pages that show the Google button.</summary>
 internal static class CspProfiles
 {
     /// <summary>
@@ -19,4 +19,40 @@ internal static class CspProfiles
         "base-uri 'none'; " +
         "form-action 'self'; " +
         "frame-ancestors 'none'";
+
+    /// <summary>
+    /// The default profile plus exactly what Google Identity Services needs (the profile proven on Auth's Google test page): its
+    /// script, its frames and connections under <c>/gsi/</c> and its button stylesheet. Still no inline script, no <c>eval</c>.
+    /// </summary>
+    public const string Google =
+        "default-src 'self'; " +
+        "script-src 'self' https://accounts.google.com/gsi/client; " +
+        "style-src 'self' https://accounts.google.com/gsi/style; " +
+        "img-src 'self' data:; " +
+        "font-src 'self'; " +
+        "connect-src 'self' https://accounts.google.com/gsi/; " +
+        "frame-src https://accounts.google.com/gsi/; " +
+        "object-src 'none'; " +
+        "base-uri 'none'; " +
+        "form-action 'self'; " +
+        "frame-ancestors 'none'";
+
+    /// <summary>Google needs to see the origin of the page to accept it (Authorised JavaScript origins).</summary>
+    public const string GoogleReferrerPolicy = "strict-origin-when-cross-origin";
+
+    /// <summary>The Google sign-in popup must be able to talk back to the page that opened it.</summary>
+    public const string GoogleOpenerPolicy = "same-origin-allow-popups";
+
+    /// <summary>
+    /// The pages that show the Google button and so get the Google profile (BR-6, BR-10): exactly these paths, any letter case,
+    /// no sub-path and no trailing slash. Adding a page with the button (planned account page) is one line here.
+    /// </summary>
+    internal static readonly IReadOnlySet<string> GooglePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "/login",
+        "/register",
+    };
+
+    /// <summary>True when the Google profile applies to the request path.</summary>
+    internal static bool UsesGoogleProfile(PathString path) => path.HasValue && GooglePaths.Contains(path.Value!);
 }

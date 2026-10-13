@@ -1,9 +1,12 @@
 @page "/register"
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting
+@using Microsoft.Extensions.Options
 @attribute [AllowAnonymous]
 @* Public on purpose: this is where an anonymous person creates an account. A signed-in person is sent on. *@
 @inject ISignInService SignIn
 @inject RedirectManager Redirect
+@inject IOptions<GoogleOptions> Google
 
 <PageTitle>Create account</PageTitle>
 
@@ -22,7 +25,10 @@ else
         <ErrorSummary Id="register-errors" Messages="_summary" />
         @if (_failure?.Kind == AuthFailureKind.Conflict)
         {
-            <p class="conflict-links"><a href="/login">Sign in</a></p>
+            <p class="conflict-links"><a href="/login">Sign in</a>@if (Google.Value.Enabled)
+                {
+                    <text> or </text><a href="/login">Sign in with Google</a>
+                }</p>
         }
 
         <EmailInput Id="email" Name="Input.Email" Describes="@SummaryId" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
@@ -34,6 +40,8 @@ else
 
         <SubmitButton Label="Create account" RetryAfter="_failure?.RetryAfter" />
     </EditForm>
+
+    <GoogleSignInButton />
 
     <div class="secondary-links">
         <p>Already have an account? <a href="/login">Sign in</a></p>

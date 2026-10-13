@@ -17,6 +17,18 @@ internal enum AuthFailureKind
 
     /// <summary>Auth did not answer, answered 5xx or something unexpected.</summary>
     Unavailable,
+
+    /// <summary>Google sign-in: the proof was refused (401).</summary>
+    GoogleRejected,
+
+    /// <summary>Google sign-in: Google says the email address is not verified (401).</summary>
+    GoogleUnverified,
+
+    /// <summary>Google sign-in is switched off at Auth (404).</summary>
+    GoogleDisabled,
+
+    /// <summary>Google sign-in is temporarily unavailable at Auth (503); the password form still works.</summary>
+    GoogleUnavailable,
 }
 
 /// <summary>

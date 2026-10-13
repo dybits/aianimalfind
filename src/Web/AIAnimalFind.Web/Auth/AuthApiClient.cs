@@ -18,9 +18,13 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
 
     internal const string RegisterOperation = "register";
     internal const string LoginOperation = "login";
+    internal const string GoogleOperation = "google";
     internal const string RefreshOperation = "refresh";
     internal const string MeOperation = "me";
     internal const string LogoutOperation = "logout";
+
+    /// <summary>The exact 401 detail of Auth when a valid Google proof carries an unverified email (compared ordinal, never rendered).</summary>
+    internal const string GoogleEmailNotVerifiedDetail = "Your Google email address is not verified.";
 
     private const int MaxFieldErrors = 10;
     private const int MaxTraceIdLength = 64;
@@ -51,6 +55,12 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
     {
         var request = Json(HttpMethod.Post, "api/auth/login", new CredentialsWire(email, password));
         return SendAsync(request, LoginOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
+    }
+
+    public Task<AuthResult<AuthTokenPair>> GoogleSignInAsync(string idToken, string nonceVerifier, CancellationToken cancellationToken)
+    {
+        var request = Json(HttpMethod.Post, "api/auth/google", new GoogleSignInWire(idToken, nonceVerifier));
+        return SendAsync(request, GoogleOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
     }
 
     public Task<AuthResult<AuthTokenPair>> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
@@ -171,9 +181,13 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         }
 
         var retryAfter = status == StatusCodes.Status429TooManyRequests ? ReadRetryAfter(response) : null;
-        var failure = new AuthCallFailure(status, problem.FieldErrors, retryAfter, problem.TraceId, null);
+        var emailNotVerified = operation == GoogleOperation
+            && status == StatusCodes.Status401Unauthorized
+            && string.Equals(problem.Detail, GoogleEmailNotVerifiedDetail, StringComparison.Ordinal);
+        var failure = new AuthCallFailure(status, problem.FieldErrors, retryAfter, problem.TraceId, null, emailNotVerified);
 
-        if (!IsExpectedFailure(status))
+        // A 404 is how Auth says "Google sign-in is switched off": expected for the Google operation only.
+        if (!IsExpectedFailure(status) && !(status == StatusCodes.Status404NotFound && operation == GoogleOperation))
         {
             WebLog.AuthCallFailed(logger, operation, status, "unexpected-status", null, problem.TraceId);
         }
@@ -206,8 +220,11 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
     private static TimeSpan? ReadRetryAfter(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Retry-After", out var values) ? RetryAfter.Parse(values.FirstOrDefault()) : null;
 
-    /// <summary>Reads only <c>errors</c> and <c>traceId</c> of a ProblemDetails; any other content, or none, gives nothing.</summary>
-    private static async Task<(IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId)> ReadProblemAsync(
+    /// <summary>
+    /// Reads only <c>errors</c>, <c>traceId</c> and <c>detail</c> of a ProblemDetails; any other content, or none, gives nothing.
+    /// The detail is only compared (see <see cref="GoogleEmailNotVerifiedDetail"/>), never stored or logged.
+    /// </summary>
+    private static async Task<(IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId, string? Detail)> ReadProblemAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
@@ -216,18 +233,18 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
             var wire = await response.Content.ReadFromJsonAsync<ProblemWire>(_json, cancellationToken);
             if (wire is null)
             {
-                return (AuthCallFailure.NoFieldErrors, null);
+                return (AuthCallFailure.NoFieldErrors, null, null);
             }
 
             var errors = (wire.Errors ?? [])
                 .Where(entry => entry.Value is not null)
                 .Take(MaxFieldErrors)
                 .ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal);
-            return (errors, SafeTraceId(wire.TraceId));
+            return (errors, SafeTraceId(wire.TraceId), wire.Detail);
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return (AuthCallFailure.NoFieldErrors, null);
+            return (AuthCallFailure.NoFieldErrors, null, null);
         }
     }
 

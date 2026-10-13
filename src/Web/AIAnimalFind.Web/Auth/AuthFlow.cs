@@ -5,4 +5,5 @@ internal enum AuthFlow
 {
     Register,
     Login,
+    Google,
 }

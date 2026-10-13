@@ -28,6 +28,8 @@ public sealed class LogHygieneTests : IDisposable
     private const string RefreshToken = "RT-very-secret-refresh-token-value";
     private const string NewAccessToken = "eyJhbGciOiJSUzI1NiJ9.NEW-payload.signature";
     private const string NewRefreshToken = "RT-new-very-secret-refresh-token-value";
+    private const string GoogleIdToken = "eyJhbGciOiJSUzI1NiJ9.GOOGLE-payload.google-signature";
+    private const string GoogleVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 
     private static readonly Guid _userId = Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10");
     private static readonly string[] _userRole = ["User"];
@@ -76,6 +78,52 @@ public sealed class LogHygieneTests : IDisposable
 
         client.Setup(c => c.LoginAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<AuthTokenPair>(429, "trace-429"));
         await service.RegisterAndSignInAsync(http, Email, Password, null, CancellationToken.None);
+    }
+
+    private async Task RunGoogleFlowsAsync()
+    {
+        var client = new Mock<IAuthApiClient>();
+        var authentication = new Mock<IAuthenticationService>();
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddSingleton(authentication.Object).BuildServiceProvider(),
+        };
+        var service = new SignInService(client.Object, new SessionTicketFactory(_time), _factory.CreateLogger<SignInService>());
+
+        client.SetupSequence(c => c.GoogleSignInAsync(GoogleIdToken, GoogleVerifier, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AuthResult<AuthTokenPair>.Success(Pair()))
+            .ReturnsAsync(AuthResult<AuthTokenPair>.Failed(new AuthCallFailure(401, AuthCallFailure.NoFieldErrors, null, "trace-g401", null, GoogleEmailNotVerified: true)))
+            .ReturnsAsync(Fail<AuthTokenPair>(401, "trace-g401b"))
+            .ReturnsAsync(Fail<AuthTokenPair>(404, "trace-g404"))
+            .ReturnsAsync(Fail<AuthTokenPair>(409, "trace-g409"))
+            .ReturnsAsync(AuthResult<AuthTokenPair>.Failed(AuthCallFailure.Unavailable(AuthUnavailableReason.ServerError, 503, "trace-g503")))
+            .ReturnsAsync(AuthResult<AuthTokenPair>.Failed(new AuthCallFailure(429, AuthCallFailure.NoFieldErrors, TimeSpan.FromSeconds(45), "trace-g429", null)))
+            .ReturnsAsync(AuthResult<AuthTokenPair>.Success(Pair()));
+        client.SetupSequence(c => c.MeAsync(AccessToken, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AuthResult<AuthMe>.Success(Me()))
+            .ReturnsAsync(AuthResult<AuthMe>.Failed(AuthCallFailure.Unavailable(AuthUnavailableReason.Timeout, traceId: "trace-me")));
+        client.Setup(c => c.LogoutAsync(AccessToken, RefreshToken, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthUnit>.Success(new AuthUnit()));
+
+        for (var i = 0; i < 8; i++)
+        {
+            await service.SignInWithGoogleAsync(http, GoogleIdToken, GoogleVerifier, null, CancellationToken.None);
+        }
+    }
+
+    private async Task RunGoogleClientFailuresAsync()
+    {
+        const string body = $$"""{"detail":"Your Google email address is not verified. {{GoogleIdToken}} {{GoogleVerifier}}","traceId":"trace-g500"}""";
+        foreach (var status in new[] { HttpStatusCode.InternalServerError, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden })
+        {
+            var handler = StubHttpMessageHandler.Responding(status, body);
+            var options = new AuthApiOptions { BaseUrl = "https://auth.test/" };
+            var http = new HttpClient(handler);
+            AuthApiClient.Configure(http, options);
+            var client = new AuthApiClient(http, Options.Create(options), _factory.CreateLogger<AuthApiClient>());
+
+            await client.GoogleSignInAsync(GoogleIdToken, GoogleVerifier, CancellationToken.None);
+            http.Dispose();
+        }
     }
 
     private async Task RunRefreshFlowsAsync()
@@ -174,13 +222,15 @@ public sealed class LogHygieneTests : IDisposable
     public async Task AllFlows_LogNoPasswordTokenOrFullEmail()
     {
         await RunSignInFlowsAsync();
+        await RunGoogleFlowsAsync();
         await RunRefreshFlowsAsync();
         await RunSignOutFlowsAsync();
         await RunAuthClientFailuresAsync();
+        await RunGoogleClientFailuresAsync();
 
         var records = _logs.Collector.GetSnapshot().Where(r => r.Category?.StartsWith("AIAnimalFind.Web", StringComparison.Ordinal) == true).ToList();
         records.ShouldNotBeEmpty();
-        var everything = string.Join('\n', records.SelectMany(Texts));
+        var everything = string.Join(Environment.NewLine, records.SelectMany(Texts));
 
         everything.ShouldNotContain(Password);
         everything.ShouldNotContain(WrongPassword);
@@ -194,6 +244,40 @@ public sealed class LogHygieneTests : IDisposable
         everything.ShouldNotContain("SQL error");
         everything.ShouldNotContain(Email);
         everything.ShouldNotContain(_userId.ToString());
+        everything.ShouldNotContain(GoogleIdToken);
+        everything.ShouldNotContain("GOOGLE-payload");
+        everything.ShouldNotContain(GoogleVerifier);
+        everything.ShouldNotContain("not verified");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S5")]
+    [Trait("AC", "FEAT-004/US-8/S6")]
+    [Trait("AC", "FEAT-004/US-3/S3")]
+    public async Task GoogleFlows_LogOnlyMethodCategoryTraceIdAndAMaskedPlaceholder()
+    {
+        await RunGoogleFlowsAsync();
+        await RunGoogleClientFailuresAsync();
+
+        var records = _logs.Collector.GetSnapshot().Where(r => r.Category?.StartsWith("AIAnimalFind.Web", StringComparison.Ordinal) == true).ToList();
+        var everything = string.Join(Environment.NewLine, records.SelectMany(Texts));
+
+        everything.ShouldNotContain(GoogleIdToken);
+        everything.ShouldNotContain(GoogleVerifier);
+        everything.ShouldNotContain("eyJ");
+        everything.ShouldNotContain(AccessToken);
+        everything.ShouldNotContain(RefreshToken);
+        everything.ShouldNotContain(Email);
+
+        var failed = records.Where(r => r.Id.Id == 7102).Select(r => r.Message).ToList();
+        failed.ShouldAllBe(message => message.Contains("method google", StringComparison.Ordinal));
+        string[] categories = ["google-unverified", "google-rejected", "google-disabled", "conflict", "unavailable", "throttled"];
+        foreach (var category in categories)
+        {
+            failed.ShouldContain(message => message.Contains($"category {category},", StringComparison.Ordinal), category);
+        }
+
+        records.Single(r => r.Id.Id == 7101 && r.Message.Contains("method google", StringComparison.Ordinal) && r.Message.Contains("a***@example.com", StringComparison.Ordinal)).ShouldNotBeNull();
     }
 
     [Fact]
@@ -201,9 +285,11 @@ public sealed class LogHygieneTests : IDisposable
     public async Task AllFlows_UseOnlyTheDocumentedEventIdsAndMaskTheEmail()
     {
         await RunSignInFlowsAsync();
+        await RunGoogleFlowsAsync();
         await RunRefreshFlowsAsync();
         await RunSignOutFlowsAsync();
         await RunAuthClientFailuresAsync();
+        await RunGoogleClientFailuresAsync();
 
         var records = _logs.Collector.GetSnapshot().Where(r => r.Category?.StartsWith("AIAnimalFind.Web", StringComparison.Ordinal) == true).ToList();
 

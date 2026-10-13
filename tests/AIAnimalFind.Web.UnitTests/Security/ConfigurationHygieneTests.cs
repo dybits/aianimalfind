@@ -10,7 +10,7 @@ namespace AIAnimalFind.Web.UnitTests.Security;
 /// </summary>
 public sealed partial class ConfigurationHygieneTests
 {
-    // Configuration keys the Web settings files may contain (PR A). PR B adds the public Google client id.
+    // Configuration keys the Web settings files may contain (PR A plus the public Google switch and client id of PR B).
     private static readonly string[] _allowedKeyPrefixes =
     [
         "Logging:",
@@ -21,6 +21,8 @@ public sealed partial class ConfigurationHygieneTests
         "Session:RefreshBeforeExpiry",
         "Session:RefreshResultCacheDuration",
         "Session:RefreshFailureBackoff",
+        "Authentication:Google:Enabled",
+        "Authentication:Google:ClientId",
     ];
 
     private static readonly string[] _forbiddenKeyWords = ["KeyVault", "ConnectionStrings", "Secret", "Password", "Token", "ApiKey", "PrivateKey", "Certificate"];
@@ -190,6 +192,90 @@ public sealed partial class ConfigurationHygieneTests
             text.ShouldNotContain("document.write");
             text.ShouldNotContain("fetch(");
         }
+    }
+
+    private static string GoogleScript() => File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "js", "google-signin.js"));
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S6")]
+    [Trait("AC", "FEAT-004/US-3/S3")]
+    public void GoogleScript_KeepsTheVerifierInOneVariableAndOffEveryChannel()
+    {
+        var text = GoogleScript();
+
+        // A new 32-byte verifier per attempt, hashed with WebCrypto; dropped after use; the closure variable is the only holder.
+        text.ShouldContain("crypto.getRandomValues(raw)");
+        text.ShouldContain("new Uint8Array(32)");
+        text.ShouldContain("crypto.subtle.digest('SHA-256'");
+        text.ShouldContain("verifier = null");
+        text.ShouldContain("let verifier = null;");
+        text.ShouldContain("auto_select: false");
+
+        foreach (var line in text.ReplaceLineEndings("\n").Split('\n').Where(l => l.Contains("verifier", StringComparison.OrdinalIgnoreCase) && !l.TrimStart().StartsWith("//", StringComparison.Ordinal)))
+        {
+            string[] channels = ["dataset", "setAttribute", "console", "textContent", "location", "href", "Storage", "cookie", "document.", "history", "URLSearchParams"];
+            channels.Where(channel => line.Contains(channel, StringComparison.Ordinal)).ShouldBeEmpty($"verifier on a forbidden channel: {line.Trim()}");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S1")]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public void GoogleScript_UsesAnExplicitClickOnlyAndNoDynamicCodeOrStorage()
+    {
+        var text = GoogleScript();
+
+        text.ShouldNotContain(".prompt(");
+        text.ShouldNotContain("prompt(");
+        text.ShouldNotContain("eval(");
+        text.ShouldNotContain("new Function");
+        text.ShouldNotContain("innerHTML");
+        text.ShouldNotContain("document.write");
+        text.ShouldNotContain("console.");
+        text.ShouldNotContain("XMLHttpRequest");
+        text.ShouldNotContain("localStorage");
+        text.ShouldNotContain("sessionStorage");
+        text.ShouldNotContain("indexedDB");
+        text.ShouldNotContain("document.cookie");
+        text.ShouldContain("renderButton(");
+        text.ShouldContain("locale: 'en'");
+        text.ShouldContain("credentials: 'same-origin'");
+        text.ShouldContain("'X-CSRF-TOKEN'");
+        text.ShouldContain("window.location.assign(");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public void GoogleScript_LoadsGoogleFromTheOneAllowedAddressAndTalksOnlyToThisSite()
+    {
+        var addresses = Regex.Matches(GoogleScript(), @"https?://[^\s'""`)]+").Select(m => m.Value).ToList();
+
+        addresses.ShouldBe(["https://accounts.google.com/gsi/client"]);
+        GoogleScript().ShouldContain("script.onerror = showUnavailable;");
+        GoogleScript().ShouldContain("script.onload = ");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S4")]
+    [Trait("AC", "FEAT-004/BR-10")]
+    public void GoogleScript_IsReferencedByTheButtonComponentOnly_AndTheButtonOnlyByLoginAndRegister()
+    {
+        var markup = SourceTree.ShippedFiles().Where(file => file.EndsWith(".razor", StringComparison.Ordinal)).ToDictionary(file => Path.GetRelativePath(SourceTree.WebProject, file), File.ReadAllText);
+
+        markup.Where(entry => entry.Value.Contains("google-signin.js", StringComparison.Ordinal)).Select(entry => entry.Key)
+            .ShouldBe([Path.Combine("Components", "Account", "GoogleSignInButton.razor")]);
+        markup.Where(entry => entry.Value.Contains("<GoogleSignInButton", StringComparison.Ordinal)).Select(entry => entry.Key).OrderBy(key => key, StringComparer.Ordinal)
+            .ShouldBe([Path.Combine("Components", "Pages", "Login.razor"), Path.Combine("Components", "Pages", "Register.razor")]);
+        markup.Where(entry => entry.Value.Contains("accounts.google.com", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty("Google addresses live in the script and the CSP only");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S1")]
+    public void FormsScript_IsStillTheOnlyScriptOfTheAppShell()
+    {
+        var app = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor"));
+
+        app.ShouldNotContain("google", Case.Insensitive);
     }
 
     [Fact]

@@ -325,3 +325,27 @@ a:hover {
 .secondary-links p {
   margin: 0.25rem 0;
 }
+
+.google-signin {
+  margin-top: 1.5rem;
+}
+
+.google-signin[hidden] {
+  display: none;
+}
+
+/* The official button is 40 px high; the box around it keeps the 44 px target and does not jump when the button appears. */
+.google-signin-button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.google-status {
+  margin: 0.5rem 0;
+  color: var(--danger);
+}
+
+.google-status:empty {
+  display: none;
+}

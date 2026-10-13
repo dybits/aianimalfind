@@ -52,6 +52,11 @@ internal static class WebHostingExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<SessionOptions>, SessionOptionsValidator>();
 
+        services.AddOptions<GoogleOptions>()
+            .Bind(configuration.GetSection(GoogleOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<GoogleOptions>, GoogleOptionsValidator>();
+
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
         services.AddAuthApiClient();
@@ -92,6 +97,7 @@ internal static class WebHostingExtensions
 
         _ = services.GetRequiredService<IOptions<AuthApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
     }
 
     public static WebApplication UseWeb(this WebApplication app)
@@ -116,6 +122,12 @@ internal static class WebHostingExtensions
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
         app.MapSignOut();
+
+        // The Google sign-in endpoint exists only when Google sign-in is switched on (it is also off in every environment without the setting).
+        if (app.Services.GetRequiredService<IOptions<GoogleOptions>>().Value.Enabled)
+        {
+            app.MapGoogleSignIn();
+        }
 
         return app;
     }
