@@ -26,8 +26,11 @@ param nameSuffix string
 @description('Alert when free_amount_remaining (vCore-seconds) drops below this value.')
 param thresholdVCoreSeconds int
 
-@description('Tags.')
+@description('Tags of the action group.')
 param tags object
+
+@description('Tags per alert (same order as databaseIds) — the changeRequest tag is pinned per alert.')
+param alertTags array
 
 resource actionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = {
   name: actionGroupName
@@ -50,7 +53,7 @@ resource freeAmountAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = [
   for (dbId, i) in databaseIds: {
     name: '${namePrefix}-${databaseNames[i]}db-free-remaining-${nameSuffix}'
     location: 'global'
-    tags: tags
+    tags: alertTags[i]
     properties: {
       description: 'Free-offer database ${databaseNames[i]}: less than ${thresholdVCoreSeconds} free vCore-seconds left this month. The database auto-pauses until next month when it reaches 0. Stop the app and close SQL tools.'
       severity: 2

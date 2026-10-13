@@ -40,6 +40,10 @@ param keyVaultDeveloperObjectId string
 @maxValue(90)
 param keyVaultSoftDeleteRetentionInDays int = 7
 
+// ---- Photo storage (INFRA-003) ----
+@description('Object id of the developer Entra user who gets Storage Blob Data Contributor on the photos container (same user as the SQL Entra admin).')
+param storageDeveloperObjectId string
+
 // ---- Monitoring / cost ----
 @description('Email address that receives alert and budget notifications.')
 param alertEmail string
@@ -65,6 +69,22 @@ var baseTags = {
 // module: deploying a new change request does not rewrite the tags of resources it does not touch.
 var tagsInfra001 = union(baseTags, { changeRequest: 'INFRA-001' })
 var tagsInfra002 = union(baseTags, { changeRequest: 'INFRA-002' })
+var tagsInfra003 = union(baseTags, { changeRequest: 'INFRA-003' })
+
+// One free-offer serverless database per service (max 10 free DBs per subscription). Each gets its own
+// free-amount alert; tags of a DB and its alert are pinned to the change request that created them.
+var sqlDatabases = [
+  {
+    name: 'auth'
+    tags: union(tagsInfra001, { component: 'auth-db' })
+    alertTags: union(tagsInfra001, { component: 'monitoring' })
+  }
+  {
+    name: 'main' // INFRA-003 (FEAT-005)
+    tags: union(tagsInfra003, { component: 'main-db' })
+    alertTags: union(tagsInfra003, { component: 'monitoring' })
+  }
+]
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: 'rg-aianimalfind-${env}-${regionShort}'
@@ -84,12 +104,7 @@ module sql 'modules/sqlServer.bicep' = {
     developerFirewallRuleName: sqlDeveloperFirewallRuleName
     developerIpAddress: sqlDeveloperIpAddress
     serverTags: union(tagsInfra001, { component: 'sql' })
-    databases: [
-      {
-        name: 'auth'
-        tags: union(tagsInfra001, { component: 'auth-db' })
-      }
-    ]
+    databases: [for d in sqlDatabases: { name: d.name, tags: d.tags }]
   }
 }
 
@@ -106,6 +121,7 @@ module freeAmountAlert 'modules/sqlFreeAmountAlert.bicep' = {
     nameSuffix: '${env}-${regionShort}'
     thresholdVCoreSeconds: 10000
     tags: union(tagsInfra001, { component: 'monitoring' })
+    alertTags: [for d in sqlDatabases: d.alertTags]
   }
 }
 
@@ -135,6 +151,18 @@ module keyVault 'modules/keyVault.bicep' = {
   }
 }
 
+module storage 'modules/storage.bicep' = {
+  name: 'st-${env}-${regionShort}'
+  scope: rg
+  params: {
+    location: location
+    accountName: 'staianimalfind${env}${regionShort}'
+    photosContainerName: 'photos'
+    developerPrincipalId: storageDeveloperObjectId
+    tags: union(tagsInfra003, { component: 'storage' })
+  }
+}
+
 module budget 'modules/budget.bicep' = if (deployBudget) {
   name: 'budget-${env}'
   params: {
@@ -151,3 +179,6 @@ output sqlDatabaseNames array = sql.outputs.databaseNames
 output keyVaultName string = keyVault.outputs.vaultName
 output keyVaultUri string = keyVault.outputs.vaultUri
 output logAnalyticsWorkspaceName string = logAnalytics.outputs.workspaceName
+output storageAccountName string = storage.outputs.accountName
+output storageBlobEndpoint string = storage.outputs.blobEndpoint
+output photosContainerName string = storage.outputs.photosContainerName
