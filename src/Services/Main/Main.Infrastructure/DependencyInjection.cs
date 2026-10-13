@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
+using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -47,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IListingRepository, EfListingRepository>();
         services.AddScoped<IListingQueries, EfListingQueries>();
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
+        services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();
