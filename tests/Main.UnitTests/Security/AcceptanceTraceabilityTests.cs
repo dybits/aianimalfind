@@ -1,0 +1,148 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.RegularExpressions;
+
+namespace Main.UnitTests.Security;
+
+/// <summary>
+/// Keeps the <c>[Trait("AC", ...)]</c> tags honest, because QA builds the traceability from them: every tag points at a scenario
+/// of the FEAT-005 story (<c>FEAT-005/US-n/Sk</c>, <c>FEAT-005/BR-n</c> or <c>FEAT-005/NFR-x</c>), and every scenario this PR is
+/// supposed to cover has a tagged test. <c>_pending</c> lists the scenarios whose (remaining) part arrives in a later PR; each
+/// PR shrinks it, PR 4 empties it. A pending scenario may already carry tags.
+/// <para>
+/// Scenarios that only a running host, the database or Blob Storage can show (the spatial index, the applock, the real rowversion,
+/// Entra access to Blob) are manual checks of the sessions MA to MD in the README.
+/// </para>
+/// </summary>
+public sealed partial class AcceptanceTraceabilityTests
+{
+    // Gherkin scenarios per story (01-story.md amended by 02-architecture.md section 12); an outline counts once. 55 in total.
+    private static readonly Dictionary<int, int> _scenarioCounts = new()
+    {
+        [1] = 8,
+        [2] = 7,
+        [3] = 9,
+        [4] = 8,
+        [5] = 5,
+        [6] = 5,
+        [7] = 9,
+        [8] = 4,
+    };
+
+    // PR 1 (Main foundation, US-1, US-5 public/author detail and photos, US-8 create-time caps, minimal My listings).
+    private static readonly string[] _requiredHere =
+    [
+    ];
+
+    // Scenarios (or the remaining part of them) that arrive in PR 2 to PR 4 (and, while PR 1 is being built, those not covered yet).
+    private static readonly string[] _pending =
+    [
+        "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4",
+        "FEAT-005/US-1/S5", "FEAT-005/US-1/S6", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
+        "FEAT-005/US-3/S9",
+        "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4",
+        "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3", "FEAT-005/US-8/S4",
+        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6", "FEAT-005/US-2/S7",
+        "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
+        "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
+        "FEAT-005/US-5/S5",
+        "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
+        "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5", "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8", "FEAT-005/US-7/S9",
+    ];
+
+    private static List<string> AllScenarios() =>
+    [
+        .. _scenarioCounts.SelectMany(story => Enumerable.Range(1, story.Value).Select(number => $"FEAT-005/US-{story.Key}/S{number}")),
+    ];
+
+    private static List<string> AllTags() =>
+    [
+        .. typeof(AcceptanceTraceabilityTests).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .SelectMany(method => method.GetCustomAttributes<TraitAttribute>())
+            .Where(trait => trait.Name == "AC")
+            .Select(trait => trait.Value),
+    ];
+
+    [GeneratedRegex(@"^FEAT-005/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex ScenarioTag();
+
+    private static void ValidateTag(string tag)
+    {
+        var scenario = ScenarioTag().Match(tag);
+        if (!scenario.Success)
+        {
+            tag.ShouldMatch(@"^FEAT-005/(BR-\d+|NFR-[A-Za-z]+)$", "only FEAT-005 tags exist: FEAT-005/US-n/Sk, FEAT-005/BR-n or FEAT-005/NFR-x");
+            return;
+        }
+
+        var story = int.Parse(scenario.Groups["story"].Value, CultureInfo.InvariantCulture);
+        var number = int.Parse(scenario.Groups["scenario"].Value, CultureInfo.InvariantCulture);
+        _scenarioCounts.ShouldContainKey(story, tag);
+        number.ShouldBeInRange(1, _scenarioCounts[story], tag);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void StoryCounts_AreTheFiftyFiveScenariosOfTheStories()
+    {
+        AllScenarios().Count.ShouldBe(55);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Tags_Used_AreScenariosOfTheStoryOrNamedRulesAndNeverOutOfRange()
+    {
+        foreach (var tag in AllTags().Distinct())
+        {
+            ValidateTag(tag);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Scenarios_ThisPrMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _requiredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void RequiredAndPending_AreDisjointAndTogetherAreEveryScenarioOfTheFeature()
+    {
+        var all = AllScenarios();
+
+        _requiredHere.Intersect(_pending).ShouldBeEmpty();
+        _requiredHere.Concat(_pending).OrderBy(x => x, StringComparer.Ordinal)
+            .ShouldBe(all.OrderBy(x => x, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    [InlineData("FEAT-005/US-1/S9")]
+    [InlineData("FEAT-005/US-2/S8")]
+    [InlineData("FEAT-005/US-9/S1")]
+    [InlineData("FEAT-005/US-1/S0")]
+    [InlineData("FEAT-004/US-1/S1")]
+    [InlineData("US-1/S1")]
+    [InlineData("FEAT-005/X")]
+    public void Validation_RejectsOutOfRangeAndForeignTags(string tag)
+    {
+        Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    [InlineData("FEAT-005/US-1/S8")]
+    [InlineData("FEAT-005/US-3/S9")]
+    [InlineData("FEAT-005/US-7/S9")]
+    [InlineData("FEAT-005/US-8/S4")]
+    [InlineData("FEAT-005/BR-12")]
+    [InlineData("FEAT-005/NFR-Security")]
+    public void Validation_AcceptsScenariosOfTheStories(string tag)
+    {
+        Should.NotThrow(() => ValidateTag(tag));
+    }
+}
