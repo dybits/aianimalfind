@@ -1,12 +1,19 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
+using Main.Application.Observability;
+using Main.Application.Photos;
+using Main.Infrastructure.Auth;
+using Main.Infrastructure.Imaging;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
+using Main.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols;
 
 namespace Main.Infrastructure;
 
@@ -14,8 +21,9 @@ namespace Main.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Adds the Main database context, the persistence ports and the validated options. Application start fails when
-    /// <c>ConnectionStrings:MainDb</c> is missing or carries a credential. Nothing connects to the database here.
+    /// Adds the Main database context, the persistence ports, the photo store, the image pipeline, the Auth key retrieval and the
+    /// validated options. Application start fails when a required setting is missing or carries a credential. Nothing connects to
+    /// the database, to Blob Storage or to Auth here.
     /// </summary>
     public static IServiceCollection AddMainInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -23,6 +31,8 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddMetrics();
+        services.TryAddSingleton<MainMetrics>();
 
         services.AddOptions<MainDatabaseOptions>()
             .Configure(options => options.ConnectionString = configuration.GetConnectionString(MainDatabaseOptions.ConnectionStringName))
@@ -36,6 +46,21 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(ListingsOptions.SectionName))
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ListingsOptions>, ListingsOptionsValidator>());
+
+        services.AddOptions<StorageOptions>()
+            .Bind(configuration.GetSection(StorageOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<StorageOptions>, StorageOptionsValidator>());
+
+        services.AddOptions<AuthApiOptions>()
+            .Bind(configuration.GetSection(AuthApiOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AuthApiOptions>, AuthApiOptionsValidator>());
+
+        services.AddOptions<MainJwtOptions>()
+            .Bind(configuration.GetSection(MainJwtOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MainJwtOptions>, MainJwtOptionsValidator>());
 
         services.AddDbContext<MainDbContext>((serviceProvider, options) =>
         {
@@ -53,6 +78,28 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();
         services.AddScoped<MigrationRunner>();
+
+        // Photos: one processing gate for the whole process, a private container reached with Entra only.
+        services.AddSingleton<ImageProcessingGate>();
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddSingleton<IPhotoStore>(provider => BlobPhotoStoreFactory.Create(
+            provider.GetRequiredService<IOptions<StorageOptions>>().Value,
+            provider.GetRequiredService<IHostEnvironment>()));
+
+        // Auth's signing keys: fetched lazily (Main starts without Auth), only from the configured address, no redirect, 64 KB cap.
+        services.AddHttpClient(AuthJwksDocumentRetriever.ClientName, client =>
+            {
+                client.Timeout = Timeout.InfiniteTimeSpan;
+                client.MaxResponseContentBufferSize = AuthJwksDocumentRetriever.MaxDocumentBytes;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            });
+        services.AddSingleton<IDocumentRetriever, AuthJwksDocumentRetriever>();
+        services.AddSingleton<AuthJwksRetriever>();
 
         return services;
     }
