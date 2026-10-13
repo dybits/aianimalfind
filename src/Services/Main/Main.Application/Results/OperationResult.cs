@@ -1,0 +1,93 @@
+namespace Main.Application.Results;
+
+/// <summary>How a use case ended. The API maps each value to one HTTP status and problem shape.</summary>
+public enum ResultStatus
+{
+    /// <summary>Success with a value (200).</summary>
+    Ok,
+
+    /// <summary>A resource was created (201).</summary>
+    Created,
+
+    /// <summary>The input is invalid; <see cref="OperationResult{T}.Errors"/> holds field to codes (400).</summary>
+    Invalid,
+
+    /// <summary>Unknown, deleted, hidden or not the caller's (404 - one answer for all, no existence oracle).</summary>
+    NotFound,
+
+    /// <summary>A Closed listing opened by someone other than its author (410, no details).</summary>
+    Gone,
+
+    /// <summary>The request conflicts with the state of the resource; <see cref="OperationResult{T}.Code"/> says how (409).</summary>
+    Conflict,
+
+    /// <summary>A limit was reached; <see cref="OperationResult{T}.Code"/> and <see cref="OperationResult{T}.RetryAfter"/> say which and when (429).</summary>
+    TooManyRequests,
+
+    /// <summary>A dependency (database, photo store) is not available; <see cref="OperationResult{T}.Code"/> says which (503).</summary>
+    Unavailable,
+}
+
+/// <summary>The outcome of a use case: a value, or one of the failures with its stable code. Carries no user text.</summary>
+/// <typeparam name="T">The value of a successful outcome.</typeparam>
+public sealed class OperationResult<T>
+{
+    private static readonly IReadOnlyDictionary<string, string[]> _noErrors = new Dictionary<string, string[]>();
+
+    private readonly T? _value;
+
+    private OperationResult(
+        ResultStatus status,
+        T? value = default,
+        IReadOnlyDictionary<string, string[]>? errors = null,
+        string? code = null,
+        TimeSpan? retryAfter = null)
+    {
+        Status = status;
+        _value = value;
+        Errors = errors ?? _noErrors;
+        Code = code;
+        RetryAfter = retryAfter;
+    }
+
+    public ResultStatus Status { get; }
+
+    /// <summary>True for <see cref="ResultStatus.Ok"/> and <see cref="ResultStatus.Created"/>.</summary>
+    public bool IsSuccess => Status is ResultStatus.Ok or ResultStatus.Created;
+
+    /// <summary>The value of a successful outcome.</summary>
+    public T Value => IsSuccess ? _value! : throw new InvalidOperationException("The operation failed; there is no value.");
+
+    /// <summary>Field to stable codes, for <see cref="ResultStatus.Invalid"/>.</summary>
+    public IReadOnlyDictionary<string, string[]> Errors { get; }
+
+    /// <summary>The stable code of a conflict, limit or unavailability.</summary>
+    public string? Code { get; }
+
+    /// <summary>When the caller may try again (limits).</summary>
+    public TimeSpan? RetryAfter { get; }
+
+    public static OperationResult<T> Ok(T value) => new(ResultStatus.Ok, value);
+
+    public static OperationResult<T> Created(T value) => new(ResultStatus.Created, value);
+
+    public static OperationResult<T> Invalid(IReadOnlyDictionary<string, string[]> errors)
+    {
+        ArgumentNullException.ThrowIfNull(errors);
+        return new(ResultStatus.Invalid, errors: errors);
+    }
+
+    public static OperationResult<T> Invalid(string field, string code) =>
+        new(ResultStatus.Invalid, errors: new Dictionary<string, string[]> { [field] = [code] });
+
+    public static OperationResult<T> NotFound() => new(ResultStatus.NotFound);
+
+    public static OperationResult<T> Gone() => new(ResultStatus.Gone);
+
+    public static OperationResult<T> Conflict(string code) => new(ResultStatus.Conflict, code: code);
+
+    public static OperationResult<T> TooManyRequests(string code, TimeSpan retryAfter) =>
+        new(ResultStatus.TooManyRequests, code: code, retryAfter: retryAfter);
+
+    public static OperationResult<T> Unavailable(string code) => new(ResultStatus.Unavailable, code: code);
+}

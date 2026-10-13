@@ -93,3 +93,7 @@ dotnet_naming_rule.async_methods_end_with_async.severity = none
 [**/Persistence/Migrations/*.cs]
 # EF Core generates migrations; they are reviewed as SQL, not restyled by hand.
 generated_code = true
+
+[src/Services/Main/Main.Application/Results/OperationResult.cs]
+# CA1000: the factories of the generic result type (OperationResult<T>.NotFound(), .Ok(value)) are the whole point of the type.
+dotnet_diagnostic.CA1000.severity = none
