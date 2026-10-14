@@ -51,15 +51,15 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static readonly string[] _feature005RequiredHere =
     [
-    ];
-
-    // While PR 1 is being built this also holds the scenarios of PR 1 that have no tagged Web test yet.
-    private static readonly string[] _feature005Pending =
-    [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4", "FEAT-005/US-1/S5", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
         "FEAT-005/US-3/S9",
         "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4",
         "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3",
+    ];
+
+    // The scenarios whose Web part arrives in PR 2 and PR 3.
+    private static readonly string[] _feature005Pending =
+    [
         "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6",
         "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
         "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",

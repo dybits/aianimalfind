@@ -53,6 +53,16 @@ public sealed class UploadGateAndLocationProfileTests
     }
 
     [Theory]
+    [Trait("AC", "FEAT-005/US-1/S8")]
+    [InlineData("POST", "/listings/new", false)]
+    public async Task Gate_AnAnonymousPost_NeverGetsTheLargeLimit(string method, string path, bool signedIn)
+    {
+        var (_, context) = await RunGateAsync(Context(method, path, signedIn));
+
+        context.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(32 * 1024);
+    }
+
+    [Theory]
     [Trait("AC", "FEAT-005/US-8/S3")]
     [InlineData("GET", "/listings/new", true)]
     [InlineData("POST", "/listings/new", false)]
@@ -136,7 +146,7 @@ public sealed class UploadGateAndLocationProfileTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-1/S6")]
+    [Trait("AC", "FEAT-005/US-1/S1")]
     public async Task Location_FormPage_GetsExactlyTheLocationProfile()
     {
         var headers = await HeadersAsync("/listings/new");
@@ -151,7 +161,7 @@ public sealed class UploadGateAndLocationProfileTests
     }
 
     [Theory]
-    [Trait("AC", "FEAT-005/US-1/S6")]
+    [Trait("AC", "FEAT-005/US-1/S1")]
     [InlineData("/listings/new/")]
     [InlineData("/listings/newx")]
     [InlineData("/listings/new/sub")]

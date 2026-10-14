@@ -1,0 +1,572 @@
+using System.Reflection;
+using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Components.Pages.Listings;
+using AIAnimalFind.Web.Components.Pages.My;
+using AIAnimalFind.Web.Main;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+
+namespace AIAnimalFind.Web.UnitTests.Components;
+
+/// <summary>The three listing pages of PR 1, rendered with a fake Main: states, texts, and what a viewer may see.</summary>
+public sealed class ListingPagesTests : WebTestContext
+{
+    private static readonly Guid _listingId = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
+    private static readonly Guid _photoA = Guid.Parse("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47");
+    private static readonly Guid _photoB = Guid.Parse("b4e0f2d5-8c63-4a19-9f74-2d1e6b0c3f58");
+
+    private readonly Mock<IMainApiClient> _main = new();
+    private readonly Mock<IAuthenticationService> _authentication = new();
+    private readonly DefaultHttpContext _http = new();
+
+    public ListingPagesTests()
+    {
+        Services.AddSingleton(_main.Object);
+        Services.AddSingleton<RedirectManager>();
+        Services.AddSingleton<MainResultNavigation>();
+        Services.AddSingleton(new ListingInputValidator(new FakeTimeProvider(new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero))));
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero)));
+        _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
+        _http.Request.ContentType = "multipart/form-data; boundary=test";
+        _http.Request.Form = new FormCollection([]);
+    }
+
+    private static MainFailure Failure(int status, string? code = null) => new(status, code, MainFailure.NoFieldErrors, null, null, null);
+
+    private static ListingDetailsWire Listing(bool author = false, string status = "Active") => new()
+    {
+        Id = _listingId,
+        Title = "Found cat - Antakalnis",
+        Type = "Found",
+        Species = "Cat",
+        Status = status,
+        AreaText = "Vilnius, Antakalnis",
+        ApproximateLocation = new ApproximateLocationWire(54.7233, 25.3327, 500),
+        OccurredOn = new DateOnly(2026, 10, 14),
+        Description = "Friendly <b>cat</b>",
+        HasChip = true,
+        Photos = [new PhotoWire(_photoB, 1), new PhotoWire(_photoA, 0)],
+        ContactShared = new ContactSharedWire(false, false),
+        Viewer = new ViewerWire(author, false),
+        ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198) : null,
+        ChipNumber = author ? "985112345678901" : null,
+    };
+
+    private void ListingReturns(ListingDetailsWire listing) =>
+        _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingDetailsWire>.Success(listing));
+
+    private void ListingFails(MainFailure failure) =>
+        _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingDetailsWire>.Failed(failure));
+
+    private IRenderedComponent<ListingDetails> RenderDetails() =>
+        Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http));
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S1")]
+    public void Details_PublicViewer_SeesThePublicShapeAndNoPrivateData()
+    {
+        ListingReturns(Listing());
+
+        var cut = RenderDetails();
+
+        cut.Find("h1").TextContent.ShouldBe("Found cat - Antakalnis");
+        cut.Markup.ShouldContain("Approximate location");
+        cut.Markup.ShouldContain("54.7233, 25.3327");
+        cut.Markup.ShouldContain("within about 500 m");
+        cut.Markup.ShouldContain("Microchipped");
+        cut.Markup.ShouldNotContain("Only you see this");
+        cut.Markup.ShouldNotContain("985112345678901");
+        cut.Markup.ShouldNotContain("54.7234");
+        cut.Markup.ShouldNotContain("This is your listing");
+        cut.Find(".description").TextContent.ShouldBe("Friendly <b>cat</b>");
+        cut.FindAll("b").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S1")]
+    public void Details_Photos_AreOrderedByPositionAndGoThroughTheSameOriginProxy()
+    {
+        ListingReturns(Listing());
+
+        var images = RenderDetails().FindAll(".gallery img");
+
+        images.Select(i => i.GetAttribute("src")).ShouldBe(
+        [
+            $"/listing-photos/{_listingId:D}/{_photoA:D}/thumb",
+            $"/listing-photos/{_listingId:D}/{_photoB:D}/thumb",
+        ]);
+        images[0].GetAttribute("alt").ShouldBe("Photo 1 of 2 of a found cat");
+        images[0].GetAttribute("loading").ShouldBe("lazy");
+        images[0].ParentElement!.GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/full");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S2")]
+    public void Details_NoPhotos_SaysNoPhoto()
+    {
+        ListingReturns(new ListingDetailsWire { Id = _listingId, Title = "t", Type = "Lost", Species = "Dog", Status = "Active", AreaText = "Vilnius", Photos = [] });
+
+        RenderDetails().Find(".no-photo").TextContent.ShouldBe("No photo");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S4")]
+    public void Details_Author_SeesTheExactLocationAndTheChipNumber()
+    {
+        ListingReturns(Listing(author: true));
+
+        var cut = RenderDetails();
+
+        cut.Markup.ShouldContain("This is your listing");
+        cut.Markup.ShouldContain("Only you see this");
+        cut.Markup.ShouldContain("54.72341, 25.3322");
+        cut.Markup.ShouldContain("985112345678901");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S4")]
+    public void Details_AuthorOfAClosedListing_SeesTheStatusAndReason()
+    {
+        var listing = Listing(author: true, status: "Closed");
+        ListingReturns(new ListingDetailsWire
+        {
+            Id = listing.Id, Title = listing.Title, Type = listing.Type, Species = listing.Species, Status = "Closed", AreaText = listing.AreaText,
+            OccurredOn = listing.OccurredOn, Photos = [], Viewer = new ViewerWire(true, false), CloseReason = "Reunited",
+        });
+
+        RenderDetails().Markup.ShouldContain("Status: Closed - Reunited with my pet");
+    }
+
+    [Fact]
+    public void Details_AuthorOfARemovedListing_SeesTheModeratorReason()
+    {
+        ListingReturns(new ListingDetailsWire
+        {
+            Id = _listingId, Title = "t", Type = "Lost", Species = "Dog", Status = "Removed", AreaText = "Vilnius",
+            Viewer = new ViewerWire(true, false), Removal = new RemovalWire("Spam", null),
+        });
+
+        RenderDetails().Markup.ShouldContain("Status: Removed by a moderator - Spam");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S3")]
+    public void Details_Gone_Is410WithTheNoLongerActiveText()
+    {
+        ListingFails(Failure(410));
+
+        var cut = RenderDetails();
+
+        cut.Find("h1").TextContent.ShouldBe("This listing is no longer active");
+        _http.Response.StatusCode.ShouldBe(410);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S3")]
+    public void Details_Unknown_Is404()
+    {
+        ListingFails(Failure(404));
+
+        var cut = RenderDetails();
+
+        _http.Response.StatusCode.ShouldBe(404);
+        cut.Find("h1").TextContent.ShouldBe(UiText.PageNotFound);
+    }
+
+    [Fact]
+    public void Details_Throttled_Is429WithACalmText()
+    {
+        ListingFails(Failure(429));
+
+        RenderDetails().Find(".notice").TextContent.ShouldBe(UiText.TooManyRequestsWithoutWait);
+        _http.Response.StatusCode.ShouldBe(429);
+    }
+
+    [Theory]
+    [InlineData(503, "auth-keys-unavailable")]
+    [InlineData(503, null)]
+    [InlineData(500, null)]
+    public void Details_Outage_Is503AndKeepsTheSession(int status, string? code)
+    {
+        ListingFails(Failure(status, code));
+
+        RenderDetails().Find(".notice").TextContent.ShouldBe(UiText.ListingsUnavailable);
+        _http.Response.StatusCode.ShouldBe(503);
+        _authentication.Verify(a => a.SignOutAsync(It.IsAny<HttpContext>(), It.IsAny<string?>(), It.IsAny<AuthenticationProperties>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S4")]
+    public void Details_RefusedToken_EndsTheSessionAndGoesToSignIn()
+    {
+        ListingFails(Failure(401));
+
+        RenderDetails();
+
+        _authentication.Verify(a => a.SignOutAsync(It.IsAny<HttpContext>(), SessionCookie.Scheme, It.IsAny<AuthenticationProperties>()), Times.Once);
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldContain($"/login?returnUrl={Uri.EscapeDataString($"/listings/{_listingId:D}")}&reason=session-ended");
+    }
+
+    [Fact]
+    public void Details_NoHttpContext_StillRenders()
+    {
+        ListingReturns(Listing());
+
+        var cut = Render<ListingDetails>(p => p.Add(c => c.Id, _listingId));
+
+        cut.Find("h1").TextContent.ShouldBe("Found cat - Antakalnis");
+    }
+
+    [Fact]
+    public void Details_ASightingOnly_IsExplained()
+    {
+        ListingReturns(new ListingDetailsWire { Id = _listingId, Title = "t", Type = "Found", Species = "Bird", Status = "Active", AreaText = "Vilnius", SightingOnly = true, Collar = "Yes" });
+
+        var cut = RenderDetails();
+
+        cut.Markup.ShouldContain("The animal was only seen, not taken.");
+        cut.Markup.ShouldContain("Collar");
+    }
+
+    // ---- My listings ----
+
+    private static MyListingsWire Mine(int total, params MyListingWire[] items) => new() { Items = [.. items], Page = 1, PageSize = 20, Total = total };
+
+    private static MyListingWire Row(string status = "Active", string? reason = null, Guid? thumbnail = null) => new()
+    {
+        Id = _listingId, Title = "Lost dog - Zverynas", Type = "Lost", Species = "Dog", Status = status, AreaText = "Vilnius, Zverynas",
+        OccurredOn = new DateOnly(2026, 10, 12), CloseReason = reason, ThumbnailPhotoId = thumbnail,
+    };
+
+    private IRenderedComponent<MyListings> RenderMine(string uri = "/my/listings")
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(uri);
+        return Render<MyListings>(p => p.AddCascadingValue(_http));
+    }
+
+    private void MineReturns(MyListingsWire list) =>
+        _main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), 20, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(list));
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S9")]
+    public void Mine_Empty_SaysSoAndOffersBothWaysToPost()
+    {
+        MineReturns(Mine(0));
+
+        var cut = RenderMine();
+
+        cut.Markup.ShouldContain("You have no listings yet");
+        cut.Find("a[href='/listings/new?type=lost']").TextContent.ShouldBe("I lost a pet");
+        cut.Find("a[href='/listings/new?type=found']").TextContent.ShouldBe("I found a pet");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S9")]
+    public void Mine_Rows_ShowTitleStatusAreaDateReasonAndThumbnailThroughTheProxy()
+    {
+        MineReturns(Mine(2, Row(thumbnail: _photoA), Row(status: "Closed", reason: "Reunited")));
+
+        var cut = RenderMine();
+
+        var rows = cut.FindAll(".listing-row");
+        rows.Count.ShouldBe(2);
+        rows[0].QuerySelector("a")!.GetAttribute("href").ShouldBe($"/listings/{_listingId:D}");
+        rows[0].QuerySelector("img")!.GetAttribute("src").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/thumb");
+        rows[0].QuerySelector("img")!.GetAttribute("alt").ShouldBe(string.Empty);
+        rows[0].TextContent.ShouldContain("Vilnius, Zverynas, 12 October 2026");
+        rows[1].QuerySelector("img").ShouldBeNull();
+        rows[1].TextContent.ShouldContain("Reunited with my pet");
+        rows[1].QuerySelector(".badge")!.TextContent.ShouldBe("Closed");
+    }
+
+    [Theory]
+    [InlineData("/my/listings", 1, 45, true, false)]
+    [InlineData("/my/listings?page=2", 2, 45, true, true)]
+    [InlineData("/my/listings?page=3", 3, 45, false, true)]
+    [InlineData("/my/listings?page=0", 1, 45, true, false)]
+    [InlineData("/my/listings?page=99999", 1000, 45, false, true)]
+    public void Mine_Paging_OffersPreviousAndNextOnlyWhereTheyLead(string uri, int expectedPage, int total, bool next, bool previous)
+    {
+        _main.Setup(m => m.GetMyListingsAsync(expectedPage, 20, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(Mine(total, Row())));
+
+        var cut = RenderMine(uri);
+
+        cut.FindAll("a").Any(a => a.TextContent == "Next page").ShouldBe(next);
+        cut.FindAll("a").Any(a => a.TextContent == "Previous page").ShouldBe(previous);
+        _main.Verify(m => m.GetMyListingsAsync(expectedPage, 20, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-3/S9")]
+    [InlineData(503)]
+    [InlineData(500)]
+    [InlineData(429)]
+    public void Mine_Outage_Is503AndCalm(int status)
+    {
+        _main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Failed(Failure(status)));
+
+        var cut = RenderMine();
+
+        cut.Find(".notice").TextContent.ShouldBe(UiText.ListingsUnavailable);
+        _http.Response.StatusCode.ShouldBe(503);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S9")]
+    public void Mine_RefusedToken_EndsTheSession()
+    {
+        _main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Failed(Failure(401)));
+
+        RenderMine();
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldContain("/login?returnUrl=%2Fmy%2Flistings&reason=session-ended");
+    }
+
+    [Fact]
+    public void Mine_Forbidden_GoesToAccessDenied()
+    {
+        _main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Failed(Failure(403)));
+
+        RenderMine();
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/access-denied");
+    }
+
+    // ---- New listing ----
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S8")]
+    public void New_AndMyListings_NeedASignedInPerson_WhileTheDetailsPageIsPublic()
+    {
+        typeof(NewListing).GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().ShouldNotBeNull();
+        typeof(MyListings).GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().ShouldNotBeNull();
+        typeof(ListingDetails).GetCustomAttribute<Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute>().ShouldNotBeNull();
+    }
+
+    private IRenderedComponent<NewListing> RenderNew(string uri = "/listings/new", HttpContext? http = null)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(uri);
+        return Render<NewListing>(p => p.AddCascadingValue(http ?? _http));
+    }
+
+    private static ListingFormInput InputOf(IRenderedComponent<NewListing> cut) =>
+        typeof(NewListing).GetProperty("Input", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cut.Instance).ShouldBeOfType<ListingFormInput>();
+
+    private static void Fill(ListingFormInput input, string type = "Lost")
+    {
+        input.Type = type;
+        input.Species = "Dog";
+        input.OccurredOn = "2026-10-13";
+        input.AreaText = "Vilnius, Zverynas";
+        input.Latitude = "54.7234";
+        input.Longitude = "25.3321";
+        input.RadiusMetres = "500";
+    }
+
+    private static DefaultHttpContext WithPhotos(DefaultHttpContext http, params int[] lengths)
+    {
+        var files = new FormFileCollection();
+        foreach (var length in lengths)
+        {
+            files.Add(new FormFile(new MemoryStream(new byte[length]), 0, length, "photos", "p.jpg"));
+        }
+
+        http.Request.Form = new FormCollection([], files);
+        return http;
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    public void New_Render_HasTheFormWithEveryFieldTheTemplateNeeds()
+    {
+        var cut = RenderNew();
+
+        cut.Find("form").GetAttribute("enctype").ShouldBe("multipart/form-data");
+        cut.Find("form").GetAttribute("method").ShouldBe("post");
+        cut.Find("form").HasAttribute("data-submit-once").ShouldBeTrue();
+        foreach (var id in new[] { "type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "photos" })
+        {
+            cut.FindAll($"#{id}").Count.ShouldBe(1, id);
+        }
+
+        cut.Find("#occurredOn").GetAttribute("value").ShouldBe("2026-10-14");
+        cut.Find("#radiusMetres").GetAttribute("value").ShouldBe("500");
+        cut.Find("input[type=file]").HasAttribute("multiple").ShouldBeTrue();
+        cut.Find("button[type=submit]").TextContent.ShouldBe("Publish listing");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    [InlineData("/listings/new?type=lost", "I lost a pet", "Lost")]
+    [InlineData("/listings/new?type=FOUND", "I found a pet", "Found")]
+    [InlineData("/listings/new?type=other", "New listing", "")]
+    [InlineData("/listings/new", "New listing", "")]
+    public void New_TypeFromTheQuery_SetsTheHeadingAndTheChoice(string uri, string heading, string selected)
+    {
+        var cut = RenderNew(uri);
+
+        cut.Find("h1").TextContent.ShouldBe(heading);
+        cut.Find("#type option[selected]").GetAttribute("value").ShouldBe(selected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S3")]
+    public void New_FoundHint_SaysAPhotoIsNeeded()
+    {
+        RenderNew("/listings/new?type=found").Find("#photos-hint").TextContent.ShouldBe("A found pet needs at least one photo.");
+        RenderNew("/listings/new?type=lost").Find("#photos-hint").TextContent.ShouldBe("A photo helps others recognise the animal.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S5")]
+    public async Task New_SubmitWithNothing_ShowsFieldMessagesFocusAndTheSummary()
+    {
+        var cut = RenderNew();
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("#type-error").TextContent.ShouldContain(UiText.TypeRequired);
+        cut.Find("#type").GetAttribute("aria-invalid").ShouldBe("true");
+        cut.Find("#type").HasAttribute("autofocus").ShouldBeTrue();
+        cut.Find("#listing-errors").TextContent.ShouldContain(UiText.CorrectMarkedFields);
+        _main.Verify(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S3")]
+    public async Task New_FoundWithoutPhotos_IsRefusedBeforeMainIsCalled()
+    {
+        var cut = RenderNew();
+        Fill(InputOf(cut), "Found");
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("#photos-error").TextContent.ShouldContain("Add at least 1 photo of the animal");
+        _main.Verify(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S2")]
+    public async Task New_LostWithoutPhotos_IsPublishedAndRedirectsToTheListing()
+    {
+        NewListingRequest? sent = null;
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<NewListingRequest, CancellationToken>((r, _) => sent = r)
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Success(Listing()));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith($"/listings/{_listingId:D}");
+        sent.ShouldNotBeNull().Photos.ShouldBeEmpty();
+        sent.Fields["type"].ShouldBe("Lost");
+        sent.Fields["latitude"].ShouldBe("54.7234");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    public async Task New_FoundWithPhotos_SendsThePhotosAndSkipsTheEmptyPartOfAnEmptyFileInput()
+    {
+        NewListingRequest? sent = null;
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<NewListingRequest, CancellationToken>((r, _) => sent = r)
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Success(Listing()));
+        var http = WithPhotos(_http, 1000, 2000);
+        http.Request.Form = new FormCollection([], new FormFileCollection
+        {
+            new FormFile(new MemoryStream(new byte[1000]), 0, 1000, "photos", "a.jpg"),
+            new FormFile(new MemoryStream(), 0, 0, "photos", string.Empty),
+            new FormFile(new MemoryStream(new byte[5]), 0, 5, "other", "x.jpg"),
+        });
+        var cut = RenderNew("/listings/new?type=found", http);
+        Fill(InputOf(cut), "Found");
+
+        await cut.Find("form").SubmitAsync();
+
+        sent.ShouldNotBeNull().Photos.Count.ShouldBe(1);
+        sent.Photos[0].Length.ShouldBe(1000);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S4")]
+    public async Task New_RefusedFormWithPhotos_KeepsTheTextAndAsksToChooseTheFilesAgain()
+    {
+        var cut = RenderNew("/listings/new?type=found", WithPhotos(_http, 1000));
+        var input = InputOf(cut);
+        Fill(input, "Found");
+        input.Latitude = "north";
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Markup.ShouldContain("Please select your photos again");
+        cut.Find("#latitude").GetAttribute("value").ShouldBe("north");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-1/S7")]
+    [InlineData(429, "daily-listing-limit", "You have reached the daily limit of 5 new listings")]
+    [InlineData(409, "active-listing-limit", "You can have at most 20 active listings. Close one first.")]
+    [InlineData(409, "try-again", "Your previous request is still being processed. Please try again in a moment.")]
+    [InlineData(503, "photo-store-unavailable", "Publishing is temporarily unavailable. Please try again in a moment.")]
+    [InlineData(503, "auth-keys-unavailable", "Publishing is temporarily unavailable. Please try again in a moment.")]
+    public async Task New_MainRefusal_ShowsTheStoryTextAndKeepsWhatWasTyped(int status, string code, string text)
+    {
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Failed(Failure(status, code)));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("#listing-errors").TextContent.ShouldContain(text);
+        cut.Find("#areaText").GetAttribute("value").ShouldBe("Vilnius, Zverynas");
+        _authentication.Verify(a => a.SignOutAsync(It.IsAny<HttpContext>(), It.IsAny<string?>(), It.IsAny<AuthenticationProperties>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S5")]
+    public async Task New_MainFieldRefusal_IsShownOnTheField()
+    {
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Failed(new MainFailure(400, null, new Dictionary<string, string[]> { ["radiusMetres"] = ["radius.out-of-range"] }, null, null, null)));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("#radiusMetres-error").TextContent.ShouldContain("Enter a radius from 50 m to 10 000 m.");
+        cut.Find("#radiusMetres").HasAttribute("autofocus").ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S4")]
+    public async Task New_RefusedToken_EndsTheSessionAndComesBackToTheForm()
+    {
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Failed(Failure(401)));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldContain("/login?returnUrl=%2Flistings%2Fnew&reason=session-ended");
+    }
+
+    [Fact]
+    public async Task New_SubmitWithoutHttpContext_DoesNothing()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/listings/new");
+        var cut = Render<NewListing>();
+
+        await cut.Find("form").SubmitAsync();
+
+        _main.VerifyNoOtherCalls();
+    }
+}

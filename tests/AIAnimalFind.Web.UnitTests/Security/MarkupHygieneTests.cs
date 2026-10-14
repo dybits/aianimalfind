@@ -174,4 +174,43 @@ public sealed class MarkupHygieneTests : WebTestContext
         login.FindAll("input[type=password]").ShouldAllBe(i => !i.HasAttribute("value"));
         login.FindAll("input[type=text]").ShouldBeEmpty();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public async Task ListingPages_InTheirStatesWithHostileText_AreClean()
+    {
+        var main = new Mock<AIAnimalFind.Web.Main.IMainApiClient>();
+        var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
+        var photo = Guid.Parse("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47");
+        const string hostile = "<script>alert(1)</script><img src=x onerror=alert(1)>";
+        Services.AddSingleton(main.Object);
+        Services.AddSingleton<AIAnimalFind.Web.Main.MainResultNavigation>();
+        Services.AddSingleton(new AIAnimalFind.Web.Main.ListingInputValidator(TimeProvider.System));
+        Services.AddSingleton(TimeProvider.System);
+        _http.RequestServices = new ServiceCollection().BuildServiceProvider();
+        _http.Request.ContentType = "multipart/form-data; boundary=x";
+        _http.Request.Form = new FormCollection([]);
+
+        main.Setup(m => m.GetListingAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.ListingDetailsWire>.Success(
+            new AIAnimalFind.Web.Main.ListingDetailsWire
+            {
+                Id = id, Title = hostile, Type = "Found", Species = "Cat", Status = "Active", AreaText = hostile, Description = hostile, Breed = hostile, Colour = hostile,
+                Photos = [new AIAnimalFind.Web.Main.PhotoWire(photo, 0)], Viewer = new AIAnimalFind.Web.Main.ViewerWire(true, false), ChipNumber = hostile,
+                ApproximateLocation = new AIAnimalFind.Web.Main.ApproximateLocationWire(1, 2, 500),
+            }));
+        AssertClean(Render<AIAnimalFind.Web.Components.Pages.Listings.ListingDetails>(p => p.Add(c => c.Id, id).AddCascadingValue(_http)), "listing details");
+
+        main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.MyListingsWire>.Success(
+            new AIAnimalFind.Web.Main.MyListingsWire
+            {
+                Total = 1, Page = 1, PageSize = 20,
+                Items = [new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, ThumbnailPhotoId = photo }],
+            }));
+        AssertClean(RenderAt<AIAnimalFind.Web.Components.Pages.My.MyListings>("/my/listings"), "my listings");
+
+        var form = RenderAt<AIAnimalFind.Web.Components.Pages.Listings.NewListing>("/listings/new?type=found");
+        AssertClean(form, "new listing");
+        await form.Find("form").SubmitAsync();
+        AssertClean(form, "new listing with errors");
+    }
 }
