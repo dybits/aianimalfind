@@ -1,0 +1,187 @@
+using AIAnimalFind.Web.Hosting;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Moq;
+
+namespace AIAnimalFind.Web.UnitTests.Hosting;
+
+/// <summary>The upload gate (30 MB for a signed-in POST to /listings/new only) and the Location profile (exact path only).</summary>
+public sealed class UploadGateAndLocationProfileTests
+{
+    private sealed class BodyLimit : IHttpMaxRequestBodySizeFeature
+    {
+        public bool IsReadOnly { get; set; }
+
+        public long? MaxRequestBodySize { get; set; } = 32 * 1024;
+    }
+
+    private static DefaultHttpContext Context(string method, string path, bool signedIn, long? length = null, bool readOnlyLimit = false)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = method;
+        context.Request.Path = path;
+        context.Request.ContentLength = length;
+        context.Response.Body = new MemoryStream();
+        if (signedIn)
+        {
+            context.User = WebTestContext.User();
+        }
+
+        context.Features.Set<IHttpMaxRequestBodySizeFeature>(new BodyLimit { IsReadOnly = readOnlyLimit });
+        return context;
+    }
+
+    private static async Task<(bool Reached, DefaultHttpContext Context)> RunGateAsync(DefaultHttpContext context)
+    {
+        var reached = false;
+        await new UploadBodySizeMiddleware(_ => { reached = true; return Task.CompletedTask; }).InvokeAsync(context);
+        return (reached, context);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    public async Task Gate_SignedInPostToTheFormPage_GetsThirtyMegabytesAndBoundedFormOptions()
+    {
+        var (reached, context) = await RunGateAsync(Context("POST", "/listings/new", signedIn: true, length: 1000));
+
+        reached.ShouldBeTrue();
+        context.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(30L * 1024 * 1024);
+        context.Features.Get<IFormFeature>().ShouldBeOfType<FormFeature>();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    [InlineData("GET", "/listings/new", true)]
+    [InlineData("POST", "/listings/new", false)]
+    [InlineData("POST", "/listings/new/", true)]
+    [InlineData("POST", "/listings/newx", true)]
+    [InlineData("POST", "/listings/new/extra", true)]
+    [InlineData("POST", "/login", true)]
+    [InlineData("POST", "/", true)]
+    public async Task Gate_AnythingElse_KeepsTheDefaultLimit(string method, string path, bool signedIn)
+    {
+        var (reached, context) = await RunGateAsync(Context(method, path, signedIn));
+
+        reached.ShouldBeTrue();
+        context.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(32 * 1024);
+    }
+
+    [Fact]
+    public async Task Gate_PathAnyLetterCase_StillMatchesTheExactPath()
+    {
+        var (_, context) = await RunGateAsync(Context("POST", "/Listings/NEW", signedIn: true));
+
+        context.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(30L * 1024 * 1024);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    public async Task Gate_AnnouncedMoreThanThirtyMegabytes_Is413WithoutReadingTheBody()
+    {
+        var (reached, context) = await RunGateAsync(Context("POST", "/listings/new", signedIn: true, length: (30L * 1024 * 1024) + 1));
+
+        reached.ShouldBeFalse();
+        context.Response.StatusCode.ShouldBe(413);
+    }
+
+    [Fact]
+    public async Task Gate_ExactlyThirtyMegabytes_IsLetThrough()
+    {
+        var (reached, _) = await RunGateAsync(Context("POST", "/listings/new", signedIn: true, length: 30L * 1024 * 1024));
+
+        reached.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Gate_AReadOnlyLimit_IsLeftAlone()
+    {
+        var (reached, context) = await RunGateAsync(Context("POST", "/listings/new", signedIn: true, readOnlyLimit: true));
+
+        reached.ShouldBeTrue();
+        context.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(32 * 1024);
+    }
+
+    [Fact]
+    public async Task Gate_NoLimitFeature_StillPassesOn()
+    {
+        var context = Context("POST", "/listings/new", signedIn: true);
+        context.Features.Set<IHttpMaxRequestBodySizeFeature>(null);
+
+        var (reached, _) = await RunGateAsync(context);
+
+        reached.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Gate_NullContext_Throws()
+    {
+        await Should.ThrowAsync<ArgumentNullException>(() => new UploadBodySizeMiddleware(_ => Task.CompletedTask).InvokeAsync(null!));
+    }
+
+    private static async Task<IHeaderDictionary> HeadersAsync(string path, bool google = false)
+    {
+        var environment = new Mock<IHostEnvironment>();
+        environment.SetupGet(e => e.EnvironmentName).Returns("Production");
+        var options = Options.Create(new GoogleOptions { Enabled = google, ClientId = google ? "729125883378-vd577nc3pg89euvahc5hglee0gk50bpp.apps.googleusercontent.com" : null });
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = "https";
+        context.Request.Path = path;
+        var response = RecordingResponseFeature.Install(context);
+        await new SecurityHeadersMiddleware(_ => Task.CompletedTask, environment.Object, options).InvokeAsync(context);
+        await response.FireOnStartingAsync();
+        return context.Response.Headers;
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S6")]
+    public async Task Location_FormPage_GetsExactlyTheLocationProfile()
+    {
+        var headers = await HeadersAsync("/listings/new");
+
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        CspProfiles.Location.ShouldContain("img-src 'self' data: blob:");
+        CspProfiles.Location.ShouldNotContain("unsafe");
+        CspProfiles.Location.ShouldContain("script-src 'self';");
+        headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
+        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
+        headers["Cross-Origin-Opener-Policy"].ToString().ShouldBe("same-origin");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-1/S6")]
+    [InlineData("/listings/new/")]
+    [InlineData("/listings/newx")]
+    [InlineData("/listings/new/sub")]
+    [InlineData("/listings")]
+    [InlineData("/")]
+    [InlineData("/login")]
+    public async Task Location_AnyOtherPath_KeepsTheDefaultProfile(string path)
+    {
+        var headers = await HeadersAsync(path);
+
+        headers.ContentSecurityPolicy.ToString().ShouldNotContain("blob:");
+        headers["Permissions-Policy"].ToString().ShouldNotContain("geolocation=(self)");
+        headers["Permissions-Policy"].ToString().ShouldContain("geolocation=()");
+    }
+
+    [Fact]
+    public async Task Location_GooglePages_AreUnchanged()
+    {
+        var headers = await HeadersAsync("/login", google: true);
+
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Google);
+        headers.ContentSecurityPolicy.ToString().ShouldNotContain("blob:");
+    }
+
+    [Fact]
+    public void ListingPaths_NoPath_IsNeitherUploadNorLocation()
+    {
+        ListingPaths.IsUploadPath(default).ShouldBeFalse();
+        ListingPaths.UsesLocationProfile(default).ShouldBeFalse();
+        ListingPaths.IsUploadPath("/listings/new").ShouldBeTrue();
+        ListingPaths.UsesLocationProfile("/LISTINGS/new").ShouldBeTrue();
+    }
+}
