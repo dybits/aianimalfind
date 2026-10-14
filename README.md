@@ -577,6 +577,73 @@ Manual checks of Session WB (browser, real Google, Auth against the development 
 | W7 | A Moderator role is granted to the second test account by the Admin (Auth's `/dev/google-signin` page and Scalar), then revoked; reload `/account` in the second account's browser after the access-token lifetime | The header shows `Moderator`; after the revoke you are sent to `/login` with "Your session has ended. Please sign in again." |
 | W10 | Search the console output files of Web and Auth for `eyJ`, `idToken`, `nonceVerifier`, `credential` and both full Gmail addresses; delete the files | No match |
 
+## Running Main locally
+
+`src/Services/Main/Main.Api` is the core API (ADR-0012..0015). In this first slice it publishes a listing (`POST /api/listings`,
+multipart), shows one (`GET /api/listings/{id}`), serves its photos (`GET /api/listings/{id}/photos/{photoId}`) and lists the
+signed-in person's own listings (`GET /api/my/listings`). OpenAPI 3.0 is at `/openapi/v1.json` and the Scalar UI at `/scalar`
+(Development only). Web is the only caller: the browser never talks to Main or to storage.
+
+**Main has no secret and no Key Vault provider.** The database and the photo storage both use your Entra identity, so there is
+nothing to put in a vault, in user-secrets or in a file. What Main needs on your machine:
+
+- Azure CLI signed in to the right tenant (`az login --tenant <tenant-id>`); Main uses the `ChainedTokenCredential` of ADR-0008
+  (never `DefaultAzureCredential`): in Development the Azure CLI only, elsewhere the CLI and then the system-assigned managed identity.
+- **Storage Blob Data Contributor** on the container `photos` of the storage account in `Storage:BlobEndpoint` (INFRA-003 grants it
+  to the developer account). Without it the first photo upload fails with "Publishing is temporarily unavailable".
+- Your public IP address in the firewall of the SQL server (INFRA-003 / INFRA-001 process; the storage account accepts all networks,
+  that is a recorded accepted risk, access is Entra-only and shared keys are off).
+- Auth running (Main fetches Auth's public signing keys from its JWKS address on the first request that carries a token).
+
+```powershell
+# Start order: Auth, then Main, then Web (three shells).
+az login --tenant <tenant-id>
+dotnet run --project src/Services/Auth/Auth.Api --launch-profile https
+dotnet run --project src/Services/Main/Main.Api --launch-profile https
+dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https
+```
+
+| What | Value |
+|---|---|
+| Main URL | `https://localhost:7301` (`http://localhost:5301` only redirects to https); readiness at `/health`, liveness at `/alive` |
+| Settings (none is a secret) | `ConnectionStrings:MainDb` (Entra auth, no password), `Storage:BlobEndpoint`, `Storage:PhotosContainer`, `Jwt:Issuer`, `Jwt:Audience`, `AuthApi:BaseUrl`, `Listings:*` (limits), `RateLimiting:*`, `ForwardedHeaders:*`, `Database:ApplyMigrationsOnStartup`. The non-secret development values are in `appsettings.Development.json`; outside Development there are no defaults and a missing or invalid value stops the start with one line that names the key |
+| Web side | `MainApi:BaseUrl` (`https://localhost:7301/` in Web's `appsettings.Development.json`); missing or not https stops Web with one line naming the key. `MainApi:Timeout` (10 s) and `MainApi:UploadTimeout` (90 s) are optional |
+| Credentials | A config value that carries a password, key or token is refused at start (the connection string must use `Authentication=Active Directory ...`; the storage endpoint must be a plain https address) |
+
+### Migrations (shell only)
+
+`Database:ApplyMigrationsOnStartup` is **`false` in every environment**: starting Main never changes the database, so a
+forgotten `dotnet run` cannot alter the shared development schema and a serverless database that is paused is not woken just to
+check a migration history. Apply a migration by hand, from your shell, with your own `az login`:
+
+```powershell
+dotnet ef migrations list --project src/Services/Main/Main.Infrastructure --startup-project src/Services/Main/Main.Api
+dotnet ef database update --project src/Services/Main/Main.Infrastructure --startup-project src/Services/Main/Main.Api `
+  --connection "Server=<sql-server>.database.windows.net;Database=main;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60"
+```
+
+`dotnet ef migrations add` needs no `az login` and no network: a design-time factory gives it a context with a placeholder
+connection string that is never opened. The connection string above has no secret, but keep it in the shell and out of files.
+The first migration is `InitialMainSchema` (schema `main`: `Authors`, `Listings`, `ListingPhotos`, `OutboxMessages`, the filtered
+indexes, the spatial index on the public location and the check constraints).
+
+### Serverless database
+
+The development database auto-pauses when idle, so the first call after a pause can take up to about a minute (Web waits 10 s per
+call and then shows "temporarily unavailable"; reload once the database is awake). The free monthly allowance is limited: stop
+Main (and Auth) when you are done so the database can pause.
+
+### Main manual checks (Session MA)
+
+Unit tests cover the logic, the endpoints on a `DefaultHttpContext`, the OpenAPI document, the headers and the hygiene rules.
+What needs the real services is a short manual session, run once per change against the development database and storage and
+then stopped. The run sheet is `MA1`..`MA12` in the feature plan (`docs/features/FEAT-005-pet-listings/03-tech-plan.md`, local
+only): offline smoke (MA1, MA2), the migration against the real database (MA3), publishing a Found listing from a phone
+width with a GPS-tagged photo (MA4), the stored blobs and the absence of EXIF (MA5), the outbox and location rows (MA6), a Lost
+listing without a photo (MA7), the server-side messages with JavaScript off (MA8), the 30 MB limit (MA9), the daily limit (MA10),
+anonymous viewing and the Auth-outage behaviour (MA11) and the log search for personal data (MA12). Never paste a token, a cookie
+value, a chip number or an exact coordinate into a report.
+
 ## Testing
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
