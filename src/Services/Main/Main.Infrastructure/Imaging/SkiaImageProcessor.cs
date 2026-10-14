@@ -32,6 +32,92 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
     /// <summary>The pixel limit of PNG, which is always decoded in full.</summary>
     public const long MaxPngPixels = 16_000_000;
 
+    /// <summary>
+    /// The pixel limit of a progressive JPEG: the decoder holds the coefficients of the whole image whatever the output scale
+    /// (about 6 bytes a pixel), so a lower limit than for a baseline file keeps two parallel decodes small (SEC-F5A-01 d).
+    /// </summary>
+    public const long MaxProgressivePixels = 24_000_000;
+
+    public async Task<RejectedImage?> CheckAsync(Stream original, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+
+        var bytes = await ReadBoundedAsync(original, options.Value.MaxPhotoBytes, cancellationToken);
+        if (bytes is null)
+        {
+            return new RejectedImage(PhotoErrorCodes.TooLarge);
+        }
+
+        var kind = ImageSniffer.Sniff(bytes);
+        return kind switch
+        {
+            ImageKind.Gif => new RejectedImage(PhotoErrorCodes.UnsupportedType),
+            ImageKind.Unknown => new RejectedImage(PhotoErrorCodes.InvalidImage),
+            _ => CheckHeader(bytes, kind),
+        };
+    }
+
+    /// <summary>The checks that need the header only (no pixel is decoded): the decoder agrees with the sniffed kind and the limits hold.</summary>
+    internal static RejectedImage? CheckHeader(byte[] bytes, ImageKind kind)
+    {
+        try
+        {
+            using var data = SKData.CreateCopy(bytes);
+            using var codec = SKCodec.Create(data);
+            return codec is not null && HeaderIsAcceptable(codec, bytes, kind) ? null : new RejectedImage(PhotoErrorCodes.InvalidImage);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or OutOfMemoryException)
+        {
+            return new RejectedImage(PhotoErrorCodes.InvalidImage);
+        }
+    }
+
+    private static bool HeaderIsAcceptable(SKCodec codec, byte[] bytes, ImageKind kind)
+    {
+        if (!FormatMatches(codec.EncodedFormat, kind) || !HeaderIsAcceptable(codec.Info, kind))
+        {
+            return false;
+        }
+
+        var pixels = (long)codec.Info.Width * codec.Info.Height;
+        return kind != ImageKind.Jpeg || pixels <= MaxProgressivePixels || !IsProgressiveJpeg(bytes);
+    }
+
+    /// <summary>True when the JPEG has a progressive frame header (SOF2). Only the marker segments before the first scan are read.</summary>
+    internal static bool IsProgressiveJpeg(ReadOnlySpan<byte> bytes)
+    {
+        var position = 2;
+        while (position + 4 <= bytes.Length)
+        {
+            if (bytes[position] != 0xFF)
+            {
+                return false;
+            }
+
+            var marker = bytes[position + 1];
+            if (marker == 0xFF)
+            {
+                position++;
+                continue;
+            }
+
+            switch (marker)
+            {
+                case 0xC2 or 0xC6 or 0xCA or 0xCE:
+                    return true;
+                case 0xC0 or 0xC1 or 0xC3 or 0xDA or 0xD9:
+                    return false;
+                case 0x01 or (>= 0xD0 and <= 0xD8):
+                    position += 2;
+                    continue;
+            }
+
+            position += 2 + ((bytes[position + 2] << 8) | bytes[position + 3]);
+        }
+
+        return false;
+    }
+
     public async Task<ImageProcessingResult> ProcessAsync(Stream original, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -80,7 +166,7 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
         {
             using var data = SKData.CreateCopy(bytes);
             using var codec = SKCodec.Create(data);
-            if (codec is null || !FormatMatches(codec.EncodedFormat, kind) || !HeaderIsAcceptable(codec.Info, kind))
+            if (codec is null || !HeaderIsAcceptable(codec, bytes, kind))
             {
                 return new RejectedImage(PhotoErrorCodes.InvalidImage);
             }

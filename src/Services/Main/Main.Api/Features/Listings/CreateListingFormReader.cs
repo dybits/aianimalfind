@@ -113,8 +113,17 @@ internal static class CreateListingFormReader
 
     /// <summary>Accepts the names of the enum (any case), never a number: <c>"7"</c> is not a species.</summary>
     private static bool TryParseEnum<T>(string text, out T value)
-        where T : struct, Enum =>
-        Enum.TryParse(text, ignoreCase: true, out value) && Enum.IsDefined(value) && !char.IsDigit(text[0]) && text[0] != '-';
+        where T : struct, Enum
+    {
+        // A comma list is the OR of its names for Enum.TryParse ("Dog,Cat" would become Bird): never a species, size or collar.
+        if (text.Contains(','))
+        {
+            value = default;
+            return false;
+        }
+
+        return Enum.TryParse(text, ignoreCase: true, out value) && Enum.IsDefined(value) && !char.IsDigit(text[0]) && text[0] != '-';
+    }
 
     private static DateOnly? RequiredDate(IFormCollection form, string field, Dictionary<string, string[]> errors)
     {

@@ -1,4 +1,5 @@
 using AIAnimalFind.Web.Hosting;
+using AIAnimalFind.Web.Main;
 using AIAnimalFind.Web.UnitTests.TestSupport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -123,6 +124,30 @@ public sealed class UploadGateAndLocationProfileTests
         var (reached, _) = await RunGateAsync(context);
 
         reached.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    public async Task Gate_FormOptions_LimitEachSectionToAPhotoPlusSlackNotTheWholeBody()
+    {
+        var (_, context) = await RunGateAsync(Context("POST", "/listings/new", signedIn: true, length: 1000));
+
+        var form = context.Features.Get<IFormFeature>().ShouldBeOfType<FormFeature>();
+        form.ShouldNotBeNull();
+        UploadBodySizeMiddleware.SectionLimitBytes.ShouldBe(7L * 1024 * 1024);
+        UploadBodySizeMiddleware.SectionLimitBytes.ShouldBeLessThan(UploadBodySizeMiddleware.MaxBodyBytes);
+        UploadBodySizeMiddleware.SectionLimitBytes.ShouldBeGreaterThan(ListingInputValidator.MaxPhotoBytes);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    public async Task Gate_ASectionOverTheLimit_IsTheSame413PageNotAServerError()
+    {
+        var context = Context("POST", "/listings/new", signedIn: true, length: 1000);
+
+        await new UploadBodySizeMiddleware(_ => throw new InvalidDataException("Multipart body length limit exceeded.")).InvokeAsync(context);
+
+        context.Response.StatusCode.ShouldBe(413);
     }
 
     [Fact]

@@ -184,6 +184,19 @@ public sealed class ListingInputValidatorTests
         Check(input, _onePhoto).First("areaText").ShouldBe(UiText.AreaInvalid);
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-005/US-1/S5")]
+    [InlineData(",,,")]
+    [InlineData("...")]
+    [InlineData(" - - ")]
+    public void Validate_AreaOfOnlyPunctuation_IsRefused(string area)
+    {
+        var input = Valid();
+        input.AreaText = area;
+
+        Check(input, _onePhoto).First("areaText").ShouldBe(UiText.AreaInvalid);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-1/S5")]
     public void Validate_ChoicesAndOptionalTexts()

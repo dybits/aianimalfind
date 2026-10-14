@@ -69,6 +69,12 @@ internal sealed class CreateListingFixture : IDisposable
 
     public List<(Guid ListingId, Guid PhotoId)> OutboxRows { get; } = [];
 
+    public CreateListingFixture()
+    {
+        // The header check passes unless a test says otherwise; rejections are set up on ProcessAsync (or on CheckAsync for the all-first rule).
+        Images.Setup(i => i.CheckAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync((RejectedImage?)null);
+    }
+
     public int Transactions { get; private set; }
 
     public int Commits { get; private set; }

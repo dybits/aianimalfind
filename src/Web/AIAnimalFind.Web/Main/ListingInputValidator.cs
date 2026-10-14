@@ -43,7 +43,7 @@ internal sealed class ListingInputValidator(TimeProvider time)
         ValidateDate(errors, input.OccurredOn);
 
         var area = input.AreaText?.Trim() ?? string.Empty;
-        Require(errors, "areaText", area.Length is >= 3 and <= 100, UiText.AreaInvalid);
+        Require(errors, "areaText", area.Length is >= 3 and <= 100 && area.Any(char.IsLetterOrDigit), UiText.AreaInvalid);
 
         Require(errors, "latitude", IsCoordinate(input.Latitude, 90), UiText.LatitudeInvalid);
         Require(errors, "longitude", IsCoordinate(input.Longitude, 180), UiText.LongitudeInvalid);

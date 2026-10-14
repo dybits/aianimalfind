@@ -11,6 +11,7 @@ using Main.Application.Listings.Details;
 using Main.Application.Listings.Photos;
 using Main.Application.Photos;
 using Main.Application.Results;
+using Main.Domain;
 using Main.Domain.Listings;
 using Main.UnitTests.TestSupport;
 using Microsoft.Extensions.Options;
@@ -215,11 +216,17 @@ public sealed class QaEdgeCaseTests : IDisposable
         ValidationErrors.From(Validate(ListingBuilder.Now, new DateOnly(2026, 10, 14), description: emoji)).ShouldContainKey("description");
     }
 
-    [Fact(Skip = "DEFECT QA-2 (Minor): an area made only of commas gives the title 'Found cat - ' with nothing after the dash.")]
+    [Theory]
     [Trait("AC", "FEAT-005/US-1/S1")]
-    public void Title_ForAnAreaOfOnlyCommas_NeverEndsWithADash()
+    [InlineData(",,,")]
+    [InlineData("...")]
+    [InlineData(" - - ")]
+    public void Area_OfOnlyPunctuation_IsRefusedSoNoTitleEndsWithADash(string area)
     {
-        ListingTitle.Create(ListingType.Found, Species.Cat, AreaText.Create(",,,")).ShouldNotEndWith("- ");
+        AreaText.IsValid(area).ShouldBeFalse();
+        Should.Throw<DomainException>(() => AreaText.Create(area)).Code.ShouldBe(DomainErrorCodes.AreaTextLength);
+        AreaText.IsValid(",A,").ShouldBeTrue();
+        ListingTitle.Create(ListingType.Found, Species.Cat, AreaText.Create("Vilnius, Antakalnis")).ShouldBe("Found cat - Antakalnis");
     }
 
     // ------------------------------------------------------------------ form parameter pollution
@@ -233,7 +240,7 @@ public sealed class QaEdgeCaseTests : IDisposable
         return CreateListingFormReader.Read(form, new CurrentUser(ListingBuilder.AuthorId, "anna@example.com"));
     }
 
-    [Theory(Skip = "DEFECT QA-1 (Minor): Enum.TryParse accepts 'Dog,Cat' (1|2) and reads it as Bird; a comma list must be invalid.")]
+    [Theory]
     [Trait("AC", "FEAT-005/US-1/S5")]
     [InlineData("species", "Dog,Cat")]
     [InlineData("species", "Cat,Bird")]

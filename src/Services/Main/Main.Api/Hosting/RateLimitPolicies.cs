@@ -12,6 +12,9 @@ internal static class RateLimitPolicies
     /// <summary>Owner writes: per authenticated caller.</summary>
     public const string Write = "write";
 
+    /// <summary>Create attempts with photos: per authenticated caller, a lower limit than <see cref="Write"/>.</summary>
+    public const string Upload = "upload";
+
     /// <summary>Listing detail reads: per client IP.</summary>
     public const string Read = "read";
 
@@ -26,7 +29,13 @@ internal static class RateLimitPolicies
 
     private const int MaxSubjectLength = 64;
 
-    public static RateLimitPartition<string> CreateWrite(HttpContext context, RateLimitingOptions options)
+    public static RateLimitPartition<string> CreateWrite(HttpContext context, RateLimitingOptions options) =>
+        BySubject(context, options, options.Write);
+
+    public static RateLimitPartition<string> CreateUpload(HttpContext context, RateLimitingOptions options) =>
+        BySubject(context, options, options.Upload);
+
+    private static RateLimitPartition<string> BySubject(HttpContext context, RateLimitingOptions options, RateLimitRule rule)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(options);
@@ -37,7 +46,7 @@ internal static class RateLimitPolicies
             ? SubjectKeyPrefix + subject
             : IpKeyPrefix + HttpContextClientIp.Get(context);
 
-        return Window(key, options.Write);
+        return Window(key, rule);
     }
 
     public static RateLimitPartition<string> CreateRead(HttpContext context, RateLimitingOptions options)
@@ -55,6 +64,7 @@ internal static class RateLimitPolicies
     internal static RateLimitRule RuleFor(string? policyName, RateLimitingOptions options) => policyName switch
     {
         Write => options.Write,
+        Upload => options.Upload,
         Read => options.Read,
         Photos => options.Photos,
         _ => options.Write,

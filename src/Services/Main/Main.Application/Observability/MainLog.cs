@@ -28,6 +28,10 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8301, Level = LogLevel.Warning, Message = "The Auth signing keys could not be refreshed ({ExceptionType}).")]
     public static partial void JwksRefreshFailed(ILogger logger, string exceptionType);
 
+    /// <summary>A request failed because the database could not be used (exception type only, never the message, which can name the server).</summary>
+    [LoggerMessage(EventId = 8401, Level = LogLevel.Error, Message = "A request failed because the database was unavailable ({ExceptionType}).")]
+    public static partial void DataAccessFailed(ILogger logger, string exceptionType);
+
     /// <summary>A request was answered 429 (policy name only).</summary>
     [LoggerMessage(EventId = 8302, Level = LogLevel.Information, Message = "Rate limit {Policy} exceeded.")]
     public static partial void RateLimited(ILogger logger, string policy);

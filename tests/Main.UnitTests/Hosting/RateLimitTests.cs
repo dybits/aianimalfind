@@ -100,6 +100,7 @@ public sealed class RateLimitTests
     [InlineData("write", 60)]
     [InlineData("read", 120)]
     [InlineData("photos", 600)]
+    [InlineData("upload", 10)]
     [InlineData("unknown", 60)]
     [InlineData(null, 60)]
     public void RuleFor_FindsThePolicy(string? policy, int permits)
@@ -110,7 +111,7 @@ public sealed class RateLimitTests
     [Fact]
     public void PolicyNames_AreTheDocumentedOnes()
     {
-        (RateLimitPolicies.Write, RateLimitPolicies.Read, RateLimitPolicies.Photos).ShouldBe(("write", "read", "photos"));
+        (RateLimitPolicies.Write, RateLimitPolicies.Read, RateLimitPolicies.Photos, RateLimitPolicies.Upload).ShouldBe(("write", "read", "photos", "upload"));
     }
 
     [Fact]

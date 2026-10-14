@@ -22,7 +22,7 @@ public sealed class EndpointMetadataTests : IDisposable
     /// <summary>route, method, anonymous, rate-limit policy, no-store</summary>
     public static TheoryData<string, string, bool, string?, bool> Expected => new()
     {
-        { "/api/listings", "POST", false, "write", true },
+        { "/api/listings", "POST", false, "upload", true },
         { "/api/listings/{id:guid}", "GET", true, "read", true },
         { "/api/listings/{id:guid}/photos/{photoId:guid}", "GET", true, "photos", false },
         { "/api/my/listings", "GET", false, "read", true },

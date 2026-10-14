@@ -55,7 +55,24 @@ public sealed class CreateListingHandler(
             return denied;
         }
 
-        var processed = await ProcessPhotosAsync(command, cancellationToken);
+        // All files are looked at (header only) before any is decoded: a bad last file costs no decoding of the earlier ones.
+        var checkErrors = await CheckPhotosAsync(command, cancellationToken);
+        if (checkErrors.Count > 0)
+        {
+            return OperationResult<ListingDetailsView>.Invalid(checkErrors);
+        }
+
+        (List<ProcessedImage> Images, Dictionary<string, string[]> Errors) processed;
+        try
+        {
+            processed = await ProcessPhotosAsync(command, cancellationToken);
+        }
+        catch (ImageProcessingBusyException)
+        {
+            // Nothing was uploaded or saved yet: only a wait is asked of the person.
+            return OperationResult<ListingDetailsView>.Unavailable(ResultCodes.ImageProcessingBusy);
+        }
+
         if (processed.Errors.Count > 0)
         {
             return OperationResult<ListingDetailsView>.Invalid(processed.Errors);
@@ -71,6 +88,30 @@ public sealed class CreateListingHandler(
         }
 
         return await SaveAsync(command, listingId, photoIds, processed.Images, limits, cancellationToken);
+    }
+
+    /// <summary>Looks at every file (size, type, header limits) before any of them is decoded; all problems are reported together.</summary>
+    private async Task<Dictionary<string, string[]>> CheckPhotosAsync(CreateListingCommand command, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        for (var index = 0; index < command.Photos.Count; index++)
+        {
+            var upload = command.Photos[index];
+            RejectedImage? rejected;
+            await using (var stream = upload.Open())
+            {
+                rejected = await images.CheckAsync(stream, cancellationToken);
+            }
+
+            if (rejected is not null)
+            {
+                errors[$"photos[{index}]"] = [rejected.Code];
+                metrics.PhotoRejected(rejected.Code);
+                MainLog.PhotoRejected(logger, rejected.Code, upload.Length);
+            }
+        }
+
+        return errors;
     }
 
     /// <summary>Processes the files one after the other: a request never holds more than one decoded image.</summary>

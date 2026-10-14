@@ -13,6 +13,12 @@ internal sealed class RateLimitingOptions
     /// <summary>Owner writes (create, and later edit, close, reopen, delete): 60 per minute per authenticated caller.</summary>
     public RateLimitRule Write { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 
+    /// <summary>
+    /// Create attempts with photos: 10 per hour per authenticated caller, counted whatever the outcome (a rejected upload costs decoding
+    /// too, SEC-F5A-01). Normal use is far below: 5 new listings a day.
+    /// </summary>
+    public RateLimitRule Upload { get; set; } = new() { PermitLimit = 10, Window = TimeSpan.FromHours(1), Segments = 6 };
+
     /// <summary>Listing detail reads: 120 per minute per client IP.</summary>
     public RateLimitRule Read { get; set; } = new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 
@@ -42,6 +48,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
 
         var failures = new List<string>();
         Check("Write", options.Write, failures);
+        Check("Upload", options.Upload, failures);
         Check("Read", options.Read, failures);
         Check("Photos", options.Photos, failures);
 

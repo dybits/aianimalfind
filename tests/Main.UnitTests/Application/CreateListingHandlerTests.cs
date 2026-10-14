@@ -368,6 +368,40 @@ public sealed class CreateListingHandlerTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-005/US-1/S4")]
+    public async Task Handle_BadLastPhoto_IsFoundByTheHeaderCheckBeforeAnyPhotoIsDecoded()
+    {
+        _fixture.WithQuota();
+        _fixture.Images.SetupSequence(i => i.CheckAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RejectedImage?)null).ReturnsAsync((RejectedImage?)null).ReturnsAsync((RejectedImage?)null).ReturnsAsync((RejectedImage?)null)
+            .ReturnsAsync(new RejectedImage(PhotoErrorCodes.InvalidImage));
+
+        var result = await Run(CreateListingFixture.Command(photos: 5));
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.Errors.ShouldContainKey("photos[4]");
+        result.Errors.Count.ShouldBe(1);
+        _fixture.Images.Verify(i => i.CheckAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Exactly(5));
+        _fixture.Images.Verify(i => i.ProcessAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fixture.Store.Verify(s => s.UploadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<PhotoSize>(), It.IsAny<ReadOnlyMemory<byte>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S4")]
+    public async Task Handle_DecoderBusy_Is503WithTheBusyCodeAndNothingIsUploadedOrSaved()
+    {
+        _fixture.WithQuota().WithIds(1);
+        _fixture.Images.Setup(i => i.ProcessAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ThrowsAsync(new ImageProcessingBusyException());
+
+        var result = await Run(CreateListingFixture.Command(photos: 1));
+
+        result.Status.ShouldBe(ResultStatus.Unavailable);
+        result.Code.ShouldBe(ResultCodes.ImageProcessingBusy);
+        _fixture.Store.Verify(s => s.UploadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<PhotoSize>(), It.IsAny<ReadOnlyMemory<byte>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fixture.UnitOfWork.Verify(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-1/S1")]
     public async Task Handle_CleanupFails_LogsTheBlobAndStillReturnsTheOriginalResult()
     {

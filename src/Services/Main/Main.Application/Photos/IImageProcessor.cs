@@ -12,6 +12,25 @@ public interface IImageProcessor
     /// (<see cref="PhotoErrorCodes"/>). The caller has already checked the announced size; the implementation checks it again.
     /// </summary>
     Task<ImageProcessingResult> ProcessAsync(Stream original, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Looks at the file without decoding a pixel: size, magic bytes, the decoder's own format and the header limits. Returns the rejection
+    /// <see langword="null"/> when the file may go on to <see cref="ProcessAsync"/>. A request checks all its files first, so a bad
+    /// last file costs no decoding of the earlier ones.
+    /// </summary>
+    Task<RejectedImage?> CheckAsync(Stream original, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The decoder could not get a slot in time: too many images are being processed at the moment. The caller answers 503 with a wait and
+/// nothing is rejected about the file itself.
+/// </summary>
+public sealed class ImageProcessingBusyException : Exception
+{
+    public ImageProcessingBusyException()
+        : base("Image processing is busy.")
+    {
+    }
 }
 
 /// <summary>The outcome of <see cref="IImageProcessor.ProcessAsync"/>.</summary>

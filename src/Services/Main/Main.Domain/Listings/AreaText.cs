@@ -20,10 +20,17 @@ public readonly record struct AreaText
         }
     }
 
+    /// <summary>3 to 100 characters after trimming, and at least one letter or digit (an area of only punctuation names nothing).</summary>
+    public static bool IsValid(string? input)
+    {
+        var trimmed = input?.Trim() ?? string.Empty;
+        return trimmed.Length is >= MinLength and <= MaxLength && trimmed.Any(char.IsLetterOrDigit);
+    }
+
     public static AreaText Create(string? input)
     {
         var trimmed = input?.Trim() ?? string.Empty;
-        return trimmed.Length is < MinLength or > MaxLength
+        return !IsValid(trimmed)
             ? throw new DomainException("areaText", DomainErrorCodes.AreaTextLength)
             : new AreaText(trimmed);
     }

@@ -45,7 +45,7 @@ internal static class CreateListingEndpoint
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(MainPolicies.Authenticated)
-            .RequireRateLimiting(RateLimitPolicies.Write)
+            .RequireRateLimiting(RateLimitPolicies.Upload)
             .DisableAntiforgery() // A bearer-token API without cookies: CSRF does not apply (design section 3.1).
             .WithMetadata(upload)
             .WithNoStore();
@@ -80,7 +80,7 @@ internal static class CreateListingEndpoint
                 request,
                 new FormOptions
                 {
-                    MultipartBodyLengthLimit = options.Value.MaxRequestBytes,
+                    MultipartBodyLengthLimit = SectionLimit(options.Value),
                     ValueCountLimit = MaxFormValues,
                     BufferBody = false,
                 }));
@@ -103,6 +103,14 @@ internal static class CreateListingEndpoint
             ? TypedResults.Created($"{ListingsEndpoints.GroupPrefix}/{result.Value.Id}", ListingResponseMapper.ToResponse(result.Value))
             : MainProblems.FromFailure(result);
     }
+
+    /// <summary>
+    /// <c>MultipartBodyLengthLimit</c> is a limit per section, not for the whole body: a photo plus slack (so a photo a little over 5 MB
+    /// still gets its message), never the whole 30 MB. A text part of that size could otherwise be read as one big string (SEC-F5A-05).
+    /// </summary>
+    internal static long SectionLimit(ListingsOptions limits) => Math.Min(limits.MaxRequestBytes, limits.MaxPhotoBytes + SectionSlackBytes);
+
+    internal const long SectionSlackBytes = 2L * 1024 * 1024;
 
     /// <summary>The service provider of the route group (to read the configured request limit when the endpoint is mapped).</summary>
     private static IServiceProvider GetServices(this RouteGroupBuilder group) =>

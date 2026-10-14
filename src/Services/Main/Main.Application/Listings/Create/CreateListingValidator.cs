@@ -51,7 +51,7 @@ public sealed class CreateListingValidator : AbstractValidator<CreateListingComm
         });
 
         RuleFor(command => command.AreaText)
-            .Must(text => (text?.Trim().Length ?? 0) is >= AreaText.MinLength and <= AreaText.MaxLength)
+            .Must(text => AreaText.IsValid(text))
             .OverridePropertyName("areaText")
             .WithMessage(DomainErrorCodes.AreaTextLength);
 

@@ -8,4 +8,5 @@ public static class ResultCodes
     public const string TryAgain = "try-again";
     public const string PhotoStoreUnavailable = "photo-store-unavailable";
     public const string DatabaseUnavailable = "database-unavailable";
+    public const string ImageProcessingBusy = "image-processing-busy";
 }

@@ -18,10 +18,12 @@ internal static class ProblemDetailsSetup
 
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddExceptionHandler<BadRequestExceptionHandler>();
+        services.AddExceptionHandler<DataAccessExceptionHandler>();
 
-        // A client mistake is not a server error: no error log entry (and no exception text) for it.
+        // A client mistake is not a server error, and a database failure is logged by its handler with the type only: no default error
+        // log entry (it would carry the exception text) for either.
         services.Configure<ExceptionHandlerOptions>(options =>
-            options.SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException);
+            options.SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException || DataAccessExceptionHandler.IsDataAccessFailure(context.Exception));
 
         return services;
     }
