@@ -189,6 +189,13 @@ internal static class ImageFixtures
         return [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Chunk("IHDR", header), .. Chunk("IDAT", [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]), .. Chunk("IEND", [])];
     }
 
+    /// <summary>Inserts any chunk before the first <c>IDAT</c> chunk.</summary>
+    public static byte[] PngWithChunk(byte[] png, string type, byte[] data)
+    {
+        var idat = IndexOfChunk(png, "IDAT");
+        return [.. png[..idat], .. Chunk(type, data), .. png[idat..]];
+    }
+
     private static int IndexOfChunk(byte[] png, string type)
     {
         var offset = 8;
