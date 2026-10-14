@@ -80,7 +80,7 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
         {
             using var data = SKData.CreateCopy(bytes);
             using var codec = SKCodec.Create(data);
-            if (codec is null || !HeaderIsAcceptable(codec.Info, kind))
+            if (codec is null || !FormatMatches(codec.EncodedFormat, kind) || !HeaderIsAcceptable(codec.Info, kind))
             {
                 return new RejectedImage(PhotoErrorCodes.InvalidImage);
             }
@@ -91,18 +91,24 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
                 return new RejectedImage(PhotoErrorCodes.InvalidImage);
             }
 
-            using var oriented = Orient(decoded, codec.EncodedOrigin);
-            using var full = FitWithin(oriented, FullMaxSide);
+            // Scale first, then rotate: the rotated copy is at most 2048 px, not the size of the decoded image. Scaling keeps the alpha
+            // channel, so transparency is still flattened on white by Orient.
+            using var scaled = NeedsScaling(decoded, FullMaxSide) ? FitWithin(decoded, FullMaxSide) : null;
+            using var full = Orient(scaled ?? decoded, codec.EncodedOrigin);
             using var thumb = FitWithin(full, ThumbMaxSide);
 
             return new ProcessedImage(EncodeJpeg(full, FullQuality), EncodeJpeg(thumb, ThumbQuality), full.Width, full.Height);
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or OutOfMemoryException or NullReferenceException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or OutOfMemoryException)
         {
             // A file the library cannot handle is an invalid file, not a server error. Nothing of the exception is kept: it may quote the input.
             return new RejectedImage(PhotoErrorCodes.InvalidImage);
         }
     }
+
+    /// <summary>The decoder's own idea of the format must agree with the sniffed one: the pixel limit is chosen by the sniffed kind.</summary>
+    internal static bool FormatMatches(SKEncodedImageFormat format, ImageKind kind) => (kind, format) is
+        (ImageKind.Jpeg, SKEncodedImageFormat.Jpeg) or (ImageKind.Png, SKEncodedImageFormat.Png) or (ImageKind.WebP, SKEncodedImageFormat.Webp);
 
     /// <summary>The checks that need the header only: the largest side, and the number of pixels the format allows.</summary>
     internal static bool HeaderIsAcceptable(SKImageInfo info, ImageKind kind)
@@ -174,6 +180,8 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
     };
 
     /// <summary>The image itself when it already fits, otherwise a smoothly scaled copy whose long side is <paramref name="maxSide"/>.</summary>
+    private static bool NeedsScaling(SKBitmap source, int maxSide) => Math.Max(source.Width, source.Height) > maxSide;
+
     private static SKBitmap FitWithin(SKBitmap source, int maxSide)
     {
         var longSide = Math.Max(source.Width, source.Height);
@@ -185,7 +193,7 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
         var scale = (double)maxSide / longSide;
         var width = Math.Max(1, (int)Math.Round(source.Width * scale));
         var height = Math.Max(1, (int)Math.Round(source.Height * scale));
-        var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque, source.ColorSpace);
+        var info = new SKImageInfo(width, height, SKColorType.Rgba8888, source.AlphaType, source.ColorSpace);
 
         return source.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
             ?? throw new InvalidOperationException("The image could not be scaled.");

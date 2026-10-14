@@ -53,7 +53,7 @@ internal static class MyListingsEndpoints
     {
         if (!CurrentUser.TryGet(principal, requireEmail: false, out var user))
         {
-            return TypedResults.Unauthorized();
+            return MainProblems.Unauthorized();
         }
 
         var result = await handler.HandleAsync(

@@ -73,6 +73,9 @@ internal sealed class CreateListingFixture : IDisposable
 
     public int Commits { get; private set; }
 
+    /// <summary>What the existence check answers after a failed commit (null: the check itself fails).</summary>
+    public bool? ListingStored { get; set; } = false;
+
     public CreateListingHandler Handler() => new(
         new CreateListingValidator(Time, Microsoft.Extensions.Options.Options.Create(Options)),
         Quota.Object,
@@ -109,6 +112,44 @@ internal sealed class CreateListingFixture : IDisposable
 
         return this;
     }
+
+    /// <summary>
+    /// Like the retry strategy of the real unit of work: when the first attempt fails with <see cref="TransientFault"/>, the operation runs
+    /// again from the start. The first save throws, the second succeeds.
+    /// </summary>
+    public CreateListingFixture WithRetryingTransaction()
+    {
+        WithTransaction();
+        var saves = 0;
+        UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ++saves == 1 ? Task.FromException(new TransientFault()) : Task.CompletedTask);
+        UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                Transactions++;
+                bool done;
+                try
+                {
+                    done = await operation(token);
+                }
+                catch (TransientFault)
+                {
+                    Added.Clear();
+                    OutboxRows.Clear();
+                    Transactions++;
+                    done = await operation(token);
+                }
+
+                if (done)
+                {
+                    Commits++;
+                }
+            });
+        return this;
+    }
+
+    /// <summary>A stand-in for a transient database fault.</summary>
+    public sealed class TransientFault : Exception;
 
     public static Guid PhotoId(int number) => new($"bbbbbbbb-0000-0000-0000-{number:D12}");
 
@@ -157,6 +198,8 @@ internal sealed class CreateListingFixture : IDisposable
 
         Authors.Setup(a => a.UpsertAsync(ListingBuilder.AuthorId, It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         Listings.Setup(l => l.Add(It.IsAny<Listing>())).Callback<Listing>(Added.Add);
+        Listings.Setup(l => l.ExistsAsync(ListingId, It.IsAny<CancellationToken>()))
+            .Returns<Guid, CancellationToken>((_, _) => ListingStored is { } stored ? Task.FromResult(stored) : Task.FromException<bool>(new TimeoutException("db.internal")));
         Outbox.Setup(o => o.AddPhotoUploaded(It.IsAny<Listing>(), It.IsAny<ListingPhoto>(), It.IsAny<DateTimeOffset>()))
             .Callback<Listing, ListingPhoto, DateTimeOffset>((listing, photo, _) => OutboxRows.Add((listing.Id, photo.Id)));
         return this;

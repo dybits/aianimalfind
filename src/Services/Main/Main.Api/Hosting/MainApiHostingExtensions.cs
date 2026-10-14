@@ -74,8 +74,9 @@ internal static class MainApiHostingExtensions
         }
 
         app.UseStatusCodePages();
-        app.UseMiddleware<RequestBodyLimitMiddleware>();
+        app.UseMiddleware<RequestBodyLimitMiddleware>(false);
         app.UseAuthentication();
+        app.UseMiddleware<RequestBodyLimitMiddleware>(true);
         app.UseRateLimiter();
         app.UseAuthorization();
 

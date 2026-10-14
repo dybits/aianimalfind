@@ -416,7 +416,8 @@ public sealed class ListingPagesTests : WebTestContext
             cut.FindAll($"#{id}").Count.ShouldBe(1, id);
         }
 
-        cut.Find("#occurredOn").GetAttribute("value").ShouldBe("2026-10-14");
+        cut.Find("#occurredOn").GetAttribute("value").ShouldBeNull();
+        cut.Find("#occurredOn").HasAttribute("data-default-today").ShouldBeTrue();
         cut.Find("#radiusMetres").GetAttribute("value").ShouldBe("500");
         cut.Find("input[type=file]").HasAttribute("multiple").ShouldBeTrue();
         cut.Find("button[type=submit]").TextContent.ShouldBe("Publish listing");

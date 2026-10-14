@@ -64,7 +64,7 @@ internal static class CreateListingEndpoint
 
         if (!CurrentUser.TryGet(principal, requireEmail: true, out var user))
         {
-            return TypedResults.Unauthorized();
+            return MainProblems.Unauthorized();
         }
 
         if (!request.HasFormContentType)

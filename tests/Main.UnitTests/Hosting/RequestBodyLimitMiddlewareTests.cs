@@ -20,20 +20,29 @@ public sealed class RequestBodyLimitMiddlewareTests
     private static async Task<(DefaultHttpContext Context, bool NextCalled, FakeMaxBodySizeFeature Feature)> InvokeAsync(
         long? contentLength,
         bool upload = false,
-        bool featureReadOnly = false)
+        bool featureReadOnly = false,
+        bool signedIn = true)
     {
         await using var provider = ApiServices.Build();
         var nextCalled = false;
-        var middleware = new RequestBodyLimitMiddleware(
+        var problems = provider.GetRequiredService<IProblemDetailsService>();
+        var second = new RequestBodyLimitMiddleware(
             _ =>
             {
                 nextCalled = true;
                 return Task.CompletedTask;
             },
-            provider.GetRequiredService<IProblemDetailsService>());
+            problems,
+            raiseLimit: true);
+        var middleware = new RequestBodyLimitMiddleware(second.InvokeAsync, problems, raiseLimit: false);
 
         var context = ApiServices.Context(provider);
         context.Request.ContentLength = contentLength;
+        if (signedIn)
+        {
+            context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity("test"));
+        }
+
         var feature = new FakeMaxBodySizeFeature(featureReadOnly);
         context.Features.Set<IHttpMaxRequestBodySizeFeature>(feature);
         if (upload)
@@ -109,6 +118,27 @@ public sealed class RequestBodyLimitMiddlewareTests
 
         nextCalled.ShouldBeFalse();
         feature.MaxRequestBodySize.ShouldBe(65536);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    public async Task Invoke_AnonymousUpload_KeepsTheDefaultLimitAndStillReachesTheEndpointFor401()
+    {
+        var (context, nextCalled, feature) = await InvokeAsync(1000, upload: true, signedIn: false);
+
+        nextCalled.ShouldBeTrue();
+        context.Response.StatusCode.ShouldBe(200);
+        feature.MaxRequestBodySize.ShouldBe(65536);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S3")]
+    public async Task Invoke_AnonymousUploadAnnouncingMoreThanThirtyMegabytes_Is413()
+    {
+        var (context, nextCalled, _) = await InvokeAsync(ThirtyMegabytes + 1, upload: true, signedIn: false);
+
+        nextCalled.ShouldBeFalse();
+        context.Response.StatusCode.ShouldBe(413);
     }
 
     [Fact]

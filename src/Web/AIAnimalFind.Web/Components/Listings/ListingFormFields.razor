@@ -27,7 +27,7 @@
 
 <div class="field">
     <label for="occurredOn">Date the pet was lost or found</label>
-    <input type="date" id="occurredOn" name="Input.OccurredOn" value="@Input.OccurredOn" aria-describedby="@Describes("occurredOn")"
+    <input type="date" id="occurredOn" name="Input.OccurredOn" value="@Input.OccurredOn" data-default-today aria-describedby="@Describes("occurredOn")"
            aria-invalid="@Invalid("occurredOn")" autofocus="@Focus("occurredOn")" />
     <FieldMessage Id="occurredOn-error" Message="@Errors.First("occurredOn")" />
 </div>

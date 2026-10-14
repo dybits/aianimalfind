@@ -156,6 +156,7 @@ public sealed class CreateListingHandler(
     {
         var now = time.GetUtcNow();
         Listing? created = null;
+        Listing? lastBuilt = null;
         OperationResult<ListingDetailsView>? denied = null;
 
         try
@@ -182,6 +183,7 @@ public sealed class CreateListingHandler(
                     await authors.UpsertAsync(command.UserId, command.Email, now, token);
 
                     var listing = Listing.Create(ToNewListing(command, listingId, photoIds, processed), now, limits.MaxPhotos);
+                    lastBuilt = listing;
                     listings.Add(listing);
                     foreach (var photo in listing.Photos)
                     {
@@ -206,8 +208,23 @@ public sealed class CreateListingHandler(
         }
         catch (Exception exception)
         {
-            MainLog.CreateFailed(logger, command.UserId, exception.GetType().Name, exception);
-            await CleanUpAsync(listingId, photoIds);
+            MainLog.CreateFailed(logger, command.UserId, exception.GetType().Name);
+
+            // An unclear commit (the connection dropped while the commit was answered) may have saved the listing: then its photos
+            // must stay, and the person gets the created listing. If the check itself fails the blobs are left (never served).
+            var saved = await WasSavedAsync(command.UserId, listingId);
+            if (saved is true && lastBuilt is not null)
+            {
+                metrics.ListingCreated(lastBuilt.Type.ToString());
+                MainLog.ListingCreated(logger, lastBuilt.Id, command.UserId, lastBuilt.Photos.Count);
+                return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(lastBuilt));
+            }
+
+            if (saved is false)
+            {
+                await CleanUpAsync(listingId, photoIds);
+            }
+
             return OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
@@ -231,7 +248,7 @@ public sealed class CreateListingHandler(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            MainLog.CreateFailed(logger, userId, exception.GetType().Name, exception);
+            MainLog.CreateFailed(logger, userId, exception.GetType().Name);
             return OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
     }
@@ -272,6 +289,20 @@ public sealed class CreateListingHandler(
         command.SightingOnly,
         [.. processed.Select((image, index) => new NewListingPhoto(photoIds[index], image.Width, image.Height, image.Full.Length, image.Thumb.Length))]);
 
+    /// <summary>True or false when the database answers whether the listing is stored, <see langword="null"/> when it cannot tell.</summary>
+    private async Task<bool?> WasSavedAsync(Guid userId, Guid listingId)
+    {
+        try
+        {
+            return await listings.ExistsAsync(listingId, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            MainLog.CreateFailed(logger, userId, exception.GetType().Name);
+            return null;
+        }
+    }
+
     /// <summary>
     /// Deletes the blobs of a listing that was not saved. Best effort and independent of the request's cancellation: a failure is
     /// logged (ids only) and never changes the answer. A blob that stays behind is never served, because no row points to it.
@@ -286,7 +317,7 @@ public sealed class CreateListingHandler(
             }
             catch (Exception exception) when (exception is PhotoStoreUnavailableException)
             {
-                MainLog.BlobCleanupFailed(logger, listingId, photoId, exception);
+                MainLog.BlobCleanupFailed(logger, listingId, photoId, exception.GetType().Name);
             }
         }
     }

@@ -9,7 +9,6 @@
 @inject MainResultNavigation Navigation
 @inject RedirectManager Redirect
 @inject NavigationManager Navigator
-@inject TimeProvider Time
 
 <PageTitle>@Heading</PageTitle>
 
@@ -66,7 +65,6 @@
             "found" => ListingFormInput.TypeFound,
             _ => null,
         },
-        OccurredOn = Time.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
     };
 
     private async Task HandleSubmitAsync()

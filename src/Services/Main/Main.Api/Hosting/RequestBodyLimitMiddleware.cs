@@ -11,10 +11,10 @@ internal sealed record UploadBodyLimitMetadata(long MaxBytes);
 
 /// <summary>
 /// Rejects requests that announce a body larger than the endpoint's limit with <c>413</c> and a ProblemDetails body, before anything
-/// reads it (US-8/S3), and raises Kestrel's global 64 KB limit to the endpoint's limit for upload endpoints only. Kestrel enforces
+/// reads it (US-8/S3), and raises Kestrel's global 64 KB limit to the endpoint's limit for upload endpoints and signed-in callers only (a second pass after authentication). Kestrel enforces
 /// the limit for bodies without a <c>Content-Length</c> as well.
 /// </summary>
-internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, IProblemDetailsService problems)
+internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, IProblemDetailsService problems, bool raiseLimit = true)
 {
     /// <summary>The largest accepted request body in bytes on every endpoint without <see cref="UploadBodyLimitMetadata"/>.</summary>
     public const long DefaultMaxBodyBytes = 64 * 1024;
@@ -24,6 +24,22 @@ internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, IProblemD
         ArgumentNullException.ThrowIfNull(context);
 
         var limit = context.GetEndpoint()?.Metadata.GetMetadata<UploadBodyLimitMetadata>()?.MaxBytes ?? DefaultMaxBodyBytes;
+
+        if (raiseLimit)
+        {
+            // Second pass, after authentication: only a signed-in caller gets the larger limit, so Kestrel never drains 30 MB of an
+            // anonymous request that is about to be answered 401.
+            var feature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+            if (limit > DefaultMaxBodyBytes && context.User.Identity?.IsAuthenticated == true && feature is { IsReadOnly: false })
+            {
+                feature.MaxRequestBodySize = limit;
+            }
+
+            await next(context);
+            return;
+        }
+
+        // First pass, before authentication: announced size only.
 
         if (context.Request.ContentLength > limit)
         {
@@ -40,12 +56,6 @@ internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, IProblemD
                 },
             });
             return;
-        }
-
-        var feature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
-        if (feature is { IsReadOnly: false })
-        {
-            feature.MaxRequestBodySize = limit;
         }
 
         await next(context);

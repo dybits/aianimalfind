@@ -91,6 +91,17 @@ public sealed partial class ListingScriptsTests
     }
 
     [Fact]
+    public void Location_FillsAnEmptyDateFromTheLocalClockAndNeverOverwritesAValue()
+    {
+        var code = Read("listing-location.js");
+
+        code.ShouldContain("[data-default-today]");
+        code.ShouldContain("if (!input.value)");
+        code.ShouldContain("now.getFullYear()");
+        code.ShouldNotContain("toISOString");
+    }
+
+    [Fact]
     public void Scripts_AreLoadedAsSameOriginModules()
     {
         var app = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor"));

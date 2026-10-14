@@ -34,6 +34,12 @@ internal static class MainProblems
         title: "Not Found",
         type: NotFoundType);
 
+    /// <summary>A valid token without a usable subject or email: 401 with a problem body like every other error.</summary>
+    public static ProblemHttpResult Unauthorized() => TypedResults.Problem(
+        statusCode: StatusCodes.Status401Unauthorized,
+        title: "Unauthorized",
+        type: UnauthorizedType);
+
     /// <summary>A Closed listing opened by someone other than its author: 410 with no details of the listing.</summary>
     public static ProblemHttpResult Gone() => TypedResults.Problem(
         statusCode: StatusCodes.Status410Gone,

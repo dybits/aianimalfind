@@ -251,7 +251,7 @@ public sealed class ReadEndpointsTests
     {
         var result = await MyListingsEndpoints.HandleAsync(Anonymous, new GetMyListingsHandler(new GetMyListingsValidator(), _queries.Object), TestContext.Current.CancellationToken);
 
-        result.ShouldBeOfType<UnauthorizedHttpResult>();
+        result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(401);
         _queries.VerifyNoOtherCalls();
     }
 

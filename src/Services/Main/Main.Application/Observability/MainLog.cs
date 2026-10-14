@@ -17,12 +17,12 @@ public static partial class MainLog
     public static partial void PhotoRejected(ILogger logger, string reason, long bytes);
 
     /// <summary>Photos uploaded for a listing that was not saved could not all be deleted (ids only; they are never served).</summary>
-    [LoggerMessage(EventId = 8201, Level = LogLevel.Warning, Message = "Blob cleanup failed for photo {PhotoId} of listing {ListingId}.")]
-    public static partial void BlobCleanupFailed(ILogger logger, Guid listingId, Guid photoId, Exception exception);
+    [LoggerMessage(EventId = 8201, Level = LogLevel.Warning, Message = "Blob cleanup failed for photo {PhotoId} of listing {ListingId} ({ExceptionType}).")]
+    public static partial void BlobCleanupFailed(ILogger logger, Guid listingId, Guid photoId, string exceptionType);
 
     /// <summary>The creation failed after the photos were processed (the cause is a dependency, not the input).</summary>
-    [LoggerMessage(EventId = 8202, Level = LogLevel.Error, Message = "Creating a listing for {UserId} failed: {Reason}.")]
-    public static partial void CreateFailed(ILogger logger, Guid userId, string reason, Exception exception);
+    [LoggerMessage(EventId = 8202, Level = LogLevel.Error, Message = "Creating a listing for {UserId} failed ({ExceptionType}).")]
+    public static partial void CreateFailed(ILogger logger, Guid userId, string exceptionType);
 
     /// <summary>The signing keys of Auth could not be fetched (exception type only).</summary>
     [LoggerMessage(EventId = 8301, Level = LogLevel.Warning, Message = "The Auth signing keys could not be refreshed ({ExceptionType}).")]

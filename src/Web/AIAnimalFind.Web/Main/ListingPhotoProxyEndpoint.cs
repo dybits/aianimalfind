@@ -18,6 +18,9 @@ internal static class ListingPhotoProxyEndpoint
     public const long MaxBodyBytes = 6L * 1024 * 1024;
 
     internal const string JpegContentType = "image/jpeg";
+    /// <summary>How long a started body may stay silent before the copy is given up (a stalled Main must not hold the request).</summary>
+    internal static readonly TimeSpan StreamIdleTimeout = TimeSpan.FromSeconds(30);
+
     internal const string PublicCacheControl = "private, max-age=300";
     internal const string PrivateCacheControl = "private, no-store";
 
@@ -36,13 +39,23 @@ internal static class ListingPhotoProxyEndpoint
         return endpoints;
     }
 
-    internal static async Task<IResult> HandleAsync(
+    internal static Task<IResult> HandleAsync(
         Guid listingId,
         Guid photoId,
         string size,
         HttpContext context,
         [FromServices] IMainApiClient client,
-        [FromServices] ILoggerFactory loggerFactory)
+        [FromServices] ILoggerFactory loggerFactory) =>
+        HandleCoreAsync(listingId, photoId, size, context, client, loggerFactory, StreamIdleTimeout);
+
+    internal static async Task<IResult> HandleCoreAsync(
+        Guid listingId,
+        Guid photoId,
+        string size,
+        HttpContext context,
+        IMainApiClient client,
+        ILoggerFactory loggerFactory,
+        TimeSpan idleTimeout)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -94,7 +107,7 @@ internal static class ListingPhotoProxyEndpoint
             context.Response.ContentLength = length;
         }
 
-        return new CappedStreamResult(result.Content!, MaxBodyBytes, logger);
+        return new CappedStreamResult(result.Content!, MaxBodyBytes, idleTimeout, logger);
     }
 
     /// <summary>True for exactly Main's cacheable value (<c>private, max-age=300</c>, in whatever order the header was normalised).</summary>
@@ -129,15 +142,35 @@ internal static class ListingPhotoProxyEndpoint
     }
 
     /// <summary>Copies the stored stream and stops - by aborting the connection - if it turns out to be longer than the cap.</summary>
-    private sealed class CappedStreamResult(Stream content, long cap, ILogger logger) : IResult
+    private sealed class CappedStreamResult(Stream content, long cap, TimeSpan idleTimeout, ILogger logger) : IResult
     {
         public async Task ExecuteAsync(HttpContext httpContext)
         {
             var buffer = new byte[81_920];
             long copied = 0;
-            int read;
-            while ((read = await content.ReadAsync(buffer, httpContext.RequestAborted)) > 0)
+            while (true)
             {
+                int read;
+                using (var idle = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted))
+                {
+                    idle.CancelAfter(idleTimeout);
+                    try
+                    {
+                        read = await content.ReadAsync(buffer, idle.Token);
+                    }
+                    catch (OperationCanceledException) when (!httpContext.RequestAborted.IsCancellationRequested)
+                    {
+                        WebLog.PhotoProxyRefused(logger, "stalled", null);
+                        httpContext.Abort();
+                        return;
+                    }
+                }
+
+                if (read == 0)
+                {
+                    return;
+                }
+
                 copied += read;
                 if (copied > cap)
                 {

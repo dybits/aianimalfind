@@ -403,4 +403,18 @@ public sealed class SkiaImageProcessorTests : IDisposable
         (await SkiaImageProcessor.ReadBoundedAsync(within, 100, TestContext.Current.CancellationToken)).ShouldNotBeNull().Length.ShouldBe(100);
         (await SkiaImageProcessor.ReadBoundedAsync(over, 100, TestContext.Current.CancellationToken)).ShouldBeNull();
     }
+
+    [Theory]
+    [InlineData(ImageKind.Jpeg, SKEncodedImageFormat.Jpeg, true)]
+    [InlineData(ImageKind.Png, SKEncodedImageFormat.Png, true)]
+    [InlineData(ImageKind.WebP, SKEncodedImageFormat.Webp, true)]
+    [InlineData(ImageKind.Png, SKEncodedImageFormat.Jpeg, false)]
+    [InlineData(ImageKind.Jpeg, SKEncodedImageFormat.Png, false)]
+    [InlineData(ImageKind.WebP, SKEncodedImageFormat.Gif, false)]
+    [InlineData(ImageKind.Gif, SKEncodedImageFormat.Gif, false)]
+    [InlineData(ImageKind.Unknown, SKEncodedImageFormat.Jpeg, false)]
+    public void FormatMatches_OnlyWhenTheDecoderAgreesWithTheSniffedKind(ImageKind kind, SKEncodedImageFormat format, bool expected)
+    {
+        SkiaImageProcessor.FormatMatches(format, kind).ShouldBe(expected);
+    }
 }

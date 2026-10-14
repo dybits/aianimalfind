@@ -47,3 +47,17 @@ function initLocationButtons() {
 }
 
 initLocationButtons();
+
+// An empty date field starts as today's date on the person's own clock (the server only knows UTC, which can still be "yesterday"
+// for someone east of it shortly after midnight). A value that is already there is never changed.
+function fillTodayDates() {
+  const pad = (number) => String(number).padStart(2, '0');
+  for (const input of document.querySelectorAll('[data-default-today]')) {
+    if (!input.value) {
+      const now = new Date();
+      input.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+  }
+}
+
+fillTodayDates();

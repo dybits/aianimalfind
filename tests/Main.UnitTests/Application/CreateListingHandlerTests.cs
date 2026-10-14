@@ -301,6 +301,70 @@ public sealed class CreateListingHandlerTests : IDisposable
         log.Level.ShouldBe(LogLevel.Error);
         log.Message.ShouldNotContain("anna@example.com");
         log.Message.ShouldNotContain("db.internal");
+        log.Exception.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    public async Task Handle_CommitAnswerLostButListingSaved_ReturnsTheCreatedListingAndKeepsThePhotos()
+    {
+        _fixture.WithQuota().WithIds(2).WithProcessedPhotos().WithUploads().WithDeletes()
+            .WithTransaction(saveFailure: new TimeoutException("connection lost"));
+        _fixture.ListingStored = true;
+
+        var result = await Run(CreateListingFixture.Command(photos: 2));
+
+        result.Status.ShouldBe(ResultStatus.Created);
+        result.Value.Id.ShouldBe(CreateListingFixture.ListingId);
+        result.Value.Photos.Count.ShouldBe(2);
+        _fixture.Store.Verify(s => s.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    public async Task Handle_FailedSaveAndTheListingIsNotThere_DeletesThePhotos()
+    {
+        _fixture.WithQuota().WithIds(1).WithProcessedPhotos().WithUploads().WithDeletes()
+            .WithTransaction(saveFailure: new TimeoutException("db"));
+        _fixture.ListingStored = false;
+
+        var result = await Run(CreateListingFixture.Command(photos: 1));
+
+        result.Status.ShouldBe(ResultStatus.Unavailable);
+        _fixture.Store.Verify(s => s.DeleteAsync(CreateListingFixture.ListingId, _photo1, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    public async Task Handle_FailedSaveAndTheExistenceCheckFailsToo_LeavesThePhotosAndIsUnavailable()
+    {
+        _fixture.WithQuota().WithIds(1).WithProcessedPhotos().WithUploads()
+            .WithTransaction(saveFailure: new TimeoutException("db"));
+        _fixture.ListingStored = null;
+
+        var result = await Run(CreateListingFixture.Command(photos: 1));
+
+        result.Status.ShouldBe(ResultStatus.Unavailable);
+        result.Code.ShouldBe(ResultCodes.DatabaseUnavailable);
+        _fixture.Store.Verify(s => s.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fixture.Logger.Collector.GetSnapshot().Where(r => r.Id.Id == 8202).ShouldAllBe(r => r.Exception == null && !r.Message.Contains("db.internal"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-1/S1")]
+    public async Task Handle_TransientFaultOnTheFirstAttempt_RunsTheOperationAgainOnceAndCreatesOneListing()
+    {
+        _fixture.WithQuota().WithIds(2).WithProcessedPhotos().WithUploads().WithDeletes().WithRetryingTransaction();
+
+        var result = await Run(CreateListingFixture.Command(photos: 2));
+
+        result.Status.ShouldBe(ResultStatus.Created);
+        _fixture.Transactions.ShouldBe(2);
+        _fixture.Commits.ShouldBe(1);
+        _fixture.Added.ShouldHaveSingleItem();
+        _fixture.OutboxRows.ShouldBe([(CreateListingFixture.ListingId, _photo1), (CreateListingFixture.ListingId, _photo2)]);
+        _fixture.Store.Verify(s => s.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fixture.Store.Verify(s => s.UploadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<PhotoSize>(), It.IsAny<ReadOnlyMemory<byte>>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }
 
     [Fact]
@@ -319,6 +383,8 @@ public sealed class CreateListingHandlerTests : IDisposable
         log.Level.ShouldBe(LogLevel.Warning);
         log.Message.ShouldContain(CreateListingFixture.ListingId.ToString());
         log.Message.ShouldContain(_photo1.ToString());
+        log.Exception.ShouldBeNull();
+        log.Message.ShouldContain("PhotoStoreUnavailableException");
     }
 
     [Fact]

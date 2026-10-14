@@ -190,6 +190,60 @@ public sealed class ListingPhotoProxyEndpointTests : IDisposable
         feature.Object.Enabled.ShouldBeFalse();
     }
 
+    private sealed class StalledStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task Handle_BodyThatStallsAfterTheHeaders_IsGivenUpAfterTheIdleTimeoutAndAborted()
+    {
+        var aborted = false;
+        var answer = MainPhotoResult.Success(new HttpResponseMessage(System.Net.HttpStatusCode.OK), new StalledStream(), "image/jpeg", null, "max-age=300, private");
+        _client.Setup(c => c.GetPhotoAsync(_listing, _photo, "full", It.IsAny<CancellationToken>())).ReturnsAsync(answer);
+        var context = NewContext();
+        context.Features.Set<IHttpRequestLifetimeFeature>(new AbortProbe(() => aborted = true));
+        using var factory = LoggerFactory.Create(b => b.AddProvider(_logs));
+
+        var result = await ListingPhotoProxyEndpoint.HandleCoreAsync(_listing, _photo, "full", context, _client.Object, factory, TimeSpan.FromMilliseconds(50));
+        await result.ExecuteAsync(context);
+
+        aborted.ShouldBeTrue();
+        Logged(7403).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void StreamIdleTimeout_IsThirtySeconds()
+    {
+        ListingPhotoProxyEndpoint.StreamIdleTimeout.ShouldBe(TimeSpan.FromSeconds(30));
+    }
+
     [Fact]
     public void PathOf_IsTheSameOriginAddress()
     {

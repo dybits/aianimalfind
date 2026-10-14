@@ -89,7 +89,7 @@ public sealed class CreateListingEndpointTests : IDisposable
     {
         var result = await PostAsync(principal: new ClaimsPrincipal(new ClaimsIdentity()));
 
-        result.ShouldBeOfType<UnauthorizedHttpResult>();
+        result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(401);
         _fixture.Quota.VerifyNoOtherCalls();
         _fixture.Images.VerifyNoOtherCalls();
         _fixture.UnitOfWork.VerifyNoOtherCalls();
@@ -101,7 +101,7 @@ public sealed class CreateListingEndpointTests : IDisposable
     {
         var result = await PostAsync(principal: MultipartRequest.Principal(email: null));
 
-        result.ShouldBeOfType<UnauthorizedHttpResult>();
+        result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(401);
     }
 
     [Fact]
