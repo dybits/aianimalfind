@@ -1,0 +1,110 @@
+using System.Security.Claims;
+using Main.Api.Hosting;
+using Main.Application.Listings;
+using Main.Application.Listings.Create;
+using Main.Application.Results;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+
+namespace Main.Api.Features.Listings;
+
+/// <summary><c>POST /api/listings</c>: publish a Lost or Found listing with up to five photos (US-1).</summary>
+internal static class CreateListingEndpoint
+{
+    public const string Name = "CreateListing";
+
+    /// <summary>The most form fields a create request may carry (the form has 14; the rest is slack).</summary>
+    internal const int MaxFormValues = 64;
+
+    private const string Description =
+        "Creates a listing for the signed-in user. The body is multipart/form-data with the fields type (Lost or Found), species " +
+        "(Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), " +
+        "latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed " +
+        "(60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23), collar (Yes, No, Unknown) and " +
+        "sightingOnly (true for a Found listing where the animal was only seen), plus up to 5 files in the field photos (JPEG, PNG or " +
+        "WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its " +
+        "content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones " +
+        "count) and have 20 Active listings. The error codes are stable strings (photo.too-large, photos.found-needs-one, ...).";
+
+    public static RouteGroupBuilder MapCreateListing(this RouteGroupBuilder group)
+    {
+        var upload = new UploadBodyLimitMetadata(
+            group.GetServices().GetService<IOptions<ListingsOptions>>()?.Value.MaxRequestBytes ?? new ListingsOptions().MaxRequestBytes);
+
+        group.MapPost(string.Empty, HandleAsync)
+            .WithName(Name)
+            .WithSummary("Publish a listing")
+            .WithDescription(Description)
+            .Produces<ListingDetailsResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Authenticated)
+            .RequireRateLimiting(RateLimitPolicies.Write)
+            .DisableAntiforgery() // A bearer-token API without cookies: CSRF does not apply (design section 3.1).
+            .WithMetadata(upload)
+            .WithNoStore();
+
+        return group;
+    }
+
+    internal static async Task<IResult> HandleAsync(
+        HttpRequest request,
+        ClaimsPrincipal principal,
+        [FromServices] CreateListingHandler handler,
+        [FromServices] IOptions<ListingsOptions> options,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!CurrentUser.TryGet(principal, requireEmail: true, out var user))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        if (!request.HasFormContentType)
+        {
+            return MainProblems.UnsupportedMediaType();
+        }
+
+        IFormCollection form;
+        try
+        {
+            // The limits of this one endpoint: the whole upload, few fields, short text values.
+            request.HttpContext.Features.Set<IFormFeature>(new FormFeature(
+                request,
+                new FormOptions
+                {
+                    MultipartBodyLengthLimit = options.Value.MaxRequestBytes,
+                    ValueCountLimit = MaxFormValues,
+                    BufferBody = false,
+                }));
+            form = await request.ReadFormAsync(cancellationToken);
+        }
+        catch (InvalidDataException)
+        {
+            return MainProblems.Unreadable();
+        }
+
+        var read = CreateListingFormReader.Read(form, user);
+        if (read.Command is null)
+        {
+            return MainProblems.Validation(read.Errors);
+        }
+
+        var result = await handler.HandleAsync(read.Command, cancellationToken);
+
+        return result.IsSuccess
+            ? TypedResults.Created($"{ListingsEndpoints.GroupPrefix}/{result.Value.Id}", ListingResponseMapper.ToResponse(result.Value))
+            : MainProblems.FromFailure(result);
+    }
+
+    /// <summary>The service provider of the route group (to read the configured request limit when the endpoint is mapped).</summary>
+    private static IServiceProvider GetServices(this RouteGroupBuilder group) =>
+        ((IEndpointRouteBuilder)group).ServiceProvider;
+}
