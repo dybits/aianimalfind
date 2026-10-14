@@ -1,0 +1,119 @@
+using System.Text.Json.Nodes;
+using Main.Api.Features.Listings;
+using Main.Api.Features.MyListings;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+
+namespace Main.Api.Hosting.OpenApi;
+
+/// <summary>
+/// Adds named success-response examples to the operations, so Scalar shows a realistic response. The examples contain no real data:
+/// ids are made up, the location is a point in the sea of a made-up square, the texts are generic. The public example shows what a
+/// visitor gets (no author-only member at all); the author example shows the extra members.
+/// </summary>
+internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTransformer
+{
+    internal const string JsonMediaType = "application/json";
+    internal const string PublicExampleName = "PublicView";
+    internal const string AuthorExampleName = "AuthorView";
+    internal const string ListExampleName = "Page";
+
+    private const string ListingId = "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
+    private const string PhotoId = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47";
+
+    public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        switch (operation.OperationId)
+        {
+            case CreateListingEndpoint.Name:
+                AddExamples(operation, "201", (AuthorExampleName, "The listing as its author sees it", AuthorListing()));
+                break;
+
+            case GetListingEndpoint.Name:
+                AddExamples(
+                    operation,
+                    "200",
+                    (PublicExampleName, "What a visitor or another user gets", PublicListing()),
+                    (AuthorExampleName, "What the author gets", AuthorListing()));
+                break;
+
+            case MyListingsEndpoints.Name:
+                AddExamples(operation, "200", (ListExampleName, "One page of the caller's listings", ListPage()));
+                break;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static void AddExamples(OpenApiOperation operation, string status, params (string Name, string Summary, JsonObject Value)[] examples)
+    {
+        if (operation.Responses is null
+            || !operation.Responses.TryGetValue(status, out var response)
+            || response.Content is null
+            || !response.Content.TryGetValue(JsonMediaType, out var mediaType))
+        {
+            return;
+        }
+
+        mediaType.Examples ??= new Dictionary<string, IOpenApiExample>();
+        foreach (var (name, summary, value) in examples)
+        {
+            mediaType.Examples[name] = new OpenApiExample { Summary = summary, Value = value };
+        }
+    }
+
+    private static JsonObject PublicListing() => new()
+    {
+        ["id"] = ListingId,
+        ["title"] = "Found cat - Antakalnis",
+        ["type"] = "Found",
+        ["species"] = "Cat",
+        ["status"] = "Active",
+        ["areaText"] = "Vilnius, Antakalnis",
+        ["approximateLocation"] = new JsonObject { ["latitude"] = 54.7233, ["longitude"] = 25.3327, ["radiusMetres"] = 500 },
+        ["occurredOn"] = "2026-10-14",
+        ["description"] = "Friendly grey cat with a white paw, very calm.",
+        ["breed"] = "Domestic shorthair",
+        ["colour"] = "Grey with white paws",
+        ["size"] = "Small",
+        ["collar"] = "Unknown",
+        ["hasChip"] = true,
+        ["sightingOnly"] = false,
+        ["photos"] = new JsonArray(new JsonObject { ["id"] = PhotoId, ["position"] = 0 }),
+        ["contactShared"] = new JsonObject { ["email"] = false, ["phone"] = false },
+        ["createdAt"] = "2026-10-14T12:00:00+00:00",
+        ["updatedAt"] = "2026-10-14T12:00:00+00:00",
+        ["viewer"] = new JsonObject { ["isAuthor"] = false, ["isStaff"] = false },
+    };
+
+    private static JsonObject AuthorListing()
+    {
+        var listing = PublicListing();
+        listing["viewer"] = new JsonObject { ["isAuthor"] = true, ["isStaff"] = false };
+        listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187 };
+        listing["chipNumber"] = "<microchip number>";
+        listing["version"] = "AAAAAAAAB9E=";
+        return listing;
+    }
+
+    private static JsonObject ListPage() => new()
+    {
+        ["items"] = new JsonArray(new JsonObject
+        {
+            ["id"] = ListingId,
+            ["title"] = "Found cat - Antakalnis",
+            ["type"] = "Found",
+            ["species"] = "Cat",
+            ["status"] = "Active",
+            ["areaText"] = "Vilnius, Antakalnis",
+            ["occurredOn"] = "2026-10-14",
+            ["thumbnailPhotoId"] = PhotoId,
+            ["createdAt"] = "2026-10-14T12:00:00+00:00",
+        }),
+        ["page"] = 1,
+        ["pageSize"] = 20,
+        ["total"] = 1,
+    };
+}

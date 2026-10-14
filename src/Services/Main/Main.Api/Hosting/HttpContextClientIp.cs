@@ -1,0 +1,22 @@
+namespace Main.Api.Hosting;
+
+/// <summary>
+/// Reads the client IP from the connection. Behind Web, <c>ForwardedHeadersMiddleware</c> has already replaced it with the forwarded
+/// browser address, but only for proxies listed in <c>ForwardedHeaders:KnownProxies/KnownIPNetworks</c> (loopback by default).
+/// </summary>
+internal static class HttpContextClientIp
+{
+    internal const string Unknown = "unknown";
+
+    /// <summary>The client IP of the request (IPv4-mapped IPv6 addresses become IPv4), or <c>unknown</c>.</summary>
+    public static string Get(HttpContext? context)
+    {
+        var address = context?.Connection.RemoteIpAddress;
+        if (address is null)
+        {
+            return Unknown;
+        }
+
+        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4().ToString() : address.ToString();
+    }
+}

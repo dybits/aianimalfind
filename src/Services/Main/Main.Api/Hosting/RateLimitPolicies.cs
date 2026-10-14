@@ -1,0 +1,80 @@
+using System.Threading.RateLimiting;
+
+namespace Main.Api.Hosting;
+
+/// <summary>
+/// The named rate-limit policies. Every policy is a sliding window and nothing is queued. Reads follow the client IP (Web forwards the
+/// browser address); owner writes follow the authenticated caller (<c>sub</c>), so a user cannot be throttled by, or hide behind,
+/// another address.
+/// </summary>
+internal static class RateLimitPolicies
+{
+    /// <summary>Owner writes: per authenticated caller.</summary>
+    public const string Write = "write";
+
+    /// <summary>Listing detail reads: per client IP.</summary>
+    public const string Read = "read";
+
+    /// <summary>Photo reads: per client IP.</summary>
+    public const string Photos = "photos";
+
+    /// <summary>Prefix of a partition key made from the access token subject.</summary>
+    internal const string SubjectKeyPrefix = "sub:";
+
+    /// <summary>Prefix of a partition key made from the client IP.</summary>
+    internal const string IpKeyPrefix = "ip:";
+
+    private const int MaxSubjectLength = 64;
+
+    public static RateLimitPartition<string> CreateWrite(HttpContext context, RateLimitingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var user = context.User;
+        var subject = user.Identity?.IsAuthenticated == true ? user.FindFirst("sub")?.Value : null;
+        var key = subject is { Length: > 0 and <= MaxSubjectLength }
+            ? SubjectKeyPrefix + subject
+            : IpKeyPrefix + HttpContextClientIp.Get(context);
+
+        return Window(key, options.Write);
+    }
+
+    public static RateLimitPartition<string> CreateRead(HttpContext context, RateLimitingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return ByIp(context, options.Read);
+    }
+
+    public static RateLimitPartition<string> CreatePhotos(HttpContext context, RateLimitingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return ByIp(context, options.Photos);
+    }
+
+    internal static RateLimitRule RuleFor(string? policyName, RateLimitingOptions options) => policyName switch
+    {
+        Write => options.Write,
+        Read => options.Read,
+        Photos => options.Photos,
+        _ => options.Write,
+    };
+
+    private static RateLimitPartition<string> ByIp(HttpContext context, RateLimitRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return Window(IpKeyPrefix + HttpContextClientIp.Get(context), rule);
+    }
+
+    private static RateLimitPartition<string> Window(string key, RateLimitRule rule) =>
+        RateLimitPartition.GetSlidingWindowLimiter(
+            key,
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = rule.PermitLimit,
+                Window = rule.Window,
+                SegmentsPerWindow = rule.Segments,
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
+}

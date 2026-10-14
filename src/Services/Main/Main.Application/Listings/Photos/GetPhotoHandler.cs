@@ -6,7 +6,7 @@ namespace Main.Application.Listings.Photos;
 /// <summary>A photo ready to be streamed. Dispose it when the response has been written.</summary>
 /// <param name="Download">The open stored photo.</param>
 /// <param name="PublicCacheable"><see langword="true"/> for a photo of an Active listing (a private cache may keep it for a few minutes).</param>
-public sealed record PhotoContent(PhotoDownload Download, bool PublicCacheable) : IAsyncDisposable
+public sealed record PhotoContent(StoredPhoto Download, bool PublicCacheable) : IAsyncDisposable
 {
     public ValueTask DisposeAsync() => Download.DisposeAsync();
 }
@@ -38,7 +38,7 @@ public sealed class GetPhotoHandler(IListingQueries queries, IPhotoStore store)
             return OperationResult<PhotoContent>.NotFound();
         }
 
-        PhotoDownload? download;
+        StoredPhoto? download;
         try
         {
             download = await store.OpenReadAsync(listingId, photoId, size, cancellationToken);

@@ -42,14 +42,14 @@ internal sealed class BlobPhotoStore(BlobContainerClient container) : IPhotoStor
         }
     }
 
-    public async Task<PhotoDownload?> OpenReadAsync(Guid listingId, Guid photoId, PhotoSize size, CancellationToken cancellationToken)
+    public async Task<StoredPhoto?> OpenReadAsync(Guid listingId, Guid photoId, PhotoSize size, CancellationToken cancellationToken)
     {
         var blob = container.GetBlobClient(BlobNames.Name(listingId, photoId, size));
 
         try
         {
             var response = await blob.DownloadStreamingAsync(cancellationToken: cancellationToken);
-            return new PhotoDownload(response.Value.Content, response.Value.Details.ContentLength);
+            return new StoredPhoto(response.Value.Content, response.Value.Details.ContentLength);
         }
         catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
         {

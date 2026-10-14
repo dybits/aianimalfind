@@ -87,11 +87,7 @@ public static class DependencyInjection
             provider.GetRequiredService<IHostEnvironment>()));
 
         // Auth's signing keys: fetched lazily (Main starts without Auth), only from the configured address, no redirect, 64 KB cap.
-        services.AddHttpClient(AuthJwksDocumentRetriever.ClientName, client =>
-            {
-                client.Timeout = Timeout.InfiniteTimeSpan;
-                client.MaxResponseContentBufferSize = AuthJwksDocumentRetriever.MaxDocumentBytes;
-            })
+        services.AddHttpClient(AuthJwksDocumentRetriever.ClientName, AuthJwksDocumentRetriever.Configure)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
                 UseCookies = false,

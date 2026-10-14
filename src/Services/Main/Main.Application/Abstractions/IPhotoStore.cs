@@ -20,7 +20,7 @@ public interface IPhotoStore
     Task UploadAsync(Guid listingId, Guid photoId, PhotoSize size, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
     /// <summary>Opens a rendition for streaming, or returns <see langword="null"/> when it does not exist.</summary>
-    Task<PhotoDownload?> OpenReadAsync(Guid listingId, Guid photoId, PhotoSize size, CancellationToken cancellationToken);
+    Task<StoredPhoto?> OpenReadAsync(Guid listingId, Guid photoId, PhotoSize size, CancellationToken cancellationToken);
 
     /// <summary>Deletes both renditions of a photo; absent blobs are not an error.</summary>
     Task DeleteAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken);
@@ -29,7 +29,7 @@ public interface IPhotoStore
 /// <summary>An open stored photo. Dispose it when the response has been written.</summary>
 /// <param name="Content">The JPEG bytes.</param>
 /// <param name="Length">The length in bytes.</param>
-public sealed record PhotoDownload(Stream Content, long Length) : IAsyncDisposable
+public sealed record StoredPhoto(Stream Content, long Length) : IAsyncDisposable
 {
     public ValueTask DisposeAsync() => Content.DisposeAsync();
 }

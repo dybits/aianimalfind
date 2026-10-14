@@ -20,10 +20,10 @@ public sealed class GetPhotoHandlerTests
         _queries.Setup(q => q.GetPhotoAccessAsync(ListingBuilder.ListingId, RowBuilder.Photo, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PhotoAccessRow(ListingBuilder.AuthorId, status, isDeleted));
 
-    private void SetupStore(PhotoSize size, PhotoDownload? download) =>
+    private void SetupStore(PhotoSize size, StoredPhoto? download) =>
         _store.Setup(s => s.OpenReadAsync(ListingBuilder.ListingId, RowBuilder.Photo, size, It.IsAny<CancellationToken>())).ReturnsAsync(download);
 
-    private static PhotoDownload Download() => new(new MemoryStream([1, 2, 3]), 3);
+    private static StoredPhoto Download() => new(new MemoryStream([1, 2, 3]), 3);
 
     private Task<OperationResult<PhotoContent>> Get(Guid? viewer, PhotoSize size = PhotoSize.Full) =>
         Handler().HandleAsync(ListingBuilder.ListingId, RowBuilder.Photo, size, viewer, TestContext.Current.CancellationToken);
@@ -119,7 +119,7 @@ public sealed class GetPhotoHandlerTests
     {
         SetupAccess(ListingStatus.Active);
         var stream = new MemoryStream([1]);
-        SetupStore(PhotoSize.Full, new PhotoDownload(stream, 1));
+        SetupStore(PhotoSize.Full, new StoredPhoto(stream, 1));
 
         var content = (await Get(null)).Value;
         await content.DisposeAsync();
