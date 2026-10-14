@@ -36,6 +36,17 @@ internal static partial class WebLog
     public static void AuthCallFailed(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId) =>
         AuthCallFailedCore(logger, operation, statusCode, reason, exceptionType, traceId);
 
+    public static void MainCallFailed(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId) =>
+        MainCallFailedCore(logger, operation, statusCode, reason, exceptionType, traceId);
+
+    public static void PhotoProxyRefused(ILogger logger, string reason, int? statusCode) => PhotoProxyRefusedCore(logger, reason, statusCode);
+
+    [LoggerMessage(EventId = 7402, Level = LogLevel.Warning, Message = "Main call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Main trace id {TraceId}.")]
+    private static partial void MainCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId);
+
+    [LoggerMessage(EventId = 7403, Level = LogLevel.Warning, Message = "The photo proxy refused a Main answer: reason {Reason}, status {StatusCode}.")]
+    private static partial void PhotoProxyRefusedCore(ILogger logger, string reason, int? statusCode);
+
     private static string MethodName(SignInMethod method) => method switch
     {
         SignInMethod.Password => "password",

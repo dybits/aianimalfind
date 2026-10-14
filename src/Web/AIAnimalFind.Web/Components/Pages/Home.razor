@@ -14,6 +14,12 @@
 
 <p>AIAnimalFind helps people reunite lost and found pets.</p>
 
+@* Open to everyone: a visitor who follows one of these is sent to sign in first and comes back to the form. *@
+<p>
+    <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+    <a class="button" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+</p>
+
 @if (_signedIn)
 {
     <p><a class="button" href="/account">Go to your account</a></p>

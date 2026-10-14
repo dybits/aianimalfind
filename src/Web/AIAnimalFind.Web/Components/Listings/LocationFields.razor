@@ -1,0 +1,70 @@
+@using AIAnimalFind.Web.Main
+
+@* Latitude, longitude and radius. "Use my current location" is a button that only exists with JavaScript; the numeric fields are the always-present fallback. *@
+
+<fieldset class="field-group">
+    <legend>Where was the pet lost or found?</legend>
+
+    <p class="hint" id="location-hint">Enter the coordinates, or use your current location. The exact point is shown only to you.</p>
+
+    <p>
+        <button type="button" class="button secondary" hidden data-location-button
+                data-latitude-input="latitude" data-longitude-input="longitude" data-status="location-status"
+                data-wait-text="Finding your location..." data-done-text="Location filled in. Check it and set the radius."
+                data-denied-text="The location could not be found. Enter the latitude and longitude yourself.">Use my current location</button>
+    </p>
+    <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+
+    <div class="field">
+        <label for="latitude">Latitude</label>
+        <input type="text" id="latitude" name="Input.Latitude" value="@Input.Latitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+               aria-describedby="@Describes("latitude")" aria-invalid="@Invalid("latitude")" autofocus="@Focus("latitude")" />
+        <FieldMessage Id="latitude-error" Message="@Errors.First("latitude")" />
+    </div>
+
+    <div class="field">
+        <label for="longitude">Longitude</label>
+        <input type="text" id="longitude" name="Input.Longitude" value="@Input.Longitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+               aria-describedby="@Describes("longitude")" aria-invalid="@Invalid("longitude")" autofocus="@Focus("longitude")" />
+        <FieldMessage Id="longitude-error" Message="@Errors.First("longitude")" />
+    </div>
+
+    <div class="field">
+        <label for="radiusMetres">Radius in metres</label>
+        <input type="number" id="radiusMetres" name="Input.RadiusMetres" value="@Input.RadiusMetres" min="50" max="10000" step="1" inputmode="numeric" autocomplete="off"
+               aria-describedby="@Describes("radiusMetres", "radius-hint")" aria-invalid="@Invalid("radiusMetres")" autofocus="@Focus("radiusMetres")" />
+        <p class="hint" id="radius-hint">From 50 m to 10 000 m: how far from the point the pet may have been.</p>
+        <FieldMessage Id="radiusMetres-error" Message="@Errors.First("radiusMetres")" />
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired]
+    public ListingFormInput Input { get; set; } = new();
+
+    [Parameter]
+    public ListingFormErrors Errors { get; set; } = ListingFormErrors.None;
+
+    [Parameter]
+    public string? FocusField { get; set; }
+
+    private bool Focus(string field) => string.Equals(FocusField, field, StringComparison.Ordinal);
+
+    private string? Invalid(string field) => Errors.First(field) is null ? null : "true";
+
+    private string? Describes(string field, string? hint = null)
+    {
+        var ids = new List<string>(2);
+        if (Errors.First(field) is not null)
+        {
+            ids.Add(field + "-error");
+        }
+
+        if (hint is not null)
+        {
+            ids.Add(hint);
+        }
+
+        return ids.Count == 0 ? null : string.Join(' ', ids);
+    }
+}

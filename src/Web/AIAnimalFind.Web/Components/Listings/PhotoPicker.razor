@@ -1,0 +1,44 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The photo field. Without JavaScript it is a plain file input; with JavaScript the module checks count, size and type before the
+   upload, shows previews and makes large photos smaller. The messages for the script come from data- attributes. *@
+
+<div class="field">
+    <label for="photos">Photos (up to 5, JPEG, PNG or WebP, 5 MB each)</label>
+    <input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple
+           data-photos-input data-max-count="5" data-max-bytes="5242880" data-max-side="2048"
+           data-message-too-many="@UiText.PhotosTooMany" data-message-too-large="@UiText.PhotoTooLarge" data-message-type="@UiText.PhotoUnsupportedType"
+           data-preview-alt="Preview of the chosen photo"
+           aria-describedby="@Describes()" aria-invalid="@(Errors.Fields.ContainsKey("photos") ? "true" : null)" autofocus="@(FocusField == "photos")" />
+    <p class="hint" id="photos-hint">@(Required ? "A found pet needs at least one photo." : "A photo helps others recognise the animal.")</p>
+    @if (Errors.Fields.TryGetValue("photos", out var messages))
+    {
+        for (var index = 0; index < messages.Length; index++)
+        {
+            <FieldMessage Id="@(index == 0 ? "photos-error" : $"photos-error-{index}")" Message="@messages[index]" />
+        }
+    }
+
+    <p class="visually-hidden" role="status" aria-live="polite" data-photos-messages></p>
+    <ul class="photo-previews" data-photos-preview></ul>
+</div>
+
+@if (Errors.ReselectPhotos)
+{
+    <p class="notice" role="status">@UiText.ReselectPhotos</p>
+}
+
+@code {
+    [Parameter]
+    public ListingFormErrors Errors { get; set; } = ListingFormErrors.None;
+
+    /// <summary>True for a Found listing: the hint says that a photo is needed.</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public string? FocusField { get; set; }
+
+    private string Describes() => Errors.Fields.ContainsKey("photos") ? "photos-error photos-hint" : "photos-hint";
+}
