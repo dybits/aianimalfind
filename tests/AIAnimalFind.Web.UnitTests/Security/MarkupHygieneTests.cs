@@ -194,8 +194,18 @@ public sealed class MarkupHygieneTests : WebTestContext
         main.Setup(m => m.GetListingAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.ListingDetailsWire>.Success(
             new AIAnimalFind.Web.Main.ListingDetailsWire
             {
-                Id = id, Title = hostile, Type = "Found", Species = "Cat", Status = "Active", AreaText = hostile, Description = hostile, Breed = hostile, Colour = hostile,
-                Photos = [new AIAnimalFind.Web.Main.PhotoWire(photo, 0)], Viewer = new AIAnimalFind.Web.Main.ViewerWire(true, false), ChipNumber = hostile,
+                Id = id,
+                Title = hostile,
+                Type = "Found",
+                Species = "Cat",
+                Status = "Active",
+                AreaText = hostile,
+                Description = hostile,
+                Breed = hostile,
+                Colour = hostile,
+                Photos = [new AIAnimalFind.Web.Main.PhotoWire(photo, 0)],
+                Viewer = new AIAnimalFind.Web.Main.ViewerWire(true, false),
+                ChipNumber = hostile,
                 ApproximateLocation = new AIAnimalFind.Web.Main.ApproximateLocationWire(1, 2, 500),
             }));
         AssertClean(Render<AIAnimalFind.Web.Components.Pages.Listings.ListingDetails>(p => p.Add(c => c.Id, id).AddCascadingValue(_http)), "listing details");
@@ -203,7 +213,9 @@ public sealed class MarkupHygieneTests : WebTestContext
         main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.MyListingsWire>.Success(
             new AIAnimalFind.Web.Main.MyListingsWire
             {
-                Total = 1, Page = 1, PageSize = 20,
+                Total = 1,
+                Page = 1,
+                PageSize = 20,
                 Items = [new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, ThumbnailPhotoId = photo }],
             }));
         AssertClean(RenderAt<AIAnimalFind.Web.Components.Pages.My.MyListings>("/my/listings"), "my listings");

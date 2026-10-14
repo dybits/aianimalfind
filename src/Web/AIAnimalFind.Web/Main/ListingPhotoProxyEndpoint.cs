@@ -1,6 +1,6 @@
+using AIAnimalFind.Web.Auth;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using AIAnimalFind.Web.Auth;
 
 namespace AIAnimalFind.Web.Main;
 

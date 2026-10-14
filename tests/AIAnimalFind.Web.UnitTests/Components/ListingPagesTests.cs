@@ -136,8 +136,16 @@ public sealed class ListingPagesTests : WebTestContext
         var listing = Listing(author: true, status: "Closed");
         ListingReturns(new ListingDetailsWire
         {
-            Id = listing.Id, Title = listing.Title, Type = listing.Type, Species = listing.Species, Status = "Closed", AreaText = listing.AreaText,
-            OccurredOn = listing.OccurredOn, Photos = [], Viewer = new ViewerWire(true, false), CloseReason = "Reunited",
+            Id = listing.Id,
+            Title = listing.Title,
+            Type = listing.Type,
+            Species = listing.Species,
+            Status = "Closed",
+            AreaText = listing.AreaText,
+            OccurredOn = listing.OccurredOn,
+            Photos = [],
+            Viewer = new ViewerWire(true, false),
+            CloseReason = "Reunited",
         });
 
         RenderDetails().Markup.ShouldContain("Status: Closed - Reunited with my pet");
@@ -148,8 +156,14 @@ public sealed class ListingPagesTests : WebTestContext
     {
         ListingReturns(new ListingDetailsWire
         {
-            Id = _listingId, Title = "t", Type = "Lost", Species = "Dog", Status = "Removed", AreaText = "Vilnius",
-            Viewer = new ViewerWire(true, false), Removal = new RemovalWire("Spam", null),
+            Id = _listingId,
+            Title = "t",
+            Type = "Lost",
+            Species = "Dog",
+            Status = "Removed",
+            AreaText = "Vilnius",
+            Viewer = new ViewerWire(true, false),
+            Removal = new RemovalWire("Spam", null),
         });
 
         RenderDetails().Markup.ShouldContain("Status: Removed by a moderator - Spam");
@@ -240,8 +254,15 @@ public sealed class ListingPagesTests : WebTestContext
 
     private static MyListingWire Row(string status = "Active", string? reason = null, Guid? thumbnail = null) => new()
     {
-        Id = _listingId, Title = "Lost dog - Zverynas", Type = "Lost", Species = "Dog", Status = status, AreaText = "Vilnius, Zverynas",
-        OccurredOn = new DateOnly(2026, 10, 12), CloseReason = reason, ThumbnailPhotoId = thumbnail,
+        Id = _listingId,
+        Title = "Lost dog - Zverynas",
+        Type = "Lost",
+        Species = "Dog",
+        Status = status,
+        AreaText = "Vilnius, Zverynas",
+        OccurredOn = new DateOnly(2026, 10, 12),
+        CloseReason = reason,
+        ThumbnailPhotoId = thumbnail,
     };
 
     private IRenderedComponent<MyListings> RenderMine(string uri = "/my/listings")
