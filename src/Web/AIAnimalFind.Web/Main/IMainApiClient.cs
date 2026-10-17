@@ -10,6 +10,13 @@ internal sealed record PhotoFile(Func<Stream> Open, long Length);
 /// <param name="Photos">The photos in upload order.</param>
 internal sealed record NewListingRequest(IReadOnlyDictionary<string, string> Fields, IReadOnlyList<PhotoFile> Photos);
 
+/// <summary>The edit form: the text fields (without type and species), the photos to remove and the new files.</summary>
+/// <param name="ListingId">The listing being edited.</param>
+/// <param name="Fields">Field name to value; a field without a value is not sent.</param>
+/// <param name="RemovePhotoIds">The photos to remove.</param>
+/// <param name="Photos">The new files in upload order.</param>
+internal sealed record EditListingRequest(Guid ListingId, IReadOnlyDictionary<string, string> Fields, IReadOnlyList<Guid> RemovePhotoIds, IReadOnlyList<PhotoFile> Photos);
+
 /// <summary>
 /// The calls Web makes to the Main API (ADR-0014). Each returns a typed <see cref="MainResult{T}"/>; no exception text, body or token
 /// leaves the implementation, and nothing is retried. The Bearer token is the session's access token and is sent only when the
@@ -19,6 +26,21 @@ internal interface IMainApiClient
 {
     /// <summary><c>POST /api/listings</c> (multipart); success is 201. Uses <c>MainApi:UploadTimeout</c>.</summary>
     Task<MainResult<ListingDetailsWire>> CreateListingAsync(NewListingRequest request, CancellationToken cancellationToken);
+
+    /// <summary><c>PUT /api/listings/{id}</c> (multipart); success is 200. Uses <c>MainApi:UploadTimeout</c>.</summary>
+    Task<MainResult<ListingDetailsWire>> EditListingAsync(EditListingRequest request, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/listings/{id}/close</c> with the reason (Reunited, FoundElsewhere, NoLongerSearching, Other); success is 200.</summary>
+    Task<MainResult<ListingDetailsWire>> CloseListingAsync(Guid id, string reason, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/listings/{id}/reopen</c>; success is 200.</summary>
+    Task<MainResult<ListingDetailsWire>> ReopenListingAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>DELETE /api/listings/{id}</c>; success is 204 (the value carries nothing).</summary>
+    Task<MainResult<bool>> DeleteListingAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/listings/{id}/contact</c>; needs a signed-in person. Call it only when the listing shares a contact detail.</summary>
+    Task<MainResult<ContactWire>> GetContactAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary><c>GET /api/listings/{id}</c>; the Bearer token (if any) only lets Main recognise the author.</summary>
     Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken);

@@ -1,0 +1,125 @@
+@page "/listings/{id:guid}/delete"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first. A confirmation page, so deleting is never a link that can be followed by accident
+   (the delete itself is a POST with the antiforgery token). *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+@if (_state == PageState.NotFound)
+{
+    <NotFound />
+}
+else if (_listing is not null)
+{
+    <PageTitle>Delete listing</PageTitle>
+
+    <h1>Delete listing</h1>
+    <p>@_listing.Title</p>
+    <p class="notice" role="note">@UiText.DeleteWarning</p>
+
+    <EditForm Model="_input" FormName="delete-listing" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
+        <ErrorSummary Id="delete-errors" Messages="_summary" />
+
+        <SubmitButton Label="Delete listing" />
+        <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+    </EditForm>
+}
+else if (_state == PageState.Unavailable)
+{
+    <PageTitle>Delete listing</PageTitle>
+
+    <h1>Delete listing</h1>
+    <p class="notice" role="status">@UiText.ManageUnavailable</p>
+}
+
+@code {
+    private enum PageState
+    {
+        Loading,
+        Form,
+        NotFound,
+        Unavailable,
+    }
+
+    private ListingDetailsWire? _listing;
+    private ConfirmInput _input = new();
+    private IReadOnlyList<string> _summary = [];
+    private PageState _state = PageState.Loading;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "delete-listing")]
+    private ConfirmInput? Input { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _input = Input ??= new ConfirmInput();
+
+        var result = await MainApi.GetListingAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/delete"))
+            {
+                return;
+            }
+
+            Fail(MainProblemMapper.ClassifyRead(result.Failure) is MainReadOutcome.NotFound or MainReadOutcome.Gone);
+            return;
+        }
+
+        _listing = result.Value;
+        if (_listing.Viewer?.IsAuthor != true)
+        {
+            _listing = null;
+            Fail(notFound: true);
+            return;
+        }
+
+        _state = PageState.Form;
+    }
+
+    private void Fail(bool notFound)
+    {
+        _state = notFound ? PageState.NotFound : PageState.Unavailable;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = notFound ? StatusCodes.Status404NotFound : StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (HttpContext is null || _listing is null)
+        {
+            return;
+        }
+
+        var result = await MainApi.DeleteListingAsync(Id, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo("/my/listings");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/delete"))
+        {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status404NotFound)
+        {
+            _listing = null;
+            Fail(notFound: true);
+            return;
+        }
+
+        _summary = [MainProblemMapper.MapManage(result.Failure)];
+    }
+}

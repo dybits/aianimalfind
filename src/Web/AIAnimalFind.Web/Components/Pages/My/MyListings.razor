@@ -1,6 +1,7 @@
 @page "/my/listings"
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
 @attribute [Authorize]
 @* Protected: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. The list is the signed-in
@@ -39,6 +40,15 @@ else if (_list is not null)
                     <a href="/listings/@item.Id.ToString("D")">@item.Title</a>
                     <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
                     <p class="hint">@item.AreaText, @item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)@(item.Status == "Closed" && UiText.CloseReasonText(item.CloseReason) is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
+                    @if (item.Status == "Removed" && !string.IsNullOrWhiteSpace(item.RemovalReason))
+                    {
+                        <p class="hint" data-removal-reason>Removed by a moderator - @item.RemovalReason</p>
+                    }
+
+                    @if (item.Status == "Active")
+                    {
+                        <p class="actions"><a href="@ListingPaths.Edit(item.Id)">Edit</a> <a href="/listings/@item.Id.ToString("D")/close">Close</a></p>
+                    }
                 </div>
             </li>
         }

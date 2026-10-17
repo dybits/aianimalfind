@@ -65,7 +65,8 @@ public sealed record AuthorOnlyRow(
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
     byte[] Version,
-    string? ContactPhone = null);
+    string? ContactPhone = null,
+    int RadiusMetres = 0);
 
 /// <summary>
 /// The contact consent of a listing and the values behind it. Read only by the contact use case, which hands out a value only for a flag

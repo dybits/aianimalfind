@@ -27,6 +27,11 @@ internal sealed partial class MainApiClient(
     internal const string GetListingOperation = "get-listing";
     internal const string MyListingsOperation = "my-listings";
     internal const string PhotoOperation = "get-photo";
+    internal const string EditOperation = "edit-listing";
+    internal const string CloseOperation = "close-listing";
+    internal const string ReopenOperation = "reopen-listing";
+    internal const string DeleteOperation = "delete-listing";
+    internal const string ContactOperation = "get-contact";
 
     /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
     internal const string ProblemTypePrefix = "https://aianimalfind.dev/problems/";
@@ -63,6 +68,40 @@ internal sealed partial class MainApiClient(
 
         var message = new HttpRequestMessage(HttpMethod.Post, "api/listings") { Content = BuildMultipart(request) };
         return await SendAsync<ListingDetailsWire>(message, CreateOperation, options.Value.UploadTimeout, HttpStatusCode.Created, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingDetailsWire>> EditListingAsync(EditListingRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var message = new HttpRequestMessage(HttpMethod.Put, $"api/listings/{request.ListingId:D}") { Content = BuildMultipart(new NewListingRequest(request.Fields, request.Photos), request.RemovePhotoIds) };
+        return await SendAsync<ListingDetailsWire>(message, EditOperation, options.Value.UploadTimeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingDetailsWire>> CloseListingAsync(Guid id, string reason, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reason);
+
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{id:D}/close") { Content = JsonContent.Create(new { reason }, options: _json) };
+        return await SendAsync<ListingDetailsWire>(message, CloseOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingDetailsWire>> ReopenListingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{id:D}/reopen");
+        return await SendAsync<ListingDetailsWire>(message, ReopenOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<bool>> DeleteListingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Delete, $"api/listings/{id:D}");
+        return await SendAsync<bool>(message, DeleteOperation, options.Value.Timeout, HttpStatusCode.NoContent, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ContactWire>> GetContactAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}/contact");
+        return await SendAsync<ContactWire>(message, ContactOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
     public async Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken)
@@ -130,12 +169,17 @@ internal sealed partial class MainApiClient(
         }
     }
 
-    private static MultipartFormDataContent BuildMultipart(NewListingRequest request)
+    private static MultipartFormDataContent BuildMultipart(NewListingRequest request, IReadOnlyList<Guid>? removePhotoIds = null)
     {
         var content = new MultipartFormDataContent();
         foreach (var (name, value) in request.Fields)
         {
             content.Add(new StringContent(value), name);
+        }
+
+        foreach (var photoId in removePhotoIds ?? [])
+        {
+            content.Add(new StringContent(photoId.ToString("D")), "removePhotoIds");
         }
 
         for (var index = 0; index < request.Photos.Count; index++)
@@ -198,6 +242,12 @@ internal sealed partial class MainApiClient(
 
         if (response.StatusCode == successStatus)
         {
+            if (successStatus == HttpStatusCode.NoContent)
+            {
+                // Nothing to read: the status is the answer.
+                return MainResult<T>.Success(default!);
+            }
+
             try
             {
                 var value = await response.Content.ReadFromJsonAsync<T>(_json, cancellationToken);

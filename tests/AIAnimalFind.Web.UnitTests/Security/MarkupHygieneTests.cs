@@ -225,4 +225,61 @@ public sealed class MarkupHygieneTests : WebTestContext
         await form.Find("form").SubmitAsync();
         AssertClean(form, "new listing with errors");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-8/S4")]
+    public async Task ManagePagesAndTheContactBlock_WithHostileText_AreClean()
+    {
+        var main = new Mock<AIAnimalFind.Web.Main.IMainApiClient>();
+        var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
+        var photo = Guid.Parse("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47");
+        const string hostile = "<script>alert(1)</script><img src=x onerror=alert(1)>";
+        Services.AddSingleton(main.Object);
+        Services.AddSingleton<AIAnimalFind.Web.Main.MainResultNavigation>();
+        Services.AddSingleton(new AIAnimalFind.Web.Main.ListingInputValidator(TimeProvider.System));
+        Services.AddSingleton(TimeProvider.System);
+        _http.RequestServices = new ServiceCollection().BuildServiceProvider();
+        _http.Request.ContentType = "multipart/form-data; boundary=x";
+        _http.Request.Form = new FormCollection([]);
+
+        var listing = new AIAnimalFind.Web.Main.ListingDetailsWire
+        {
+            Id = id,
+            Title = hostile,
+            Type = "Found",
+            Species = "Cat",
+            Status = "Active",
+            AreaText = hostile,
+            Description = hostile,
+            Breed = hostile,
+            Colour = hostile,
+            Photos = [new AIAnimalFind.Web.Main.PhotoWire(photo, 0)],
+            Viewer = new AIAnimalFind.Web.Main.ViewerWire(true, false),
+            ChipNumber = "A1",
+            ExactLocation = new AIAnimalFind.Web.Main.ExactLocationWire(54.1, 25.1, 500),
+            Version = "AAAAAAAAB9E=",
+            ContactShared = new AIAnimalFind.Web.Main.ContactSharedWire(true, true),
+            ContactSettings = new AIAnimalFind.Web.Main.ContactSettingsWire(true, true, hostile),
+        };
+        main.Setup(m => m.GetListingAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.ListingDetailsWire>.Success(listing));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/listings/{id:D}/edit");
+        var edit = Render<AIAnimalFind.Web.Components.Pages.Listings.EditListing>(p => p.Add(c => c.Id, id).AddCascadingValue(_http));
+        AssertClean(edit, "edit listing");
+        await edit.Find("form").SubmitAsync();
+        AssertClean(edit, "edit listing with errors");
+        AssertClean(Render<AIAnimalFind.Web.Components.Pages.Listings.CloseListing>(p => p.Add(c => c.Id, id).AddCascadingValue(_http)), "close listing");
+        AssertClean(Render<AIAnimalFind.Web.Components.Pages.Listings.DeleteListing>(p => p.Add(c => c.Id, id).AddCascadingValue(_http)), "delete listing");
+
+        main.Setup(m => m.GetContactAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(
+            AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.ContactWire>.Success(new AIAnimalFind.Web.Main.ContactWire(hostile, hostile)));
+        var contact = Render<AIAnimalFind.Web.Components.Listings.ContactBlock>(p => p
+            .Add(c => c.ListingId, id)
+            .Add(c => c.Shared, new AIAnimalFind.Web.Main.ContactSharedWire(true, true))
+            .AddCascadingValue(State(User()))
+            .AddCascadingValue(_http));
+        AssertClean(contact, "contact block");
+        contact.Markup.ShouldNotContain("<script>");
+    }
+
 }

@@ -31,7 +31,7 @@ internal static class ListingResponseMapper
             view.CreatedAt,
             view.UpdatedAt,
             new ViewerResponse(view.IsAuthor, IsStaff: false),
-            author is null ? null : new ExactLocationResponse(author.ExactLatitude, author.ExactLongitude),
+            author is null ? null : new ExactLocationResponse(author.ExactLatitude, author.ExactLongitude, author.RadiusMetres),
             author?.ChipNumber,
             author?.CloseReason,
             author?.ClosedAt,

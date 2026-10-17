@@ -47,7 +47,7 @@ public sealed class CreateListingEndpointTests : IDisposable
         var body = created.Value.ShouldNotBeNull();
         body.Title.ShouldBe("Found cat - Antakalnis");
         body.Viewer.IsAuthor.ShouldBeTrue();
-        body.ExactLocation.ShouldBe(new ExactLocationResponse(54.7234, 25.3321));
+        body.ExactLocation.ShouldBe(new ExactLocationResponse(54.7234, 25.3321, 500));
         body.Photos.Count.ShouldBe(2);
         body.Version.ShouldNotBeNull();
         _fixture.Added.ShouldHaveSingleItem().AuthorId.ShouldBe(ListingBuilder.AuthorId);

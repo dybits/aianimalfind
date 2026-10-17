@@ -118,6 +118,25 @@ internal static class UiText
     public const string IWantToPostFound = "I found a pet";
     public const string MicrochippedPublic = "Microchipped";
 
+    // Contact consent (US-2).
+    public const string PhoneInvalid = "Enter a valid phone number (7-15 digits, optional +)";
+    public const string ContactNotShared = "The author has not shared contact details";
+    public const string ContactSignIn = "Sign in to see contact details";
+    public const string ContactThrottled = "Contact details are temporarily unavailable. Try again later.";
+    public const string ContactUnavailable = "Contact details could not be loaded. Please try again in a moment.";
+    public const string ContactYoursNotShared = "You do not share any contact details. Change this with Edit.";
+
+    // Managing a listing (US-3).
+    public const string ListingClosedNoEdit = "This listing is closed";
+    public const string ListingRemovedNoEdit = "This listing was removed by a moderator";
+    public const string ChangedElsewhere = "This listing was changed elsewhere. Reload and try again.";
+    public const string FoundNeedsOnePhoto = "A found listing needs at least 1 photo";
+    public const string OnlyActiveCanBeClosed = "Only an active listing can be closed.";
+    public const string OnlyClosedCanBeReopened = "Only a closed listing can be reopened.";
+    public const string ManageUnavailable = "This is temporarily unavailable. Please try again in a moment.";
+    public const string CloseReasonRequired = "Choose a reason.";
+    public const string DeleteWarning = "Deleting removes the listing and its photos for good. This cannot be undone.";
+
     /// <summary>The words for a close reason of the author's own listing (the story's wording: "Reunited with my pet").</summary>
     public static string CloseReasonText(string? reason) => reason switch
     {

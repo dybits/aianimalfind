@@ -3,6 +3,12 @@
 
 @* The text fields of the listing form (shared with the edit page in the next PR). Plain inputs named Input.X bind to ListingFormInput. *@
 
+@if (Editing)
+{
+    <p class="hint" id="kind-fixed">@Input.Type @(Input.Species?.ToLowerInvariant()): the type and the species cannot be changed after publishing. To change them, delete the listing and publish a new one.</p>
+}
+else
+{
 <div class="field">
     <label for="type">Is the pet lost or found?</label>
     <select id="type" name="Input.Type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")" autofocus="@Focus("type")">
@@ -24,6 +30,7 @@
     </select>
     <FieldMessage Id="species-error" Message="@Errors.First("species")" />
 </div>
+}
 
 <div class="field">
     <label for="occurredOn">Date the pet was lost or found</label>
@@ -94,6 +101,9 @@
     <FieldMessage Id="chipNumber-error" Message="@Errors.First("chipNumber")" />
 </div>
 
+@* The contact consent (US-2): off by default, shown only to signed-in users. *@
+<ContactFields Input="Input" Errors="Errors" FocusField="@FocusField" />
+
 <div class="field field-check">
     <input type="checkbox" id="sightingOnly" name="Input.SightingOnly" value="true" checked="@Input.SightingOnly"
            aria-describedby="@Describes("sightingOnly", "sightingOnly-hint")" aria-invalid="@Invalid("sightingOnly")" />
@@ -103,6 +113,10 @@
 </div>
 
 @code {
+    /// <summary>True on the edit page: type and species are shown as text, not as fields (a listing keeps both).</summary>
+    [Parameter]
+    public bool Editing { get; set; }
+
     private static readonly string[] _species = ["Dog", "Cat", "Bird", "Other"];
     private static readonly string[] _sizes = ["Small", "Medium", "Large"];
     private static readonly string[] _collars = ["Yes", "No", "Unknown"];

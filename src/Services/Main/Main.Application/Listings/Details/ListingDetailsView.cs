@@ -44,7 +44,8 @@ public sealed record AuthorOnlyView(
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
     byte[] Version,
-    string? ContactPhone = null);
+    string? ContactPhone = null,
+    int RadiusMetres = 0);
 
 /// <summary>Builds the views from rows and from the aggregate.</summary>
 public static class ListingViews
@@ -74,7 +75,8 @@ public static class ListingViews
                 authorOnly.RemovalReason,
                 authorOnly.RemovedAt,
                 authorOnly.Version,
-                authorOnly.ContactPhone));
+                authorOnly.ContactPhone,
+                authorOnly.RadiusMetres));
     }
 
     /// <summary>The author's view of a listing that was just created (the aggregate, after its row version was read back).</summary>
@@ -115,7 +117,8 @@ public static class ListingViews
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.ContactPhone));
+                listing.ContactPhone,
+                listing.RadiusMetres));
     }
 
     private static ListingDetailsView From(PublicListingRow row, bool isAuthor, AuthorOnlyView? authorOnly) => new(

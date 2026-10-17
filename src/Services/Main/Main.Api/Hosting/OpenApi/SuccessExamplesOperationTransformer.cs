@@ -115,7 +115,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     {
         var listing = PublicListing();
         listing["viewer"] = new JsonObject { ["isAuthor"] = true, ["isStaff"] = false };
-        listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187 };
+        listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187, ["radiusMetres"] = 500 };
         listing["chipNumber"] = "<microchip number>";
         listing["version"] = "AAAAAAAAB9E=";
         listing["contactSettings"] = new JsonObject { ["showEmail"] = false, ["showPhone"] = false };

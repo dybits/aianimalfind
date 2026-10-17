@@ -40,6 +40,52 @@ internal sealed class ListingInputValidator(TimeProvider time)
 
         Require(errors, "type", _types.Contains(input.Type?.Trim(), StringComparer.Ordinal), UiText.TypeRequired);
         Require(errors, "species", _species.Contains(input.Species?.Trim(), StringComparer.Ordinal), UiText.SpeciesRequired);
+        ValidateCommon(errors, input);
+        ValidatePhotos(errors, input.IsFound, photoLengths);
+
+        return errors.Count == 0 ? ListingFormErrors.None : new ListingFormErrors(errors, []);
+    }
+
+    /// <summary>
+    /// Checks an edit form: the same fields except type and species (they cannot change), and the photo arithmetic of the stored listing
+    /// (the kept photos plus the new files).
+    /// </summary>
+    /// <param name="input">The form as submitted.</param>
+    /// <param name="isFound">Whether the stored listing is a Found one (it then keeps at least one photo).</param>
+    /// <param name="existingPhotos">How many photos the listing has now.</param>
+    /// <param name="removedPhotos">How many of them are marked for removal.</param>
+    /// <param name="newPhotoLengths">The sizes of the new files, in order.</param>
+    public ListingFormErrors ValidateEdit(ListingFormInput input, bool isFound, int existingPhotos, int removedPhotos, IReadOnlyList<long> newPhotoLengths)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(newPhotoLengths);
+
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        ValidateCommon(errors, input);
+        Require(errors, "version", !string.IsNullOrWhiteSpace(input.Version), UiText.ChangedElsewhere);
+
+        var remaining = existingPhotos - removedPhotos + newPhotoLengths.Count;
+        var messages = new List<string>();
+        if (remaining > MaxPhotos)
+        {
+            messages.Add(UiText.PhotosTooMany);
+        }
+        else if (isFound && remaining < 1)
+        {
+            messages.Add(UiText.FoundNeedsOnePhoto);
+        }
+
+        AddFileMessages(messages, newPhotoLengths);
+        if (messages.Count > 0)
+        {
+            errors["photos"] = [.. messages];
+        }
+
+        return errors.Count == 0 ? ListingFormErrors.None : new ListingFormErrors(errors, []);
+    }
+
+    private void ValidateCommon(Dictionary<string, string[]> errors, ListingFormInput input)
+    {
         ValidateDate(errors, input.OccurredOn);
 
         var area = input.AreaText?.Trim() ?? string.Empty;
@@ -59,10 +105,20 @@ internal sealed class ListingInputValidator(TimeProvider time)
         Require(errors, "chipNumber", IsChipNumber(input.ChipNumber), UiText.ChipInvalid);
         Require(errors, "size", string.IsNullOrWhiteSpace(input.Size) || _sizes.Contains(input.Size.Trim(), StringComparer.Ordinal), UiText.SizeInvalid);
         Require(errors, "collar", string.IsNullOrWhiteSpace(input.Collar) || _collars.Contains(input.Collar.Trim(), StringComparer.Ordinal), UiText.CollarInvalid);
+        Require(errors, "phone", !input.ShowPhone || IsPhone(input.Phone), UiText.PhoneInvalid);
+    }
 
-        ValidatePhotos(errors, input.IsFound, photoLengths);
+    /// <summary>7 to 15 digits with an optional leading + (the same rule as Main).</summary>
+    internal static bool IsPhone(string? value)
+    {
+        var text = value?.Trim();
+        if (string.IsNullOrEmpty(text) || text.Length > 16)
+        {
+            return false;
+        }
 
-        return errors.Count == 0 ? ListingFormErrors.None : new ListingFormErrors(errors, []);
+        var digits = text[0] == '+' ? text[1..] : text;
+        return digits.Length is >= 7 and <= 15 && digits.All(char.IsAsciiDigit);
     }
 
     private void ValidateDate(Dictionary<string, string[]> errors, string? value)
@@ -103,6 +159,16 @@ internal sealed class ListingInputValidator(TimeProvider time)
             messages.Add(UiText.PhotoNeededForFound);
         }
 
+        AddFileMessages(messages, lengths);
+
+        if (messages.Count > 0)
+        {
+            errors["photos"] = [.. messages];
+        }
+    }
+
+    private static void AddFileMessages(List<string> messages, IReadOnlyList<long> lengths)
+    {
         for (var index = 0; index < lengths.Count && index < MaxPhotos; index++)
         {
             var text = lengths[index] > MaxPhotoBytes ? UiText.PhotoTooLarge : lengths[index] <= 0 ? UiText.PhotoInvalid : null;
@@ -110,11 +176,6 @@ internal sealed class ListingInputValidator(TimeProvider time)
             {
                 messages.Add(lengths.Count > 1 ? UiText.PhotoNumber(index + 1, text) : text);
             }
-        }
-
-        if (messages.Count > 0)
-        {
-            errors["photos"] = [.. messages];
         }
     }
 

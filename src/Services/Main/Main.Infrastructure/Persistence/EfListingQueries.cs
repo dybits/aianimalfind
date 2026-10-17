@@ -79,7 +79,8 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.ContactPhone));
+                listing.ContactPhone,
+                listing.RadiusMetres));
 
     /// <summary>
     /// The contact consent and the values behind it, with the author's account email (a join on the author snapshot). Only the contact

@@ -41,6 +41,18 @@ public sealed class ListingFormInput
 
     public bool SightingOnly { get; set; }
 
+    /// <summary>Share the account email with signed-in users (US-2). Off by default.</summary>
+    public bool ShowEmail { get; set; }
+
+    /// <summary>Share <see cref="Phone"/> with signed-in users (US-2). Off by default.</summary>
+    public bool ShowPhone { get; set; }
+
+    /// <summary>The phone number to share; only sent while <see cref="ShowPhone"/> is set. Personal data: never logged.</summary>
+    public string? Phone { get; set; }
+
+    /// <summary>The row version the edit form was loaded with (base64), round-tripped as a hidden field.</summary>
+    public string? Version { get; set; }
+
     public bool IsFound => string.Equals(Type, TypeFound, StringComparison.Ordinal);
 
     /// <summary>
@@ -64,6 +76,36 @@ public sealed class ListingFormInput
         Add(fields, "chipNumber", ChipNumber);
         Add(fields, "collar", Collar);
         if (IsFound && SightingOnly)
+        {
+            fields["sightingOnly"] = "true";
+        }
+
+        if (ShowEmail)
+        {
+            fields["showEmail"] = "true";
+        }
+
+        if (ShowPhone)
+        {
+            fields["showPhone"] = "true";
+            Add(fields, "phone", Phone);
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// The fields of an edit: those of <see cref="ToFields"/> without type and species (a listing keeps both) and with the row version.
+    /// "Sighting only" follows the type of the stored listing, which the caller passes in <paramref name="isFound"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ToEditFields(bool isFound)
+    {
+        var fields = new Dictionary<string, string>(ToFields(), StringComparer.Ordinal);
+        fields.Remove("type");
+        fields.Remove("species");
+        fields.Remove("sightingOnly");
+        Add(fields, "version", Version);
+        if (isFound && SightingOnly)
         {
             fields["sightingOnly"] = "true";
         }

@@ -1,0 +1,260 @@
+@page "/listings/{id:guid}/edit"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: the endpoint authorization sends an anonymous visitor to /login (with the way back) before anything is read. Main decides
+   who the author is; a listing of someone else is shown as "not found", like an unknown one. *@
+@inject IMainApiClient MainApi
+@inject ListingInputValidator Validator
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+@if (_state == PageState.NotFound)
+{
+    <NotFound />
+}
+else if (_state == PageState.Unavailable)
+{
+    <PageTitle>Edit listing</PageTitle>
+
+    <h1>Edit listing</h1>
+    <p class="notice" role="status">@UiText.ListingsUnavailable</p>
+}
+else if (_listing is not null && _state is PageState.Closed or PageState.Removed)
+{
+    <PageTitle>Edit listing</PageTitle>
+
+    <h1>Edit listing</h1>
+    <p class="notice" role="status">@(_state == PageState.Closed ? UiText.ListingClosedNoEdit : UiText.ListingRemovedNoEdit)</p>
+    <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
+}
+else if (_listing is not null)
+{
+    <PageTitle>Edit listing</PageTitle>
+
+    <h1>Edit listing</h1>
+
+    <EditForm Model="_input" FormName="edit-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+        <ErrorSummary Id="listing-errors" Messages="_summary" />
+
+        <input type="hidden" name="Input.Version" value="@_input.Version" />
+
+        <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" />
+
+        <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
+            <legend>Current photos</legend>
+            @if (_photos.Count == 0)
+            {
+                <p class="hint">@UiText.NoPhoto</p>
+            }
+            else
+            {
+                <ul class="photo-previews">
+                    @for (var index = 0; index < _photos.Count; index++)
+                    {
+                        var photo = _photos[index];
+                        <li>
+                            <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
+                                 alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
+                            <label>
+                                <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
+                                Remove photo @(index + 1)
+                            </label>
+                        </li>
+                    }
+                </ul>
+            }
+        </fieldset>
+
+        <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
+
+        <SubmitButton Label="Save changes" RetryAfter="_errors.RetryAfter" />
+        <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    private enum PageState
+    {
+        Loading,
+        Form,
+        Closed,
+        Removed,
+        NotFound,
+        Unavailable,
+    }
+
+    private static readonly string[] _fieldOrder =
+    [
+        "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size",
+        "chipNumber", "collar", "showEmail", "showPhone", "phone", "sightingOnly", "photos",
+    ];
+
+    private ListingDetailsWire? _listing;
+    private List<PhotoWire> _photos = [];
+    private HashSet<Guid> _removed = [];
+    private ListingFormInput _input = new();
+    private ListingFormErrors _errors = ListingFormErrors.None;
+    private IReadOnlyList<string> _summary = [];
+    private string? _focus;
+    private PageState _state = PageState.Loading;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "edit-listing")]
+    private ListingFormInput? Input { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MainApi.GetListingAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, PathOf()))
+            {
+                return;
+            }
+
+            Fail(MainProblemMapper.ClassifyRead(result.Failure) is MainReadOutcome.NotFound or MainReadOutcome.Gone);
+            return;
+        }
+
+        _listing = result.Value;
+        if (_listing.Viewer?.IsAuthor != true)
+        {
+            // Not the author: the same page as for an unknown listing.
+            Fail(notFound: true);
+            return;
+        }
+
+        _photos = [.. (_listing.Photos ?? []).OrderBy(photo => photo.Position)];
+        _state = _listing.Status switch
+        {
+            "Closed" => PageState.Closed,
+            "Removed" => PageState.Removed,
+            _ => PageState.Form,
+        };
+
+        if (_state == PageState.Form)
+        {
+            _input = FromPost(Input ??= Prefilled(_listing), _listing);
+            _removed = RemovedIds();
+        }
+    }
+
+    private string PathOf() => $"/listings/{Id:D}/edit";
+
+    private void Fail(bool notFound)
+    {
+        _state = notFound ? PageState.NotFound : PageState.Unavailable;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = notFound ? StatusCodes.Status404NotFound : StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
+    private static ListingFormInput Prefilled(ListingDetailsWire listing) => new()
+    {
+        Type = listing.Type,
+        Species = listing.Species,
+        OccurredOn = listing.OccurredOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        AreaText = listing.AreaText,
+        Latitude = listing.ExactLocation?.Latitude.ToString("0.######", CultureInfo.InvariantCulture),
+        Longitude = listing.ExactLocation?.Longitude.ToString("0.######", CultureInfo.InvariantCulture),
+        RadiusMetres = (listing.ExactLocation is { RadiusMetres: > 0 } exact ? exact.RadiusMetres : listing.ApproximateLocation?.RadiusMetres ?? 500)
+            .ToString(CultureInfo.InvariantCulture),
+        Description = listing.Description,
+        Breed = listing.Breed,
+        Colour = listing.Colour,
+        Size = listing.Size,
+        ChipNumber = listing.ChipNumber,
+        Collar = listing.Collar ?? ListingFormInput.DefaultCollar,
+        SightingOnly = listing.SightingOnly,
+        ShowEmail = listing.ContactSettings?.ShowEmail ?? false,
+        ShowPhone = listing.ContactSettings?.ShowPhone ?? false,
+        Phone = listing.ContactSettings?.Phone,
+        Version = listing.Version,
+    };
+
+    /// <summary>The posted form with the two fields a listing keeps (type and species) taken from the stored listing.</summary>
+    private static ListingFormInput FromPost(ListingFormInput posted, ListingDetailsWire listing)
+    {
+        posted.Type = listing.Type;
+        posted.Species = listing.Species;
+        return posted;
+    }
+
+    private HashSet<Guid> RemovedIds()
+    {
+        var ids = new HashSet<Guid>();
+        if (HttpContext is { Request.HasFormContentType: true } http)
+        {
+            foreach (var value in http.Request.Form["removePhotoIds"])
+            {
+                if (Guid.TryParse(value, out var id) && _photos.Any(photo => photo.Id == id))
+                {
+                    ids.Add(id);
+                }
+            }
+        }
+
+        return ids;
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (HttpContext is null || _listing is null)
+        {
+            return;
+        }
+
+        var photos = ChosenPhotos(HttpContext);
+        _removed = RemovedIds();
+
+        var checkedInput = Validator.ValidateEdit(_input, _listing.Type == ListingFormInput.TypeFound, _photos.Count, _removed.Count, [.. photos.Select(photo => photo.Length)]);
+        if (checkedInput.Any)
+        {
+            Show(checkedInput with { ReselectPhotos = photos.Count > 0 });
+            return;
+        }
+
+        var request = new EditListingRequest(Id, _input.ToEditFields(_listing.Type == ListingFormInput.TypeFound), [.. _removed], photos);
+        var result = await MainApi.EditListingAsync(request, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo($"/listings/{Id:D}");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, PathOf()))
+        {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status404NotFound)
+        {
+            Fail(notFound: true);
+            return;
+        }
+
+        Show(MainProblemMapper.MapEdit(result.Failure, photos.Count));
+    }
+
+    /// <summary>The files of the field "photos" that were really chosen: a browser sends one empty part when nothing was selected.</summary>
+    private static List<PhotoFile> ChosenPhotos(HttpContext http) =>
+        [.. http.Request.Form.Files
+            .Where(file => string.Equals(file.Name, "photos", StringComparison.Ordinal) && (file.Length > 0 || !string.IsNullOrEmpty(file.FileName)))
+            .Select(file => new PhotoFile(file.OpenReadStream, file.Length))];
+
+    private void Show(ListingFormErrors errors)
+    {
+        _errors = errors;
+        _summary = errors.Fields.Count > 0 ? [.. errors.Summary, UiText.CorrectMarkedFields] : errors.Summary;
+        _focus = _fieldOrder.FirstOrDefault(errors.Fields.ContainsKey);
+    }
+}

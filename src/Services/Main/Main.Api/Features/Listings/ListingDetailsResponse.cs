@@ -73,7 +73,8 @@ internal sealed record ApproximateLocationResponse(double Latitude, double Longi
 /// <summary>The exact point of a listing. Only the author gets it.</summary>
 /// <param name="Latitude">Degrees north.</param>
 /// <param name="Longitude">Degrees east.</param>
-internal sealed record ExactLocationResponse(double Latitude, double Longitude);
+/// <param name="RadiusMetres">The radius the author entered (the public shape shows at least 300 m); the edit form needs it.</param>
+internal sealed record ExactLocationResponse(double Latitude, double Longitude, int RadiusMetres);
 
 /// <summary>One photo of the gallery.</summary>
 /// <param name="Id">The photo id, for the photo endpoint.</param>
