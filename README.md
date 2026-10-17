@@ -581,7 +581,7 @@ Manual checks of Session WB (browser, real Google, Auth against the development 
 
 `src/Services/Main/Main.Api` is the core API (ADR-0012..0015). In this first slice it publishes a listing (`POST /api/listings`,
 multipart), shows one (`GET /api/listings/{id}`), serves its photos (`GET /api/listings/{id}/photos/{photoId}`) and lists the
-signed-in person's own listings (`GET /api/my/listings`). OpenAPI 3.0 is at `/openapi/v1.json` and the Scalar UI at `/scalar`
+signed-in person's own listings (`GET /api/my/listings`) and searches the Active ones (`GET /api/listings`, anonymous). OpenAPI 3.0 is at `/openapi/v1.json` and the Scalar UI at `/scalar`
 (Development only). Web is the only caller: the browser never talks to Main or to storage.
 
 **Main has no secret and no Key Vault provider.** The database and the photo storage both use your Entra identity, so there is
@@ -661,6 +661,23 @@ Notes for testers: every detail view of a listing with shared contact spends one
 Known limitations: if the storage fails after a delete has committed, the blobs of that listing stay behind (never served; the id
 pairs are in log event 8201); a text-only edit that is retried after a lost commit answer cannot tell its own save from a
 concurrent change and may answer "changed elsewhere" although it was saved.
+
+### Browse and search checks (Session MC)
+
+Anyone may browse the Active listings without signing in: `GET /api/listings` in Main (anonymous, 60 requests per minute per
+client address, `RateLimiting:Search`) and the page `/listings` in Web (a plain GET form with filters for type, species, a date
+range, up to 5 words of text and a search point with a radius of 1 to 100 km; "Use my current location" fills the point, the
+numbers can be typed; sort by newest or, with a point, by distance; 20 cards per page). The distance filter, the distance sort and
+the "About 2.1 km away" on a card all use the approximate public point (rounded to about 300 m, ADR-0015), never the exact
+location, which no search response contains. **No new migration** (the filtered indexes and `SIX_Listings_PublicLocation` exist
+since `InitialMainSchema`; the search reads through a keyless SQL-query type that is excluded from migrations). The query shape,
+the validator and the page are covered by unit tests down to the SQL text. What needs the real database is the third short session
+(`MC1`..`MC5` in the feature plan, local only), run against the same development database as before: three Lost listings at
+about 2 km (cat), 30 km (cat) and 1 km (dog) from a chosen point (MC1), the page at 360 px with the species and radius filter,
+then type Found and the last 7 days, then a filter that matches nothing (MC2), closing one listing and searching again (MC3), the
+spatial index being usable by the distance predicate (`SELECT ... WITH (INDEX(SIX_Listings_PublicLocation))`, no error 8635, MC4)
+and 61 requests in a minute answered with 429 and `Retry-After` on the 61st (MC5). Never paste a coordinate of a real person into a
+report.
 
 ## Testing
 
