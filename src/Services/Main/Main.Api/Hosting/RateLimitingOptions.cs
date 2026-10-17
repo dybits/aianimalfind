@@ -31,6 +31,9 @@ internal sealed class RateLimitingOptions
     /// <summary>Listing detail reads: 120 per minute per client IP.</summary>
     public RateLimitRule Read { get; set; } = new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 
+    /// <summary>Listing search: 60 per minute per client IP (US-4/S7).</summary>
+    public RateLimitRule Search { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), Segments = 6 };
+
     /// <summary>Photo reads (a gallery loads several at once): 600 per minute per client IP.</summary>
     public RateLimitRule Photos { get; set; } = new() { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 }
@@ -61,6 +64,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
         Check("Contact", options.Contact, failures);
         Check("ContactPerIp", options.ContactPerIp, failures);
         Check("Read", options.Read, failures);
+        Check("Search", options.Search, failures);
         Check("Photos", options.Photos, failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

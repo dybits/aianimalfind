@@ -22,6 +22,7 @@ public sealed class EndpointMetadataTests : IDisposable
     /// <summary>route, method, anonymous, rate-limit policy, no-store</summary>
     public static TheoryData<string, string, bool, string?, bool> Expected => new()
     {
+        { "/api/listings", "GET", true, "search", true },
         { "/api/listings", "POST", false, "upload", true },
         { "/api/listings/{id:guid}", "GET", true, "read", true },
         { "/api/listings/{id:guid}/photos/{photoId:guid}", "GET", true, "photos", false },
@@ -67,6 +68,7 @@ public sealed class EndpointMetadataTests : IDisposable
             .Select(endpoint => (Route(endpoint), endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single()))
             .ShouldBe(
             [
+                ("/api/listings", "GET"),
                 ("/api/listings", "POST"),
                 ("/api/listings/{id:guid}", "GET"),
                 ("/api/listings/{id:guid}/photos/{photoId:guid}", "GET"),
@@ -153,7 +155,7 @@ public sealed class EndpointMetadataTests : IDisposable
         });
         app.MapMainEndpoints();
 
-        var create = TestApp.Endpoints(app).Single(endpoint => Route(endpoint) == "/api/listings");
+        var create = TestApp.Endpoints(app).Single(endpoint => Route(endpoint) == "/api/listings" && endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains("POST"));
 
         create.Metadata.GetMetadata<UploadBodyLimitMetadata>()!.MaxBytes.ShouldBe(10_000_000);
     }

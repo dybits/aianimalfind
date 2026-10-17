@@ -55,14 +55,14 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6",
         "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
         "FEAT-005/US-3/S9",
+        "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
         "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4",
         "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3",
     ];
 
-    // The scenarios whose Web part arrives in PR 3 and PR 4.
+    // The scenarios whose Web part arrives in PR 4.
     private static readonly string[] _feature005Pending =
     [
-        "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
         "FEAT-005/US-5/S5",
         "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
         "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5", "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8",

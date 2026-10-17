@@ -29,14 +29,15 @@ public sealed partial class AcceptanceTraceabilityTests
         [8] = 4,
     };
 
-    // PR 1 (Main foundation, US-1, US-5 public/author detail and photos, US-8 create-time caps, minimal My listings) and PR 2 (US-2 contact, US-3 manage).
+    // PR 1 (Main foundation, US-1, US-5 public/author detail and photos, US-8 create-time caps, minimal My listings), PR 2 (US-2 contact, US-3 manage) and PR 3 (US-4 search, US-2/S7 search part).
     private static readonly string[] _requiredHere =
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4",
         "FEAT-005/US-1/S5", "FEAT-005/US-1/S6", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
-        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6",
+        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6", "FEAT-005/US-2/S7",
         "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
         "FEAT-005/US-3/S9",
+        "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
         "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4",
         "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3", "FEAT-005/US-8/S4",
     ];
@@ -44,8 +45,6 @@ public sealed partial class AcceptanceTraceabilityTests
     // Scenarios (or the remaining part of them) that arrive in PR 2 to PR 4.
     private static readonly string[] _pending =
     [
-        "FEAT-005/US-2/S7",
-        "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
         "FEAT-005/US-5/S5",
         "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
         "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5", "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8", "FEAT-005/US-7/S9",

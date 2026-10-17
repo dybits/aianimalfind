@@ -24,6 +24,9 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    /// <summary>The keyless, read-only public view of listings for the search (a SQL query, not a table).</summary>
+    internal DbSet<ListingSearchRow> ListingSearch => Set<ListingSearchRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -35,5 +38,6 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new ListingConfiguration());
         modelBuilder.ApplyConfiguration(new ListingPhotoConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new ListingSearchRowConfiguration());
     }
 }

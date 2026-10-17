@@ -51,12 +51,13 @@ public sealed partial class ListingScriptsTests
     }
 
     [Fact]
-    public void Location_WritesSixDecimalsIntoTheTwoFieldsOnly()
+    public void Location_WritesTheConfiguredDecimalsIntoTheTwoFieldsOnly()
     {
         var code = Read("listing-location.js");
 
-        code.ShouldContain("latitude.value = position.coords.latitude.toFixed(6)");
-        code.ShouldContain("longitude.value = position.coords.longitude.toFixed(6)");
+        code.ShouldContain("latitude.value = position.coords.latitude.toFixed(decimals)");
+        code.ShouldContain("button.dataset.decimals ?? '6'");
+        code.ShouldContain("longitude.value = position.coords.longitude.toFixed(decimals)");
         Regex.Count(code, @"position.coords").ShouldBe(2);
     }
 
@@ -110,5 +111,17 @@ public sealed partial class ListingScriptsTests
         {
             app.ShouldContain($"<script type=\"module\" src=\"/@Assets[\"js/{script}\"]\"></script>");
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S2")]
+    public void Location_SearchPageAsksForThreeDecimals_TheListingFormKeepsTheSixDefault()
+    {
+        var search = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Pages", "Listings", "SearchListings.razor"));
+        var form = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Listings", "LocationFields.razor"));
+
+        search.ShouldContain("data-decimals=\"3\"");
+        form.ShouldNotContain("data-decimals");
+        Read("listing-location.js").ShouldContain("parsed <= 6 ? parsed : 6");
     }
 }

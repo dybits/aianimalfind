@@ -21,6 +21,9 @@ internal static class RateLimitPolicies
     /// <summary>Listing detail reads: per client IP.</summary>
     public const string Read = "read";
 
+    /// <summary>Listing search: per client IP.</summary>
+    public const string Search = "search";
+
     /// <summary>Photo reads: per client IP.</summary>
     public const string Photos = "photos";
 
@@ -75,6 +78,12 @@ internal static class RateLimitPolicies
         return ByIp(context, options.Read);
     }
 
+    public static RateLimitPartition<string> CreateSearch(HttpContext context, RateLimitingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return ByIp(context, options.Search);
+    }
+
     public static RateLimitPartition<string> CreatePhotos(HttpContext context, RateLimitingOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -87,6 +96,7 @@ internal static class RateLimitPolicies
         Upload => options.Upload,
         Contact => options.Contact,
         Read => options.Read,
+        Search => options.Search,
         Photos => options.Photos,
         _ => options.Write,
     };

@@ -91,6 +91,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         ["/admin"] = new(false, true, "Admin"),
 
         // FEAT-005 PR 1 (02-architecture.md section 3.2): publishing and viewing listings.
+        ["/listings"] = new(true, false, null),
         ["/listings/new"] = new(false, true, null),
         ["/listings/{id:guid}"] = new(true, false, null),
         ["/my/listings"] = new(false, true, null),
@@ -145,6 +146,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/not-found", true, true, true, true },
         { "/account", false, true, true, true },
         { "/admin", false, false, false, true },
+        { "/listings", true, true, true, true },
         { "/listings/new", false, true, true, true },
         { "/listings/{id:guid}", true, true, true, true },
         { "/my/listings", false, true, true, true },

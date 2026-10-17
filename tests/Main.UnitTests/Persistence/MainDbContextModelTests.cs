@@ -24,7 +24,7 @@ public sealed class MainDbContextModelTests : IDisposable
     [Trait("AC", "FEAT-005/NFR-Data")]
     public void Model_Tables_AreTheFourTablesOfPr1InSchemaMain()
     {
-        var tables = DesignModel.GetRelationalModel().Tables.Select(table => (table.Schema, table.Name)).ToList();
+        var tables = DesignModel.GetRelationalModel().Tables.Where(table => !table.IsExcludedFromMigrations).Select(table => (table.Schema, table.Name)).ToList();
 
         tables.ShouldAllBe(table => table.Schema == "main");
         tables.Select(table => table.Name).ShouldBe(["Authors", "ListingPhotos", "Listings", "OutboxMessages"], ignoreOrder: true);
@@ -240,10 +240,10 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_NoExtraEntities_ReportsAndModerationComeInPr4()
+    public void Model_NoExtraEntities_ReportsAndModerationComeInPr4_SearchRowIsKeylessView()
     {
         DesignModel.GetEntityTypes().Select(type => type.ClrType).ShouldBe(
-            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage)],
+            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingSearchRow)],
             ignoreOrder: true);
     }
 }

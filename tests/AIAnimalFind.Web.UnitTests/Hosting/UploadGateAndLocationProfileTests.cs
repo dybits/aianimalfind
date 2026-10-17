@@ -232,7 +232,9 @@ public sealed class UploadGateAndLocationProfileTests
     [InlineData("/listings/new/")]
     [InlineData("/listings/newx")]
     [InlineData("/listings/new/sub")]
-    [InlineData("/listings")]
+    [InlineData("/listings/")]
+    [InlineData("/listingsx")]
+    [InlineData("/listings/search")]
     [InlineData("/")]
     [InlineData("/login")]
     public async Task Location_AnyOtherPath_KeepsTheDefaultProfile(string path)
@@ -260,5 +262,28 @@ public sealed class UploadGateAndLocationProfileTests
         ListingPaths.UsesLocationProfile(default).ShouldBeFalse();
         ListingPaths.IsUploadPath("/listings/new").ShouldBeTrue();
         ListingPaths.UsesLocationProfile("/LISTINGS/new").ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-4/S1")]
+    [InlineData("/listings")]
+    [InlineData("/LISTINGS")]
+    public async Task Location_SearchPage_GetsExactlyTheLocationProfile(string path)
+    {
+        var headers = await HeadersAsync(path);
+
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S1")]
+    public void ListingPaths_SearchPage_IsLocationButNeverAnUploadPath()
+    {
+        ListingPaths.UsesLocationProfile("/listings").ShouldBeTrue();
+        ListingPaths.UsesLocationProfile("/listings/").ShouldBeFalse();
+        ListingPaths.UsesLocationProfile("/listingsx").ShouldBeFalse();
+        ListingPaths.UsesLocationProfile("/listings/search").ShouldBeFalse();
+        ListingPaths.IsUploadPath("/listings").ShouldBeFalse();
     }
 }

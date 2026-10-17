@@ -13,6 +13,9 @@ internal static partial class ListingPaths
     /// <summary>The page that publishes a listing.</summary>
     public const string NewListing = "/listings/new";
 
+    /// <summary>The public search page (geolocation for "use my current location").</summary>
+    public const string Search = "/listings";
+
     /// <summary>The pages that accept a large multipart upload: exactly these paths.</summary>
     internal static readonly IReadOnlySet<string> UploadPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,6 +26,7 @@ internal static partial class ListingPaths
     internal static readonly IReadOnlySet<string> LocationPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         NewListing,
+        Search,
     };
 
     [GeneratedRegex(

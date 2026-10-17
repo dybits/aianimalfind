@@ -1,0 +1,345 @@
+@page "/listings"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
+@using AIAnimalFind.Web.Main
+@attribute [AllowAnonymous]
+@* Public on purpose (BR-1): anyone may browse and search the Active listings. A plain GET form, so it works without JavaScript; the
+   "Use my current location" button is added by script. Only values that were read and checked here are sent to Main. *@
+@inject IMainApiClient MainApi
+
+<PageTitle>@UiText.BrowseTitle</PageTitle>
+
+<h1>@UiText.BrowseTitle</h1>
+
+<form method="get" action="/listings" class="search-form">
+    <details open="@(_request.HasFilters || _errors.Any)">
+        <summary>Filters</summary>
+
+        <div class="field">
+            <label for="type">Type</label>
+            <select id="type" name="type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")">
+                <option value="">Lost and found</option>
+                @foreach (var type in SearchListingsRequest.Types)
+                {
+                    <option value="@type" selected="@(_request.Type == type)">@type</option>
+                }
+            </select>
+            <FieldMessage Id="type-error" Message="@_errors.First("type")" />
+        </div>
+
+        <div class="field">
+            <label for="species">Species</label>
+            <select id="species" name="species" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")">
+                <option value="">Any species</option>
+                @foreach (var species in SearchListingsRequest.SpeciesNames)
+                {
+                    <option value="@species" selected="@(_request.Species == species)">@species</option>
+                }
+            </select>
+            <FieldMessage Id="species-error" Message="@_errors.First("species")" />
+        </div>
+
+        <div class="field">
+            <label for="from">From date</label>
+            <input type="date" id="from" name="from" value="@DateText(_request.From)" aria-describedby="@Describes("from")" aria-invalid="@Invalid("from")" />
+            <FieldMessage Id="from-error" Message="@_errors.First("from")" />
+        </div>
+
+        <div class="field">
+            <label for="to">To date</label>
+            <input type="date" id="to" name="to" value="@DateText(_request.To)" aria-describedby="@Describes("to")" aria-invalid="@Invalid("to")" />
+            <FieldMessage Id="to-error" Message="@_errors.First("to")" />
+        </div>
+
+        <div class="field">
+            <label for="q">Words in the description, breed, colour or area</label>
+            <input type="text" id="q" name="q" value="@_request.Text" maxlength="100" autocomplete="off"
+                   aria-describedby="@Describes("q")" aria-invalid="@Invalid("q")" />
+            <FieldMessage Id="q-error" Message="@_errors.First("q")" />
+        </div>
+
+        <fieldset class="field-group">
+            <legend>Near a point</legend>
+            <p class="hint">Enter the point and a radius, or use your current location.</p>
+            <p>
+                <button type="button" class="button secondary" hidden data-location-button
+                        data-latitude-input="lat" data-longitude-input="lon" data-decimals="3" data-status="location-status"
+                        data-wait-text="@UiText.SearchLocationWait" data-done-text="@UiText.SearchLocationDone"
+                        data-denied-text="@UiText.SearchLocationDenied">Use my current location</button>
+            </p>
+            <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+
+            <div class="field">
+                <label for="lat">Latitude</label>
+                <input type="text" id="lat" name="lat" value="@NumberText(_request.Latitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
+                       aria-describedby="@Describes("lat")" aria-invalid="@Invalid("lat")" />
+                <FieldMessage Id="lat-error" Message="@_errors.First("lat")" />
+            </div>
+
+            <div class="field">
+                <label for="lon">Longitude</label>
+                <input type="text" id="lon" name="lon" value="@NumberText(_request.Longitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
+                       aria-describedby="@Describes("lon")" aria-invalid="@Invalid("lon")" />
+                <FieldMessage Id="lon-error" Message="@_errors.First("lon")" />
+            </div>
+
+            <div class="field">
+                <label for="radiusKm">Radius in km</label>
+                <input type="number" id="radiusKm" name="radiusKm" value="@NumberText(_request.RadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
+                       aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
+                <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
+            </div>
+        </fieldset>
+
+        <div class="field">
+            <label for="sort">Sort</label>
+            <select id="sort" name="sort" disabled="@(!_request.HasOrigin)" aria-describedby="@Describes("sort", "sort-hint")" aria-invalid="@Invalid("sort")">
+                <option value="newest" selected="@(EffectiveSort == "newest")">Newest first</option>
+                <option value="distance" selected="@(EffectiveSort == "distance")">Nearest first</option>
+            </select>
+            <p class="hint" id="sort-hint">Sorting by distance is available once a search point is set.</p>
+            <FieldMessage Id="sort-error" Message="@_errors.First("sort")" />
+        </div>
+
+        <p>
+            <button type="submit" class="button">Search</button>
+            <a href="/listings">@UiText.ClearFilters</a>
+        </p>
+    </details>
+</form>
+
+@foreach (var message in _errors.Summary)
+{
+    <p class="notice" role="alert" data-search-message>@message</p>
+}
+
+@if (_errors.First("page") is { } pageMessage)
+{
+    <p class="notice" role="alert" data-search-message>@pageMessage</p>
+}
+
+@if (_page is not null)
+{
+    @if (_page.Total == 0)
+    {
+        <p data-no-results>@UiText.NoSearchResults</p>
+        <p><a class="button secondary" href="/listings">@UiText.ClearFilters</a></p>
+    }
+    else
+    {
+        <p class="hint" role="status" data-total>@UiText.ListingsFound(_page.Total)</p>
+
+        @if ((_page.Items ?? []).Count == 0)
+        {
+            <p data-no-more>@UiText.NoMoreResults</p>
+            <p><a href="/listings?@_request.ToQueryString(1)" rel="first">First page</a></p>
+        }
+
+        <ul class="listing-list">
+            @foreach (var item in _page.Items ?? [])
+            {
+                <ListingCard Item="item" />
+            }
+        </ul>
+
+        <nav aria-label="Pages">
+            @if (_request.Page > 1 && (_page.Items ?? []).Count > 0)
+            {
+                <a href="/listings?@_request.ToQueryString(_request.Page - 1)" rel="prev">Previous page</a>
+            }
+
+            @if (_request.Page < SearchListingsRequest.MaxPage && _request.Page * _request.PageSize < _page.Total)
+            {
+                <a href="/listings?@_request.ToQueryString(_request.Page + 1)" rel="next">Next page</a>
+            }
+        </nav>
+    }
+}
+
+@code {
+    private SearchListingsRequest _request = new();
+    private ListingFormErrors _errors = ListingFormErrors.None;
+    private ListingPageWire? _page;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "type")]
+    private string? TypeText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "species")]
+    private string? SpeciesText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "from")]
+    private string? FromText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "to")]
+    private string? ToText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? QueryText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "lat")]
+    private string? LatText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "lon")]
+    private string? LonText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "radiusKm")]
+    private string? RadiusText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")]
+    private string? SortText { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private string? PageText { get; set; }
+
+    private string EffectiveSort => _request.Sort ?? (_request.HasOrigin ? "distance" : "newest");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var problems = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        _request = Read(problems);
+
+        if (problems.Count > 0)
+        {
+            // Something in the address could not be read: say what, and do not search with a guess.
+            _errors = new ListingFormErrors(problems, []);
+            SetStatus(StatusCodes.Status400BadRequest);
+            return;
+        }
+
+        var result = await MainApi.SearchListingsAsync(_request, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            _page = result.Value;
+            return;
+        }
+
+        _errors = MainProblemMapper.MapSearch(result.Failure);
+        SetStatus(result.Failure.StatusCode switch
+        {
+            400 => StatusCodes.Status400BadRequest,
+            429 => StatusCodes.Status429TooManyRequests,
+            _ => StatusCodes.Status503ServiceUnavailable,
+        });
+    }
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+
+    /// <summary>Reads the address into typed values; every value that cannot be read gets a message on its field.</summary>
+    private SearchListingsRequest Read(Dictionary<string, string[]> problems)
+    {
+        void Problem(string field, string code) => problems[field] = [MainProblemMapper.SearchTextOf(code) ?? UiText.BadRequest];
+
+        string? Choice(string? value, IReadOnlyList<string> allowed, string field)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            var match = allowed.FirstOrDefault(a => string.Equals(a, value.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (match is null)
+            {
+                Problem(field, field + ".invalid");
+            }
+
+            return match;
+        }
+
+        DateOnly? Day(string? value, string field)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (DateOnly.TryParseExact(value.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                return day;
+            }
+
+            Problem(field, field + ".invalid");
+            return null;
+        }
+
+        double? Number(string? value, string field)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number))
+            {
+                return number;
+            }
+
+            Problem(field, field + ".invalid");
+            return null;
+        }
+
+        var sort = Choice(SortText, SearchListingsRequest.Sorts, "sort");
+        var latitude = Number(LatText, "lat");
+        var longitude = Number(LonText, "lon");
+        var radius = Number(RadiusText, "radiusKm");
+
+        var page = 1;
+        if (!string.IsNullOrWhiteSpace(PageText))
+        {
+            if (int.TryParse(PageText.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+            {
+                page = parsed;
+            }
+            else
+            {
+                Problem("page", "page.out-of-range");
+            }
+        }
+
+        var request = new SearchListingsRequest(
+            Choice(TypeText, SearchListingsRequest.Types, "type"),
+            Choice(SpeciesText, SearchListingsRequest.SpeciesNames, "species"),
+            Day(FromText, "from"),
+            Day(ToText, "to"),
+            string.IsNullOrWhiteSpace(QueryText) ? null : QueryText.Trim(),
+            latitude,
+            longitude,
+            radius,
+            sort,
+            page);
+
+        // With a search point the list is sorted by distance unless the person chose otherwise (the sort select is only enabled then).
+        return request.HasOrigin && request.Sort is null ? request with { Sort = "distance" } : request;
+    }
+
+    private static string? DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string? NumberText(double? value) => value?.ToString("R", CultureInfo.InvariantCulture);
+
+    private string? Invalid(string field) => _errors.First(field) is null ? null : "true";
+
+    private string? Describes(string field, string? hint = null)
+    {
+        var ids = new List<string>(2);
+        if (_errors.First(field) is not null)
+        {
+            ids.Add(field + "-error");
+        }
+
+        if (hint is not null)
+        {
+            ids.Add(hint);
+        }
+
+        return ids.Count == 0 ? null : string.Join(' ', ids);
+    }
+}

@@ -25,6 +25,20 @@ internal sealed class QueryParameterDescriptionsOperationTransformer : IOpenApiO
                 ["photoId"] = "The photo id from the photos list of the listing.",
                 ["size"] = "`thumb` (up to 480 px) or `full` (up to 2048 px, the default).",
             }.ToFrozenDictionary(),
+            [SearchListingsEndpoint.Name] = new Dictionary<string, string>
+            {
+                ["type"] = "Only `Lost` or only `Found` listings.",
+                ["species"] = "Only this species: `Dog`, `Cat`, `Bird` or `Other`.",
+                ["from"] = "Earliest day the pet was lost or found, `yyyy-MM-dd` (inclusive).",
+                ["to"] = "Latest day the pet was lost or found, `yyyy-MM-dd` (inclusive); not before `from`.",
+                ["q"] = "Up to 5 words (100 characters); every word must appear in the description, breed, colour or area text.",
+                ["lat"] = "Search origin latitude (-90 to 90); give `lat`, `lon` and `radiusKm` together or none.",
+                ["lon"] = "Search origin longitude (-180 to 180).",
+                ["radiusKm"] = "Search radius in kilometres, 1 to 100.",
+                ["sort"] = "`newest` (default) or `distance` (needs the origin).",
+                ["page"] = "1-based page number, 1 to 100 (default 1).",
+                ["pageSize"] = "Listings per page, 1 to 50 (default 20).",
+            }.ToFrozenDictionary(),
             [MyListingsEndpoints.Name] = new Dictionary<string, string>
             {
                 ["page"] = "1-based page number, 1 to 1000 (default 1).",

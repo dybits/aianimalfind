@@ -22,6 +22,11 @@ function initLocationButtons() {
       }
     };
 
+    // Six decimals (about 10 cm) by default, which is what the listing form accepts; the search sets data-decimals="3" (about 100 m),
+    // so the position that lands in the address bar of a GET form is no more precise than the 300 m grid of the search needs.
+    const parsed = Number.parseInt(button.dataset.decimals ?? '6', 10);
+    const decimals = Number.isInteger(parsed) && parsed >= 0 && parsed <= 6 ? parsed : 6;
+
     button.hidden = false;
     button.addEventListener('click', () => {
       say(button.dataset.waitText);
@@ -29,9 +34,9 @@ function initLocationButtons() {
 
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          // Six decimals are about a tenth of a metre, which is what the server accepts.
-          latitude.value = position.coords.latitude.toFixed(6);
-          longitude.value = position.coords.longitude.toFixed(6);
+          // Fewer decimals than the server accepts is fine; more is not.
+          latitude.value = position.coords.latitude.toFixed(decimals);
+          longitude.value = position.coords.longitude.toFixed(decimals);
           say(button.dataset.doneText);
           button.removeAttribute('aria-disabled');
         },

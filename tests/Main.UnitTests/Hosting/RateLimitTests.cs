@@ -232,4 +232,44 @@ public sealed class RateLimitTests
         options.OnRejected.ShouldNotBeNull();
         provider.GetRequiredService<IOptions<RateLimitingOptions>>().Value.Write.PermitLimit.ShouldBe(60);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S7")]
+    public void Search_Is60PerMinutePerClientAddress_ForwardedAddressIsThePartition()
+    {
+        (_options.Search.PermitLimit, _options.Search.Window).ShouldBe((60, TimeSpan.FromMinutes(1)));
+        RateLimitPolicies.Search.ShouldBe("search");
+
+        var a = RateLimitPolicies.CreateSearch(ContextFor("203.0.113.1", "user-a"), _options);
+        var aSignedOut = RateLimitPolicies.CreateSearch(ContextFor("203.0.113.1"), _options);
+        var b = RateLimitPolicies.CreateSearch(ContextFor("203.0.113.2", "user-a"), _options);
+
+        a.PartitionKey.ShouldBe("ip:203.0.113.1");
+        aSignedOut.PartitionKey.ShouldBe(a.PartitionKey);
+        b.PartitionKey.ShouldBe("ip:203.0.113.2");
+        RateLimitPolicies.RuleFor("search", _options).ShouldBeSameAs(_options.Search);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S7")]
+    public void Search_SixtyFirstRequestInTheWindowIsRejected_AnotherAddressIsNot()
+    {
+        var partition = RateLimitPolicies.CreateSearch(ContextFor("203.0.113.1"), _options);
+        using var limiter = PartitionedRateLimiter.Create<string, string>(_ => partition);
+
+        var results = Enumerable.Range(0, 61).Select(_ => limiter.AttemptAcquire("x").IsAcquired).ToList();
+
+        results.Count(acquired => acquired).ShouldBe(60);
+        results[60].ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S7")]
+    public void Search_RuleIsValidatedLikeTheOthers()
+    {
+        var validator = new RateLimitingOptionsValidator();
+
+        validator.Validate(null, new RateLimitingOptions { Search = new RateLimitRule { PermitLimit = 0, Window = TimeSpan.FromMinutes(1), Segments = 6 } })
+            .Failures!.ShouldContain("RateLimiting:Search:PermitLimit must be at least 1.");
+    }
 }
