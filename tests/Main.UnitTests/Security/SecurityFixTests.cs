@@ -127,12 +127,37 @@ public sealed class SecurityFixTests
     }
 
     [Fact]
-    public void IsProgressiveJpeg_ScanBeforeAnyFrame_RestMarkersAndGarbageAreNotProgressive()
+    public void IsProgressiveJpeg_FailsClosed_WhenTheWalkCannotCleanlyReachABaselineFrame()
     {
-        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xC2]).ShouldBeFalse();
+        // A scan or the end of the image before any frame header, junk between segments, a cut-off file and a nonsense length: all progressive.
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xC2]).ShouldBeTrue();
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xD9, 0x00, 0x00, 0x00, 0x00]).ShouldBeTrue();
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0x12, 0x34, 0x56, 0x78]).ShouldBeTrue();
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8]).ShouldBeTrue();
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00]).ShouldBeTrue();
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xC0]).ShouldBeTrue();
+        // Markers without a length and fill bytes are skipped on the way to the frame.
         SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xD0, 0xFF, 0x01, 0xFF, 0xC2, 0x00, 0x0B, 0x08]).ShouldBeTrue();
-        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0x12, 0x34, 0x56, 0x78]).ShouldBeFalse();
-        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8]).ShouldBeFalse();
+        SkiaImageProcessor.IsProgressiveJpeg([0xFF, 0xD8, 0xFF, 0xD0, 0xFF, 0x01, 0xFF, 0xC0, 0x00, 0x0B, 0x08]).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Security")]
+    public void IsProgressiveJpeg_AJunkByteBeforeTheProgressiveFrame_IsStillProgressive()
+    {
+        var clean = JpegWithFrame(0xC2);
+        // One stray byte between the APP0 segment and the frame header: libjpeg skips it, so the file still decodes as progressive.
+        byte[] junk = [.. clean[..8], 0x00, .. clean[8..]];
+
+        SkiaImageProcessor.IsProgressiveJpeg(clean).ShouldBeTrue();
+        SkiaImageProcessor.IsProgressiveJpeg(junk).ShouldBeTrue();
+        // The same junk before a baseline frame also ends the walk, and the lower limit applies: the safe side.
+        SkiaImageProcessor.IsProgressiveJpeg([.. JpegWithFrame(0xC0)[..8], 0x00, .. JpegWithFrame(0xC0)[8..]]).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ProgressiveLimits_AreTheDocumentedOnes()
+    {
         SkiaImageProcessor.MaxProgressivePixels.ShouldBe(24_000_000);
         SkiaImageProcessor.MaxProgressivePixels.ShouldBeLessThan(SkiaImageProcessor.MaxScalablePixels);
     }
@@ -217,6 +242,20 @@ public sealed class SecurityFixTests
         record.Message.ShouldContain(exception.GetType().Name);
         record.Message.ShouldNotContain("sql-secret");
         record.Message.ShouldNotContain("anna@example.com");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Errors")]
+    public async Task DataAccessHandler_AWrappedDatabaseFailure_IsRecognisedAndLogsTheOuterTypeOnly()
+    {
+        var (context, handled, logs) = await HandleAsync(new InvalidOperationException("wrapper Server=sql-secret", new FakeDbException("inner sql-secret")));
+
+        handled.ShouldBeTrue();
+        context.Response.StatusCode.ShouldBe(503);
+        var record = logs.Collector.GetSnapshot().Single(r => r.Id.Id == 8401);
+        record.Message.ShouldContain("InvalidOperationException");
+        record.Message.ShouldNotContain("sql-secret");
+        DataAccessExceptionHandler.IsDataAccessFailure(new InvalidOperationException("x", new InvalidOperationException("y"))).ShouldBeFalse();
     }
 
     [Fact]

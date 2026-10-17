@@ -15,9 +15,19 @@ namespace Main.Api.Hosting;
 /// </summary>
 internal sealed class DataAccessExceptionHandler(IProblemDetailsService problems, ILogger<DataAccessExceptionHandler> logger) : IExceptionHandler
 {
-    /// <summary>True for the exceptions of a database that cannot be used.</summary>
-    internal static bool IsDataAccessFailure(Exception exception) =>
-        exception is DbException or DbUpdateException or RetryLimitExceededException or TimeoutException;
+    /// <summary>True for the exceptions of a database that cannot be used, also when one is wrapped in another (found in the inner exceptions).</summary>
+    internal static bool IsDataAccessFailure(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DbException or DbUpdateException or RetryLimitExceededException or TimeoutException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

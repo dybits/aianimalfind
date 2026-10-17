@@ -83,7 +83,12 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
         return kind != ImageKind.Jpeg || pixels <= MaxProgressivePixels || !IsProgressiveJpeg(bytes);
     }
 
-    /// <summary>True when the JPEG has a progressive frame header (SOF2). Only the marker segments before the first scan are read.</summary>
+    /// <summary>
+    /// <see langword="false"/> only when the marker walk cleanly reaches a baseline, extended-sequential or lossless frame header (SOF0, SOF1,
+    /// SOF3); a progressive frame header (SOF2, 6, 10, 14) says <see langword="true"/>. It fails closed: a stray byte between segments
+    /// (libjpeg skips it), data that ends before a frame header, a scan or the end of the image before any frame, or a nonsense segment
+    /// length all count as progressive, so the lower pixel limit applies (SEC-F5A-09). Only the segments before the first scan are read.
+    /// </summary>
     internal static bool IsProgressiveJpeg(ReadOnlySpan<byte> bytes)
     {
         var position = 2;
@@ -91,7 +96,7 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
         {
             if (bytes[position] != 0xFF)
             {
-                return false;
+                return true;
             }
 
             var marker = bytes[position + 1];
@@ -103,19 +108,25 @@ internal sealed class SkiaImageProcessor(IOptions<ListingsOptions> options, Imag
 
             switch (marker)
             {
-                case 0xC2 or 0xC6 or 0xCA or 0xCE:
-                    return true;
-                case 0xC0 or 0xC1 or 0xC3 or 0xDA or 0xD9:
+                case 0xC0 or 0xC1 or 0xC3:
                     return false;
+                case 0xC2 or 0xC6 or 0xCA or 0xCE or 0xDA or 0xD9:
+                    return true;
                 case 0x01 or (>= 0xD0 and <= 0xD8):
                     position += 2;
                     continue;
             }
 
-            position += 2 + ((bytes[position + 2] << 8) | bytes[position + 3]);
+            var length = (bytes[position + 2] << 8) | bytes[position + 3];
+            if (length < 2)
+            {
+                return true;
+            }
+
+            position += 2 + length;
         }
 
-        return false;
+        return true;
     }
 
     public async Task<ImageProcessingResult> ProcessAsync(Stream original, CancellationToken cancellationToken)
