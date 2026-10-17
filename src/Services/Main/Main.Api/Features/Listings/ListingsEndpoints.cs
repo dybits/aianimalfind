@@ -16,6 +16,7 @@ internal static class ListingsEndpoints
             .WithTags(Tag)
             .WithProblemTraceId();
 
+        group.MapSearchListings();
         group.MapCreateListing();
         group.MapGetListing();
         group.MapGetListingPhoto();

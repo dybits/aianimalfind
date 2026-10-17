@@ -231,6 +231,20 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["radiusMetres"] = new JsonArray("radius.out-of-range"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
+        SearchListingsEndpoint.Name => (
+            "InvalidSearch",
+            "Search parameters are invalid; the values are stable codes and never repeat the input",
+            Problem(
+                400,
+                "One or more validation errors occurred.",
+                Rfc9110 + "15.5.1",
+                detail: null,
+                new JsonObject
+                {
+                    ["radiusKm"] = new JsonArray("radiusKm.out-of-range"),
+                    ["species"] = new JsonArray("species.invalid"),
+                    ["pageSize"] = new JsonArray("pageSize.out-of-range"),
+                })),
         GetListingPhotoEndpoint.Name => (
             "InvalidSize",
             "The size is neither thumb nor full",

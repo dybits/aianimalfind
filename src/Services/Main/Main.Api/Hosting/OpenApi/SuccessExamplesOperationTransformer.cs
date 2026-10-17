@@ -62,6 +62,10 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     (AuthorExampleName, "What the author gets", AuthorListing()));
                 break;
 
+            case SearchListingsEndpoint.Name:
+                AddExamples(operation, "200", (ListExampleName, "One page of public listings, searched from a point", SearchPage()));
+                break;
+
             case MyListingsEndpoints.Name:
                 AddExamples(operation, "200", (ListExampleName, "One page of the caller's listings", ListPage()));
                 break;
@@ -132,6 +136,26 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     }
 
     private static JsonObject ContactShared() => new() { ["email"] = "author@example.com", ["phone"] = "+37060000000" };
+
+    private static JsonObject SearchPage() => new()
+    {
+        ["items"] = new JsonArray(new JsonObject
+        {
+            ["id"] = ListingId,
+            ["title"] = "Found cat - Antakalnis",
+            ["type"] = "Found",
+            ["species"] = "Cat",
+            ["areaText"] = "Vilnius, Antakalnis",
+            ["occurredOn"] = "2026-10-14",
+            ["sightingOnly"] = false,
+            ["thumbnailPhotoId"] = PhotoId,
+            ["approxDistanceKm"] = 2.1,
+            ["createdAt"] = "2026-10-14T12:00:00+00:00",
+        }),
+        ["page"] = 1,
+        ["pageSize"] = 20,
+        ["total"] = 1,
+    };
 
     private static JsonObject ListPage() => new()
     {

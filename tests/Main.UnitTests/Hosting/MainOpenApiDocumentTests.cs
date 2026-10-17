@@ -99,6 +99,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void OperationIds_AreTheEndpointNames()
     {
+        Operation("/api/listings", "get")["operationId"]!.GetValue<string>().ShouldBe("SearchListings");
         Operation("/api/listings", "post")["operationId"]!.GetValue<string>().ShouldBe("CreateListing");
         Operation("/api/listings/{id}", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListing");
         Operation("/api/listings/{id}/photos/{photoId}", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListingPhoto");
@@ -115,6 +116,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings/{id}", "get", "200", "PublicView")]
     [InlineData("/api/listings/{id}", "get", "200", "AuthorView")]
     [InlineData("/api/my/listings", "get", "200", "Page")]
+    [InlineData("/api/listings", "get", "200", "Page")]
     [InlineData("/api/listings/{id}", "put", "200", "AuthorView")]
     [InlineData("/api/listings/{id}/close", "post", "200", "ClosedView")]
     [InlineData("/api/listings/{id}/reopen", "post", "200", "AuthorView")]
