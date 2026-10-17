@@ -8,11 +8,17 @@ internal sealed class NoStoreFilter : IEndpointFilter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
-        var headers = context.HttpContext.Response.Headers;
-        headers.CacheControl = "no-store";
-        headers.Pragma = "no-cache";
+        Apply(context.HttpContext.Response.Headers);
 
         return next(context);
+    }
+
+    /// <summary>Sets <c>Cache-Control: no-store</c> and <c>Pragma: no-cache</c>.</summary>
+    public static void Apply(IHeaderDictionary headers)
+    {
+        ArgumentNullException.ThrowIfNull(headers);
+        headers.CacheControl = "no-store";
+        headers.Pragma = "no-cache";
     }
 }
 

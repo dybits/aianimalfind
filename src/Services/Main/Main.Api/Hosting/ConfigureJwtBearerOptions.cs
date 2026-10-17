@@ -42,6 +42,7 @@ internal sealed class ConfigureJwtBearerOptions(
         {
             OnAuthenticationFailed = KeysUnavailableChallenge.OnAuthenticationFailedAsync,
             OnChallenge = KeysUnavailableChallenge.OnChallengeAsync,
+            OnForbidden = KeysUnavailableChallenge.OnForbiddenAsync,
         };
     }
 }

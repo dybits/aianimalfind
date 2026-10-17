@@ -187,6 +187,29 @@ public sealed class AuthenticationSetupTests : IDisposable
         manager.RefreshInterval.ShouldBe(TimeSpan.FromMinutes(5));
         options.Events.OnAuthenticationFailed.ShouldNotBeNull();
         options.Events.OnChallenge.ShouldNotBeNull();
+        options.Events.OnForbidden.ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S4")]
+    public async Task JwtBearerEvents_ChallengeAndForbid_AreNoStore()
+    {
+        var configurer = new ConfigureJwtBearerOptions(
+            Options.Create(new MainJwtOptions { Issuer = TestTokens.Issuer, Audience = TestTokens.Audience }),
+            Options.Create(new AuthApiOptions { BaseUrl = "https://localhost:7101/" }),
+            new AuthJwksRetriever(),
+            Mock.Of<IDocumentRetriever>(MockBehavior.Strict));
+        var options = new JwtBearerOptions();
+        configurer.Configure(JwtBearerDefaults.AuthenticationScheme, options);
+        var scheme = new Microsoft.AspNetCore.Authentication.AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler));
+        var challenged = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        var forbidden = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+
+        await options.Events.OnChallenge(new JwtBearerChallengeContext(challenged, scheme, options, new Microsoft.AspNetCore.Authentication.AuthenticationProperties()));
+        await options.Events.OnForbidden(new ForbiddenContext(forbidden, scheme, options));
+
+        challenged.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
+        forbidden.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
     }
 
     [Fact]

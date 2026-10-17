@@ -84,6 +84,7 @@ public sealed class KeysUnavailableChallengeTests
         body.RootElement.GetProperty("type").GetString().ShouldBe("https://aianimalfind.dev/problems/auth-keys-unavailable");
         body.RootElement.GetProperty("traceId").GetString().ShouldBe("trace-503");
         body.RootElement.TryGetProperty("detail", out _).ShouldBeFalse();
+        http.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
     }
 
     [Fact]
@@ -98,6 +99,21 @@ public sealed class KeysUnavailableChallengeTests
         context.Handled.ShouldBeFalse();
         http.Response.StatusCode.ShouldBe(200);
         http.Response.Body.Length.ShouldBe(0);
+        http.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
+        http.Response.Headers.Pragma.ToString().ShouldBe("no-cache");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-8/S4")]
+    public async Task OnForbidden_IsNoStoreToo()
+    {
+        var (http, _) = await ContextAsync();
+        var context = new ForbiddenContext(http, _scheme, new JwtBearerOptions());
+
+        await KeysUnavailableChallenge.OnForbiddenAsync(context);
+
+        http.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
+        await Should.ThrowAsync<ArgumentNullException>(() => KeysUnavailableChallenge.OnForbiddenAsync(null!));
     }
 
     [Fact]

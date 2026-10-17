@@ -51,6 +51,8 @@ public sealed class ListingPhotoProxyEndpointTests : IDisposable
         var headers = context.Response.Headers;
         context.Response.StatusCode.ShouldBe(200);
         headers.CacheControl.ToString().ShouldBe("private, max-age=300");
+        context.Response.ContentType.ShouldBe("image/jpeg");
+        headers.ContentType.ToString().ShouldBe("image/jpeg");
         headers.ContentDisposition.ToString().ShouldBe("inline");
         headers.XContentTypeOptions.ToString().ShouldBe("nosniff");
         context.Response.ContentLength.ShouldBe(4);

@@ -98,6 +98,9 @@ internal static class ListingPhotoProxyEndpoint
         // The stored stream and the response behind it are released when the response to the browser ends.
         context.Response.RegisterForDispose(result);
 
+        // The type is set explicitly: only image/jpeg gets this far, and the content headers of Main's answer are not copied (MA-D1).
+        context.Response.ContentType = JpegContentType;
+
         var headers = context.Response.Headers;
         headers.CacheControl = IsPublicCacheControl(result.CacheControl) ? PublicCacheControl : PrivateCacheControl;
         headers.ContentDisposition = "inline";

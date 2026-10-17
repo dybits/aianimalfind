@@ -37,6 +37,9 @@ internal static class KeysUnavailableChallenge
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        // Every challenge answer (the default 401 as well as the 503) is no-store, like the endpoints themselves (MA-N1).
+        NoStoreFilter.Apply(context.HttpContext.Response.Headers);
+
         if (!context.HttpContext.Items.ContainsKey(ItemKey))
         {
             return;
@@ -47,6 +50,14 @@ internal static class KeysUnavailableChallenge
         var problem = MainProblems.Unavailable(MainProblems.AuthKeysUnavailableCode);
         problem.Problem.ProblemDetails.Extensions[ProblemDetailsSetup.TraceIdKey] = ProblemDetailsSetup.TraceId(context.HttpContext);
         await problem.ExecuteAsync(context.HttpContext);
+    }
+
+    /// <summary>A refused permission (403) is no-store as well.</summary>
+    public static Task OnForbiddenAsync(ForbiddenContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        NoStoreFilter.Apply(context.HttpContext.Response.Headers);
+        return Task.CompletedTask;
     }
 
     /// <summary>True when the exception, or one of its causes, is the failure to obtain Auth's keys (the key manager wraps ours).</summary>
