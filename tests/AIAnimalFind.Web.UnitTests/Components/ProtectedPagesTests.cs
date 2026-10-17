@@ -94,6 +94,11 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         ["/listings/new"] = new(false, true, null),
         ["/listings/{id:guid}"] = new(true, false, null),
         ["/my/listings"] = new(false, true, null),
+
+        // FEAT-005 PR 2: manage the own listing.
+        ["/listings/{id:guid}/edit"] = new(false, true, null),
+        ["/listings/{id:guid}/close"] = new(false, true, null),
+        ["/listings/{id:guid}/delete"] = new(false, true, null),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -143,6 +148,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/listings/new", false, true, true, true },
         { "/listings/{id:guid}", true, true, true, true },
         { "/my/listings", false, true, true, true },
+        { "/listings/{id:guid}/edit", false, true, true, true },
+        { "/listings/{id:guid}/close", false, true, true, true },
+        { "/listings/{id:guid}/delete", false, true, true, true },
     };
 
     [Theory]

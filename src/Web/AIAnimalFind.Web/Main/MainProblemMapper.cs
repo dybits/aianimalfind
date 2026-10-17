@@ -65,12 +65,19 @@ internal static partial class MainProblemMapper
         ["photo.too-large"] = UiText.PhotoTooLarge,
         ["photo.unsupported-type"] = UiText.PhotoUnsupportedType,
         ["photo.invalid-image"] = UiText.PhotoInvalid,
+        ["phone.invalid"] = UiText.PhoneInvalid,
+        ["showEmail.no-email"] = UiText.FieldInvalid,
+        ["showEmail.invalid"] = UiText.FieldInvalid,
+        ["showPhone.invalid"] = UiText.FieldInvalid,
+        ["version.required"] = UiText.ChangedElsewhere,
+        ["version.invalid"] = UiText.ChangedElsewhere,
+        ["removePhotoIds.invalid"] = UiText.FieldInvalid,
     }.ToFrozenDictionary();
 
     private static readonly FrozenSet<string> _formFields = new[]
     {
         "type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size",
-        "chipNumber", "collar", "sightingOnly", "photos",
+        "chipNumber", "collar", "sightingOnly", "photos", "phone", "showEmail", "showPhone", "version", "removePhotoIds",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     [GeneratedRegex(@"^photos\[(?<index>\d{1,2})\]$")]
@@ -79,30 +86,88 @@ internal static partial class MainProblemMapper
     /// <summary>Maps a refused or failed create call.</summary>
     /// <param name="failure">The failure (not a session end and not a 403: those are handled by the navigation first).</param>
     /// <param name="photoCount">How many photos the request carried (a refusal of a request with photos asks to choose them again).</param>
-    public static ListingFormErrors MapCreate(MainFailure failure, int photoCount)
+    public static ListingFormErrors MapCreate(MainFailure failure, int photoCount) => Map(failure, photoCount, edit: false);
+
+    /// <summary>Maps a refused or failed edit call: the same codes, with the texts of the edit page (closed listing, changed elsewhere).</summary>
+    /// <param name="failure">The failure (not a session end and not a 403: those are handled by the navigation first).</param>
+    /// <param name="photoCount">How many new photos the request carried.</param>
+    public static ListingFormErrors MapEdit(MainFailure failure, int photoCount) => Map(failure, photoCount, edit: true);
+
+    private static ListingFormErrors Map(MainFailure failure, int photoCount, bool edit)
     {
         ArgumentNullException.ThrowIfNull(failure);
 
         var reselect = photoCount > 0;
         if (failure.IsUnavailable || failure.IsAuthOutage)
         {
-            return ListingFormErrors.OfSummary(UiText.PublishingUnavailable, reselect);
+            return ListingFormErrors.OfSummary(edit ? UiText.ManageUnavailable : UiText.PublishingUnavailable, reselect);
         }
 
         return failure.StatusCode switch
         {
-            400 => MapBadRequest(failure.FieldErrors, photoCount, reselect),
+            400 => MapBadRequest(failure.FieldErrors, photoCount, reselect, edit),
             409 => ListingFormErrors.OfSummary(failure.Code switch
             {
                 "active-listing-limit" => UiText.ActiveListingLimit,
                 "try-again" => UiText.TryAgainInAMoment,
+                "listing-not-editable" => UiText.ListingClosedNoEdit,
+                "listing-modified" => UiText.ChangedElsewhere,
                 _ => UiText.ReloadAndTryAgain,
             }, reselect),
             413 => ListingFormErrors.OfSummary(UiText.UploadTooLarge, reselect),
             429 when failure.Code == "daily-listing-limit" => ListingFormErrors.OfSummary(UiText.DailyListingLimit, reselect, failure.RetryAfter),
             429 => ListingFormErrors.OfSummary(failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait, reselect, failure.RetryAfter),
-            503 => ListingFormErrors.OfSummary(UiText.PublishingUnavailable, reselect),
+            503 => ListingFormErrors.OfSummary(edit ? UiText.ManageUnavailable : UiText.PublishingUnavailable, reselect),
             _ => ListingFormErrors.OfSummary(UiText.ReloadAndTryAgain, reselect),
+        };
+    }
+
+    /// <summary>
+    /// Maps a refused close, reopen or delete to one sentence of Web's own (the page shows it above the form). A 404 and a 401/403 are
+    /// handled by the page and the navigation before this is asked.
+    /// </summary>
+    public static string MapManage(MainFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        if (failure.IsUnavailable || failure.IsAuthOutage)
+        {
+            return UiText.ManageUnavailable;
+        }
+
+        return failure.StatusCode switch
+        {
+            400 => failure.FieldErrors.ContainsKey("reason") ? UiText.CloseReasonRequired : UiText.BadRequest,
+            409 => failure.Code switch
+            {
+                "listing-not-active" => UiText.OnlyActiveCanBeClosed,
+                "listing-not-closed" => UiText.OnlyClosedCanBeReopened,
+                "active-listing-limit" => UiText.ActiveListingLimit,
+                "try-again" => UiText.TryAgainInAMoment,
+                "listing-modified" => UiText.ChangedElsewhere,
+                _ => UiText.ReloadAndTryAgain,
+            },
+            429 => failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait,
+            503 => UiText.ManageUnavailable,
+            _ => UiText.ReloadAndTryAgain,
+        };
+    }
+
+    /// <summary>The text of a contact block that could not show the values; <see langword="null"/> when the listing is not available at all (404).</summary>
+    public static string? MapContact(MainFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        if (failure.IsUnavailable || failure.IsAuthOutage)
+        {
+            return UiText.ContactUnavailable;
+        }
+
+        return failure.StatusCode switch
+        {
+            429 => UiText.ContactThrottled,
+            404 => null,
+            _ => UiText.ContactUnavailable,
         };
     }
 
@@ -129,7 +194,7 @@ internal static partial class MainProblemMapper
         };
     }
 
-    private static ListingFormErrors MapBadRequest(IReadOnlyDictionary<string, string[]> fieldErrors, int photoCount, bool reselect)
+    private static ListingFormErrors MapBadRequest(IReadOnlyDictionary<string, string[]> fieldErrors, int photoCount, bool reselect, bool edit)
     {
         var fields = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var unknownField = false;
@@ -153,7 +218,7 @@ internal static partial class MainProblemMapper
 
             foreach (var code in codes)
             {
-                var text = TextOf(code) ?? UiText.FieldInvalid;
+                var text = edit && code == "photos.found-needs-one" ? UiText.FoundNeedsOnePhoto : TextOf(code) ?? UiText.FieldInvalid;
                 if (photoIndex is { } index && photoCount > 1)
                 {
                     text = UiText.PhotoNumber(index + 1, text);

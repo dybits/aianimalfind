@@ -24,6 +24,10 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8202, Level = LogLevel.Error, Message = "Creating a listing for {UserId} failed ({ExceptionType}).")]
     public static partial void CreateFailed(ILogger logger, Guid userId, string exceptionType);
 
+    /// <summary>The author changed a listing (what was done as a code - edited, closed, reopened, deleted - and ids only).</summary>
+    [LoggerMessage(EventId = 8103, Level = LogLevel.Information, Message = "Listing {ListingId} {Action} by {UserId}.")]
+    public static partial void ListingChanged(ILogger logger, Guid listingId, Guid userId, string action);
+
     /// <summary>The signing keys of Auth could not be fetched (exception type only).</summary>
     [LoggerMessage(EventId = 8301, Level = LogLevel.Warning, Message = "The Auth signing keys could not be refreshed ({ExceptionType}).")]
     public static partial void JwksRefreshFailed(ILogger logger, string exceptionType);

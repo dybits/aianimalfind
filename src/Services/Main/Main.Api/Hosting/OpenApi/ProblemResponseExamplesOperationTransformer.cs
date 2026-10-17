@@ -67,14 +67,11 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "409":
-                yield return (
-                    "ActiveListingLimit",
-                    "The user already has 20 Active listings",
-                    Problem(409, "Conflict", MainProblems.TypeOf("active-listing-limit")));
-                yield return (
-                    "TryAgain",
-                    "Another request of the same user held the quota lock for more than five seconds",
-                    Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
+                foreach (var example in ConflictExamples(operationId))
+                {
+                    yield return example;
+                }
+
                 break;
 
             case "410":
@@ -114,7 +111,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "503":
-                if (operationId is CreateListingEndpoint.Name or GetListingPhotoEndpoint.Name)
+                if (operationId is CreateListingEndpoint.Name or EditListingEndpoint.Name or GetListingPhotoEndpoint.Name)
                 {
                     yield return (
                         "PhotoStoreUnavailable",
@@ -122,7 +119,15 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         Problem(503, "Service Unavailable", MainProblems.TypeOf("photo-store-unavailable")));
                 }
 
-                if (operationId == CreateListingEndpoint.Name)
+                if (operationId is CreateListingEndpoint.Name or EditListingEndpoint.Name)
+                {
+                    yield return (
+                        "ImageProcessingBusy",
+                        "Too many images are being processed; nothing was uploaded or saved, try again after the wait",
+                        Problem(503, "Service Unavailable", MainProblems.TypeOf("image-processing-busy")));
+                }
+
+                if (operationId is not (GetListingPhotoEndpoint.Name or MyListingsEndpoints.Name or GetListingEndpoint.Name))
                 {
                     yield return (
                         "DatabaseUnavailable",
@@ -130,7 +135,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         Problem(503, "Service Unavailable", MainProblems.TypeOf("database-unavailable")));
                 }
 
-                if (operationId is CreateListingEndpoint.Name or MyListingsEndpoints.Name)
+                if (operationId is not (GetListingPhotoEndpoint.Name or GetListingEndpoint.Name))
                 {
                     yield return (
                         "AuthKeysUnavailable",
@@ -145,8 +150,73 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         }
     }
 
+    private static IEnumerable<(string Name, string Summary, JsonObject Value)> ConflictExamples(string? operationId)
+    {
+        if (operationId is CreateListingEndpoint.Name or ManageListingEndpoints.ReopenName)
+        {
+            yield return (
+                "ActiveListingLimit",
+                "The user already has 20 Active listings",
+                Problem(409, "Conflict", MainProblems.TypeOf("active-listing-limit")));
+            yield return (
+                "TryAgain",
+                "Another request of the same user held the quota lock for more than five seconds",
+                Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
+        }
+
+        if (operationId == EditListingEndpoint.Name)
+        {
+            yield return (
+                "ListingNotEditable",
+                "The listing is Closed or Removed: only an Active listing can be edited",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-not-editable")));
+        }
+
+        if (operationId == ManageListingEndpoints.CloseName)
+        {
+            yield return (
+                "ListingNotActive",
+                "The listing is not Active, so it cannot be closed",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-not-active")));
+        }
+
+        if (operationId == ManageListingEndpoints.ReopenName)
+        {
+            yield return (
+                "ListingNotClosed",
+                "The listing is Active, or Removed by a moderator: only a Closed listing can be reopened",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-not-closed")));
+        }
+
+        if (operationId is EditListingEndpoint.Name or ManageListingEndpoints.CloseName or ManageListingEndpoints.ReopenName or ManageListingEndpoints.DeleteName)
+        {
+            yield return (
+                "ListingModified",
+                "The listing was changed since it was read (the version is no longer current); nothing was changed",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-modified")));
+        }
+    }
+
     private static (string Name, string Summary, JsonObject Value) ValidationExample(string? operationId) => operationId switch
     {
+        EditListingEndpoint.Name => (
+            "ValidationFailed",
+            "Fields are invalid; the values are stable codes, a photo error is keyed photos[i]",
+            Problem(
+                400,
+                "One or more validation errors occurred.",
+                Rfc9110 + "15.5.1",
+                detail: null,
+                new JsonObject
+                {
+                    ["occurredOn"] = new JsonArray("occurredOn.in-future"),
+                    ["phone"] = new JsonArray("phone.invalid"),
+                    ["photos[1]"] = new JsonArray("photo.unsupported-type"),
+                })),
+        ManageListingEndpoints.CloseName => (
+            "InvalidReason",
+            "The reason is not one of Reunited, FoundElsewhere, NoLongerSearching, Other",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject { ["reason"] = new JsonArray("reason.invalid") })),
         CreateListingEndpoint.Name => (
             "ValidationFailed",
             "Fields are invalid; the values are stable codes, a photo error is keyed photos[i]",

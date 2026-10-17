@@ -36,6 +36,8 @@ internal static class CreateListingFormReader
         var size = OptionalEnum<AnimalSize>(form, "size", errors);
         var collar = OptionalEnum<CollarInfo>(form, "collar", errors) ?? CollarInfo.Unknown;
         var sightingOnly = Flag(form, "sightingOnly", errors);
+        var showEmail = Flag(form, "showEmail", errors);
+        var showPhone = Flag(form, "showPhone", errors);
 
         if (errors.Count > 0 || type is null || species is null || occurredOn is null || latitude is null || longitude is null || radius is null)
         {
@@ -64,17 +66,20 @@ internal static class CreateListingFormReader
             Text(form, "chipNumber"),
             collar,
             sightingOnly,
-            photos);
+            photos,
+            showEmail,
+            showPhone,
+            Text(form, "phone"));
 
         return new FormReadResult(command, errors);
     }
 
-    private static string? Text(IFormCollection form, string field) =>
+    internal static string? Text(IFormCollection form, string field) =>
         form.TryGetValue(field, out var values) ? First(values) : null;
 
-    private static string? First(StringValues values) => values.Count == 0 ? null : values[0];
+    internal static string? First(StringValues values) => values.Count == 0 ? null : values[0];
 
-    private static T? RequiredEnum<T>(IFormCollection form, string field, Dictionary<string, string[]> errors)
+    internal static T? RequiredEnum<T>(IFormCollection form, string field, Dictionary<string, string[]> errors)
         where T : struct, Enum
     {
         var text = Text(form, field)?.Trim();
@@ -93,7 +98,7 @@ internal static class CreateListingFormReader
         return null;
     }
 
-    private static T? OptionalEnum<T>(IFormCollection form, string field, Dictionary<string, string[]> errors)
+    internal static T? OptionalEnum<T>(IFormCollection form, string field, Dictionary<string, string[]> errors)
         where T : struct, Enum
     {
         var text = Text(form, field)?.Trim();
@@ -112,7 +117,7 @@ internal static class CreateListingFormReader
     }
 
     /// <summary>Accepts the names of the enum (any case), never a number: <c>"7"</c> is not a species.</summary>
-    private static bool TryParseEnum<T>(string text, out T value)
+    internal static bool TryParseEnum<T>(string text, out T value)
         where T : struct, Enum
     {
         // A comma list is the OR of its names for Enum.TryParse ("Dog,Cat" would become Bird): never a species, size or collar.
@@ -125,7 +130,7 @@ internal static class CreateListingFormReader
         return Enum.TryParse(text, ignoreCase: true, out value) && Enum.IsDefined(value) && !char.IsDigit(text[0]) && text[0] != '-';
     }
 
-    private static DateOnly? RequiredDate(IFormCollection form, string field, Dictionary<string, string[]> errors)
+    internal static DateOnly? RequiredDate(IFormCollection form, string field, Dictionary<string, string[]> errors)
     {
         var text = Text(form, field)?.Trim();
         if (string.IsNullOrEmpty(text))
@@ -143,7 +148,7 @@ internal static class CreateListingFormReader
         return null;
     }
 
-    private static double? RequiredDouble(IFormCollection form, string field, Dictionary<string, string[]> errors)
+    internal static double? RequiredDouble(IFormCollection form, string field, Dictionary<string, string[]> errors)
     {
         var text = Text(form, field)?.Trim();
         if (string.IsNullOrEmpty(text))
@@ -161,7 +166,7 @@ internal static class CreateListingFormReader
         return null;
     }
 
-    private static int? RequiredInt(IFormCollection form, string field, Dictionary<string, string[]> errors)
+    internal static int? RequiredInt(IFormCollection form, string field, Dictionary<string, string[]> errors)
     {
         var text = Text(form, field)?.Trim();
         if (string.IsNullOrEmpty(text))
@@ -179,7 +184,7 @@ internal static class CreateListingFormReader
         return null;
     }
 
-    private static bool Flag(IFormCollection form, string field, Dictionary<string, string[]> errors)
+    internal static bool Flag(IFormCollection form, string field, Dictionary<string, string[]> errors)
     {
         var text = Text(form, field)?.Trim();
         switch (text?.ToLowerInvariant())

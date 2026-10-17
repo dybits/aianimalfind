@@ -48,7 +48,6 @@ namespace Main.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AreaText")
@@ -192,7 +191,6 @@ namespace Main.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Main.Domain.Listings.ListingPhoto", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("CreatedAt")

@@ -16,7 +16,7 @@ internal sealed class ListingPhotoConfiguration : IEntityTypeConfiguration<Listi
             table => table.HasCheckConstraint("CK_ListingPhotos_Position", "[Position] BETWEEN 0 AND 4"));
 
         builder.HasKey(photo => photo.Id);
-        builder.Property(photo => photo.Id).ValueGeneratedOnAdd();
+        builder.Property(photo => photo.Id).ValueGeneratedNever();
 
         builder.Property(photo => photo.Position).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(photo => photo.Width);

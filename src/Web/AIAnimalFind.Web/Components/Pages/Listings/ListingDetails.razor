@@ -1,12 +1,15 @@
 @page "/listings/{id:guid}"
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
+@using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
 @attribute [AllowAnonymous]
 @* Public on purpose (BR-1): anyone may read an Active listing. What the page shows depends on what Main returns for this viewer;
    the exact location and the chip number exist in the answer for the author only. *@
 @inject IMainApiClient MainApi
 @inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
 
 @if (_listing is not null)
 {
@@ -25,6 +28,27 @@
         {
             <p>Status: Removed by a moderator@(_listing.Removal?.Reason is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
         }
+
+        @if (_actionMessage is not null)
+        {
+            <p class="notice" role="alert" data-action-message>@_actionMessage</p>
+        }
+
+        <div class="actions" data-author-actions>
+            @if (_listing.Status is "Active")
+            {
+                <a class="button" href="@ListingPaths.Edit(_listing.Id)">Edit</a>
+                <a class="button secondary" href="/listings/@_listing.Id.ToString("D")/close">Close</a>
+            }
+            else if (_listing.Status is "Closed")
+            {
+                <EditForm Model="_reopen" FormName="reopen" OnSubmit="ReopenAsync" method="post" novalidate data-submit-once>
+                    <SubmitButton Label="Reopen" />
+                </EditForm>
+            }
+
+            <a class="button secondary" href="/listings/@_listing.Id.ToString("D")/delete">Delete</a>
+        </div>
     }
 
     <section aria-label="Photos">
@@ -106,6 +130,8 @@
         </section>
     }
 
+    <ContactBlock ListingId="_listing.Id" Shared="_listing.ContactShared ?? new ContactSharedWire(false, false)" IsAuthor="_listing.Viewer?.IsAuthor == true" Settings="_listing.ContactSettings" />
+
     @if (_listing.Viewer?.IsAuthor == true)
     {
         <section aria-label="Only you see this">
@@ -152,6 +178,8 @@ else
     private string _message = UiText.ListingsUnavailable;
     private bool _gone;
     private bool _notFound;
+    private string? _actionMessage;
+    private ConfirmInput _reopen = new();
 
     [Parameter]
     public Guid Id { get; set; }
@@ -199,6 +227,28 @@ else
                 SetStatus(StatusCodes.Status503ServiceUnavailable);
                 break;
         }
+    }
+
+    private async Task ReopenAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var result = await MainApi.ReopenListingAsync(Id, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo($"/listings/{Id:D}");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}"))
+        {
+            return;
+        }
+
+        _actionMessage = MainProblemMapper.MapManage(result.Failure);
     }
 
     private void SetStatus(int status)

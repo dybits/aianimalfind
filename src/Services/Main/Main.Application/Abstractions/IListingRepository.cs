@@ -13,4 +13,10 @@ public interface IListingRepository
     /// failed with an unclear answer (connection lost) has in fact happened.
     /// </summary>
     Task<bool> ExistsAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads the listing with its photos for a change (tracked, so the row version is the concurrency token of the save), whatever its
+    /// status and also when soft-deleted; <see langword="null"/> when the id is unknown. The caller checks the owner and the deletion.
+    /// </summary>
+    Task<Listing?> GetForUpdateAsync(Guid listingId, CancellationToken cancellationToken);
 }

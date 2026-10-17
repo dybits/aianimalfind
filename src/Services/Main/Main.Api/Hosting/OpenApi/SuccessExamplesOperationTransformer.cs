@@ -17,6 +17,9 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     internal const string PublicExampleName = "PublicView";
     internal const string AuthorExampleName = "AuthorView";
     internal const string ListExampleName = "Page";
+    internal const string ClosedExampleName = "ClosedView";
+    internal const string ContactSharedExampleName = "Shared";
+    internal const string ContactNoneExampleName = "NothingShared";
 
     private const string ListingId = "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
     private const string PhotoId = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47";
@@ -29,6 +32,26 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         {
             case CreateListingEndpoint.Name:
                 AddExamples(operation, "201", (AuthorExampleName, "The listing as its author sees it", AuthorListing()));
+                break;
+
+            case EditListingEndpoint.Name:
+                AddExamples(operation, "200", (AuthorExampleName, "The listing as its author sees it, with the new version", AuthorListing()));
+                break;
+
+            case ManageListingEndpoints.CloseName:
+                AddExamples(operation, "200", (ClosedExampleName, "The listing as its author sees it after closing", ClosedListing()));
+                break;
+
+            case ManageListingEndpoints.ReopenName:
+                AddExamples(operation, "200", (AuthorExampleName, "The listing as its author sees it after reopening", AuthorListing()));
+                break;
+
+            case GetContactEndpoint.Name:
+                AddExamples(
+                    operation,
+                    "200",
+                    (ContactSharedExampleName, "The author shares an email and a phone number", ContactShared()),
+                    (ContactNoneExampleName, "The author shares nothing: an empty object", new JsonObject()));
                 break;
 
             case GetListingEndpoint.Name:
@@ -92,11 +115,23 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     {
         var listing = PublicListing();
         listing["viewer"] = new JsonObject { ["isAuthor"] = true, ["isStaff"] = false };
-        listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187 };
+        listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187, ["radiusMetres"] = 500 };
         listing["chipNumber"] = "<microchip number>";
         listing["version"] = "AAAAAAAAB9E=";
+        listing["contactSettings"] = new JsonObject { ["showEmail"] = false, ["showPhone"] = false };
         return listing;
     }
+
+    private static JsonObject ClosedListing()
+    {
+        var listing = AuthorListing();
+        listing["status"] = "Closed";
+        listing["closeReason"] = "Reunited";
+        listing["closedAt"] = "2026-10-15T09:30:00+00:00";
+        return listing;
+    }
+
+    private static JsonObject ContactShared() => new() { ["email"] = "author@example.com", ["phone"] = "+37060000000" };
 
     private static JsonObject ListPage() => new()
     {

@@ -31,11 +31,12 @@ internal static class ListingResponseMapper
             view.CreatedAt,
             view.UpdatedAt,
             new ViewerResponse(view.IsAuthor, IsStaff: false),
-            author is null ? null : new ExactLocationResponse(author.ExactLatitude, author.ExactLongitude),
+            author is null ? null : new ExactLocationResponse(author.ExactLatitude, author.ExactLongitude, author.RadiusMetres),
             author?.ChipNumber,
             author?.CloseReason,
             author?.ClosedAt,
             author?.RemovalReason is { } reason ? new RemovalResponse(reason, author.RemovedAt) : null,
-            author is null ? null : Convert.ToBase64String(author.Version));
+            author is null ? null : Convert.ToBase64String(author.Version),
+            author is null ? null : new ContactSettingsResponse(view.EmailShared, view.PhoneShared, author.ContactPhone));
     }
 }

@@ -91,6 +91,9 @@ public sealed class CreateListingValidator : AbstractValidator<CreateListingComm
             .OverridePropertyName("sightingOnly")
             .WithMessage(DomainErrorCodes.SightingOnlyNotFound);
 
+        RuleFor(command => command).Custom((command, context) =>
+            ContactRules.Check(context, command.ShowEmail, command.Email, command.ShowPhone, command.Phone));
+
         RuleFor(command => command.Photos).Custom((photos, context) =>
         {
             var limits = options.Value;

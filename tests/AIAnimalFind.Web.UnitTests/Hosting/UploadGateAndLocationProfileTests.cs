@@ -150,6 +150,48 @@ public sealed class UploadGateAndLocationProfileTests
         context.Response.StatusCode.ShouldBe(413);
     }
 
+    private const string EditPath = "/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10/edit";
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S1")]
+    public async Task Gate_SignedInPostToTheEditPage_GetsThirtyMegabytes_AnonymousAndLookAlikesDoNot()
+    {
+        var (_, edit) = await RunGateAsync(Context("POST", EditPath, signedIn: true, length: 1000));
+        var (_, anonymous) = await RunGateAsync(Context("POST", EditPath, signedIn: false));
+        var (_, lookAlike) = await RunGateAsync(Context("POST", EditPath + "/", signedIn: true));
+        var (_, closePage) = await RunGateAsync(Context("POST", EditPath.Replace("/edit", "/close", StringComparison.Ordinal), signedIn: true));
+
+        edit.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(30L * 1024 * 1024);
+        anonymous.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(32 * 1024);
+        lookAlike.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(32 * 1024);
+        closePage.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize.ShouldBe(32 * 1024);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S1")]
+    public async Task Gate_EditPageAnnouncingMoreThanThirtyMegabytes_Is413()
+    {
+        var (reached, context) = await RunGateAsync(Context("POST", EditPath, signedIn: true, length: (30L * 1024 * 1024) + 1));
+
+        reached.ShouldBeFalse();
+        context.Response.StatusCode.ShouldBe(413);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S1")]
+    public async Task Location_EditPage_GetsTheLocationProfileAndItsLookAlikesDoNot()
+    {
+        var edit = await HeadersAsync(EditPath);
+        var close = await HeadersAsync(EditPath.Replace("/edit", "/close", StringComparison.Ordinal));
+        var trailing = await HeadersAsync(EditPath + "/");
+
+        edit.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        edit["Permissions-Policy"].ToString().ShouldBe(CspProfiles.LocationPermissionsPolicy);
+        close.ContentSecurityPolicy.ToString().ShouldNotContain("blob:");
+        trailing.ContentSecurityPolicy.ToString().ShouldNotContain("blob:");
+        close["Permissions-Policy"].ToString().ShouldContain("geolocation=()");
+    }
+
     [Fact]
     public async Task Gate_NullContext_Throws()
     {

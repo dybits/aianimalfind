@@ -59,7 +59,18 @@ internal sealed class EfUnitOfWork(MainDbContext db) : IUnitOfWork
         return IsGranted(result.Value);
     }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The row version no longer matches: someone changed the listing since it was read. No database text is carried on.
+            throw new ListingConcurrencyException();
+        }
+    }
 
     /// <summary>The lock name of a user: a fixed prefix and the canonical text of the (already validated) GUID.</summary>
     internal static string LockResource(Guid userId) => LockResourcePrefix + userId.ToString("D");

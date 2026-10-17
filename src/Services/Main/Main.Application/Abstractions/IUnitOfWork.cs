@@ -23,3 +23,24 @@ public interface IUnitOfWork
     /// <summary>Writes the tracked changes inside the current transaction.</summary>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// A save found the row changed by someone else since it was read (the row version no longer matches). Carries no database message.
+/// </summary>
+public sealed class ListingConcurrencyException : Exception
+{
+    public ListingConcurrencyException()
+        : base("The listing was changed by someone else.")
+    {
+    }
+
+    public ListingConcurrencyException(string message)
+        : base(message)
+    {
+    }
+
+    public ListingConcurrencyException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

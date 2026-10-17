@@ -41,10 +41,16 @@ internal static class MultipartRequest
         IDictionary<string, string> fields,
         int photos = 0,
         string? otherFileField = null,
-        int fileBytes = 16)
+        int fileBytes = 16,
+        IEnumerable<KeyValuePair<string, string>>? repeated = null)
     {
         using var content = new MultipartFormDataContent("test-boundary");
         foreach (var (name, value) in fields)
+        {
+            content.Add(new StringContent(value), name);
+        }
+
+        foreach (var (name, value) in repeated ?? [])
         {
             content.Add(new StringContent(value), name);
         }

@@ -20,6 +20,9 @@ public interface IListingQueries
 
     /// <summary>One page of the author's listings, newest first, soft-deleted ones excluded.</summary>
     Task<MyListingsPage> GetMyListingsAsync(Guid authorId, int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>The contact consent and the values behind it, with the facts the visibility policy needs; <see langword="null"/> when the id is unknown.</summary>
+    Task<ContactRow?> GetContactAsync(Guid id, CancellationToken cancellationToken);
 }
 
 /// <summary>A photo of a listing as the gallery needs it.</summary>
@@ -61,7 +64,24 @@ public sealed record AuthorOnlyRow(
     DateTimeOffset? ClosedAt,
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
-    byte[] Version);
+    byte[] Version,
+    string? ContactPhone = null,
+    int RadiusMetres = 0);
+
+/// <summary>
+/// The contact consent of a listing and the values behind it. Read only by the contact use case, which hands out a value only for a flag
+/// that is set.
+/// </summary>
+/// <param name="AuthorId">The author.</param>
+/// <param name="Status">The listing status.</param>
+/// <param name="IsDeleted">Soft-deleted.</param>
+/// <param name="ShowEmail">The author shares the account email.</param>
+/// <param name="ContactPhone">The shared phone number (null when none is shared).</param>
+/// <param name="AuthorEmail">The account email snapshot of the author. Personal data.</param>
+public sealed record ContactRow(Guid AuthorId, ListingStatus Status, bool IsDeleted, bool ShowEmail, string? ContactPhone, string? AuthorEmail)
+{
+    public override string ToString() => "[redacted]";
+}
 
 /// <summary>What decides whether a photo may be served.</summary>
 public sealed record PhotoAccessRow(Guid AuthorId, ListingStatus Status, bool IsDeleted);
@@ -77,7 +97,8 @@ public sealed record MyListingRow(
     DateOnly OccurredOn,
     CloseReason? CloseReason,
     Guid? ThumbnailPhotoId,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? RemovalReason = null);
 
 /// <summary>A page of <see cref="MyListingRow"/> and the total number of the author's listings.</summary>
 public sealed record MyListingsPage(IReadOnlyList<MyListingRow> Items, int Total);

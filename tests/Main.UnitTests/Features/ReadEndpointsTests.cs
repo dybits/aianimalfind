@@ -60,7 +60,7 @@ public sealed class ReadEndpointsTests
         var body = (await GetListing(MultipartRequest.Principal())).ShouldBeOfType<Ok<ListingDetailsResponse>>().Value.ShouldNotBeNull();
 
         body.Viewer.IsAuthor.ShouldBeTrue();
-        body.ExactLocation.ShouldBe(new ExactLocationResponse(54.723412, 25.332187));
+        body.ExactLocation.ShouldBe(new ExactLocationResponse(54.723412, 25.332187, 0));
         body.ChipNumber.ShouldBe("985112345678901");
         body.Version.ShouldBe(Convert.ToBase64String([0, 0, 0, 0, 0, 0, 7, 209]));
     }

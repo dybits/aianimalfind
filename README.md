@@ -644,6 +644,24 @@ listing without a photo (MA7), the server-side messages with JavaScript off (MA8
 anonymous viewing and the Auth-outage behaviour (MA11) and the log search for personal data (MA12). Never paste a token, a cookie
 value, a chip number or an exact coordinate into a report.
 
+### Contact and manage-your-listing checks (Session MB)
+
+Contact consent, edit with the row version, close, reopen and delete are covered by unit tests down to the SQL text. What needs the
+real database and storage is the second short session (`MB1`..`MB9` in the feature plan, local only), run against the same
+development database as Session MA (**no new migration in this PR**: every column exists since `InitialMainSchema`): editing a
+listing with a new photo (MB1), saving from two tabs so the real `rowversion` answers "This listing was changed elsewhere" (MB2),
+removing the only photo of a Found listing (MB3), sharing the email and a phone number and checking that a second user sees them
+while a visitor sees "Sign in to see contact details" and neither the page source nor the network log contains them (MB4),
+withdrawing the consent so that `ContactPhone` is `NULL` (MB5), closing with a reason and opening the URL and a photo URL as a
+visitor (MB6), reopening (MB7), deleting through the confirm page and checking that the blobs are gone and `IsDeleted = 1` (MB8),
+and a second user trying the edit, close and delete URLs of the first user's listing (MB9). Never paste a phone number, an email
+or a token into a report.
+
+Notes for testers: every detail view of a listing with shared contact spends one of the 30 contact reads per hour, reloads included.
+Known limitations: if the storage fails after a delete has committed, the blobs of that listing stay behind (never served; the id
+pairs are in log event 8201); a text-only edit that is retried after a lost commit answer cannot tell its own save from a
+concurrent change and may answer "changed elsewhere" although it was saved.
+
 ## Testing
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a

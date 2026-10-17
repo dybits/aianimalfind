@@ -35,7 +35,8 @@ public sealed record MyListingSummary(
     DateOnly OccurredOn,
     CloseReason? CloseReason,
     Guid? ThumbnailPhotoId,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? RemovalReason = null);
 
 /// <summary>A page of the caller's listings.</summary>
 public sealed record MyListingsView(IReadOnlyList<MyListingSummary> Items, int Page, int PageSize, int Total);
@@ -59,7 +60,7 @@ public sealed class GetMyListingsHandler(IValidator<GetMyListingsQuery> validato
         var page = await queries.GetMyListingsAsync(query.UserId, query.Page, query.PageSize, cancellationToken);
         var items = page.Items
             .Select(row => new MyListingSummary(
-                row.Id, row.Title, row.Type, row.Species, row.Status, row.AreaText, row.OccurredOn, row.CloseReason, row.ThumbnailPhotoId, row.CreatedAt))
+                row.Id, row.Title, row.Type, row.Species, row.Status, row.AreaText, row.OccurredOn, row.CloseReason, row.ThumbnailPhotoId, row.CreatedAt, row.RemovalReason))
             .ToList();
 
         return OperationResult<MyListingsView>.Ok(new MyListingsView(items, query.Page, query.PageSize, page.Total));

@@ -16,6 +16,9 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
     public Task<AuthorOnlyRow?> GetAuthorOnlyAsync(Guid id, Guid authorId, CancellationToken cancellationToken) =>
         AuthorOnlyRowOf(id, authorId).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<ContactRow?> GetContactAsync(Guid id, CancellationToken cancellationToken) =>
+        ContactRowOf(id).FirstOrDefaultAsync(cancellationToken);
+
     public Task<PhotoAccessRow?> GetPhotoAccessAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken) =>
         PhotoAccess(listingId, photoId).FirstOrDefaultAsync(cancellationToken);
 
@@ -75,7 +78,25 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.ClosedAt,
                 listing.RemovalReason,
                 listing.RemovedAt,
-                listing.Version));
+                listing.Version,
+                listing.ContactPhone,
+                listing.RadiusMetres));
+
+    /// <summary>
+    /// The contact consent and the values behind it, with the author's account email (a join on the author snapshot). Only the contact
+    /// use case reads it.
+    /// </summary>
+    internal IQueryable<ContactRow> ContactRowOf(Guid id) =>
+        db.Listings
+            .AsNoTracking()
+            .Where(listing => listing.Id == id)
+            .Select(listing => new ContactRow(
+                listing.AuthorId,
+                listing.Status,
+                listing.IsDeleted,
+                listing.ShowEmail,
+                listing.ContactPhone,
+                db.Authors.Where(author => author.UserId == listing.AuthorId).Select(author => author.Email).FirstOrDefault()));
 
     /// <summary>The visibility facts of a listing, when it has the photo.</summary>
     internal IQueryable<PhotoAccessRow> PhotoAccess(Guid listingId, Guid photoId) =>
@@ -105,5 +126,6 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.OccurredOn,
                 listing.CloseReason,
                 listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
-                listing.CreatedAt));
+                listing.CreatedAt,
+                listing.RemovalReason));
 }

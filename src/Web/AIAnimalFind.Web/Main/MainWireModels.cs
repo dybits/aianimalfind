@@ -58,20 +58,34 @@ internal sealed class ListingDetailsWire
 
     public string? Version { get; init; }
 
+    // Author only: the contact consent as saved, including the phone number the author chose to share.
+    public ContactSettingsWire? ContactSettings { get; init; }
+
     // Personal data (the exact point, the chip number): never through string formatting.
     public override string ToString() => "[redacted]";
 }
 
 internal sealed record ApproximateLocationWire(double Latitude, double Longitude, int RadiusMetres);
 
-internal sealed record ExactLocationWire(double Latitude, double Longitude)
+internal sealed record ExactLocationWire(double Latitude, double Longitude, int RadiusMetres = 0)
 {
     public override string ToString() => "[redacted]";
 }
 
 internal sealed record PhotoWire(Guid Id, int Position);
 
-internal sealed record ContactSharedWire(bool Email, bool Phone);
+public sealed record ContactSharedWire(bool Email, bool Phone);
+
+public sealed record ContactSettingsWire(bool ShowEmail, bool ShowPhone, string? Phone)
+{
+    public override string ToString() => "[redacted]";
+}
+
+/// <summary>The contact details the author shares with signed-in users (members are absent when not shared). Personal data: never logged.</summary>
+internal sealed record ContactWire(string? Email, string? Phone)
+{
+    public override string ToString() => "[redacted]";
+}
 
 internal sealed record ViewerWire(bool IsAuthor, bool IsStaff);
 
@@ -107,6 +121,8 @@ internal sealed class MyListingWire
     public string? CloseReason { get; init; }
 
     public Guid? ThumbnailPhotoId { get; init; }
+
+    public string? RemovalReason { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
 }

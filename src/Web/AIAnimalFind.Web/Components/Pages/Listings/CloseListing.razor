@@ -1,0 +1,150 @@
+@page "/listings/{id:guid}/close"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first. Main decides who the author is; a listing of someone else looks unknown. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+@if (_state == PageState.NotFound)
+{
+    <NotFound />
+}
+else if (_listing is not null)
+{
+    <PageTitle>Close listing</PageTitle>
+
+    <h1>Close listing</h1>
+    <p>@_listing.Title</p>
+
+    @if (_state == PageState.NotActive)
+    {
+        <p class="notice" role="status">@UiText.OnlyActiveCanBeClosed</p>
+        <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
+    }
+    else
+    {
+        <EditForm Model="_input" FormName="close-listing" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
+            <ErrorSummary Id="close-errors" Messages="_summary" />
+
+            <fieldset class="field-group" aria-describedby="@(_summary.Count > 0 ? "close-errors" : null)">
+                <legend>Why are you closing this listing?</legend>
+                @foreach (var (value, text) in CloseListingInput.Reasons)
+                {
+                    <div class="field field-check">
+                        <input type="radio" id="reason-@value" name="Input.Reason" value="@value" checked="@(_input.Reason == value)" />
+                        <label for="reason-@value">@text</label>
+                    </div>
+                }
+            </fieldset>
+
+            <p class="hint">A closed listing disappears from public search. It stays in "My listings" and you can reopen it.</p>
+            <SubmitButton Label="Close listing" />
+            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+        </EditForm>
+    }
+}
+else if (_state == PageState.Unavailable)
+{
+    <PageTitle>Close listing</PageTitle>
+
+    <h1>Close listing</h1>
+    <p class="notice" role="status">@UiText.ManageUnavailable</p>
+}
+
+@code {
+    private enum PageState
+    {
+        Loading,
+        Form,
+        NotActive,
+        NotFound,
+        Unavailable,
+    }
+
+    private ListingDetailsWire? _listing;
+    private CloseListingInput _input = new();
+    private IReadOnlyList<string> _summary = [];
+    private PageState _state = PageState.Loading;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "close-listing")]
+    private CloseListingInput? Input { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _input = Input ??= new CloseListingInput();
+
+        var result = await MainApi.GetListingAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/close"))
+            {
+                return;
+            }
+
+            Fail(MainProblemMapper.ClassifyRead(result.Failure) is MainReadOutcome.NotFound or MainReadOutcome.Gone);
+            return;
+        }
+
+        _listing = result.Value;
+        if (_listing.Viewer?.IsAuthor != true)
+        {
+            _listing = null;
+            Fail(notFound: true);
+            return;
+        }
+
+        _state = _listing.Status == "Active" ? PageState.Form : PageState.NotActive;
+    }
+
+    private void Fail(bool notFound)
+    {
+        _state = notFound ? PageState.NotFound : PageState.Unavailable;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = notFound ? StatusCodes.Status404NotFound : StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (HttpContext is null || _listing is null)
+        {
+            return;
+        }
+
+        if (!_input.IsValid)
+        {
+            _summary = [UiText.CloseReasonRequired];
+            return;
+        }
+
+        var result = await MainApi.CloseListingAsync(Id, _input.Reason!, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo("/my/listings");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/close"))
+        {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status404NotFound)
+        {
+            _listing = null;
+            Fail(notFound: true);
+            return;
+        }
+
+        _summary = [MainProblemMapper.MapManage(result.Failure)];
+    }
+}

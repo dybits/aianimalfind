@@ -20,6 +20,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     private static readonly string[] _apiPaths =
     [
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
+        "/api/listings/{id}/contact", "/api/listings/{id}/close", "/api/listings/{id}/reopen",
     ];
 
     private JsonNode _document = null!;
@@ -55,6 +56,11 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/listings/{id}", "get" },
         { "/api/listings/{id}/photos/{photoId}", "get" },
         { "/api/my/listings", "get" },
+        { "/api/listings/{id}", "put" },
+        { "/api/listings/{id}", "delete" },
+        { "/api/listings/{id}/contact", "get" },
+        { "/api/listings/{id}/close", "post" },
+        { "/api/listings/{id}/reopen", "post" },
     };
 
     [Fact]
@@ -67,7 +73,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Docs")]
-    public void Document_ListsExactlyTheFourApiOperationsAndNoInfrastructureEndpoints()
+    public void Document_ListsExactlyTheApiPathsAndNoInfrastructureEndpoints()
     {
         var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
 
@@ -97,6 +103,11 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         Operation("/api/listings/{id}", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListing");
         Operation("/api/listings/{id}/photos/{photoId}", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListingPhoto");
         Operation("/api/my/listings", "get")["operationId"]!.GetValue<string>().ShouldBe("GetMyListings");
+        Operation("/api/listings/{id}", "put")["operationId"]!.GetValue<string>().ShouldBe("EditListing");
+        Operation("/api/listings/{id}", "delete")["operationId"]!.GetValue<string>().ShouldBe("DeleteListing");
+        Operation("/api/listings/{id}/contact", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListingContact");
+        Operation("/api/listings/{id}/close", "post")["operationId"]!.GetValue<string>().ShouldBe("CloseListing");
+        Operation("/api/listings/{id}/reopen", "post")["operationId"]!.GetValue<string>().ShouldBe("ReopenListing");
     }
 
     [Theory]
@@ -104,6 +115,11 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings/{id}", "get", "200", "PublicView")]
     [InlineData("/api/listings/{id}", "get", "200", "AuthorView")]
     [InlineData("/api/my/listings", "get", "200", "Page")]
+    [InlineData("/api/listings/{id}", "put", "200", "AuthorView")]
+    [InlineData("/api/listings/{id}/close", "post", "200", "ClosedView")]
+    [InlineData("/api/listings/{id}/reopen", "post", "200", "AuthorView")]
+    [InlineData("/api/listings/{id}/contact", "get", "200", "Shared")]
+    [InlineData("/api/listings/{id}/contact", "get", "200", "NothingShared")]
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void Operation_Succeeding_HasANamedResponseExample(string path, string method, string status, string example)
     {
@@ -160,6 +176,38 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "FEAT-005/US-3/S1")]
+    public void Edit_RequestIsMultipartWithTheVersionAndWithoutTypeAndSpecies()
+    {
+        var content = Operation("/api/listings/{id}", "put")["requestBody"]!["content"]!.AsObject();
+        var schema = content["multipart/form-data"]!["schema"]!;
+        var properties = schema["properties"]!.AsObject().Select(pair => pair.Key).ToList();
+
+        content.Select(pair => pair.Key).ShouldBe(["multipart/form-data"]);
+        properties.ShouldNotContain("type");
+        properties.ShouldNotContain("species");
+        properties.ShouldContain("version");
+        properties.ShouldContain("removePhotoIds");
+        properties.ShouldContain("photos");
+        schema["required"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldContain("version");
+        content["multipart/form-data"]!["examples"]!["ChangeDescription"]!["value"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S2")]
+    public void ManageOperations_DeclareTheirConflictCodes()
+    {
+        static List<string> Conflicts(JsonNode operation) =>
+            [.. operation["responses"]!["409"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(pair => pair.Key)];
+
+        Conflicts(Operation("/api/listings/{id}", "put")).ShouldBe(["ListingNotEditable", "ListingModified"], ignoreOrder: true);
+        Conflicts(Operation("/api/listings/{id}/close", "post")).ShouldBe(["ListingNotActive", "ListingModified"], ignoreOrder: true);
+        Conflicts(Operation("/api/listings/{id}/reopen", "post")).ShouldBe(["ActiveListingLimit", "TryAgain", "ListingNotClosed", "ListingModified"], ignoreOrder: true);
+        Operation("/api/listings/{id}", "delete")["responses"]!["204"].ShouldNotBeNull();
+        Operation("/api/listings/{id}/contact", "get")["responses"]!.AsObject().Select(pair => pair.Key).ShouldBe(["200", "401", "404", "429", "503"], ignoreOrder: true);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void Detail_DeclaresNotFoundAndGoneAndTheRateLimit()
     {
@@ -183,6 +231,11 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/listings", "post", true)]
     [InlineData("/api/my/listings", "get", true)]
+    [InlineData("/api/listings/{id}", "put", true)]
+    [InlineData("/api/listings/{id}", "delete", true)]
+    [InlineData("/api/listings/{id}/contact", "get", true)]
+    [InlineData("/api/listings/{id}/close", "post", true)]
+    [InlineData("/api/listings/{id}/reopen", "post", true)]
     [InlineData("/api/listings/{id}", "get", false)]
     [InlineData("/api/listings/{id}/photos/{photoId}", "get", false)]
     [Trait("AC", "FEAT-005/US-8/S4")]
@@ -221,7 +274,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         schema["required"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(
             ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres"], ignoreOrder: true);
         schema["properties"]!.AsObject().Select(pair => pair.Key).ShouldBe(
-            ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "sightingOnly", "photos"],
+            ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "sightingOnly", "showEmail", "showPhone", "phone", "photos"],
             ignoreOrder: true);
         schema["properties"]!["photos"]!["type"]!.GetValue<string>().ShouldBe("array");
         schema["properties"]!["photos"]!["maxItems"]!.GetValue<int>().ShouldBe(5);
@@ -235,6 +288,10 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/listings", "post", "429")]
     [InlineData("/api/listings", "post", "503")]
+    [InlineData("/api/listings/{id}", "put", "429")]
+    [InlineData("/api/listings/{id}", "put", "503")]
+    [InlineData("/api/listings/{id}/contact", "get", "429")]
+    [InlineData("/api/listings/{id}/close", "post", "429")]
     [InlineData("/api/listings/{id}", "get", "429")]
     [Trait("AC", "FEAT-005/US-8/S1")]
     public void RetryAfter_IsDeclaredOnTooManyRequestsAndUnavailable(string path, string method, string status)

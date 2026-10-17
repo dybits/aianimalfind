@@ -17,7 +17,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 
         return new MyListingsPageResponse(
             [.. view.Items.Select(item => new MyListingSummaryResponse(
-                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt))],
+                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason))],
             view.Page,
             view.PageSize,
             view.Total);
@@ -35,6 +35,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 /// <param name="CloseReason">Why the author closed the listing (Closed listings only).</param>
 /// <param name="ThumbnailPhotoId">The first photo, for the thumbnail; absent when the listing has none.</param>
 /// <param name="CreatedAt">When the listing was created (UTC).</param>
+/// <param name="RemovalReason">The moderator's reason, for a listing that was removed (Removed listings only).</param>
 internal sealed record MyListingSummaryResponse(
     Guid Id,
     string Title,
@@ -45,4 +46,5 @@ internal sealed record MyListingSummaryResponse(
     DateOnly OccurredOn,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CloseReason? CloseReason,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ThumbnailPhotoId,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RemovalReason = null);
