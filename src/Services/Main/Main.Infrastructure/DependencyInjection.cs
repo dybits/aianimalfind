@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
+using Main.Application.Listings.Search;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Infrastructure.Auth;
@@ -72,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<IMainDatabaseProbe, MainDatabaseProbe>();
         services.AddScoped<IListingRepository, EfListingRepository>();
         services.AddScoped<IListingQueries, EfListingQueries>();
+        services.AddScoped<IListingSearch, EfListingSearch>();
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
