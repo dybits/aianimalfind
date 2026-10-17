@@ -40,8 +40,25 @@ public interface IAuthMeClient
 /// at most 64 KB read. The caller's token is the only credential; nothing about the answer except the role names is kept, and no
 /// failure text is passed on (the reason is a fixed code).
 /// </summary>
-public sealed class AuthMeClient(IHttpClientFactory httpClients, IOptions<AuthApiOptions> options) : IAuthMeClient
+public sealed class AuthMeClient : IAuthMeClient
 {
+    private readonly IHttpClientFactory _httpClients;
+    private readonly IOptions<AuthApiOptions> _options;
+    private readonly TimeSpan _timeout;
+
+    public AuthMeClient(IHttpClientFactory httpClients, IOptions<AuthApiOptions> options)
+        : this(httpClients, options, CallTimeout)
+    {
+    }
+
+    internal AuthMeClient(IHttpClientFactory httpClients, IOptions<AuthApiOptions> options, TimeSpan timeout)
+    {
+        _httpClients = httpClients;
+        _options = options;
+        _timeout = timeout;
+    }
+
+
     /// <summary>The name of the <see cref="HttpClient"/> registration (no redirects, no cookies, 64 KB cap).</summary>
     public const string ClientName = "auth-me";
 
@@ -105,21 +122,21 @@ public sealed class AuthMeClient(IHttpClientFactory httpClients, IOptions<AuthAp
             return AuthMeResult.Rejected();
         }
 
-        var baseUrl = options.Value.BaseUrl;
+        var baseUrl = _options.Value.BaseUrl;
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
             return AuthMeResult.Failed("not-configured");
         }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(CallTimeout);
+        timeout.CancelAfter(_timeout);
 
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, MeUri(baseUrl));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
 
-            using var response = await httpClients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token);
+            using var response = await _httpClients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 return AuthMeResult.Rejected();

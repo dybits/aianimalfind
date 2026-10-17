@@ -2,7 +2,11 @@ using Main.Application.Listings.Details;
 
 namespace Main.Api.Features.Listings;
 
-/// <summary>Maps the application's listing view to the wire shape. The author-only members are filled only when the view carries them.</summary>
+/// <summary>
+/// Maps the application's listing view to the wire shape. The author-only members are filled only when the view carries them; the
+/// staff members (exact location, chip number, removal, the author's email) only for a staff view. The version and the contact
+/// settings belong to the author alone.
+/// </summary>
 internal static class ListingResponseMapper
 {
     public static ListingDetailsResponse ToResponse(ListingDetailsView view)
@@ -10,6 +14,14 @@ internal static class ListingResponseMapper
         ArgumentNullException.ThrowIfNull(view);
 
         var author = view.AuthorOnly;
+        var staff = view.StaffOnly;
+
+        ExactLocationResponse? exact = author is not null
+            ? new ExactLocationResponse(author.ExactLatitude, author.ExactLongitude, author.RadiusMetres)
+            : staff is not null ? new ExactLocationResponse(staff.ExactLatitude, staff.ExactLongitude, staff.RadiusMetres) : null;
+        var removalReason = author?.RemovalReason ?? staff?.RemovalReason;
+        var removedAt = author?.RemovedAt ?? staff?.RemovedAt;
+
         return new ListingDetailsResponse(
             view.Id,
             view.Title,
@@ -30,13 +42,14 @@ internal static class ListingResponseMapper
             new ContactSharedResponse(view.EmailShared, view.PhoneShared),
             view.CreatedAt,
             view.UpdatedAt,
-            new ViewerResponse(view.IsAuthor, IsStaff: false),
-            author is null ? null : new ExactLocationResponse(author.ExactLatitude, author.ExactLongitude, author.RadiusMetres),
-            author?.ChipNumber,
-            author?.CloseReason,
-            author?.ClosedAt,
-            author?.RemovalReason is { } reason ? new RemovalResponse(reason, author.RemovedAt) : null,
+            new ViewerResponse(view.IsAuthor, view.IsStaff),
+            exact,
+            author?.ChipNumber ?? staff?.ChipNumber,
+            author?.CloseReason ?? staff?.CloseReason,
+            author?.ClosedAt ?? staff?.ClosedAt,
+            removalReason is { } reason ? new RemovalResponse(reason, removedAt) : null,
             author is null ? null : Convert.ToBase64String(author.Version),
-            author is null ? null : new ContactSettingsResponse(view.EmailShared, view.PhoneShared, author.ContactPhone));
+            author is null ? null : new ContactSettingsResponse(view.EmailShared, view.PhoneShared, author.ContactPhone),
+            staff?.AuthorEmail);
     }
 }

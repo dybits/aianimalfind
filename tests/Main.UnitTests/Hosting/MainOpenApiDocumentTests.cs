@@ -21,6 +21,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
         "/api/listings/{id}/contact", "/api/listings/{id}/close", "/api/listings/{id}/reopen",
+        "/api/listings/{id}/reports", "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
+        "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
     ];
 
     private JsonNode _document = null!;
@@ -61,6 +63,12 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/listings/{id}/contact", "get" },
         { "/api/listings/{id}/close", "post" },
         { "/api/listings/{id}/reopen", "post" },
+        { "/api/listings/{id}/reports", "post" },
+        { "/api/moderation/reports", "get" },
+        { "/api/moderation/listings/{id}", "get" },
+        { "/api/moderation/listings/{id}/remove", "post" },
+        { "/api/moderation/listings/{id}/restore", "post" },
+        { "/api/moderation/listings/{id}/dismiss-reports", "post" },
     };
 
     [Fact]
@@ -109,6 +117,12 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         Operation("/api/listings/{id}/contact", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListingContact");
         Operation("/api/listings/{id}/close", "post")["operationId"]!.GetValue<string>().ShouldBe("CloseListing");
         Operation("/api/listings/{id}/reopen", "post")["operationId"]!.GetValue<string>().ShouldBe("ReopenListing");
+        Operation("/api/listings/{id}/reports", "post")["operationId"]!.GetValue<string>().ShouldBe("ReportListing");
+        Operation("/api/moderation/reports", "get")["operationId"]!.GetValue<string>().ShouldBe("GetModerationQueue");
+        Operation("/api/moderation/listings/{id}", "get")["operationId"]!.GetValue<string>().ShouldBe("GetStaffListing");
+        Operation("/api/moderation/listings/{id}/remove", "post")["operationId"]!.GetValue<string>().ShouldBe("RemoveListing");
+        Operation("/api/moderation/listings/{id}/restore", "post")["operationId"]!.GetValue<string>().ShouldBe("RestoreListing");
+        Operation("/api/moderation/listings/{id}/dismiss-reports", "post")["operationId"]!.GetValue<string>().ShouldBe("DismissListingReports");
     }
 
     [Theory]
@@ -122,6 +136,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings/{id}/reopen", "post", "200", "AuthorView")]
     [InlineData("/api/listings/{id}/contact", "get", "200", "Shared")]
     [InlineData("/api/listings/{id}/contact", "get", "200", "NothingShared")]
+    [InlineData("/api/listings/{id}", "get", "200", "StaffView")]
+    [InlineData("/api/listings/{id}/reports", "post", "201", "Reported")]
+    [InlineData("/api/moderation/reports", "get", "200", "Page")]
+    [InlineData("/api/moderation/listings/{id}", "get", "200", "StaffView")]
+    [InlineData("/api/moderation/listings/{id}/remove", "post", "200", "StaffView")]
+    [InlineData("/api/moderation/listings/{id}/restore", "post", "200", "StaffView")]
+    [InlineData("/api/moderation/listings/{id}/dismiss-reports", "post", "200", "StaffView")]
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void Operation_Succeeding_HasANamedResponseExample(string path, string method, string status, string example)
     {

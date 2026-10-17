@@ -40,9 +40,9 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8302, Level = LogLevel.Information, Message = "Rate limit {Policy} exceeded.")]
     public static partial void RateLimited(ILogger logger, string policy);
 
-    /// <summary>Auth could not confirm the caller's staff role (a reason code only: timeout, connection, server-error, invalid-response).</summary>
-    [LoggerMessage(EventId = 8402, Level = LogLevel.Warning, Message = "The staff role could not be checked with Auth ({Reason}).")]
-    public static partial void StaffRoleCheckFailed(ILogger logger, string reason);
+    /// <summary>Auth could not confirm the caller's staff role (a cause code only: timeout, connection-failed, server-error, invalid-response).</summary>
+    [LoggerMessage(EventId = 8402, Level = LogLevel.Warning, Message = "The staff role could not be checked with Auth ({Cause}).")]
+    public static partial void StaffRoleCheckFailed(ILogger logger, string cause);
 
     /// <summary>A moderator removed a listing (ids only - the reason text is never logged).</summary>
     [LoggerMessage(EventId = 8501, Level = LogLevel.Information, Message = "Listing {ListingId} removed by moderator {ActorId}; {ResolvedReports} reports resolved.")]

@@ -27,6 +27,9 @@ internal static class RateLimitPolicies
     /// <summary>Photo reads: per client IP.</summary>
     public const string Photos = "photos";
 
+    /// <summary>Moderation endpoints: per authenticated caller.</summary>
+    public const string Moderation = "moderation";
+
     /// <summary>Prefix of a partition key made from the access token subject.</summary>
     internal const string SubjectKeyPrefix = "sub:";
 
@@ -40,6 +43,9 @@ internal static class RateLimitPolicies
 
     public static RateLimitPartition<string> CreateContact(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Contact);
+
+    public static RateLimitPartition<string> CreateModeration(HttpContext context, RateLimitingOptions options) =>
+        BySubject(context, options, options.Moderation);
 
     public static RateLimitPartition<string> CreateUpload(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Upload);
@@ -98,6 +104,7 @@ internal static class RateLimitPolicies
         Read => options.Read,
         Search => options.Search,
         Photos => options.Photos,
+        Moderation => options.Moderation,
         _ => options.Write,
     };
 

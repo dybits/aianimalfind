@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
+using Main.Api.Features.Reports;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -20,6 +22,8 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     internal const string ClosedExampleName = "ClosedView";
     internal const string ContactSharedExampleName = "Shared";
     internal const string ContactNoneExampleName = "NothingShared";
+    internal const string StaffExampleName = "StaffView";
+    internal const string ReportedExampleName = "Reported";
 
     private const string ListingId = "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
     private const string PhotoId = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47";
@@ -59,7 +63,23 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     operation,
                     "200",
                     (PublicExampleName, "What a visitor or another user gets", PublicListing()),
-                    (AuthorExampleName, "What the author gets", AuthorListing()));
+                    (AuthorExampleName, "What the author gets", AuthorListing()),
+                    (StaffExampleName, "What a Moderator or Admin (confirmed by Auth) gets", StaffListing()));
+                break;
+
+            case ReportListingEndpoint.Name:
+                AddExamples(operation, "201", (ReportedExampleName, "The report was filed", new JsonObject { ["reported"] = true }));
+                break;
+
+            case ModerationEndpoints.QueueName:
+                AddExamples(operation, "200", (ListExampleName, "One page of reported listings, most reported first", QueuePage()));
+                break;
+
+            case ModerationEndpoints.StaffListingName:
+            case ModerationEndpoints.RemoveName:
+            case ModerationEndpoints.RestoreName:
+            case ModerationEndpoints.DismissName:
+                AddExamples(operation, "200", (StaffExampleName, "The listing, its reports and the audit trail as staff see them", StaffResponse()));
                 break;
 
             case SearchListingsEndpoint.Name:
@@ -125,6 +145,50 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         listing["contactSettings"] = new JsonObject { ["showEmail"] = false, ["showPhone"] = false };
         return listing;
     }
+
+    private static JsonObject StaffListing()
+    {
+        var listing = PublicListing();
+        listing["viewer"] = new JsonObject { ["isAuthor"] = false, ["isStaff"] = true };
+        listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187, ["radiusMetres"] = 500 };
+        listing["chipNumber"] = "<microchip number>";
+        listing["authorEmail"] = "author@example.com";
+        return listing;
+    }
+
+    private static JsonObject StaffResponse() => new()
+    {
+        ["listing"] = StaffListing(),
+        ["reports"] = new JsonArray(new JsonObject
+        {
+            ["id"] = "7c1d0e52-9b3a-4e68-a0f4-6d2b8c5e1a93",
+            ["reason"] = "OffensiveContent",
+            ["comment"] = "The photo is not a pet.",
+            ["reporterEmail"] = "reporter@example.com",
+            ["createdAt"] = "2026-10-15T08:00:00+00:00",
+        }),
+        ["audit"] = new JsonArray(),
+    };
+
+    private static JsonObject QueuePage() => new()
+    {
+        ["items"] = new JsonArray(new JsonObject
+        {
+            ["listingId"] = ListingId,
+            ["title"] = "Found cat - Antakalnis",
+            ["type"] = "Found",
+            ["species"] = "Cat",
+            ["status"] = "Active",
+            ["openReportCount"] = 3,
+            ["oldestOpenReportAt"] = "2026-10-15T08:00:00+00:00",
+            ["reasons"] = new JsonArray(
+                new JsonObject { ["reason"] = "OffensiveContent", ["count"] = 2 },
+                new JsonObject { ["reason"] = "Other", ["count"] = 1 }),
+        }),
+        ["page"] = 1,
+        ["pageSize"] = 20,
+        ["total"] = 1,
+    };
 
     private static JsonObject ClosedListing()
     {

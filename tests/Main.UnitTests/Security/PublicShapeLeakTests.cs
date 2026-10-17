@@ -117,7 +117,7 @@ public sealed class PublicShapeLeakTests
     }
 
     [Fact]
-    public void TheResponseTypes_NeverDeclareAnAuthorIdOrAnEmailMember()
+    public void TheResponseTypes_NeverDeclareAnAuthorIdAndOnlyTheListingDetailsCarriesTheStaffOnlyAuthorEmail()
     {
         var types = new[]
         {
@@ -125,10 +125,16 @@ public sealed class PublicShapeLeakTests
             typeof(ViewerResponse), typeof(RemovalResponse),
         };
 
-        foreach (var name in types.SelectMany(type => type.GetProperties()).Select(property => property.Name))
+        foreach (var property in types.SelectMany(type => type.GetProperties()))
         {
-            name.ShouldNotBe("AuthorId");
-            name.ShouldNotBe("AuthorEmail");
+            property.Name.ShouldNotBe("AuthorId");
+            if (property.Name == "AuthorEmail")
+            {
+                // The staff view only: absent (not null) from every other shape.
+                property.DeclaringType.ShouldBe(typeof(ListingDetailsResponse));
+                var ignore = property.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonIgnoreAttribute), inherit: true).Single();
+                ((System.Text.Json.Serialization.JsonIgnoreAttribute)ignore).Condition.ShouldBe(System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull);
+            }
         }
     }
 }

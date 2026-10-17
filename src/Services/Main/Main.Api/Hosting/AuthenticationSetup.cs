@@ -1,4 +1,6 @@
+using Main.Api.Hosting.Authorization;
 using Main.Infrastructure.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
@@ -28,6 +30,8 @@ internal static class AuthenticationSetup
             .AddJwtBearer();
 
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
+        services.AddScoped<IAuthorizationHandler, CurrentStaffRoleHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, StaffUnavailableResultHandler>();
         services.AddAuthorization(MainPolicies.Configure);
 
         return services;

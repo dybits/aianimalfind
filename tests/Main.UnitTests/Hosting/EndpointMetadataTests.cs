@@ -32,6 +32,12 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/listings/{id:guid}/close", "POST", false, "write", true },
         { "/api/listings/{id:guid}/reopen", "POST", false, "write", true },
         { "/api/listings/{id:guid}", "DELETE", false, "write", true },
+        { "/api/listings/{id:guid}/reports", "POST", false, "write", true },
+        { "/api/moderation/reports", "GET", false, "moderation", true },
+        { "/api/moderation/listings/{id:guid}", "GET", false, "moderation", true },
+        { "/api/moderation/listings/{id:guid}/remove", "POST", false, "moderation", true },
+        { "/api/moderation/listings/{id:guid}/restore", "POST", false, "moderation", true },
+        { "/api/moderation/listings/{id:guid}/dismiss-reports", "POST", false, "moderation", true },
     };
 
     private readonly WebApplication _app;
@@ -78,6 +84,12 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/listings/{id:guid}/close", "POST"),
                 ("/api/listings/{id:guid}/reopen", "POST"),
                 ("/api/listings/{id:guid}", "DELETE"),
+                ("/api/listings/{id:guid}/reports", "POST"),
+                ("/api/moderation/reports", "GET"),
+                ("/api/moderation/listings/{id:guid}", "GET"),
+                ("/api/moderation/listings/{id:guid}/remove", "POST"),
+                ("/api/moderation/listings/{id:guid}/restore", "POST"),
+                ("/api/moderation/listings/{id:guid}/dismiss-reports", "POST"),
             ],
             ignoreOrder: true);
     }
@@ -106,7 +118,8 @@ public sealed class EndpointMetadataTests : IDisposable
         TestApp.AllowsAnonymous(endpoint).ShouldBe(anonymous);
         if (!anonymous)
         {
-            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).ShouldContain(MainPolicies.Authenticated);
+            var policy = route.StartsWith("/api/moderation", StringComparison.Ordinal) ? MainPolicies.Moderator : MainPolicies.Authenticated;
+            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).ShouldContain(policy);
         }
 
         endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName.ShouldBe(rateLimit);
@@ -128,6 +141,34 @@ public sealed class EndpointMetadataTests : IDisposable
         var produces = endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(p => p.StatusCode).ToList();
         produces.ShouldContain(StatusCodes.Status429TooManyRequests);
         (anonymous, rateLimit, noStore).ShouldNotBe((true, null, true));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S7")]
+    [Trait("AC", "FEAT-005/US-7/S8")]
+    [Trait("AC", "FEAT-005/US-8/S4")]
+    public void EveryModerationEndpoint_IsBehindTheModeratorPolicy_SoAVisitorGets401AndAUserGets403()
+    {
+        var moderation = ApiEndpoints().Where(endpoint => Route(endpoint).StartsWith("/api/moderation", StringComparison.Ordinal)).ToList();
+
+        moderation.Count.ShouldBe(5);
+        foreach (var endpoint in moderation)
+        {
+            TestApp.AllowsAnonymous(endpoint).ShouldBeFalse();
+            endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).ShouldBe([MainPolicies.Moderator]);
+            endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()!.PolicyName.ShouldBe("moderation");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-6/S5")]
+    [Trait("AC", "FEAT-005/US-8/S4")]
+    public void TheReportEndpoint_RequiresASignedInUser_SoAVisitorGets401()
+    {
+        var endpoint = Find("/api/listings/{id:guid}/reports", "POST");
+
+        TestApp.AllowsAnonymous(endpoint).ShouldBeFalse();
+        endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).ShouldBe([MainPolicies.Authenticated]);
     }
 
     [Fact]

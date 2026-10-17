@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Main.Api.Hosting;
+using Main.Api.Hosting.Authorization;
 using Main.Application.Abstractions;
 using Main.Application.Listings.Photos;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,7 @@ internal static class GetListingPhotoEndpoint
 
     private const string Description =
         "Streams a photo of a listing as image/jpeg. The photos of an Active listing are public; the photos of a Closed or Removed " +
-        "listing are served to its author only (with a bearer token), and a deleted or unknown photo answers 404. The query parameter " +
+        "listing are served to its author and to confirmed staff only (with a bearer token), and a deleted or unknown photo answers 404. The query parameter " +
         "size selects the thumbnail (up to 480 px) or the full image (up to 2048 px, the default). Every stored photo is a new JPEG that " +
         "carries no EXIF or GPS data. The response is cacheable by the browser for five minutes for Active listings, and never otherwise.";
 
@@ -46,6 +47,7 @@ internal static class GetListingPhotoEndpoint
         ClaimsPrincipal principal,
         HttpContext http,
         [FromServices] GetPhotoHandler handler,
+        [FromServices] ICurrentStaffRoleChecker staffRole,
         CancellationToken cancellationToken,
         [FromQuery] string? size = null)
     {
@@ -54,7 +56,8 @@ internal static class GetListingPhotoEndpoint
             return MainProblems.Validation(new Dictionary<string, string[]> { ["size"] = ["size.invalid"] });
         }
 
-        var result = await handler.HandleAsync(id, photoId, photoSize, CurrentUser.IdOrNull(principal), cancellationToken);
+        var isStaff = await StaffRoles.IsCurrentStaffAsync(principal, staffRole, cancellationToken);
+        var result = await handler.HandleAsync(id, photoId, photoSize, CurrentUser.IdOrNull(principal), isStaff, cancellationToken);
         if (!result.IsSuccess)
         {
             return MainProblems.FromFailure(result);

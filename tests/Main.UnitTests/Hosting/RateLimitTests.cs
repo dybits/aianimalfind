@@ -100,12 +100,30 @@ public sealed class RateLimitTests
     [InlineData("write", 60)]
     [InlineData("read", 120)]
     [InlineData("photos", 600)]
+    [InlineData("moderation", 60)]
     [InlineData("upload", 10)]
     [InlineData("unknown", 60)]
     [InlineData(null, 60)]
     public void RuleFor_FindsThePolicy(string? policy, int permits)
     {
         RateLimitPolicies.RuleFor(policy, _options).PermitLimit.ShouldBe(permits);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S7")]
+    public void Moderation_IsSixtyPerMinutePerAccount_NotPerAddress()
+    {
+        (_options.Moderation.PermitLimit, _options.Moderation.Window).ShouldBe((60, TimeSpan.FromMinutes(1)));
+        RateLimitPolicies.Moderation.ShouldBe("moderation");
+
+        var a = RateLimitPolicies.CreateModeration(ContextFor("203.0.113.1", "mod-a"), _options);
+        var aElsewhere = RateLimitPolicies.CreateModeration(ContextFor("203.0.113.2", "mod-a"), _options);
+        var b = RateLimitPolicies.CreateModeration(ContextFor("203.0.113.1", "mod-b"), _options);
+
+        a.PartitionKey.ShouldBe("sub:mod-a");
+        aElsewhere.PartitionKey.ShouldBe(a.PartitionKey);
+        b.PartitionKey.ShouldNotBe(a.PartitionKey);
+        RateLimitPolicies.CreateModeration(ContextFor("203.0.113.1"), _options).PartitionKey.ShouldBe("ip:203.0.113.1");
     }
 
     [Fact]
