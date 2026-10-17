@@ -301,4 +301,30 @@ public sealed class SearchListingsPageTests : WebTestContext
     {
         typeof(SearchListings).GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), false).ShouldNotBeEmpty();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S1")]
+    public void LastAllowedPage_HasNoNextLink_EvenWithMoreResults()
+    {
+        Returns(Page(5000, 100, Card(1)));
+
+        var cut = Render("?page=100");
+
+        cut.FindAll("a[rel='next']").ShouldBeEmpty();
+        cut.FindAll("a[rel='prev']").ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-4/S1")]
+    public void PageBeyondTheLast_SaysNoMoreResults_AndLinksToThePageOne()
+    {
+        Returns(Page(30, 50));
+
+        var cut = Render("?species=Cat&page=50");
+
+        cut.Find("[data-no-more]").TextContent.ShouldBe("No more results.");
+        cut.Find("a[rel='first']").GetAttribute("href").ShouldBe("/listings?species=Cat&page=1");
+        cut.FindAll("a[rel='next']").ShouldBeEmpty();
+        cut.FindAll("a[rel='prev']").ShouldBeEmpty();
+    }
 }

@@ -159,6 +159,7 @@ public sealed class EfListingSearchTests : IDisposable
         sql.ShouldContain("[main].[ListingPhotos]");
         sql.ShouldContain("ORDER BY [l].[Position]");
     }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-4/S6")]
     public void Search_Text_IsParameterisedPerWord_NeverConcatenatedIntoTheSql()
@@ -182,10 +183,11 @@ public sealed class EfListingSearchTests : IDisposable
     [Trait("AC", "FEAT-005/US-4/S6")]
     public void Search_Text_WildcardCharactersAreEscaped()
     {
-        var sql = CountSql(new SearchListingsQuery(Text: "a%b a_b"));
+        var sql = CountSql(new SearchListingsQuery(Text: "a%b a_b a[bc]"));
 
         sql.ShouldContain("N'%a" + Backslash + "%b%'");
         sql.ShouldContain("N'%a" + Backslash + "_b%'");
+        sql.ShouldContain("N'%a" + Backslash + "[bc]%'");
         sql.ShouldContain("ESCAPE N'" + Backslash + "'");
     }
 

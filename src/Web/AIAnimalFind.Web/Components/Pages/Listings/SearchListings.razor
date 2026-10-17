@@ -64,7 +64,7 @@
             <p class="hint">Enter the point and a radius, or use your current location.</p>
             <p>
                 <button type="button" class="button secondary" hidden data-location-button
-                        data-latitude-input="lat" data-longitude-input="lon" data-status="location-status"
+                        data-latitude-input="lat" data-longitude-input="lon" data-decimals="3" data-status="location-status"
                         data-wait-text="@UiText.SearchLocationWait" data-done-text="@UiText.SearchLocationDone"
                         data-denied-text="@UiText.SearchLocationDenied">Use my current location</button>
             </p>
@@ -130,6 +130,12 @@
     {
         <p class="hint" role="status" data-total>@UiText.ListingsFound(_page.Total)</p>
 
+        @if ((_page.Items ?? []).Count == 0)
+        {
+            <p data-no-more>@UiText.NoMoreResults</p>
+            <p><a href="/listings?@_request.ToQueryString(1)" rel="first">First page</a></p>
+        }
+
         <ul class="listing-list">
             @foreach (var item in _page.Items ?? [])
             {
@@ -138,12 +144,12 @@
         </ul>
 
         <nav aria-label="Pages">
-            @if (_request.Page > 1)
+            @if (_request.Page > 1 && (_page.Items ?? []).Count > 0)
             {
                 <a href="/listings?@_request.ToQueryString(_request.Page - 1)" rel="prev">Previous page</a>
             }
 
-            @if (_request.Page * _request.PageSize < _page.Total)
+            @if (_request.Page < SearchListingsRequest.MaxPage && _request.Page * _request.PageSize < _page.Total)
             {
                 <a href="/listings?@_request.ToQueryString(_request.Page + 1)" rel="next">Next page</a>
             }

@@ -122,6 +122,7 @@ internal static class UiText
     public const string BrowseTitle = "Browse listings";
     public const string NoSearchResults = "No listings match. Try a larger radius or fewer filters.";
     public const string ClearFilters = "Clear filters";
+    public const string NoMoreResults = "No more results.";
     public const string SearchTypeInvalid = "Choose Lost or Found.";
     public const string SearchSpeciesInvalid = "Choose a species from the list.";
     public const string SearchSortInvalid = "Choose how to sort the listings.";

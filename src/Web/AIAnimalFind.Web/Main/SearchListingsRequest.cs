@@ -34,6 +34,9 @@ internal sealed record SearchListingsRequest(
 {
     public const int DefaultPageSize = 20;
 
+    /// <summary>The last page Main serves.</summary>
+    public const int MaxPage = 100;
+
     /// <summary>The values a visitor may choose for the type filter.</summary>
     public static readonly IReadOnlyList<string> Types = ["Lost", "Found"];
 
