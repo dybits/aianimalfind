@@ -34,6 +34,7 @@ namespace Main.Api.Features.Listings;
 /// <param name="ClosedAt">Author only: when the listing was closed.</param>
 /// <param name="Removal">Author only: the moderator's reason, when the listing was removed.</param>
 /// <param name="Version">Author only: the row version (base64) that an edit sends back.</param>
+/// <param name="ContactSettings">Author only: the contact consent as saved (including the phone number the author chose to share).</param>
 internal sealed record ListingDetailsResponse(
     Guid Id,
     string Title,
@@ -60,7 +61,8 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CloseReason? CloseReason = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RemovalResponse? Removal = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContactSettingsResponse? ContactSettings = null);
 
 /// <summary>The public point of a listing: the centre of a ~300 m grid cell, never the exact point.</summary>
 /// <param name="Latitude">Degrees north.</param>
@@ -77,6 +79,15 @@ internal sealed record ExactLocationResponse(double Latitude, double Longitude);
 /// <param name="Id">The photo id, for the photo endpoint.</param>
 /// <param name="Position">The 0-based position in the gallery.</param>
 internal sealed record PhotoResponse(Guid Id, int Position);
+
+/// <summary>The author's own contact consent.</summary>
+/// <param name="ShowEmail">The account email is shared with signed-in users.</param>
+/// <param name="ShowPhone">A phone number is shared with signed-in users.</param>
+/// <param name="Phone">The shared phone number; absent when none is shared. Personal data: only the author gets it in the listing.</param>
+internal sealed record ContactSettingsResponse(bool ShowEmail, bool ShowPhone, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Phone)
+{
+    public override string ToString() => "[redacted]";
+}
 
 /// <summary>Which contact details the author shares (the values come from a separate, rate-limited endpoint).</summary>
 /// <param name="Email">The author shares their account email with signed-in users.</param>

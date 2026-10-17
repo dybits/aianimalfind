@@ -1,0 +1,218 @@
+using Main.Application.Abstractions;
+using Main.Application.Listings;
+using Main.Application.Listings.Create;
+using Main.Application.Listings.Edit;
+using Main.Application.Observability;
+using Main.Application.Photos;
+using Main.Domain.Listings;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+
+namespace Main.UnitTests.TestSupport;
+
+/// <summary>
+/// The collaborators of the edit, close, reopen and delete use cases, all strict: every call a handler makes must be expected, so a test
+/// states exactly what happens and what must not happen. The unit of work runs the operation once (or, for the retry case, twice).
+/// </summary>
+internal sealed class ManageListingFixture : IDisposable
+{
+    public static readonly byte[] Version = [0, 0, 0, 0, 0, 0, 7, 209];
+
+    public Mock<IListingQueries> Queries { get; } = new(MockBehavior.Strict);
+
+    public Mock<IImageProcessor> Images { get; } = new(MockBehavior.Strict);
+
+    public Mock<IPhotoStore> Store { get; } = new(MockBehavior.Strict);
+
+    public Mock<IUnitOfWork> UnitOfWork { get; } = new(MockBehavior.Strict);
+
+    public Mock<IListingRepository> Listings { get; } = new(MockBehavior.Strict);
+
+    public Mock<IAuthorDirectory> Authors { get; } = new(MockBehavior.Strict);
+
+    public Mock<IOutbox> Outbox { get; } = new(MockBehavior.Strict);
+
+    public Mock<ISequentialIdGenerator> Ids { get; } = new(MockBehavior.Strict);
+
+    public Mock<IQuotaCounter> Quota { get; } = new(MockBehavior.Strict);
+
+    public FakeTimeProvider Time { get; } = new(ListingBuilder.Now);
+
+    public ListingsOptions Options { get; } = new();
+
+    public FakeLogger<EditListingHandler> EditLogger { get; } = new();
+
+    public TestMeterFactory Meters { get; } = new();
+
+    /// <summary>Everything that happened to the store and the database, in order ("save", "delete:{photo}", "upload").</summary>
+    public List<string> Journal { get; } = [];
+
+    public List<(Guid ListingId, Guid PhotoId)> OutboxRows { get; } = [];
+
+    public int Transactions { get; private set; }
+
+    public int Commits { get; private set; }
+
+    public void Dispose()
+    {
+        Meters.Dispose();
+    }
+
+    public EditListingHandler EditHandler() => new(
+        new EditListingValidator(Time, Microsoft.Extensions.Options.Options.Create(Options)),
+        Queries.Object,
+        Images.Object,
+        Store.Object,
+        UnitOfWork.Object,
+        Listings.Object,
+        Authors.Object,
+        Outbox.Object,
+        Ids.Object,
+        Time,
+        Microsoft.Extensions.Options.Options.Create(Options),
+        new MainMetrics(Meters),
+        EditLogger);
+
+    public static Listing StoredListing(ListingType type = ListingType.Found, int photos = 2, Guid? authorId = null)
+    {
+        var listing = Listing.Create(ListingBuilder.New(type, photos), ListingBuilder.Now);
+        typeof(Listing).GetProperty(nameof(Listing.Version))!.SetValue(listing, Version);
+        if (authorId is not null)
+        {
+            typeof(Listing).GetProperty(nameof(Listing.AuthorId))!.SetValue(listing, authorId.Value);
+        }
+
+        return listing;
+    }
+
+    public static PublicListingRow RowOf(Listing listing) => new(
+        listing.Id,
+        listing.AuthorId,
+        listing.Type,
+        listing.Species,
+        listing.Status,
+        listing.IsDeleted,
+        listing.Title,
+        listing.AreaText,
+        listing.PublicLocation.Latitude,
+        listing.PublicLocation.Longitude,
+        listing.RadiusMetres,
+        listing.OccurredOn,
+        listing.Description,
+        listing.Breed,
+        listing.Colour,
+        listing.Size,
+        listing.Collar,
+        listing.ChipNumber is not null,
+        listing.SightingOnly,
+        listing.ShowEmail,
+        listing.ContactPhone is not null,
+        listing.CreatedAt,
+        listing.UpdatedAt,
+        [.. listing.Photos.Select(photo => new PhotoRef(photo.Id, photo.Position))]);
+
+    /// <summary>The cheap pre-check read of the edit use case.</summary>
+    public ManageListingFixture WithRow(Listing listing)
+    {
+        Queries.Setup(q => q.GetPublicAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(RowOf(listing));
+        return this;
+    }
+
+    /// <summary>The unit of work loads this aggregate; the operation runs once, <paramref name="saveFailure"/> is thrown by the save.</summary>
+    public ManageListingFixture WithTransaction(Listing? stored, Exception? saveFailure = null, bool lockGranted = true)
+    {
+        UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                Transactions++;
+                if (await operation(token))
+                {
+                    Commits++;
+                }
+            });
+        UnitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(ListingBuilder.AuthorId, It.IsAny<CancellationToken>())).ReturnsAsync(lockGranted);
+        UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                Journal.Add("save");
+                return saveFailure is null ? Task.CompletedTask : Task.FromException(saveFailure);
+            });
+        Listings.Setup(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(stored);
+        Authors.Setup(a => a.UpsertAsync(ListingBuilder.AuthorId, It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        Outbox.Setup(o => o.AddPhotoUploaded(It.IsAny<Listing>(), It.IsAny<ListingPhoto>(), It.IsAny<DateTimeOffset>()))
+            .Callback<Listing, ListingPhoto, DateTimeOffset>((listing, photo, _) => OutboxRows.Add((listing.Id, photo.Id)));
+        return this;
+    }
+
+    public ManageListingFixture WithChecksPassing()
+    {
+        Images.Setup(i => i.CheckAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync((RejectedImage?)null);
+        Images.Setup(i => i.ProcessAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessedImage(new byte[300], new byte[30], 1600, 1200));
+        Store.Setup(s => s.UploadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<PhotoSize>(), It.IsAny<ReadOnlyMemory<byte>>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                Journal.Add("upload");
+                return Task.CompletedTask;
+            });
+        return this;
+    }
+
+    public ManageListingFixture WithDeletes()
+    {
+        Store.Setup(s => s.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns<Guid, Guid, CancellationToken>((_, photoId, _) =>
+            {
+                Journal.Add($"delete:{photoId}");
+                return Task.CompletedTask;
+            });
+        return this;
+    }
+
+    /// <summary>The ids of the new photos of an edit: one per file.</summary>
+    public ManageListingFixture WithNewIds(params Guid[] ids)
+    {
+        var sequence = Ids.SetupSequence(i => i.NewId());
+        foreach (var id in ids)
+        {
+            sequence = sequence.Returns(id);
+        }
+
+        return this;
+    }
+
+    public static PhotoUpload Upload(int length = 2_000_000) => new(length, () => new MemoryStream(new byte[16]));
+
+    public static EditListingCommand Edit(
+        Guid? userId = null,
+        int newPhotos = 0,
+        IReadOnlyList<Guid>? remove = null,
+        bool showEmail = false,
+        bool showPhone = false,
+        string? phone = null,
+        byte[]? version = null,
+        string? description = "Updated text") =>
+        new(
+            userId ?? ListingBuilder.AuthorId,
+            "anna@example.com",
+            ListingBuilder.ListingId,
+            version ?? Version,
+            new DateOnly(2026, 10, 14),
+            "Vilnius, Zverynas",
+            54.7234,
+            25.3321,
+            600,
+            description,
+            "Domestic shorthair",
+            "Grey",
+            AnimalSize.Small,
+            null,
+            CollarInfo.Unknown,
+            false,
+            showEmail,
+            showPhone,
+            phone,
+            remove ?? [],
+            [.. Enumerable.Range(0, newPhotos).Select(_ => Upload())]);
+}

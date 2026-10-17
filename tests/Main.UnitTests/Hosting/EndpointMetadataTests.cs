@@ -26,6 +26,11 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/listings/{id:guid}", "GET", true, "read", true },
         { "/api/listings/{id:guid}/photos/{photoId:guid}", "GET", true, "photos", false },
         { "/api/my/listings", "GET", false, "read", true },
+        { "/api/listings/{id:guid}/contact", "GET", false, "contact", true },
+        { "/api/listings/{id:guid}", "PUT", false, "upload", true },
+        { "/api/listings/{id:guid}/close", "POST", false, "write", true },
+        { "/api/listings/{id:guid}/reopen", "POST", false, "write", true },
+        { "/api/listings/{id:guid}", "DELETE", false, "write", true },
     };
 
     private readonly WebApplication _app;
@@ -66,6 +71,11 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/listings/{id:guid}", "GET"),
                 ("/api/listings/{id:guid}/photos/{photoId:guid}", "GET"),
                 ("/api/my/listings", "GET"),
+                ("/api/listings/{id:guid}/contact", "GET"),
+                ("/api/listings/{id:guid}", "PUT"),
+                ("/api/listings/{id:guid}/close", "POST"),
+                ("/api/listings/{id:guid}/reopen", "POST"),
+                ("/api/listings/{id:guid}", "DELETE"),
             ],
             ignoreOrder: true);
     }
@@ -120,13 +130,17 @@ public sealed class EndpointMetadataTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/US-8/S3")]
-    public void OnlyTheCreateEndpoint_RaisesTheBodyLimit_ToTheConfiguredRequestSize()
+    public void OnlyTheCreateAndEditEndpoints_RaiseTheBodyLimit_ToTheConfiguredRequestSize()
     {
         var withLimit = ApiEndpoints().Where(endpoint => endpoint.Metadata.GetMetadata<UploadBodyLimitMetadata>() is not null).ToList();
 
-        Route(withLimit.ShouldHaveSingleItem()).ShouldBe("/api/listings");
-        withLimit[0].Metadata.GetMetadata<UploadBodyLimitMetadata>()!.MaxBytes.ShouldBe(30L * 1024 * 1024);
-        withLimit[0].Metadata.GetMetadata<IAntiforgeryMetadata>()!.RequiresValidation.ShouldBeFalse();
+        withLimit.Select(endpoint => (Route(endpoint), endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single()))
+            .ShouldBe([("/api/listings", "POST"), ("/api/listings/{id:guid}", "PUT")], ignoreOrder: true);
+        foreach (var endpoint in withLimit)
+        {
+            endpoint.Metadata.GetMetadata<UploadBodyLimitMetadata>()!.MaxBytes.ShouldBe(30L * 1024 * 1024);
+            endpoint.Metadata.GetMetadata<IAntiforgeryMetadata>()!.RequiresValidation.ShouldBeFalse();
+        }
     }
 
     [Fact]

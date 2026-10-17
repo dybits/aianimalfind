@@ -36,6 +36,7 @@ internal static class ListingResponseMapper
             author?.CloseReason,
             author?.ClosedAt,
             author?.RemovalReason is { } reason ? new RemovalResponse(reason, author.RemovedAt) : null,
-            author is null ? null : Convert.ToBase64String(author.Version));
+            author is null ? null : Convert.ToBase64String(author.Version),
+            author is null ? null : new ContactSettingsResponse(view.EmailShared, view.PhoneShared, author.ContactPhone));
     }
 }

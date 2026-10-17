@@ -134,6 +134,8 @@ public sealed class Listing
             Collar = data.Collar,
             ChipNumber = chip,
             SightingOnly = data.SightingOnly,
+            ShowEmail = data.ShowEmail,
+            ContactPhone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone),
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -144,6 +146,124 @@ public sealed class Listing
         }
 
         return listing;
+    }
+
+    /// <summary>
+    /// Replaces the editable fields (type and species stay), removes and adds photos, recomputes the title and the public location,
+    /// and sets the contact consent: a phone number is kept only while it is shared. Only an Active listing can be edited. The kept
+    /// photos keep their order and close the gaps (positions 0 to 4; they only ever move down, which the unique position index allows
+    /// when the updates are ordered); new photos follow the last one.
+    /// </summary>
+    /// <returns>The ids of the removed photos (their blobs are deleted by the caller after the change is saved).</returns>
+    /// <exception cref="DomainException">A rule is violated, or the listing is not Active (<see cref="DomainErrorCodes.ListingNotEditable"/>).</exception>
+    public IReadOnlyList<Guid> Edit(ListingEdit data, DateTimeOffset now, int maxPhotos = DefaultMaxPhotos)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(data.RemovePhotoIds);
+        ArgumentNullException.ThrowIfNull(data.NewPhotos);
+
+        Require(Status == ListingStatus.Active && !IsDeleted, "listing", DomainErrorCodes.ListingNotEditable);
+
+        var area = Listings.AreaText.Create(data.AreaText);
+        var radius = Radius.Create(data.RadiusMetres);
+        var chip = Listings.ChipNumber.Normalize(data.ChipNumber);
+        var description = data.Description?.Trim() ?? string.Empty;
+        var breed = NullIfEmpty(data.Breed);
+        var colour = NullIfEmpty(data.Colour);
+        var phone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone);
+
+        Require(description.Length <= MaxDescriptionLength, "description", DomainErrorCodes.DescriptionTooLong);
+        Require(breed is null || breed.Length <= MaxBreedLength, "breed", DomainErrorCodes.BreedTooLong);
+        Require(colour is null || colour.Length <= MaxColourLength, "colour", DomainErrorCodes.ColourTooLong);
+        Require(!data.SightingOnly || Type == ListingType.Found, "sightingOnly", DomainErrorCodes.SightingOnlyNotFound);
+
+        var removeIds = data.RemovePhotoIds.Distinct().ToList();
+        Require(removeIds.All(id => _photos.Any(photo => photo.Id == id)), "removePhotoIds", DomainErrorCodes.RemovePhotoIdsInvalid);
+
+        var remaining = _photos.Count - removeIds.Count + data.NewPhotos.Count;
+        Require(remaining <= maxPhotos, "photos", DomainErrorCodes.PhotosTooMany);
+        Require(Type != ListingType.Found || remaining >= 1, "photos", DomainErrorCodes.PhotosFoundNeedsOne);
+
+        // Every rule holds: from here on nothing throws, so the aggregate is never left half changed.
+        AreaText = area.Value;
+        Title = ListingTitle.Create(Type, Species, area);
+        if (!Location.Equals(data.Location))
+        {
+            Location = data.Location;
+            PublicLocation = LocationFuzzer.Snap(data.Location);
+        }
+
+        RadiusMetres = radius.Metres;
+        OccurredOn = data.OccurredOn;
+        Description = description;
+        Breed = breed;
+        Colour = colour;
+        Size = data.Size;
+        Collar = data.Collar;
+        ChipNumber = chip;
+        SightingOnly = data.SightingOnly;
+        SetContact(data.ShowEmail, phone);
+
+        _photos.RemoveAll(photo => removeIds.Contains(photo.Id));
+        var kept = _photos.OrderBy(photo => photo.Position).ToList();
+        for (var position = 0; position < kept.Count; position++)
+        {
+            kept[position].MoveTo(position);
+        }
+
+        var next = kept.Count;
+        foreach (var photo in data.NewPhotos)
+        {
+            _photos.Add(new ListingPhoto(photo, Id, next++, now));
+        }
+
+        UpdatedAt = now;
+        return removeIds;
+    }
+
+    /// <summary>Sets the contact consent. A phone number exists only while it is shared: passing <see langword="null"/> erases it.</summary>
+    public void SetContact(bool showEmail, string? phone)
+    {
+        ShowEmail = showEmail;
+        ContactPhone = phone is null ? null : PhoneNumber.Create(phone);
+    }
+
+    /// <summary>Closes an Active listing with the author's reason.</summary>
+    /// <exception cref="DomainException">The listing is not Active (<see cref="DomainErrorCodes.ListingNotActive"/>).</exception>
+    public void Close(CloseReason reason, DateTimeOffset now)
+    {
+        Require(Status == ListingStatus.Active && !IsDeleted, "listing", DomainErrorCodes.ListingNotActive);
+        Require(Enum.IsDefined(reason), "reason", DomainErrorCodes.ReasonInvalid);
+
+        Status = ListingStatus.Closed;
+        CloseReason = reason;
+        ClosedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Reopens a Closed listing. A Removed one stays removed: only a moderator restores it.</summary>
+    /// <exception cref="DomainException">The listing is not Closed (<see cref="DomainErrorCodes.ListingNotClosed"/>).</exception>
+    public void Reopen(DateTimeOffset now)
+    {
+        Require(Status == ListingStatus.Closed && !IsDeleted, "listing", DomainErrorCodes.ListingNotClosed);
+
+        Status = ListingStatus.Active;
+        CloseReason = null;
+        ClosedAt = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Soft delete: the listing is hidden everywhere and cannot come back. Deleting twice changes nothing.</summary>
+    public void Delete(DateTimeOffset now)
+    {
+        if (IsDeleted)
+        {
+            return;
+        }
+
+        IsDeleted = true;
+        DeletedAt = now;
+        UpdatedAt = now;
     }
 
     private static string? NullIfEmpty(string? value)

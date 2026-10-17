@@ -2,10 +2,15 @@ using FluentValidation;
 using Main.Api.Features.Listings;
 using Main.Api.Features.MyListings;
 using Main.Application.Listings;
+using Main.Application.Listings.Close;
+using Main.Application.Listings.Contact;
 using Main.Application.Listings.Create;
+using Main.Application.Listings.Delete;
 using Main.Application.Listings.Details;
+using Main.Application.Listings.Edit;
 using Main.Application.Listings.Mine;
 using Main.Application.Listings.Photos;
+using Main.Application.Listings.Reopen;
 using Main.Infrastructure;
 using Main.Infrastructure.Auth;
 using Main.Infrastructure.Persistence;
@@ -119,6 +124,11 @@ internal static class MainApiHostingExtensions
         services.AddScoped<GetListingHandler>();
         services.AddScoped<GetPhotoHandler>();
         services.AddScoped<GetMyListingsHandler>();
+        services.AddScoped<GetContactHandler>();
+        services.AddScoped<EditListingHandler>();
+        services.AddScoped<CloseListingHandler>();
+        services.AddScoped<ReopenListingHandler>();
+        services.AddScoped<DeleteListingHandler>();
 
         return services;
     }

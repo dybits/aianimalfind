@@ -15,6 +15,9 @@ internal static class RateLimitPolicies
     /// <summary>Create attempts with photos: per authenticated caller, a lower limit than <see cref="Write"/>.</summary>
     public const string Upload = "upload";
 
+    /// <summary>Contact details: per authenticated caller.</summary>
+    public const string Contact = "contact";
+
     /// <summary>Listing detail reads: per client IP.</summary>
     public const string Read = "read";
 
@@ -31,6 +34,9 @@ internal static class RateLimitPolicies
 
     public static RateLimitPartition<string> CreateWrite(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Write);
+
+    public static RateLimitPartition<string> CreateContact(HttpContext context, RateLimitingOptions options) =>
+        BySubject(context, options, options.Contact);
 
     public static RateLimitPartition<string> CreateUpload(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Upload);
@@ -65,6 +71,7 @@ internal static class RateLimitPolicies
     {
         Write => options.Write,
         Upload => options.Upload,
+        Contact => options.Contact,
         Read => options.Read,
         Photos => options.Photos,
         _ => options.Write,

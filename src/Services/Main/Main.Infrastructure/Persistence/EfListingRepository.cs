@@ -14,6 +14,9 @@ internal sealed class EfListingRepository(MainDbContext db) : IListingRepository
         db.Listings.Add(listing);
     }
 
+    public Task<Listing?> GetForUpdateAsync(Guid listingId, CancellationToken cancellationToken) =>
+        db.Listings.Include(listing => listing.Photos).FirstOrDefaultAsync(listing => listing.Id == listingId, cancellationToken);
+
     public Task<bool> ExistsAsync(Guid listingId, CancellationToken cancellationToken) =>
         db.Listings.AsNoTracking().AnyAsync(listing => listing.Id == listingId, cancellationToken);
 }

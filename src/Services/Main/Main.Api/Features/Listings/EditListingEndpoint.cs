@@ -1,0 +1,107 @@
+using System.Security.Claims;
+using Main.Api.Hosting;
+using Main.Application.Listings;
+using Main.Application.Listings.Edit;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+
+namespace Main.Api.Features.Listings;
+
+/// <summary><c>PUT /api/listings/{id}</c>: the author edits a listing, adds and removes photos, changes the contact consent (US-3, US-2).</summary>
+internal static class EditListingEndpoint
+{
+    public const string Route = "/{id:guid}";
+    public const string Name = "EditListing";
+
+    private const string Description =
+        "Replaces the editable fields of the signed-in user's own Active listing. The body is multipart/form-data with the same fields " +
+        "as the publish request except type and species (they cannot change), plus version (the row version from the author view, " +
+        "base64), removePhotoIds (repeat the field once per photo to remove) and up to 5 new files in the field photos. The listing " +
+        "keeps 1 to 5 photos (a Found listing at least one). Sharing the phone number needs showPhone and phone; withdrawing consent " +
+        "(showEmail false, showPhone false) erases the shared values at once. A listing that is not the caller's, is deleted or unknown " +
+        "answers 404; one that is Closed or Removed answers 409 listing-not-editable; a version that is no longer current answers 409 " +
+        "listing-modified and nothing changes.";
+
+    public static RouteGroupBuilder MapEditListing(this RouteGroupBuilder group)
+    {
+        var upload = new UploadBodyLimitMetadata(
+            group.GetServices().GetService<IOptions<ListingsOptions>>()?.Value.MaxRequestBytes ?? new ListingsOptions().MaxRequestBytes);
+
+        group.MapPut(Route, HandleAsync)
+            .WithName(Name)
+            .WithSummary("Edit a listing")
+            .WithDescription(Description)
+            .Produces<ListingDetailsResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Authenticated)
+            .RequireRateLimiting(RateLimitPolicies.Upload) // New photos are decoded: the same per-user bound as publishing.
+            .DisableAntiforgery() // A bearer-token API without cookies: CSRF does not apply (design section 3.1).
+            .WithMetadata(upload)
+            .WithNoStore();
+
+        return group;
+    }
+
+    internal static async Task<IResult> HandleAsync(
+        Guid id,
+        HttpRequest request,
+        ClaimsPrincipal principal,
+        [FromServices] EditListingHandler handler,
+        [FromServices] IOptions<ListingsOptions> options,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!CurrentUser.TryGet(principal, requireEmail: true, out var user))
+        {
+            return MainProblems.Unauthorized();
+        }
+
+        if (!request.HasFormContentType)
+        {
+            return MainProblems.UnsupportedMediaType();
+        }
+
+        IFormCollection form;
+        try
+        {
+            request.HttpContext.Features.Set<IFormFeature>(new FormFeature(
+                request,
+                new FormOptions
+                {
+                    MultipartBodyLengthLimit = CreateListingEndpoint.SectionLimit(options.Value),
+                    ValueCountLimit = CreateListingEndpoint.MaxFormValues,
+                    BufferBody = false,
+                }));
+            form = await request.ReadFormAsync(cancellationToken);
+        }
+        catch (InvalidDataException)
+        {
+            return MainProblems.Unreadable();
+        }
+
+        var read = EditListingFormReader.Read(form, id, user);
+        if (read.Command is null)
+        {
+            return MainProblems.Validation(read.Errors);
+        }
+
+        var result = await handler.HandleAsync(read.Command, cancellationToken);
+
+        return result.IsSuccess
+            ? TypedResults.Ok(ListingResponseMapper.ToResponse(result.Value))
+            : MainProblems.FromFailure(result);
+    }
+
+    /// <summary>The service provider of the route group (to read the configured request limit when the endpoint is mapped).</summary>
+    private static IServiceProvider GetServices(this RouteGroupBuilder group) =>
+        ((IEndpointRouteBuilder)group).ServiceProvider;
+}

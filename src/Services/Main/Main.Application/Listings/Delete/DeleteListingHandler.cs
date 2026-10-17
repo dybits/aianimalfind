@@ -1,0 +1,96 @@
+using Main.Application.Abstractions;
+using Main.Application.Observability;
+using Main.Application.Photos;
+using Main.Application.Results;
+using Main.Domain;
+using Main.Domain.Listings;
+using Microsoft.Extensions.Logging;
+
+namespace Main.Application.Listings.Delete;
+
+/// <summary><c>DELETE /api/listings/{id}</c>: the author deletes the listing (US-3). A soft delete; the photos are deleted from storage.</summary>
+/// <param name="UserId">The token <c>sub</c>; must be the author, otherwise the answer is 404.</param>
+/// <param name="ListingId">The listing from the route.</param>
+public sealed record DeleteListingCommand(Guid UserId, Guid ListingId);
+
+/// <summary>
+/// Soft-deletes the listing in one transaction and, only after the commit, deletes the blobs of all its photos (a listing that cannot
+/// come back has no use for them; a blob that stays behind after a storage failure is never served and is logged by id). Deleting a
+/// listing that is already deleted, unknown or someone else's answers 404.
+/// </summary>
+public sealed class DeleteListingHandler(
+    IUnitOfWork unitOfWork,
+    IListingRepository listings,
+    IPhotoStore store,
+    TimeProvider time,
+    ILogger<DeleteListingHandler> logger)
+{
+    public async Task<OperationResult<bool>> HandleAsync(DeleteListingCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var now = time.GetUtcNow();
+        var photoIds = new List<Guid>();
+        var deleted = false;
+        OperationResult<bool>? denied = null;
+
+        try
+        {
+            await unitOfWork.RunAsync(
+                async token =>
+                {
+                    photoIds.Clear();
+                    deleted = false;
+                    denied = null;
+
+                    var listing = await listings.GetForUpdateAsync(command.ListingId, token);
+                    if (listing is null || listing.IsDeleted || listing.AuthorId != command.UserId)
+                    {
+                        denied = OperationResult<bool>.NotFound();
+                        return false;
+                    }
+
+                    photoIds.AddRange(listing.Photos.Select(photo => photo.Id));
+                    listing.Delete(now);
+                    await unitOfWork.SaveChangesAsync(token);
+                    deleted = true;
+                    return true;
+                },
+                cancellationToken);
+        }
+        catch (DomainException exception)
+        {
+            return ListingFailures.From<bool>(exception);
+        }
+        catch (ListingConcurrencyException)
+        {
+            return OperationResult<bool>.Conflict(DomainErrorCodes.ListingModified);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            MainLog.CreateFailed(logger, command.UserId, exception.GetType().Name);
+            return OperationResult<bool>.Unavailable(ResultCodes.DatabaseUnavailable);
+        }
+
+        if (!deleted)
+        {
+            return denied ?? OperationResult<bool>.Unavailable(ResultCodes.DatabaseUnavailable);
+        }
+
+        // Committed: the blobs go now, best effort and independent of the request's cancellation.
+        foreach (var photoId in photoIds)
+        {
+            try
+            {
+                await store.DeleteAsync(command.ListingId, photoId, CancellationToken.None);
+            }
+            catch (PhotoStoreUnavailableException exception)
+            {
+                MainLog.BlobCleanupFailed(logger, command.ListingId, photoId, exception.GetType().Name);
+            }
+        }
+
+        MainLog.ListingChanged(logger, command.ListingId, command.UserId, "deleted");
+        return OperationResult<bool>.Ok(true);
+    }
+}

@@ -25,7 +25,8 @@ internal static class CreateListingEndpoint
         "sightingOnly (true for a Found listing where the animal was only seen), plus up to 5 files in the field photos (JPEG, PNG or " +
         "WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its " +
         "content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones " +
-        "count) and have 20 Active listings. The error codes are stable strings (photo.too-large, photos.found-needs-one, ...).";
+        "count) and have 20 Active listings. Contact details are opt-in: showEmail shares the account email and showPhone with phone shares a phone number, " +
+        "both only with signed-in users (off by default). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...).";
 
     public static RouteGroupBuilder MapCreateListing(this RouteGroupBuilder group)
     {

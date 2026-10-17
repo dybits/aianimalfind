@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentValidation;
 using Main.Application.Abstractions;
 using Main.Application.Listings.Details;
@@ -35,6 +34,7 @@ public sealed class CreateListingHandler(
     ILogger<CreateListingHandler> logger)
 {
     private static readonly TimeSpan _dailyWindow = TimeSpan.FromHours(24);
+    private readonly PhotoIntake _intake = new(images, store, metrics, logger);
 
     public async Task<OperationResult<ListingDetailsView>> HandleAsync(CreateListingCommand command, CancellationToken cancellationToken)
     {
@@ -56,7 +56,7 @@ public sealed class CreateListingHandler(
         }
 
         // All files are looked at (header only) before any is decoded: a bad last file costs no decoding of the earlier ones.
-        var checkErrors = await CheckPhotosAsync(command, cancellationToken);
+        var checkErrors = await _intake.CheckAsync(command.Photos, cancellationToken);
         if (checkErrors.Count > 0)
         {
             return OperationResult<ListingDetailsView>.Invalid(checkErrors);
@@ -65,7 +65,7 @@ public sealed class CreateListingHandler(
         (List<ProcessedImage> Images, Dictionary<string, string[]> Errors) processed;
         try
         {
-            processed = await ProcessPhotosAsync(command, cancellationToken);
+            processed = await _intake.ProcessAsync(command.Photos, cancellationToken);
         }
         catch (ImageProcessingBusyException)
         {
@@ -81,110 +81,12 @@ public sealed class CreateListingHandler(
         var listingId = ids.NewId();
         var photoIds = processed.Images.Select(_ => ids.NewId()).ToList();
 
-        var uploadFailure = await UploadAsync(listingId, photoIds, processed.Images, cancellationToken);
-        if (uploadFailure is not null)
+        if (!await _intake.UploadAsync(listingId, photoIds, processed.Images, cancellationToken))
         {
-            return uploadFailure;
+            return OperationResult<ListingDetailsView>.Unavailable(ResultCodes.PhotoStoreUnavailable);
         }
 
         return await SaveAsync(command, listingId, photoIds, processed.Images, limits, cancellationToken);
-    }
-
-    /// <summary>Looks at every file (size, type, header limits) before any of them is decoded; all problems are reported together.</summary>
-    private async Task<Dictionary<string, string[]>> CheckPhotosAsync(CreateListingCommand command, CancellationToken cancellationToken)
-    {
-        var errors = new Dictionary<string, string[]>();
-        for (var index = 0; index < command.Photos.Count; index++)
-        {
-            var upload = command.Photos[index];
-            RejectedImage? rejected;
-            await using (var stream = upload.Open())
-            {
-                rejected = await images.CheckAsync(stream, cancellationToken);
-            }
-
-            if (rejected is not null)
-            {
-                errors[$"photos[{index}]"] = [rejected.Code];
-                metrics.PhotoRejected(rejected.Code);
-                MainLog.PhotoRejected(logger, rejected.Code, upload.Length);
-            }
-        }
-
-        return errors;
-    }
-
-    /// <summary>Processes the files one after the other: a request never holds more than one decoded image.</summary>
-    private async Task<(List<ProcessedImage> Images, Dictionary<string, string[]> Errors)> ProcessPhotosAsync(
-        CreateListingCommand command,
-        CancellationToken cancellationToken)
-    {
-        var accepted = new List<ProcessedImage>(command.Photos.Count);
-        var errors = new Dictionary<string, string[]>();
-
-        for (var index = 0; index < command.Photos.Count; index++)
-        {
-            var upload = command.Photos[index];
-            var started = Stopwatch.GetTimestamp();
-
-            ImageProcessingResult result;
-            await using (var stream = upload.Open())
-            {
-                result = await images.ProcessAsync(stream, cancellationToken);
-            }
-
-            metrics.PhotoProcessed(Stopwatch.GetElapsedTime(started));
-
-            switch (result)
-            {
-                case ProcessedImage image:
-                    accepted.Add(image);
-                    break;
-
-                case RejectedImage rejected:
-                    errors[$"photos[{index}]"] = [rejected.Code];
-                    metrics.PhotoRejected(rejected.Code);
-                    MainLog.PhotoRejected(logger, rejected.Code, upload.Length);
-                    break;
-
-                default:
-                    throw new InvalidOperationException("The image processor returned an unknown result.");
-            }
-        }
-
-        return (accepted, errors);
-    }
-
-    private async Task<OperationResult<ListingDetailsView>?> UploadAsync(
-        Guid listingId,
-        List<Guid> photoIds,
-        List<ProcessedImage> processed,
-        CancellationToken cancellationToken)
-    {
-        var started = new List<Guid>(photoIds.Count);
-        try
-        {
-            for (var index = 0; index < processed.Count; index++)
-            {
-                // Recorded before the upload: a photo whose second rendition fails still has a first one to delete.
-                started.Add(photoIds[index]);
-                await store.UploadAsync(listingId, photoIds[index], PhotoSize.Full, processed[index].Full, cancellationToken);
-                await store.UploadAsync(listingId, photoIds[index], PhotoSize.Thumb, processed[index].Thumb, cancellationToken);
-            }
-
-            return null;
-        }
-        catch (Exception exception) when (exception is PhotoStoreUnavailableException or PhotoStoreConflictException)
-        {
-            await CleanUpAsync(listingId, started);
-            return OperationResult<ListingDetailsView>.Unavailable(ResultCodes.PhotoStoreUnavailable);
-        }
-        catch (Exception)
-        {
-            // Cancellation or a bug: the request is over, but the blobs written so far must not stay behind.
-            await CleanUpAsync(listingId, started);
-            throw;
-        }
     }
 
     private async Task<OperationResult<ListingDetailsView>> SaveAsync(
@@ -328,7 +230,9 @@ public sealed class CreateListingHandler(
         command.ChipNumber,
         command.Collar,
         command.SightingOnly,
-        [.. processed.Select((image, index) => new NewListingPhoto(photoIds[index], image.Width, image.Height, image.Full.Length, image.Thumb.Length))]);
+        [.. processed.Select((image, index) => new NewListingPhoto(photoIds[index], image.Width, image.Height, image.Full.Length, image.Thumb.Length))],
+        command.ShowEmail,
+        command.ShowPhone ? PhoneNumber.Normalize(command.Phone) : null);
 
     /// <summary>True or false when the database answers whether the listing is stored, <see langword="null"/> when it cannot tell.</summary>
     private async Task<bool?> WasSavedAsync(Guid userId, Guid listingId)
@@ -344,23 +248,6 @@ public sealed class CreateListingHandler(
         }
     }
 
-    /// <summary>
-    /// Deletes the blobs of a listing that was not saved. Best effort and independent of the request's cancellation: a failure is
-    /// logged (ids only) and never changes the answer. A blob that stays behind is never served, because no row points to it.
-    /// </summary>
-    private async Task CleanUpAsync(Guid listingId, IReadOnlyList<Guid> photoIds)
-    {
-        foreach (var photoId in photoIds)
-        {
-            try
-            {
-                await store.DeleteAsync(listingId, photoId, CancellationToken.None);
-            }
-            catch (Exception exception) when (exception is PhotoStoreUnavailableException)
-            {
-                MainLog.BlobCleanupFailed(logger, listingId, photoId, exception.GetType().Name);
-            }
-        }
-    }
+    private Task CleanUpAsync(Guid listingId, IReadOnlyList<Guid> photoIds) => _intake.CleanUpAsync(listingId, photoIds);
 
 }

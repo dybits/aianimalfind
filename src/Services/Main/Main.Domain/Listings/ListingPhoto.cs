@@ -23,6 +23,9 @@ public sealed class ListingPhoto
         CreatedAt = now;
     }
 
+    /// <summary>Closes the gap left by a removed photo.</summary>
+    internal void MoveTo(int position) => Position = position;
+
     public Guid Id { get; private set; }
 
     public Guid ListingId { get; private set; }
