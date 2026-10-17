@@ -167,18 +167,23 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_PrimaryKeys_AreGeneratedAsSequentialGuidsExceptTheAuthorWhoseKeyIsTheTokenSubject()
+    public void Model_PrimaryKeys_OnlyTheOutboxKeyIsGeneratedByEf_TheOthersAreAssignedByTheApplication()
     {
-        foreach (var type in new[] { typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage) })
+        // Listing and photo ids come from the sequential id generator before the entity is tracked; a store-generated key would make
+        // EF treat a new photo on a tracked listing as an existing row (MB-D1).
+        foreach (var (type, generated) in new[] { (typeof(Listing), false), (typeof(ListingPhoto), false), (typeof(OutboxMessage), true) })
         {
             var entity = _context.Model.FindEntityType(type).ShouldNotBeNull();
             var key = entity.FindPrimaryKey().ShouldNotBeNull().Properties.ShouldHaveSingleItem();
 
             key.ClrType.ShouldBe(typeof(Guid));
-            key.ValueGenerated.ShouldBe(ValueGenerated.OnAdd);
-            _context.GetService<IValueGeneratorSelector>().TrySelect(key, entity, out var generator).ShouldBeTrue();
-            generator.ShouldBeOfType<SequentialGuidValueGenerator>();
-            generator.GeneratesTemporaryValues.ShouldBeFalse();
+            key.ValueGenerated.ShouldBe(generated ? ValueGenerated.OnAdd : ValueGenerated.Never);
+            if (generated)
+            {
+                _context.GetService<IValueGeneratorSelector>().TrySelect(key, entity, out var generator).ShouldBeTrue();
+                generator.ShouldBeOfType<SequentialGuidValueGenerator>();
+                generator.GeneratesTemporaryValues.ShouldBeFalse();
+            }
         }
 
         var author = Entity<Author>().FindPrimaryKey().ShouldNotBeNull().Properties.ShouldHaveSingleItem();

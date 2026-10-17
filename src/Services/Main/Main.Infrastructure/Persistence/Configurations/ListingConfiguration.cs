@@ -39,7 +39,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
             });
 
         builder.HasKey(listing => listing.Id);
-        builder.Property(listing => listing.Id).ValueGeneratedOnAdd();
+        builder.Property(listing => listing.Id).ValueGeneratedNever();
 
         builder.Property(listing => listing.Type).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(listing => listing.Species).HasConversion<byte>().HasColumnType("tinyint");
