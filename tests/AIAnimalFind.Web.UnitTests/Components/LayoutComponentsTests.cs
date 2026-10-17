@@ -12,12 +12,12 @@ public sealed class SiteHeaderTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-004/US-5/S3")]
-    public void Render_Anonymous_ShowsSignInAndCreateAccountOnly()
+    public void Render_Anonymous_ShowsBrowseSignInAndCreateAccountOnly()
     {
         var cut = RenderHeader(Anonymous());
 
         cut.FindAll("a").Select(a => (a.TextContent, a.GetAttribute("href"))).ShouldBe(
-            [("AIAnimalFind", "/"), ("Sign in", "/login"), ("Create account", "/register")]);
+            [("AIAnimalFind", "/"), ("Browse", "/listings"), ("Sign in", "/login"), ("Create account", "/register")]);
         cut.FindAll(".email").ShouldBeEmpty();
         cut.FindAll(".roles").ShouldBeEmpty();
         cut.FindAll("form").ShouldBeEmpty();

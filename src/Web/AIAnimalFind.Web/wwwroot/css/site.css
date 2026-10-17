@@ -518,3 +518,24 @@ a:hover {
   border-color: var(--danger);
   color: var(--danger);
 }
+
+.search-form {
+  margin-bottom: 1rem;
+}
+
+.search-form > details > summary {
+  cursor: pointer;
+  margin-bottom: 0.75rem;
+}
+
+.listing-card .no-photo {
+  flex: 0 0 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96px;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}

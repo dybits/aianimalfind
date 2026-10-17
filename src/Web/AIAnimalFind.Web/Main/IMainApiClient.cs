@@ -45,6 +45,9 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/listings/{id}</c>; the Bearer token (if any) only lets Main recognise the author.</summary>
     Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/listings</c>: the public search. The query string is built from the typed request only; anyone may call it.</summary>
+    Task<MainResult<ListingPageWire>> SearchListingsAsync(SearchListingsRequest request, CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
     Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
 

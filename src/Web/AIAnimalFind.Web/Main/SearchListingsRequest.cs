@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Text;
+
+namespace AIAnimalFind.Web.Main;
+
+/// <summary>
+/// The search a visitor asked for, already read and typed by the page. The query string sent to Main (and the paging links of the
+/// page) are built from these values only - never from the raw text of the request - so an unknown or hostile parameter can never be
+/// forwarded.
+/// </summary>
+/// <param name="Type">Lost or Found (null = both).</param>
+/// <param name="Species">Dog, Cat, Bird or Other (null = all).</param>
+/// <param name="From">Earliest date.</param>
+/// <param name="To">Latest date.</param>
+/// <param name="Text">Free text (up to 5 words, 100 characters).</param>
+/// <param name="Latitude">Search origin latitude.</param>
+/// <param name="Longitude">Search origin longitude.</param>
+/// <param name="RadiusKm">Search radius in kilometres.</param>
+/// <param name="Sort">newest or distance.</param>
+/// <param name="Page">1-based page.</param>
+/// <param name="PageSize">Cards per page.</param>
+internal sealed record SearchListingsRequest(
+    string? Type = null,
+    string? Species = null,
+    DateOnly? From = null,
+    DateOnly? To = null,
+    string? Text = null,
+    double? Latitude = null,
+    double? Longitude = null,
+    double? RadiusKm = null,
+    string? Sort = null,
+    int Page = 1,
+    int PageSize = SearchListingsRequest.DefaultPageSize)
+{
+    public const int DefaultPageSize = 20;
+
+    /// <summary>The values a visitor may choose for the type filter.</summary>
+    public static readonly IReadOnlyList<string> Types = ["Lost", "Found"];
+
+    /// <summary>The values a visitor may choose for the species filter.</summary>
+    public static readonly IReadOnlyList<string> SpeciesNames = ["Dog", "Cat", "Bird", "Other"];
+
+    /// <summary>The sort orders.</summary>
+    public static readonly IReadOnlyList<string> Sorts = ["newest", "distance"];
+
+    /// <summary>All three origin values are set.</summary>
+    public bool HasOrigin => Latitude is not null && Longitude is not null && RadiusKm is not null;
+
+    /// <summary>True when a filter other than paging is set (the filter panel starts open).</summary>
+    public bool HasFilters => Type is not null || Species is not null || From is not null || To is not null || Text is not null
+        || Latitude is not null || Longitude is not null || RadiusKm is not null || Sort is not null;
+
+    /// <summary>The query string (without the leading <c>?</c>): present values only, invariant formatting, every value escaped.</summary>
+    public string ToQueryString() => ToQueryString(Page, includePageSize: true);
+
+    /// <summary>The query string of the same search on another page, for the Previous and Next links (the page size is the default and is left out).</summary>
+    public string ToQueryString(int page, bool includePageSize = false)
+    {
+        var parts = new StringBuilder();
+
+        void Add(string name, string? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            if (parts.Length > 0)
+            {
+                parts.Append('&');
+            }
+
+            parts.Append(name).Append('=').Append(Uri.EscapeDataString(value));
+        }
+
+        Add("type", Type);
+        Add("species", Species);
+        Add("from", From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Add("to", To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Add("q", Text);
+        Add("lat", Latitude?.ToString("R", CultureInfo.InvariantCulture));
+        Add("lon", Longitude?.ToString("R", CultureInfo.InvariantCulture));
+        Add("radiusKm", RadiusKm?.ToString("R", CultureInfo.InvariantCulture));
+        Add("sort", Sort);
+        Add("page", page.ToString(CultureInfo.InvariantCulture));
+        if (includePageSize)
+        {
+            Add("pageSize", PageSize.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return parts.ToString();
+    }
+}

@@ -171,6 +171,77 @@ internal static partial class MainProblemMapper
         };
     }
 
+    private static readonly FrozenDictionary<string, string> _searchTexts = new Dictionary<string, string>
+    {
+        ["type.invalid"] = UiText.SearchTypeInvalid,
+        ["species.invalid"] = UiText.SearchSpeciesInvalid,
+        ["sort.invalid"] = UiText.SearchSortInvalid,
+        ["sort.needs-origin"] = UiText.SearchSortNeedsOrigin,
+        ["from.invalid"] = UiText.SearchDateInvalid,
+        ["to.invalid"] = UiText.SearchDateInvalid,
+        ["to.before-from"] = UiText.SearchDateOrder,
+        ["q.too-long"] = UiText.SearchTextTooLong,
+        ["q.too-many-words"] = UiText.SearchTextTooManyWords,
+        ["origin.incomplete"] = UiText.SearchOriginIncomplete,
+        ["lat.invalid"] = UiText.SearchLatitudeInvalid,
+        ["lat.out-of-range"] = UiText.SearchLatitudeInvalid,
+        ["lon.invalid"] = UiText.SearchLongitudeInvalid,
+        ["lon.out-of-range"] = UiText.SearchLongitudeInvalid,
+        ["radiusKm.invalid"] = UiText.SearchRadiusInvalid,
+        ["radiusKm.out-of-range"] = UiText.SearchRadiusInvalid,
+        ["page.out-of-range"] = UiText.SearchPageInvalid,
+        ["pageSize.out-of-range"] = UiText.SearchPageInvalid,
+    }.ToFrozenDictionary();
+
+    private static readonly FrozenSet<string> _searchFields = new[]
+    {
+        "type", "species", "from", "to", "q", "lat", "lon", "radiusKm", "sort", "page", "pageSize",
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>The Web text of one code of the search endpoint (also used for the values the page cannot read itself), or <see langword="null"/> for an unknown code.</summary>
+    public static string? SearchTextOf(string code) => _searchTexts.GetValueOrDefault(code);
+
+    /// <summary>
+    /// Maps a failed search to Web's own words: the field messages of a 400 (by field, from the stable codes only; an unknown code or
+    /// field gets the generic summary), the wait of a 429, the outage text of everything else. No text of Main is ever shown.
+    /// </summary>
+    public static ListingFormErrors MapSearch(MainFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        if (failure.IsUnavailable || failure.IsAuthOutage)
+        {
+            return ListingFormErrors.OfSummary(UiText.ListingsUnavailable);
+        }
+
+        switch (failure.StatusCode)
+        {
+            case 400:
+                var fields = new Dictionary<string, string[]>(StringComparer.Ordinal);
+                var unknown = false;
+                foreach (var (field, codes) in failure.FieldErrors)
+                {
+                    var text = _searchFields.Contains(field) ? codes.Select(SearchTextOf).FirstOrDefault(t => t is not null) : null;
+                    if (text is null)
+                    {
+                        unknown = true;
+                        continue;
+                    }
+
+                    fields[field] = [text];
+                }
+
+                return new ListingFormErrors(fields, fields.Count == 0 || unknown ? [UiText.BadRequest] : [], false, null);
+            case 429:
+                return ListingFormErrors.OfSummary(
+                    failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait,
+                    false,
+                    failure.RetryAfter);
+            default:
+                return ListingFormErrors.OfSummary(UiText.ListingsUnavailable);
+        }
+    }
+
     /// <summary>The Web text of one Main code, or <see langword="null"/> for a code Web does not know.</summary>
     public static string? TextOf(string code) => _codeTexts.GetValueOrDefault(code);
 

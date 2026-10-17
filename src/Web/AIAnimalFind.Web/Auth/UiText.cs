@@ -118,6 +118,35 @@ internal static class UiText
     public const string IWantToPostFound = "I found a pet";
     public const string MicrochippedPublic = "Microchipped";
 
+    // Browse and search (US-4).
+    public const string BrowseTitle = "Browse listings";
+    public const string NoSearchResults = "No listings match. Try a larger radius or fewer filters.";
+    public const string ClearFilters = "Clear filters";
+    public const string SearchTypeInvalid = "Choose Lost or Found.";
+    public const string SearchSpeciesInvalid = "Choose a species from the list.";
+    public const string SearchSortInvalid = "Choose how to sort the listings.";
+    public const string SearchSortNeedsOrigin = "Sorting by distance needs a search point. Enter a latitude, a longitude and a radius, or use your location.";
+    public const string SearchDateInvalid = "Enter the date as year-month-day, for example 2026-10-14.";
+    public const string SearchDateOrder = "The last date cannot be before the first date.";
+    public const string SearchTextTooLong = "Use at most 100 characters.";
+    public const string SearchTextTooManyWords = "Use at most 5 words.";
+    public const string SearchOriginIncomplete = "Enter the latitude, the longitude and the radius together, or leave all three empty.";
+    public const string SearchLatitudeInvalid = "Enter a latitude between -90 and 90.";
+    public const string SearchLongitudeInvalid = "Enter a longitude between -180 and 180.";
+    public const string SearchRadiusInvalid = "Enter a radius between 1 and 100 km.";
+    public const string SearchPageInvalid = "That page does not exist.";
+    public const string SearchLocationWait = "Finding your location...";
+    public const string SearchLocationDone = "Location filled in. Set the radius and search.";
+    public const string SearchLocationDenied = "The location could not be found. Enter the latitude and longitude yourself.";
+
+    /// <summary>The distance on a card ("About 2.1 km away"): one decimal, from the approximate public point.</summary>
+    public static string ApproxDistance(double km) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"About {km:0.0} km away");
+
+    /// <summary>How many listings matched ("1 listing found", "30 listings found").</summary>
+    public static string ListingsFound(int total) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total} {(total == 1 ? "listing" : "listings")} found");
+
     // Contact consent (US-2).
     public const string PhoneInvalid = "Enter a valid phone number (7-15 digits, optional +)";
     public const string ContactNotShared = "The author has not shared contact details";

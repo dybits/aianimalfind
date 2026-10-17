@@ -135,3 +135,40 @@ internal sealed class MainProblemWire
 
     public string? TraceId { get; init; }
 }
+
+/// <summary>A page of the public search result (what Web reads of <c>GET /api/listings</c>).</summary>
+internal sealed class ListingPageWire
+{
+    public List<ListingSummaryWire>? Items { get; init; }
+
+    public int Page { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int Total { get; init; }
+}
+
+/// <summary>One card of the public search result: no description, no contact, no coordinates.</summary>
+public sealed class ListingSummaryWire
+{
+    public Guid Id { get; init; }
+
+    public string? Title { get; init; }
+
+    public string? Type { get; init; }
+
+    public string? Species { get; init; }
+
+    public string? AreaText { get; init; }
+
+    public DateOnly OccurredOn { get; init; }
+
+    public bool SightingOnly { get; init; }
+
+    public Guid? ThumbnailPhotoId { get; init; }
+
+    /// <summary>Kilometres from the search origin, one decimal, from the approximate public point (absent without an origin).</summary>
+    public double? ApproxDistanceKm { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+}

@@ -26,6 +26,7 @@ internal sealed partial class MainApiClient(
     internal const string CreateOperation = "create-listing";
     internal const string GetListingOperation = "get-listing";
     internal const string MyListingsOperation = "my-listings";
+    internal const string SearchOperation = "search-listings";
     internal const string PhotoOperation = "get-photo";
     internal const string EditOperation = "edit-listing";
     internal const string CloseOperation = "close-listing";
@@ -108,6 +109,14 @@ internal sealed partial class MainApiClient(
     {
         var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}");
         return await SendAsync<ListingDetailsWire>(message, GetListingOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingPageWire>> SearchListingsAsync(SearchListingsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
+        return await SendAsync<ListingPageWire>(message, SearchOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken);
     }
 
     public async Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken)
