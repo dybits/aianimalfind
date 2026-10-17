@@ -21,6 +21,9 @@ public enum ResultStatus
     /// <summary>The request conflicts with the state of the resource; <see cref="OperationResult{T}.Code"/> says how (409).</summary>
     Conflict,
 
+    /// <summary>The caller may not do this although the resource is visible to them (403), for example reporting one's own listing; <see cref="OperationResult{T}.Code"/> says why.</summary>
+    Forbidden,
+
     /// <summary>A limit was reached; <see cref="OperationResult{T}.Code"/> and <see cref="OperationResult{T}.RetryAfter"/> say which and when (429).</summary>
     TooManyRequests,
 
@@ -83,6 +86,8 @@ public sealed class OperationResult<T>
     public static OperationResult<T> NotFound() => new(ResultStatus.NotFound);
 
     public static OperationResult<T> Gone() => new(ResultStatus.Gone);
+
+    public static OperationResult<T> Forbidden(string code) => new(ResultStatus.Forbidden, code: code);
 
     public static OperationResult<T> Conflict(string code) => new(ResultStatus.Conflict, code: code);
 

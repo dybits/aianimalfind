@@ -18,11 +18,17 @@ public sealed record PhotoContent(StoredPhoto Download, bool PublicCacheable) : 
 /// </summary>
 public sealed class GetPhotoHandler(IListingQueries queries, IPhotoStore store)
 {
+    /// <summary>The photo for a viewer whose staff role is not known (a visitor, a user, the author).</summary>
+    public Task<OperationResult<PhotoContent>> HandleAsync(Guid listingId, Guid photoId, PhotoSize size, Guid? viewerId, CancellationToken cancellationToken) =>
+        HandleAsync(listingId, photoId, size, viewerId, isStaff: false, cancellationToken);
+
+    /// <summary>The photo for a viewer; <paramref name="isStaff"/> (Auth confirmed a Moderator or Admin role for this request) lets staff read the photos of Closed and Removed listings, never cached.</summary>
     public async Task<OperationResult<PhotoContent>> HandleAsync(
         Guid listingId,
         Guid photoId,
         PhotoSize size,
         Guid? viewerId,
+        bool isStaff,
         CancellationToken cancellationToken)
     {
         var access = await queries.GetPhotoAccessAsync(listingId, photoId, cancellationToken);
@@ -31,7 +37,7 @@ public sealed class GetPhotoHandler(IListingQueries queries, IPhotoStore store)
             return OperationResult<PhotoContent>.NotFound();
         }
 
-        var viewer = ListingVisibility.ViewerOf(viewerId, access.AuthorId);
+        var viewer = ListingVisibility.ViewerOf(viewerId, access.AuthorId, isStaff);
         var decision = ListingVisibility.DecidePhoto(viewer, access.Status, access.IsDeleted);
         if (decision == PhotoVisibilityDecision.NotFound)
         {

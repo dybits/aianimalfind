@@ -70,10 +70,32 @@ internal sealed class EfUnitOfWork(MainDbContext db) : IUnitOfWork
             // The row version no longer matches: someone changed the listing since it was read. No database text is carried on.
             throw new ListingConcurrencyException();
         }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            // A unique index refused the row (for example a second report of one listing by one user). No database text is carried on.
+            throw new UniqueConstraintViolationException();
+        }
     }
 
     /// <summary>The lock name of a user: a fixed prefix and the canonical text of the (already validated) GUID.</summary>
     internal static string LockResource(Guid userId) => LockResourcePrefix + userId.ToString("D");
+
+    /// <summary>SQL Server error 2601 (duplicate key in a unique index) or 2627 (unique constraint).</summary>
+    internal static bool IsUniqueViolationNumber(int number) => number is 2601 or 2627;
+
+    /// <summary>True when a SQL Server unique-index error is anywhere in the exception chain.</summary>
+    internal static bool IsUniqueViolation(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException sql && IsUniqueViolationNumber(sql.Number))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>0 and 1 grant the lock; a negative code is a timeout, a cancelled request, a deadlock victim or an error.</summary>
     internal static bool IsGranted(object? code) => code is int value && value >= 0;

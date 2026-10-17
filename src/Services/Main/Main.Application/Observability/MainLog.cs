@@ -39,4 +39,36 @@ public static partial class MainLog
     /// <summary>A request was answered 429 (policy name only).</summary>
     [LoggerMessage(EventId = 8302, Level = LogLevel.Information, Message = "Rate limit {Policy} exceeded.")]
     public static partial void RateLimited(ILogger logger, string policy);
+
+    /// <summary>Auth could not confirm the caller's staff role (a reason code only: timeout, connection, server-error, invalid-response).</summary>
+    [LoggerMessage(EventId = 8402, Level = LogLevel.Warning, Message = "The staff role could not be checked with Auth ({Reason}).")]
+    public static partial void StaffRoleCheckFailed(ILogger logger, string reason);
+
+    /// <summary>A moderator removed a listing (ids only - the reason text is never logged).</summary>
+    [LoggerMessage(EventId = 8501, Level = LogLevel.Information, Message = "Listing {ListingId} removed by moderator {ActorId}; {ResolvedReports} reports resolved.")]
+    public static partial void ListingRemoved(ILogger logger, Guid listingId, Guid actorId, int resolvedReports);
+
+    /// <summary>A moderator restored a listing.</summary>
+    [LoggerMessage(EventId = 8502, Level = LogLevel.Information, Message = "Listing {ListingId} restored by moderator {ActorId}; {ResolvedReports} reports resolved.")]
+    public static partial void ListingRestored(ILogger logger, Guid listingId, Guid actorId, int resolvedReports);
+
+    /// <summary>A moderator dismissed the open reports of a listing.</summary>
+    [LoggerMessage(EventId = 8503, Level = LogLevel.Information, Message = "Reports of listing {ListingId} dismissed by moderator {ActorId}; {ResolvedReports} reports resolved.")]
+    public static partial void ReportsDismissed(ILogger logger, Guid listingId, Guid actorId, int resolvedReports);
+
+    /// <summary>A signed-in caller without the staff role asked for a moderation resource (subject and route template only).</summary>
+    [LoggerMessage(EventId = 8504, Level = LogLevel.Warning, Message = "Moderation access denied for {UserId} on {Route}.")]
+    public static partial void ModerationAccessDenied(ILogger logger, string userId, string route);
+
+    /// <summary>A moderation action failed because a dependency was unavailable (exception type only).</summary>
+    [LoggerMessage(EventId = 8505, Level = LogLevel.Error, Message = "A moderation action on listing {ListingId} failed ({ExceptionType}).")]
+    public static partial void ModerationFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    /// <summary>A user reported a listing (ids and the reason code only - never the comment).</summary>
+    [LoggerMessage(EventId = 8601, Level = LogLevel.Information, Message = "Listing {ListingId} reported by {ReporterId} ({Reason}).")]
+    public static partial void ListingReported(ILogger logger, Guid listingId, Guid reporterId, Main.Domain.Moderation.ReportReason reason);
+
+    /// <summary>Filing a report failed because a dependency was unavailable (exception type only).</summary>
+    [LoggerMessage(EventId = 8602, Level = LogLevel.Error, Message = "Filing a report by {ReporterId} failed ({ExceptionType}).")]
+    public static partial void ReportFailed(ILogger logger, Guid reporterId, string exceptionType);
 }

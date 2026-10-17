@@ -1,0 +1,138 @@
+using Main.Application.Abstractions;
+using Main.Application.Moderation;
+using Main.Application.Observability;
+using Main.Domain.Listings;
+using Main.Domain.Moderation;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+
+namespace Main.UnitTests.TestSupport;
+
+/// <summary>
+/// The collaborators of the three moderator actions, all strict. The unit of work runs the operation once (or twice for the lost
+/// commit answer); the audit writer and the report port record what was added or resolved, so a test states exactly what was written.
+/// </summary>
+internal sealed class ModerationFixture : IDisposable
+{
+    public static readonly Guid Moderator = Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000a");
+    public const string ModeratorEmail = "moderator@example.com";
+    public const string AuthorEmail = "author@example.com";
+
+    public Mock<IUnitOfWork> UnitOfWork { get; } = new(MockBehavior.Strict);
+
+    public Mock<IListingRepository> Listings { get; } = new(MockBehavior.Strict);
+
+    public Mock<IReportRepository> Reports { get; } = new(MockBehavior.Strict);
+
+    public Mock<IModerationAuditWriter> Audit { get; } = new(MockBehavior.Strict);
+
+    public Mock<ISequentialIdGenerator> Ids { get; } = new(MockBehavior.Strict);
+
+    public Mock<IListingQueries> ListingQueries { get; } = new(MockBehavior.Strict);
+
+    public Mock<IModerationQueries> ModerationQueries { get; } = new(MockBehavior.Strict);
+
+    public FakeTimeProvider Time { get; } = new(ListingBuilder.Now);
+
+    public TestMeterFactory Meters { get; } = new();
+
+    public FakeLogger<ModerationActionRunner> Logger { get; } = new();
+
+    public List<ModerationAction> AuditEntries { get; } = [];
+
+    public List<string> Journal { get; } = [];
+
+    public int Commits { get; private set; }
+
+    public void Dispose() => Meters.Dispose();
+
+    public ModerationActionRunner Runner() => new(
+        new ModerationReasonValidator(),
+        UnitOfWork.Object,
+        Listings.Object,
+        Reports.Object,
+        Audit.Object,
+        Ids.Object,
+        ListingQueries.Object,
+        ModerationQueries.Object,
+        Time,
+        new MainMetrics(Meters),
+        Logger);
+
+    public RemoveListingHandler Remove() => new(Runner());
+
+    public RestoreListingHandler Restore() => new(Runner());
+
+    public DismissReportsHandler Dismiss() => new(Runner());
+
+    public static ModerationCommand Command(string? reason = "Offensive content", Guid? listing = null) =>
+        new(Moderator, ModeratorEmail, listing ?? ListingBuilder.ListingId, reason);
+
+    public static Listing StoredListing(ListingStatus status = ListingStatus.Active)
+    {
+        var listing = ManageListingFixture.StoredListing();
+        if (status == ListingStatus.Closed)
+        {
+            listing.Close(CloseReason.Reunited, ListingBuilder.Now);
+        }
+        else if (status == ListingStatus.Removed)
+        {
+            listing.Remove("Earlier removal", ListingBuilder.Now);
+        }
+
+        return listing;
+    }
+
+    public static ListingReport OpenReport(ReportReason reason = ReportReason.OffensiveContent) =>
+        ListingReport.Create(Guid.NewGuid(), ListingBuilder.ListingId, Guid.NewGuid(), reason, null, ListingBuilder.Now.AddMinutes(-30));
+
+    /// <summary>
+    /// The listing and its open reports as the unit of work loads them; <paramref name="saveFailure"/> is thrown by the save. The
+    /// operation runs once.
+    /// </summary>
+    public ModerationFixture WithStored(Listing? stored, IReadOnlyList<ListingReport>? openReports = null, Exception? saveFailure = null)
+    {
+        UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                if (await operation(token))
+                {
+                    Commits++;
+                }
+            });
+        UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                Journal.Add("save");
+                return saveFailure is null ? Task.CompletedTask : Task.FromException(saveFailure);
+            });
+        Listings.Setup(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(stored);
+        Reports.Setup(r => r.GetOpenAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(openReports ?? []);
+        Audit.Setup(a => a.Add(It.IsAny<ModerationAction>())).Callback<ModerationAction>(AuditEntries.Add);
+        Ids.Setup(i => i.NewId()).Returns(() => Guid.NewGuid());
+        return this;
+    }
+
+    /// <summary>The read ports that rebuild the staff view after a successful action.</summary>
+    public ModerationFixture WithStaffView(Listing listing, IReadOnlyList<StaffReportRow>? reports = null, IReadOnlyList<AuditRow>? audit = null)
+    {
+        ListingQueries.Setup(q => q.GetPublicAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(() => ManageListingFixture.RowOf(listing));
+        ListingQueries.Setup(q => q.GetAuthorOnlyAsync(listing.Id, listing.AuthorId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AuthorOnlyRow(
+                listing.Location.Latitude,
+                listing.Location.Longitude,
+                listing.ChipNumber,
+                listing.CloseReason,
+                listing.ClosedAt,
+                listing.RemovalReason,
+                listing.RemovedAt,
+                listing.Version,
+                listing.ContactPhone,
+                listing.RadiusMetres));
+        ListingQueries.Setup(q => q.GetAuthorEmailAsync(listing.AuthorId, It.IsAny<CancellationToken>())).ReturnsAsync(AuthorEmail);
+        ModerationQueries.Setup(q => q.GetReportsAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(reports ?? []);
+        ModerationQueries.Setup(q => q.GetAuditAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(audit ?? []);
+        return this;
+    }
+}

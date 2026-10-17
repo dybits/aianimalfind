@@ -9,4 +9,11 @@ public static class ResultCodes
     public const string PhotoStoreUnavailable = "photo-store-unavailable";
     public const string DatabaseUnavailable = "database-unavailable";
     public const string ImageProcessingBusy = "image-processing-busy";
+
+    // Reports and moderation (US-6, US-7).
+    public const string OwnListing = "own-listing";
+    public const string AlreadyReported = "already-reported";
+    public const string ReportLimit = "report-limit";
+    public const string NoOpenReports = "no-open-reports";
+    public const string RoleCheckUnavailable = "role-check-unavailable";
 }

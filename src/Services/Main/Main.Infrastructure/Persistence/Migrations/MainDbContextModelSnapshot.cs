@@ -225,6 +225,90 @@ namespace Main.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Main.Domain.Moderation.ListingReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Reason")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("Resolution")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "ListingId" }, "IX_ListingReports_Open")
+                        .HasFilter("[ResolvedAt] IS NULL");
+
+                    b.HasIndex(new[] { "ReporterId", "CreatedAt" }, "IX_ListingReports_ReporterId_CreatedAt");
+
+                    b.HasIndex(new[] { "ListingId", "ReporterId" }, "UX_ListingReports_ListingId_ReporterId")
+                        .IsUnique();
+
+                    b.ToTable("ListingReports", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_ListingReports_Reason", "[Reason] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_ListingReports_Resolution", "[Resolution] IS NULL OR [Resolution] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_ListingReports_Resolved", "([ResolvedAt] IS NULL AND [Resolution] IS NULL) OR ([ResolvedAt] IS NOT NULL AND [Resolution] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Main.Domain.Moderation.ModerationAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Action")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("ActorEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "ListingId", "OccurredAt" }, "IX_ModerationActions_ListingId_OccurredAt");
+
+                    b.ToTable("ModerationActions", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_ModerationActions_Action", "[Action] IN (1, 2, 3)");
+                        });
+                });
+
             modelBuilder.Entity("Main.Infrastructure.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -264,6 +348,62 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", "main");
                 });
 
+            modelBuilder.Entity("Main.Infrastructure.Persistence.ListingSearchRow", b =>
+                {
+                    b.Property<string>("AreaText")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Breed")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Colour")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("OccurredOn")
+                        .HasColumnType("date");
+
+                    b.Property<Point>("PublicLocation")
+                        .IsRequired()
+                        .HasColumnType("geography");
+
+                    b.Property<bool>("SightingOnly")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("Species")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte>("Type")
+                        .HasColumnType("tinyint");
+
+                    b.ToTable("ListingSearch", "main", t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+
+                    b.ToSqlQuery("SELECT [Id], [Type], [Species], [Status], [IsDeleted], [Title], [AreaText], [PublicLocation], [OccurredOn], [Description], [Breed], [Colour], [SightingOnly], [CreatedAt] FROM [main].[Listings]");
+                });
+
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
                 {
                     b.HasOne("Main.Domain.Authors.Author", null)
@@ -279,6 +419,30 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .WithMany("Photos")
                         .HasForeignKey("ListingId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Moderation.ListingReport", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Main.Domain.Authors.Author", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Moderation.ModerationAction", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 

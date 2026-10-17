@@ -23,6 +23,9 @@ public interface IListingQueries
 
     /// <summary>The contact consent and the values behind it, with the facts the visibility policy needs; <see langword="null"/> when the id is unknown.</summary>
     Task<ContactRow?> GetContactAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The account email snapshot of an author (staff view only), or <see langword="null"/> when none is stored.</summary>
+    Task<string?> GetAuthorEmailAsync(Guid authorId, CancellationToken cancellationToken);
 }
 
 /// <summary>A photo of a listing as the gallery needs it.</summary>

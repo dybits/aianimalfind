@@ -24,6 +24,9 @@ public sealed class ListingsOptions
 
     /// <summary>The largest accepted upload request in bytes (US-8/S3): a body above it is answered 413 before it is processed.</summary>
     public long MaxRequestBytes { get; set; } = 30L * 1024 * 1024;
+
+    /// <summary>Reports one user may file per rolling hour (US-6/S4, US-8).</summary>
+    public int ReportsPerHour { get; set; } = 10;
 }
 
 /// <summary>Validates <see cref="ListingsOptions"/>. The messages name the configuration key only, never a value.</summary>
@@ -44,6 +47,8 @@ public sealed class ListingsOptionsValidator : IValidateOptions<ListingsOptions>
             "MaxRequestBytes",
             "at least MaxPhotoBytes and at most 104857600 (100 MB)",
             failures);
+
+        Check(options.ReportsPerHour is >= 1 and <= 1000, "ReportsPerHour", "an integer from 1 to 1000", failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
