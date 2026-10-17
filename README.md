@@ -657,6 +657,11 @@ visitor (MB6), reopening (MB7), deleting through the confirm page and checking t
 and a second user trying the edit, close and delete URLs of the first user's listing (MB9). Never paste a phone number, an email
 or a token into a report.
 
+Notes for testers: every detail view of a listing with shared contact spends one of the 30 contact reads per hour, reloads included.
+Known limitations: if the storage fails after a delete has committed, the blobs of that listing stay behind (never served; the id
+pairs are in log event 8201); a text-only edit that is retried after a lost commit answer cannot tell its own save from a
+concurrent change and may answer "changed elsewhere" although it was saved.
+
 ## Testing
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a

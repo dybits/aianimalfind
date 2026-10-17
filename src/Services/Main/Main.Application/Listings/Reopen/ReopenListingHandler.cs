@@ -35,12 +35,14 @@ public sealed class ReopenListingHandler(
         var now = time.GetUtcNow();
         Listing? reopened = null;
         OperationResult<ListingDetailsView>? denied = null;
+        var attempts = 0;
 
         try
         {
             await unitOfWork.RunAsync(
                 async token =>
                 {
+                    attempts++;
                     reopened = null;
                     denied = null;
 
@@ -54,6 +56,13 @@ public sealed class ReopenListingHandler(
                     if (listing is null || listing.IsDeleted || listing.AuthorId != command.UserId)
                     {
                         denied = OperationResult<ListingDetailsView>.NotFound();
+                        return false;
+                    }
+
+                    if (attempts > 1 && listing.Status == ListingStatus.Active)
+                    {
+                        // A retry after a lost commit answer: the reopen is already stored, which is what was asked for.
+                        reopened = listing;
                         return false;
                     }
 

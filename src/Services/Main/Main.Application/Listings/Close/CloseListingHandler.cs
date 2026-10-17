@@ -48,12 +48,14 @@ public sealed class CloseListingHandler(
         var now = time.GetUtcNow();
         Listing? closed = null;
         OperationResult<ListingDetailsView>? denied = null;
+        var attempts = 0;
 
         try
         {
             await unitOfWork.RunAsync(
                 async token =>
                 {
+                    attempts++;
                     closed = null;
                     denied = null;
 
@@ -61,6 +63,13 @@ public sealed class CloseListingHandler(
                     if (listing is null || listing.IsDeleted || listing.AuthorId != command.UserId)
                     {
                         denied = OperationResult<ListingDetailsView>.NotFound();
+                        return false;
+                    }
+
+                    if (attempts > 1 && listing.Status == ListingStatus.Closed && listing.CloseReason == command.Reason)
+                    {
+                        // A retry after a lost commit answer: the close is already stored, which is what was asked for.
+                        closed = listing;
                         return false;
                     }
 

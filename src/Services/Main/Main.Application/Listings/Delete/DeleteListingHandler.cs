@@ -32,6 +32,7 @@ public sealed class DeleteListingHandler(
         var now = time.GetUtcNow();
         var photoIds = new List<Guid>();
         var deleted = false;
+        var attempts = 0;
         OperationResult<bool>? denied = null;
 
         try
@@ -39,18 +40,26 @@ public sealed class DeleteListingHandler(
             await unitOfWork.RunAsync(
                 async token =>
                 {
-                    photoIds.Clear();
+                    attempts++;
                     deleted = false;
                     denied = null;
 
                     var listing = await listings.GetForUpdateAsync(command.ListingId, token);
-                    if (listing is null || listing.IsDeleted || listing.AuthorId != command.UserId)
+                    if (listing is null || listing.AuthorId != command.UserId || (listing.IsDeleted && attempts == 1))
                     {
                         denied = OperationResult<bool>.NotFound();
                         return false;
                     }
 
+                    photoIds.Clear();
                     photoIds.AddRange(listing.Photos.Select(photo => photo.Id));
+                    if (listing.IsDeleted)
+                    {
+                        // A retry after a lost commit answer: this request's own delete is already stored. That is success, and the blobs still go.
+                        deleted = true;
+                        return false;
+                    }
+
                     listing.Delete(now);
                     await unitOfWork.SaveChangesAsync(token);
                     deleted = true;

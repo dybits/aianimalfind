@@ -334,6 +334,81 @@ public sealed class ManageHandlersTests : IDisposable
         (await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken)).Code.ShouldBe(DomainErrorCodes.ListingModified);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S5")]
+    public async Task Delete_RetryAfterALostCommitAnswer_IsSuccessAndTheBlobsAreStillDeleted()
+    {
+        var first = ManageListingFixture.StoredListing(photos: 2);
+        var photoIds = first.Photos.Select(photo => photo.Id).ToList();
+        var second = ManageListingFixture.StoredListing(photos: 2);
+        second.Delete(ListingBuilder.Now);
+        _fixture.WithLostCommitAnswer(first, second).WithDeletes();
+
+        var result = await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        _fixture.Transactions.ShouldBe(2);
+        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).Count().ShouldBe(photoIds.Count);
+        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).Distinct().Count().ShouldBe(photoIds.Count);
+    }
+
+    [Fact]
+    public async Task Delete_RetryFindsSomeoneElsesListing_Is404AndNoBlobIsTouched()
+    {
+        var first = ManageListingFixture.StoredListing(photos: 1);
+        var second = ManageListingFixture.StoredListing(photos: 1, authorId: _stranger);
+        second.Delete(ListingBuilder.Now);
+        _fixture.WithLostCommitAnswer(first, second).WithDeletes();
+
+        var result = await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S2")]
+    public async Task Close_RetryAfterALostCommitAnswer_IsIdempotentSuccess()
+    {
+        var stored = ManageListingFixture.StoredListing();
+        _fixture.WithLostCommitAnswer(stored, stored);
+
+        var result = await Close().HandleAsync(CloseCommand(), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.Status.ShouldBe(ListingStatus.Closed);
+        _fixture.Journal.Count(entry => entry == "save").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Close_RetryFindsAnotherReason_StaysA409()
+    {
+        var first = ManageListingFixture.StoredListing();
+        var second = Closed();
+        _fixture.WithLostCommitAnswer(first, second);
+
+        var result = await Close().HandleAsync(CloseCommand(reason: CloseReason.Other), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(DomainErrorCodes.ListingNotActive);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-3/S4")]
+    public async Task Reopen_RetryAfterALostCommitAnswer_IsIdempotentSuccess()
+    {
+        var stored = Closed();
+        _fixture.WithLostCommitAnswer(stored, stored);
+        QuotaActive(3);
+
+        var result = await Reopen().HandleAsync(ReopenCommand(), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.Status.ShouldBe(ListingStatus.Active);
+        _fixture.Journal.Count(entry => entry == "save").ShouldBe(1);
+        _fixture.Quota.Verify(q => q.GetAsync(ListingBuilder.AuthorId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     // ---- contact ----
 
     private static ContactRow Row(

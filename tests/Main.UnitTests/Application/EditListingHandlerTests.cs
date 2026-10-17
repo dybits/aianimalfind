@@ -398,6 +398,60 @@ public sealed class EditListingHandlerTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-005/US-3/S1")]
+    public async Task Handle_RetryAfterALostCommitAnswer_ReturnsTheSavedEditAndKeepsTheNewBlobs()
+    {
+        var first = ManageListingFixture.StoredListing(photos: 1);
+        var second = ManageListingFixture.StoredListing(photos: 1);
+        typeof(Listing).GetProperty(nameof(Listing.Version))!.SetValue(second, new byte[] { 0, 0, 0, 0, 0, 0, 7, 210 });
+        _fixture.WithRow(first).WithLostCommitAnswer(first, second).WithChecksPassing().WithDeletes().WithNewIds(_new1);
+        var after = ManageListingFixture.RowOf(first) with { Photos = [new PhotoRef(first.Photos[0].Id, 0), new PhotoRef(_new1, 1)] };
+        _fixture.Queries.SetupSequence(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ManageListingFixture.RowOf(first))
+            .ReturnsAsync(after);
+        _fixture.Queries.Setup(q => q.GetAuthorOnlyAsync(ListingBuilder.ListingId, ListingBuilder.AuthorId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RowBuilder.AuthorOnly());
+
+        var result = await Run(ManageListingFixture.Edit(newPhotos: 1));
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.Photos.Select(photo => photo.Id).ShouldContain(_new1);
+        _fixture.Transactions.ShouldBe(2);
+        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_StaleVersionAndTheNewPhotosAreNotStored_Is409AndDeletesThem()
+    {
+        var stored = ManageListingFixture.StoredListing(photos: 1);
+        _fixture.WithRow(stored).WithTransaction(stored).WithChecksPassing().WithDeletes().WithNewIds(_new1);
+        _fixture.Queries.SetupSequence(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ManageListingFixture.RowOf(stored))
+            .ReturnsAsync(ManageListingFixture.RowOf(stored));
+
+        var result = await Run(ManageListingFixture.Edit(newPhotos: 1, version: [1, 2, 3]));
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(DomainErrorCodes.ListingModified);
+        _fixture.Journal.ShouldContain($"delete:{_new1}");
+    }
+
+    [Fact]
+    public async Task Handle_StaleVersionAndTheCheckFails_LeavesTheBlobs()
+    {
+        var stored = ManageListingFixture.StoredListing(photos: 1);
+        _fixture.WithRow(stored).WithTransaction(stored).WithChecksPassing().WithDeletes().WithNewIds(_new1);
+        _fixture.Queries.SetupSequence(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ManageListingFixture.RowOf(stored))
+            .ThrowsAsync(new TimeoutException("db"));
+
+        var result = await Run(ManageListingFixture.Edit(newPhotos: 1, version: [1, 2, 3]));
+
+        result.Status.ShouldBe(ResultStatus.Unavailable);
+        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Handle_FailedSaveAndTheNewPhotosAreNotStored_DeletesThem()
     {
         var stored = ManageListingFixture.StoredListing(photos: 1);

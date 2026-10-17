@@ -145,6 +145,34 @@ internal sealed class ManageListingFixture : IDisposable
         return this;
     }
 
+    /// <summary>
+    /// The commit succeeds but its answer is lost, so the execution strategy runs the operation again: the first run loads
+    /// <paramref name="firstLoad"/>, the second <paramref name="secondLoad"/> (what the database holds after the commit).
+    /// </summary>
+    public ManageListingFixture WithLostCommitAnswer(Listing? firstLoad, Listing? secondLoad)
+    {
+        WithTransaction(firstLoad);
+        Listings.SetupSequence(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(firstLoad)
+            .ReturnsAsync(secondLoad);
+        UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                Transactions++;
+                if (await operation(token))
+                {
+                    Commits++;
+                }
+
+                Transactions++;
+                if (await operation(token))
+                {
+                    Commits++;
+                }
+            });
+        return this;
+    }
+
     public ManageListingFixture WithChecksPassing()
     {
         Images.Setup(i => i.CheckAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync((RejectedImage?)null);

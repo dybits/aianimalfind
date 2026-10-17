@@ -195,6 +195,13 @@ public sealed class EditListingHandler(
 
         if (updated is null)
         {
+            // A retry after a lost commit answer sees the newer row version of its own saved edit and answers 409: with new photos,
+            // the stored listing tells whether the edit was in fact saved (then the person gets the fresh view and no blob is deleted).
+            if (denied is { Status: ResultStatus.Conflict, Code: DomainErrorCodes.ListingModified } && newPhotoIds.Count > 0)
+            {
+                return await AfterFailureAsync(command, newPhotoIds, denied);
+            }
+
             await _intake.CleanUpAsync(command.ListingId, newPhotoIds);
             return denied ?? OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
@@ -210,7 +217,10 @@ public sealed class EditListingHandler(
     /// uploaded, the stored listing tells whether the save happened: if it did, its photos stay and the person gets the fresh view;
     /// if it did not, the new blobs go; if that cannot be told either, nothing is deleted (an unreferenced blob is never served).
     /// </summary>
-    private async Task<OperationResult<ListingDetailsView>> AfterFailureAsync(EditListingCommand command, List<Guid> newPhotoIds)
+    private async Task<OperationResult<ListingDetailsView>> AfterFailureAsync(
+        EditListingCommand command,
+        List<Guid> newPhotoIds,
+        OperationResult<ListingDetailsView>? notSaved = null)
     {
         if (newPhotoIds.Count == 0)
         {
@@ -233,6 +243,10 @@ public sealed class EditListingHandler(
             else
             {
                 await _intake.CleanUpAsync(command.ListingId, newPhotoIds);
+                if (notSaved is not null)
+                {
+                    return notSaved;
+                }
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
