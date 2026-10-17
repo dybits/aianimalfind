@@ -200,6 +200,17 @@ public sealed class ListingManageTests
     }
 
     [Fact]
+    public void Delete_ErasesTheSharedContact()
+    {
+        var listing = Listing.Create(ListingBuilder.New() with { ShowEmail = true, ContactPhone = "+37060000000" }, ListingBuilder.Now);
+
+        listing.Delete(_later);
+
+        listing.IsDeleted.ShouldBeTrue();
+        (listing.ShowEmail, listing.ContactPhone).ShouldBe((false, null));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-1/S5")]
     public void Edit_InvalidFields_AreRefusedWithTheCreateCodes()
     {

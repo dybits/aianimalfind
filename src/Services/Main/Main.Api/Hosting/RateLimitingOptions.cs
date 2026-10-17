@@ -22,6 +22,12 @@ internal sealed class RateLimitingOptions
     /// <summary>Contact details of listings: 30 per hour per signed-in caller (US-2, a defence against harvesting).</summary>
     public RateLimitRule Contact { get; set; } = new() { PermitLimit = 30, Window = TimeSpan.FromHours(1), Segments = 6 };
 
+    /// <summary>
+    /// Contact reads per client IP: 60 per hour, on top of <see cref="Contact"/>. Accounts are cheap, so the per-user limit alone does
+    /// not bound harvesting from one address (SEC-F5B-02).
+    /// </summary>
+    public RateLimitRule ContactPerIp { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromHours(1), Segments = 6 };
+
     /// <summary>Listing detail reads: 120 per minute per client IP.</summary>
     public RateLimitRule Read { get; set; } = new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 
@@ -53,6 +59,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
         Check("Write", options.Write, failures);
         Check("Upload", options.Upload, failures);
         Check("Contact", options.Contact, failures);
+        Check("ContactPerIp", options.ContactPerIp, failures);
         Check("Read", options.Read, failures);
         Check("Photos", options.Photos, failures);
 

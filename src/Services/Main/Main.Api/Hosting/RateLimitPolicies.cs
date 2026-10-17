@@ -55,6 +55,20 @@ internal static class RateLimitPolicies
         return Window(key, rule);
     }
 
+    /// <summary>
+    /// The second, chained limit of the contact endpoint: per client IP. Every other endpoint gets no limit from this partition.
+    /// </summary>
+    public static RateLimitPartition<string> CreateContactPerIp(HttpContext context, RateLimitingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var policy = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
+        return policy == Contact
+            ? ByIp(context, options.ContactPerIp)
+            : RateLimitPartition.GetNoLimiter("none");
+    }
+
     public static RateLimitPartition<string> CreateRead(HttpContext context, RateLimitingOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

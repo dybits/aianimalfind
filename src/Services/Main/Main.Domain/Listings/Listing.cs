@@ -253,7 +253,10 @@ public sealed class Listing
         UpdatedAt = now;
     }
 
-    /// <summary>Soft delete: the listing is hidden everywhere and cannot come back. Deleting twice changes nothing.</summary>
+    /// <summary>
+    /// Soft delete: the listing is hidden everywhere and cannot come back, so the shared contact (phone, email flag) is erased with it
+    /// (SEC-F5B-01). Deleting twice changes nothing. A moderator removal is a different thing and keeps the contact for a restore.
+    /// </summary>
     public void Delete(DateTimeOffset now)
     {
         if (IsDeleted)
@@ -261,6 +264,7 @@ public sealed class Listing
             return;
         }
 
+        SetContact(false, null);
         IsDeleted = true;
         DeletedAt = now;
         UpdatedAt = now;

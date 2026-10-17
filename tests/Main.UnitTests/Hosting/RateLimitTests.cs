@@ -124,14 +124,16 @@ public sealed class RateLimitTests
         {
             Write = new RateLimitRule { PermitLimit = 0, Window = TimeSpan.FromMinutes(1), Segments = 6 },
             Read = new RateLimitRule { PermitLimit = 1, Window = TimeSpan.Zero, Segments = 6 },
+            ContactPerIp = new RateLimitRule { PermitLimit = 0, Window = TimeSpan.FromHours(1), Segments = 6 },
             Photos = new RateLimitRule { PermitLimit = 1, Window = TimeSpan.FromMinutes(1), Segments = 0 },
         };
 
         var failures = validator.Validate(null, broken).Failures!.ToList();
-        failures.Count.ShouldBe(3);
+        failures.Count.ShouldBe(4);
         failures[0].ShouldContain("RateLimiting:Write:PermitLimit");
-        failures[1].ShouldContain("RateLimiting:Read:Window");
-        failures[2].ShouldContain("RateLimiting:Photos:Segments");
+        failures[1].ShouldContain("RateLimiting:ContactPerIp:PermitLimit");
+        failures[2].ShouldContain("RateLimiting:Read:Window");
+        failures[3].ShouldContain("RateLimiting:Photos:Segments");
     }
 
     [Fact]

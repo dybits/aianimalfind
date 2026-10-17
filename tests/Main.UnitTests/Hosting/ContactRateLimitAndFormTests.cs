@@ -32,6 +32,44 @@ public sealed class ContactRateLimitAndFormTests
         RateLimitPolicies.Contact.ShouldBe("contact");
     }
 
+    private static DefaultHttpContext ContactEndpointContext(string subject, string ip, string policy = "contact")
+    {
+        var context = ContextFor(subject, ip);
+        context.SetEndpoint(new Microsoft.AspNetCore.Http.Endpoint(
+            _ => Task.CompletedTask,
+            new Microsoft.AspNetCore.Http.EndpointMetadataCollection(new Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute(policy)),
+            "test"));
+        return context;
+    }
+
+    [Fact]
+    public void ContactPerIp_IsSixtyAnHourPerAddress_AcrossAccounts_AndOnlyForTheContactEndpoint()
+    {
+        (_limits.ContactPerIp.PermitLimit, _limits.ContactPerIp.Window).ShouldBe((60, TimeSpan.FromHours(1)));
+        var a = RateLimitPolicies.CreateContactPerIp(ContactEndpointContext("user-a", "203.0.113.1"), _limits);
+        var b = RateLimitPolicies.CreateContactPerIp(ContactEndpointContext("user-b", "203.0.113.1"), _limits);
+        a.PartitionKey.ShouldBe(b.PartitionKey);
+        a.PartitionKey.ShouldStartWith("ip:");
+        RateLimitPolicies.CreateContactPerIp(ContactEndpointContext("user-a", "203.0.113.2"), _limits).PartitionKey.ShouldNotBe(a.PartitionKey);
+
+        using var limiter = a.Factory(a.PartitionKey);
+        for (var request = 1; request <= 60; request++)
+        {
+            limiter.AttemptAcquire().IsAcquired.ShouldBeTrue($"request {request}");
+        }
+
+        limiter.AttemptAcquire().IsAcquired.ShouldBeFalse();
+
+        var other = RateLimitPolicies.CreateContactPerIp(ContactEndpointContext("user-a", "203.0.113.1", "read"), _limits);
+        using var free = other.Factory(other.PartitionKey);
+        for (var request = 1; request <= 1000; request++)
+        {
+            free.AttemptAcquire().IsAcquired.ShouldBeTrue();
+        }
+
+        RateLimitPolicies.CreateContactPerIp(ContextFor("user-a", "203.0.113.1"), _limits).PartitionKey.ShouldBe("none");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-2/S6")]
     public void Contact_ThirtyFirstRequestInTheWindowIsRefused()
