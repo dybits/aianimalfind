@@ -1,0 +1,88 @@
+namespace AIAnimalFind.Web.Main;
+
+/// <summary>One uploaded photo, not yet read. The content is opened only when the request is sent and is streamed, never buffered.</summary>
+/// <param name="Open">Opens the file for reading.</param>
+/// <param name="Length">The size in bytes.</param>
+internal sealed record PhotoFile(Func<Stream> Open, long Length);
+
+/// <summary>The text fields of a new listing (the exact multipart field names of Main) and its photos.</summary>
+/// <param name="Fields">Field name to value; a field without a value is not sent.</param>
+/// <param name="Photos">The photos in upload order.</param>
+internal sealed record NewListingRequest(IReadOnlyDictionary<string, string> Fields, IReadOnlyList<PhotoFile> Photos);
+
+/// <summary>
+/// The calls Web makes to the Main API (ADR-0014). Each returns a typed <see cref="MainResult{T}"/>; no exception text, body or token
+/// leaves the implementation, and nothing is retried. The Bearer token is the session's access token and is sent only when the
+/// person is signed in.
+/// </summary>
+internal interface IMainApiClient
+{
+    /// <summary><c>POST /api/listings</c> (multipart); success is 201. Uses <c>MainApi:UploadTimeout</c>.</summary>
+    Task<MainResult<ListingDetailsWire>> CreateListingAsync(NewListingRequest request, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/listings/{id}</c>; the Bearer token (if any) only lets Main recognise the author.</summary>
+    Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
+    Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/listings/{id}/photos/{photoId}?size=</c>: the answer is streamed; dispose it when the response has been written.</summary>
+    Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The answer to a photo request: the status, the three headers the proxy may pass on and the open stream. It owns the response and
+/// releases it when disposed. Anything else of the answer (Set-Cookie, ETag, Server, CSP, ...) is deliberately not exposed.
+/// </summary>
+internal sealed class MainPhotoResult : IDisposable
+{
+    private readonly HttpResponseMessage? _response;
+
+    private MainPhotoResult(int? statusCode, string? contentType, long? contentLength, string? cacheControl, Stream? content, TimeSpan? retryAfter, MainUnavailableReason? unavailable, HttpResponseMessage? response)
+    {
+        StatusCode = statusCode;
+        ContentType = contentType;
+        ContentLength = contentLength;
+        CacheControl = cacheControl;
+        Content = content;
+        RetryAfter = retryAfter;
+        Unavailable = unavailable;
+        _response = response;
+    }
+
+    /// <summary>The HTTP status, or <see langword="null"/> when Main did not answer.</summary>
+    public int? StatusCode { get; }
+
+    /// <summary>The media type of the body, without parameters.</summary>
+    public string? ContentType { get; }
+
+    public long? ContentLength { get; }
+
+    /// <summary>The cache header of Main, passed on as it is.</summary>
+    public string? CacheControl { get; }
+
+    /// <summary>The body of a 200.</summary>
+    public Stream? Content { get; }
+
+    public TimeSpan? RetryAfter { get; }
+
+    /// <summary>Set when Main gave no usable answer.</summary>
+    public MainUnavailableReason? Unavailable { get; }
+
+    public bool IsSuccess => StatusCode == 200 && Content is not null;
+
+    public static MainPhotoResult Success(HttpResponseMessage response, Stream content, string? contentType, long? contentLength, string? cacheControl) =>
+        new(200, contentType, contentLength, cacheControl, content, null, null, response);
+
+    public static MainPhotoResult Failed(int statusCode, TimeSpan? retryAfter = null) =>
+        new(statusCode, null, null, null, null, retryAfter, null, null);
+
+    public static MainPhotoResult NoAnswer(MainUnavailableReason reason) =>
+        new(null, null, null, null, null, null, reason, null);
+
+    public void Dispose()
+    {
+        Content?.Dispose();
+        _response?.Dispose();
+    }
+}

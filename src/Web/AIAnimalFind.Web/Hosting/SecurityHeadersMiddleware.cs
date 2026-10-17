@@ -34,12 +34,20 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
         headers.XFrameOptions = "DENY";
         headers["Permissions-Policy"] = PermissionsPolicy;
 
-        // The path is read when the response starts, so a re-executed error page gets the default profile, never the Google one.
+        // The path is read when the response starts, so a re-executed error page gets the default profile, never the Google or the
+        // Location one.
         if (googleEnabled && CspProfiles.UsesGoogleProfile(context.Request.Path))
         {
             headers["Cross-Origin-Opener-Policy"] = CspProfiles.GoogleOpenerPolicy;
             headers["Referrer-Policy"] = CspProfiles.GoogleReferrerPolicy;
             headers.ContentSecurityPolicy = CspProfiles.Google;
+        }
+        else if (ListingPaths.UsesLocationProfile(context.Request.Path))
+        {
+            headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            headers["Referrer-Policy"] = "same-origin";
+            headers["Permissions-Policy"] = CspProfiles.LocationPermissionsPolicy;
+            headers.ContentSecurityPolicy = CspProfiles.Location;
         }
         else
         {

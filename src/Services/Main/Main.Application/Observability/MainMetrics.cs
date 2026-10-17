@@ -1,0 +1,37 @@
+using System.Diagnostics.Metrics;
+
+namespace Main.Application.Observability;
+
+/// <summary>
+/// The metrics of the Main service (meter <c>AIAnimalFind.Main</c>, design section 8). Tags carry codes only (a listing type, a
+/// rejection reason, a policy name), never an id, an email or a coordinate.
+/// </summary>
+public sealed class MainMetrics
+{
+    /// <summary>The meter name.</summary>
+    public const string MeterName = "AIAnimalFind.Main";
+
+    private readonly Counter<long> _listingsCreated;
+    private readonly Counter<long> _photosRejected;
+    private readonly Histogram<double> _photoProcessingDuration;
+    private readonly Counter<long> _rateLimitRejected;
+
+    public MainMetrics(IMeterFactory meterFactory)
+    {
+        ArgumentNullException.ThrowIfNull(meterFactory);
+
+        var meter = meterFactory.Create(MeterName);
+        _listingsCreated = meter.CreateCounter<long>("main.listings.created", unit: "{listing}", description: "Listings created, by type.");
+        _photosRejected = meter.CreateCounter<long>("main.photos.rejected", unit: "{photo}", description: "Photos rejected, by reason code.");
+        _photoProcessingDuration = meter.CreateHistogram<double>("main.photos.processing.duration", unit: "ms", description: "Time to validate and re-encode one photo.");
+        _rateLimitRejected = meter.CreateCounter<long>("main.ratelimit.rejected", unit: "{request}", description: "Requests answered 429, by policy.");
+    }
+
+    public void ListingCreated(string type) => _listingsCreated.Add(1, new KeyValuePair<string, object?>("type", type));
+
+    public void PhotoRejected(string reason) => _photosRejected.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    public void PhotoProcessed(TimeSpan duration) => _photoProcessingDuration.Record(duration.TotalMilliseconds);
+
+    public void RateLimitRejected(string policy) => _rateLimitRejected.Add(1, new KeyValuePair<string, object?>("policy", policy));
+}

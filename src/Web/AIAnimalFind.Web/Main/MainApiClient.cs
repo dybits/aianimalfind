@@ -1,0 +1,325 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using AIAnimalFind.Web.Auth;
+using Microsoft.Extensions.Options;
+
+namespace AIAnimalFind.Web.Main;
+
+/// <summary>
+/// The typed <see cref="HttpClient"/> for Main (ADR-0014). It never retries (an upload repeated by a retry would publish twice),
+/// never follows redirects, sends no cookies, sends the Bearer token only for a signed-in person, forwards the browser address as
+/// <c>X-Forwarded-For</c> (through <see cref="ClientIpForwardingHandler"/>), caps JSON answers at 256 KB and answers with a
+/// <see cref="MainResult{T}"/> that holds no response text.
+/// </summary>
+internal sealed partial class MainApiClient(
+    HttpClient http,
+    IOptions<MainApiOptions> options,
+    ISessionAccessToken tokens,
+    ILogger<MainApiClient> logger) : IMainApiClient
+{
+    /// <summary>The largest JSON answer read.</summary>
+    internal const long MaxResponseBytes = 256 * 1024;
+
+    internal const string CreateOperation = "create-listing";
+    internal const string GetListingOperation = "get-listing";
+    internal const string MyListingsOperation = "my-listings";
+    internal const string PhotoOperation = "get-photo";
+
+    /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
+    internal const string ProblemTypePrefix = "https://aianimalfind.dev/problems/";
+
+    private const int MaxFieldErrors = 20;
+    private const int MaxTraceIdLength = 64;
+    private const string PhotosField = "photos";
+
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
+    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial Regex StableCode();
+
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9]*(\[\d{1,2}\])?$")]
+    private static partial Regex FieldName();
+
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9\-]*(\.[A-Za-z0-9\-]+)+$")]
+    private static partial Regex ErrorCode();
+
+    /// <summary>Configures the <see cref="HttpClient"/> (DI registration and tests): base address, no overall timeout, the JSON size cap.</summary>
+    internal static void Configure(HttpClient client, MainApiOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(options);
+
+        client.BaseAddress = new Uri(options.BaseUrl!, UriKind.Absolute);
+        client.Timeout = Timeout.InfiniteTimeSpan;
+        client.MaxResponseContentBufferSize = MaxResponseBytes;
+    }
+
+    public async Task<MainResult<ListingDetailsWire>> CreateListingAsync(NewListingRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var message = new HttpRequestMessage(HttpMethod.Post, "api/listings") { Content = BuildMultipart(request) };
+        return await SendAsync<ListingDetailsWire>(message, CreateOperation, options.Value.UploadTimeout, HttpStatusCode.Created, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}");
+        return await SendAsync<ListingDetailsWire>(message, GetListingOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken);
+    }
+
+    public async Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/my/listings?page={page}&pageSize={pageSize}");
+        return await SendAsync<MyListingsWire>(message, MyListingsOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{listingId:D}/photos/{photoId:D}?size={Uri.EscapeDataString(size)}");
+        var token = await tokens.GetAsync(cancellationToken);
+        if (token is not null)
+        {
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        // The timeout covers the headers; the body is streamed to the browser afterwards and ends with the request.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(options.Value.Timeout);
+
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            var status = (int)response.StatusCode;
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                var retryAfter = ReadRetryAfter(response);
+                response.Dispose();
+                response = null;
+                return status >= 500
+                    ? PhotoUnavailable(MainUnavailableReason.ServerError, status, null)
+                    : MainPhotoResult.Failed(status, retryAfter);
+            }
+
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var result = MainPhotoResult.Success(
+                response,
+                stream,
+                response.Content.Headers.ContentType?.MediaType,
+                response.Content.Headers.ContentLength,
+                response.Headers.CacheControl?.ToString());
+            response = null;
+            return result;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return PhotoUnavailable(MainUnavailableReason.Timeout, null, nameof(TimeoutException));
+        }
+        catch (HttpRequestException exception)
+        {
+            return PhotoUnavailable(MainUnavailableReason.ConnectionFailed, null, exception.GetType().Name);
+        }
+        finally
+        {
+            response?.Dispose();
+            message.Dispose();
+        }
+    }
+
+    private static MultipartFormDataContent BuildMultipart(NewListingRequest request)
+    {
+        var content = new MultipartFormDataContent();
+        foreach (var (name, value) in request.Fields)
+        {
+            content.Add(new StringContent(value), name);
+        }
+
+        for (var index = 0; index < request.Photos.Count; index++)
+        {
+            var file = new StreamContent(request.Photos[index].Open());
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+
+            // The original file name is never sent: Main ignores it and it may carry personal information.
+            content.Add(file, PhotosField, $"photo-{index + 1}");
+        }
+
+        return content;
+    }
+
+    private async Task<MainResult<T>> SendAsync<T>(
+        HttpRequestMessage request,
+        string operation,
+        TimeSpan timeout,
+        HttpStatusCode successStatus,
+        bool requireToken,
+        CancellationToken cancellationToken)
+    {
+        using (request)
+        {
+            var token = await tokens.GetAsync(cancellationToken);
+            if (token is null && requireToken)
+            {
+                // Nobody is signed in: there is nothing to send and Main would answer 401. The caller handles it like any other 401.
+                return MainResult<T>.Failed(new MainFailure(StatusCodes.Status401Unauthorized, null, MainFailure.NoFieldErrors, null, null, null));
+            }
+
+            if (token is not null)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutSource.CancelAfter(timeout);
+
+            try
+            {
+                using var response = await http.SendAsync(request, timeoutSource.Token);
+                return await HandleAsync<T>(response, operation, successStatus, timeoutSource.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Not the caller: the per-call timeout elapsed.
+                return Failed<T>(operation, MainUnavailableReason.Timeout, null, null, nameof(TimeoutException));
+            }
+            catch (HttpRequestException exception)
+            {
+                return Failed<T>(operation, MainUnavailableReason.ConnectionFailed, null, null, exception.GetType().Name);
+            }
+        }
+    }
+
+    private async Task<MainResult<T>> HandleAsync<T>(HttpResponseMessage response, string operation, HttpStatusCode successStatus, CancellationToken cancellationToken)
+    {
+        var status = (int)response.StatusCode;
+
+        if (response.StatusCode == successStatus)
+        {
+            try
+            {
+                var value = await response.Content.ReadFromJsonAsync<T>(_json, cancellationToken);
+                if (value is not null)
+                {
+                    return MainResult<T>.Success(value);
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+            {
+                return Failed<T>(operation, MainUnavailableReason.InvalidResponse, status, null, exception.GetType().Name);
+            }
+
+            return Failed<T>(operation, MainUnavailableReason.InvalidResponse, status, null, null);
+        }
+
+        var problem = await ReadProblemAsync(response, cancellationToken);
+        var retryAfter = status is StatusCodes.Status429TooManyRequests or StatusCodes.Status503ServiceUnavailable ? ReadRetryAfter(response) : null;
+
+        // A 5xx without one of Main's stable codes is an outage; a 503 with a stable code is an ordinary, named failure.
+        if (status >= 500 && !(status == StatusCodes.Status503ServiceUnavailable && problem.Code is not null))
+        {
+            return Failed<T>(operation, MainUnavailableReason.ServerError, status, problem.TraceId, null);
+        }
+
+        if (!IsExpectedFailure(status))
+        {
+            WebLog.MainCallFailed(logger, operation, status, "unexpected-status", null, problem.TraceId);
+        }
+
+        return MainResult<T>.Failed(new MainFailure(status, problem.Code, problem.FieldErrors, retryAfter, problem.TraceId, null));
+    }
+
+    private static bool IsExpectedFailure(int status) =>
+        status is StatusCodes.Status400BadRequest
+            or StatusCodes.Status401Unauthorized
+            or StatusCodes.Status403Forbidden
+            or StatusCodes.Status404NotFound
+            or StatusCodes.Status409Conflict
+            or StatusCodes.Status410Gone
+            or StatusCodes.Status413PayloadTooLarge
+            or StatusCodes.Status415UnsupportedMediaType
+            or StatusCodes.Status429TooManyRequests
+            or StatusCodes.Status503ServiceUnavailable;
+
+    private MainResult<T> Failed<T>(string operation, MainUnavailableReason reason, int? status, string? traceId, string? exceptionType)
+    {
+        WebLog.MainCallFailed(logger, operation, status, ReasonName(reason), exceptionType, traceId);
+        return MainResult<T>.Failed(MainFailure.Unavailable(reason, status, traceId));
+    }
+
+    private MainPhotoResult PhotoUnavailable(MainUnavailableReason reason, int? status, string? exceptionType)
+    {
+        WebLog.MainCallFailed(logger, PhotoOperation, status, ReasonName(reason), exceptionType, null);
+        return MainPhotoResult.NoAnswer(reason);
+    }
+
+    private static string ReasonName(MainUnavailableReason reason) => reason switch
+    {
+        MainUnavailableReason.Timeout => "timeout",
+        MainUnavailableReason.ConnectionFailed => "connection-failed",
+        MainUnavailableReason.ServerError => "server-error",
+        _ => "invalid-response",
+    };
+
+    private static TimeSpan? ReadRetryAfter(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Retry-After", out var values) ? RetryAfter.Parse(values.FirstOrDefault()) : null;
+
+    /// <summary>
+    /// Reads only the problem type (reduced to Main's stable code), the field errors (only well-formed field names and codes) and the
+    /// trace id. Titles, details and anything else are never read, so none of Main's text can reach a page.
+    /// </summary>
+    private static async Task<(string? Code, IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId)> ReadProblemAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var wire = await response.Content.ReadFromJsonAsync<MainProblemWire>(_json, cancellationToken);
+            if (wire is null)
+            {
+                return (null, MainFailure.NoFieldErrors, null);
+            }
+
+            var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+            foreach (var (field, codes) in wire.Errors ?? [])
+            {
+                if (errors.Count >= MaxFieldErrors)
+                {
+                    break;
+                }
+
+                var valid = (codes ?? []).Where(code => code is not null && code.Length <= 64 && ErrorCode().IsMatch(code)).ToArray();
+                if (valid.Length > 0 && field.Length <= 40 && FieldName().IsMatch(field))
+                {
+                    errors[field] = valid;
+                }
+            }
+
+            return (CodeOf(wire.Type), errors, SafeTraceId(wire.TraceId));
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            return (null, MainFailure.NoFieldErrors, null);
+        }
+    }
+
+    /// <summary>The stable code in a problem type of Main, or <see langword="null"/> for anything else (an RFC link, a foreign type).</summary>
+    internal static string? CodeOf(string? type)
+    {
+        if (type is null || !type.StartsWith(ProblemTypePrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var code = type[ProblemTypePrefix.Length..];
+        return code.Length <= 64 && StableCode().IsMatch(code) ? code : null;
+    }
+
+    /// <summary>Keeps a trace id only when it is short and made of identifier characters, so it is safe to log.</summary>
+    private static string? SafeTraceId(string? value) =>
+        !string.IsNullOrEmpty(value) && value.Length <= MaxTraceIdLength && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':' or '.')
+            ? value
+            : null;
+}

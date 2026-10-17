@@ -16,8 +16,9 @@ public sealed class WebHostingTests
 {
     private static ServiceProvider Services(params (string Key, string? Value)[] settings)
     {
+        // A valid Main address is part of every configuration; a test overrides or removes it by naming the key.
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
+            .AddInMemoryCollection([new KeyValuePair<string, string?>("MainApi:BaseUrl", "https://localhost:7301/"), .. settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value))])
             .Build();
         var services = new ServiceCollection();
         services.AddLogging();

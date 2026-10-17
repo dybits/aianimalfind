@@ -89,6 +89,11 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         ["/not-found"] = new(true, false, null),
         ["/account"] = new(false, true, null),
         ["/admin"] = new(false, true, "Admin"),
+
+        // FEAT-005 PR 1 (02-architecture.md section 3.2): publishing and viewing listings.
+        ["/listings/new"] = new(false, true, null),
+        ["/listings/{id:guid}"] = new(true, false, null),
+        ["/my/listings"] = new(false, true, null),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -135,6 +140,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/not-found", true, true, true, true },
         { "/account", false, true, true, true },
         { "/admin", false, false, false, true },
+        { "/listings/new", false, true, true, true },
+        { "/listings/{id:guid}", true, true, true, true },
+        { "/my/listings", false, true, true, true },
     };
 
     [Theory]

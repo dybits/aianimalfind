@@ -1,0 +1,104 @@
+using Main.Domain.Authors;
+using Main.Domain.Listings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Main.Infrastructure.Persistence.Configurations;
+
+/// <summary>
+/// The <c>main.Listings</c> table with every column of the data model (design section 5), including the ones whose behaviour lands in
+/// later PRs (contact, close, removal), so no table rebuild is needed later. Enums are <c>tinyint</c> with check constraints.
+/// </summary>
+internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
+{
+    /// <summary>The filter of the indexes that serve public queries: only Active, not deleted listings are ever searched.</summary>
+    internal const string PublicFilter = "[Status] = 1 AND [IsDeleted] = 0";
+
+    internal const string PublicCreatedAtIndex = "IX_Listings_Public_CreatedAt";
+    internal const string PublicTypeSpeciesOccurredOnIndex = "IX_Listings_Public_Type_Species_OccurredOn";
+    internal const string AuthorCreatedAtIndex = "IX_Listings_AuthorId_CreatedAt";
+
+    /// <summary>The spatial index on the public point; created by raw SQL in the migration because EF Core cannot create spatial indexes.</summary>
+    internal const string PublicLocationSpatialIndex = "SIX_Listings_PublicLocation";
+
+    public void Configure(EntityTypeBuilder<Listing> builder)
+    {
+        builder.ToTable(
+            "Listings",
+            table =>
+            {
+                table.HasCheckConstraint("CK_Listings_Type", "[Type] IN (1, 2)");
+                table.HasCheckConstraint("CK_Listings_Species", "[Species] IN (1, 2, 3, 4)");
+                table.HasCheckConstraint("CK_Listings_Status", "[Status] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_Listings_Size", "[Size] IS NULL OR [Size] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_Listings_Collar", "[Collar] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_Listings_CloseReason", "[CloseReason] IS NULL OR [CloseReason] IN (1, 2, 3, 4)");
+                table.HasCheckConstraint("CK_Listings_RadiusMetres", "[RadiusMetres] BETWEEN 50 AND 10000");
+                table.HasCheckConstraint("CK_Listings_SightingOnly", "[SightingOnly] = 0 OR [Type] = 2");
+                table.HasCheckConstraint("CK_Listings_ContactPhone", "[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
+            });
+
+        builder.HasKey(listing => listing.Id);
+        builder.Property(listing => listing.Id).ValueGeneratedOnAdd();
+
+        builder.Property(listing => listing.Type).HasConversion<byte>().HasColumnType("tinyint");
+        builder.Property(listing => listing.Species).HasConversion<byte>().HasColumnType("tinyint");
+        builder.Property(listing => listing.Status).HasConversion<byte>().HasColumnType("tinyint");
+        builder.Property(listing => listing.IsDeleted);
+        builder.Property(listing => listing.DeletedAt);
+
+        builder.Property(listing => listing.Title).IsRequired().HasMaxLength(ListingTitle.MaxLength);
+        builder.Property(listing => listing.AreaText).IsRequired().HasMaxLength(AreaText.MaxLength);
+
+        // The domain keeps plain coordinates; the columns are geography (SRID 4326, X = longitude, Y = latitude).
+        builder.Property(listing => listing.Location).HasConversion<GeoPointConverter>().HasColumnType("geography").IsRequired();
+        builder.Property(listing => listing.PublicLocation).HasConversion<GeoPointConverter>().HasColumnType("geography").IsRequired();
+
+        builder.Property(listing => listing.RadiusMetres);
+        builder.Property(listing => listing.OccurredOn).HasColumnType("date");
+        builder.Property(listing => listing.Description).IsRequired().HasMaxLength(Listing.MaxDescriptionLength);
+        builder.Property(listing => listing.Breed).HasMaxLength(Listing.MaxBreedLength);
+        builder.Property(listing => listing.Colour).HasMaxLength(Listing.MaxColourLength);
+        builder.Property(listing => listing.Size).HasConversion<byte?>().HasColumnType("tinyint");
+        builder.Property(listing => listing.Collar).HasConversion<byte>().HasColumnType("tinyint");
+        builder.Property(listing => listing.ChipNumber).HasMaxLength(ChipNumber.MaxLength);
+        builder.Property(listing => listing.SightingOnly);
+
+        builder.Property(listing => listing.ShowEmail);
+        builder.Property(listing => listing.ContactPhone).HasMaxLength(16).IsUnicode(false);
+
+        builder.Property(listing => listing.CloseReason).HasConversion<byte?>().HasColumnType("tinyint");
+        builder.Property(listing => listing.ClosedAt);
+        builder.Property(listing => listing.RemovalReason).HasMaxLength(500);
+        builder.Property(listing => listing.RemovedAt);
+
+        builder.Property(listing => listing.CreatedAt);
+        builder.Property(listing => listing.UpdatedAt);
+        builder.Property(listing => listing.Version).IsRowVersion();
+
+        // Soft delete only: a listing is never removed with its author or photos.
+        builder.HasOne<Author>()
+            .WithMany()
+            .HasForeignKey(listing => listing.AuthorId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasMany(listing => listing.Photos)
+            .WithOne()
+            .HasForeignKey(photo => photo.ListingId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(listing => listing.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // Newest-first browse and filtered scans of the public listings.
+        builder.HasIndex(listing => new { listing.CreatedAt, listing.Id }, PublicCreatedAtIndex)
+            .IsDescending(true, false)
+            .IncludeProperties(listing => new { listing.Type, listing.Species, listing.OccurredOn, listing.AreaText, listing.Title, listing.SightingOnly })
+            .HasFilter(PublicFilter);
+
+        builder.HasIndex(listing => new { listing.Type, listing.Species, listing.OccurredOn }, PublicTypeSpeciesOccurredOnIndex)
+            .HasFilter(PublicFilter);
+
+        // My listings, and the daily and active caps.
+        builder.HasIndex(listing => new { listing.AuthorId, listing.CreatedAt }, AuthorCreatedAtIndex)
+            .IncludeProperties(listing => new { listing.Status, listing.IsDeleted });
+    }
+}

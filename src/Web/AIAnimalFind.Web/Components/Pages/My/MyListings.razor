@@ -1,0 +1,94 @@
+@page "/my/listings"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. The list is the signed-in
+   person's own: Main identifies them by the token, the page never sends a user id. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+<PageTitle>My listings</PageTitle>
+
+<h1>My listings</h1>
+
+@if (_unavailable)
+{
+    <p class="notice" role="status">@UiText.ListingsUnavailable</p>
+}
+else if (_list is { Total: 0 })
+{
+    <p>@UiText.NoListingsYet</p>
+    <p>
+        <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+        <a class="button" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+    </p>
+}
+else if (_list is not null)
+{
+    <ul class="listing-list">
+        @foreach (var item in _list.Items ?? [])
+        {
+            <li class="listing-row">
+                @if (item.ThumbnailPhotoId is { } thumbnail)
+                {
+                    <img src="@ListingPhotoProxyEndpoint.PathOf(item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="64" height="64" />
+                }
+
+                <div>
+                    <a href="/listings/@item.Id.ToString("D")">@item.Title</a>
+                    <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
+                    <p class="hint">@item.AreaText, @item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)@(item.Status == "Closed" && UiText.CloseReasonText(item.CloseReason) is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
+                </div>
+            </li>
+        }
+    </ul>
+
+    <nav aria-label="Pages">
+        @if (CurrentPage > 1)
+        {
+            <a href="/my/listings?page=@(CurrentPage - 1)">Previous page</a>
+        }
+
+        @if (CurrentPage * PageSize < _list.Total)
+        {
+            <a href="/my/listings?page=@(CurrentPage + 1)">Next page</a>
+        }
+    </nav>
+}
+
+@code {
+    private const int PageSize = 20;
+
+    private MyListingsWire? _list;
+    private bool _unavailable;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageFromQuery { get; set; }
+
+    private int CurrentPage => Math.Clamp(PageFromQuery ?? 1, 1, 1000);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MainApi.GetMyListingsAsync(CurrentPage, PageSize, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            _list = result.Value;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, "/my/listings"))
+        {
+            return;
+        }
+
+        _unavailable = true;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+}

@@ -1,0 +1,39 @@
+using Main.Domain.Authors;
+using Main.Domain.Listings;
+using Main.Infrastructure.Outbox;
+using Main.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+
+namespace Main.Infrastructure.Persistence;
+
+/// <summary>
+/// EF Core context of the Main database (schema <c>main</c>): authors, listings with their photos, and the outbox. All primary keys
+/// are EF Core sequential GUIDs; the <c>geography</c> columns are NetTopologySuite points mapped from the domain's plain coordinates.
+/// </summary>
+public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbContext(options)
+{
+    /// <summary>The SQL schema that owns every Main table.</summary>
+    public const string Schema = "main";
+
+    /// <summary>The Auth accounts Main has seen (user id and email snapshot).</summary>
+    public DbSet<Author> Authors => Set<Author>();
+
+    public DbSet<Listing> Listings => Set<Listing>();
+
+    public DbSet<ListingPhoto> ListingPhotos => Set<ListingPhoto>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new AuthorConfiguration());
+        modelBuilder.ApplyConfiguration(new ListingConfiguration());
+        modelBuilder.ApplyConfiguration(new ListingPhotoConfiguration());
+        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
+    }
+}

@@ -1,0 +1,12 @@
+namespace Main.Application.Results;
+
+/// <summary>The stable codes of conflicts, limits and outages (design sections 3.1 and 3.3). The API turns them into problem types.</summary>
+public static class ResultCodes
+{
+    public const string ActiveListingLimit = "active-listing-limit";
+    public const string DailyListingLimit = "daily-listing-limit";
+    public const string TryAgain = "try-again";
+    public const string PhotoStoreUnavailable = "photo-store-unavailable";
+    public const string DatabaseUnavailable = "database-unavailable";
+    public const string ImageProcessingBusy = "image-processing-busy";
+}

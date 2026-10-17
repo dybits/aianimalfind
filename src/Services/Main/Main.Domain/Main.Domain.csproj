@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Main.UnitTests" />
+    <!-- The persistence mapping restores stored coordinates without re-validating them (GeoPoint.FromComputed). -->
+    <InternalsVisibleTo Include="Main.Infrastructure" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>AIAnimalFind.Contracts</RootNamespace>
+  </PropertyGroup>
+
+</Project>

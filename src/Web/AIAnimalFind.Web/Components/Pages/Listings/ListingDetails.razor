@@ -1,0 +1,227 @@
+@page "/listings/{id:guid}"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [AllowAnonymous]
+@* Public on purpose (BR-1): anyone may read an Active listing. What the page shows depends on what Main returns for this viewer;
+   the exact location and the chip number exist in the answer for the author only. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+@if (_listing is not null)
+{
+    <PageTitle>@_listing.Title</PageTitle>
+
+    <h1>@_listing.Title</h1>
+
+    @if (_listing.Viewer?.IsAuthor == true)
+    {
+        <p class="notice" role="status">This is your listing. <a href="/my/listings">My listings</a></p>
+        @if (_listing.Status is "Closed")
+        {
+            <p>Status: Closed@(_closeReason is { Length: > 0 } ? " - " + _closeReason : string.Empty)</p>
+        }
+        else if (_listing.Status is "Removed")
+        {
+            <p>Status: Removed by a moderator@(_listing.Removal?.Reason is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
+        }
+    }
+
+    <section aria-label="Photos">
+        @if (_photos.Count == 0)
+        {
+            <p class="no-photo">@UiText.NoPhoto</p>
+        }
+        else
+        {
+            <ul class="gallery">
+                @for (var index = 0; index < _photos.Count; index++)
+                {
+                    var photo = _photos[index];
+                    <li>
+                        <a href="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, photo.Id, "full")">
+                            <img src="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, photo.Id, "thumb")" loading="lazy" alt="@UiText.PhotoAlt(index + 1, _photos.Count, Describe(_listing))" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <dl class="facts">
+        <dt>Kind</dt>
+        <dd>@_listing.Type @(_listing.Species?.ToLowerInvariant())</dd>
+        <dt>@(_listing.Type == "Found" ? "Found on" : "Lost on")</dt>
+        <dd>@_listing.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
+        <dt>Area</dt>
+        <dd>@_listing.AreaText</dd>
+        @if (_listing.ApproximateLocation is { } approximate)
+        {
+            <dt>Approximate location</dt>
+            <dd>@Coordinate(approximate.Latitude), @Coordinate(approximate.Longitude) (within about @approximate.RadiusMetres m)</dd>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_listing.Breed))
+        {
+            <dt>Breed</dt>
+            <dd>@_listing.Breed</dd>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_listing.Colour))
+        {
+            <dt>Colour and markings</dt>
+            <dd>@_listing.Colour</dd>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_listing.Size))
+        {
+            <dt>Size</dt>
+            <dd>@_listing.Size</dd>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_listing.Collar) && _listing.Collar != "Unknown")
+        {
+            <dt>Collar</dt>
+            <dd>@_listing.Collar</dd>
+        }
+
+        @if (_listing.HasChip)
+        {
+            <dt>Microchip</dt>
+            <dd>@UiText.MicrochippedPublic</dd>
+        }
+
+        @if (_listing.SightingOnly)
+        {
+            <dt>Note</dt>
+            <dd>The animal was only seen, not taken.</dd>
+        }
+    </dl>
+
+    @if (!string.IsNullOrWhiteSpace(_listing.Description))
+    {
+        <section aria-label="Description">
+            <h2>Description</h2>
+            <p class="description">@_listing.Description</p>
+        </section>
+    }
+
+    @if (_listing.Viewer?.IsAuthor == true)
+    {
+        <section aria-label="Only you see this">
+            <h2>Only you see this</h2>
+            <dl class="facts">
+                @if (_listing.ExactLocation is { } exact)
+                {
+                    <dt>Exact location</dt>
+                    <dd>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
+                {
+                    <dt>Microchip number</dt>
+                    <dd>@_listing.ChipNumber</dd>
+                }
+            </dl>
+        </section>
+    }
+}
+else if (_gone)
+{
+    <PageTitle>@UiText.ListingNoLongerActive</PageTitle>
+
+    <h1>@UiText.ListingNoLongerActive</h1>
+    <p><a href="/">Go to the home page</a></p>
+}
+else if (_notFound)
+{
+    <NotFound />
+}
+else
+{
+    <PageTitle>Listing</PageTitle>
+
+    <h1>Listing</h1>
+    <p class="notice" role="status">@_message</p>
+}
+
+@code {
+    private ListingDetailsWire? _listing;
+    private IReadOnlyList<PhotoWire> _photos = [];
+    private string? _closeReason;
+    private string _message = UiText.ListingsUnavailable;
+    private bool _gone;
+    private bool _notFound;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellation = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var result = await MainApi.GetListingAsync(Id, cancellation);
+
+        if (result.IsSuccess)
+        {
+            _listing = result.Value;
+            _photos = [.. (_listing.Photos ?? []).OrderBy(photo => photo.Position)];
+            _closeReason = UiText.CloseReasonText(_listing.CloseReason);
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}"))
+        {
+            return;
+        }
+
+        switch (MainProblemMapper.ClassifyRead(result.Failure))
+        {
+            case MainReadOutcome.NotFound:
+                _notFound = true;
+                SetStatus(StatusCodes.Status404NotFound);
+                break;
+
+            case MainReadOutcome.Gone:
+                _gone = true;
+                SetStatus(StatusCodes.Status410Gone);
+                break;
+
+            case MainReadOutcome.Throttled:
+                _message = UiText.TooManyRequestsWithoutWait;
+                SetStatus(StatusCodes.Status429TooManyRequests);
+                break;
+
+            default:
+                _message = UiText.ListingsUnavailable;
+                SetStatus(StatusCodes.Status503ServiceUnavailable);
+                break;
+        }
+    }
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+
+    private static string Coordinate(double value) => value.ToString("0.0####", CultureInfo.InvariantCulture);
+
+    /// <summary>"a found cat": the description for the alternative text of a photo.</summary>
+    private static string Describe(ListingDetailsWire listing)
+    {
+        var type = string.Equals(listing.Type, "Lost", StringComparison.Ordinal) ? "lost" : "found";
+        var species = listing.Species switch
+        {
+            "Dog" => "dog",
+            "Cat" => "cat",
+            "Bird" => "bird",
+            _ => "animal",
+        };
+        return $"a {type} {species}";
+    }
+}

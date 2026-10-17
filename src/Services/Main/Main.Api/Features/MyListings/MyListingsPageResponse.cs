@@ -1,0 +1,48 @@
+using System.Text.Json.Serialization;
+using Main.Application.Listings.Mine;
+using Main.Domain.Listings;
+
+namespace Main.Api.Features.MyListings;
+
+/// <summary>A page of the caller's own listings.</summary>
+/// <param name="Items">The listings of this page, newest first.</param>
+/// <param name="Page">The 1-based page number.</param>
+/// <param name="PageSize">The page size.</param>
+/// <param name="Total">The number of the caller's listings (deleted ones excluded).</param>
+internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResponse> Items, int Page, int PageSize, int Total)
+{
+    public static MyListingsPageResponse From(MyListingsView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+
+        return new MyListingsPageResponse(
+            [.. view.Items.Select(item => new MyListingSummaryResponse(
+                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt))],
+            view.Page,
+            view.PageSize,
+            view.Total);
+    }
+}
+
+/// <summary>One of the caller's listings.</summary>
+/// <param name="Id">The listing id.</param>
+/// <param name="Title">The generated title.</param>
+/// <param name="Type">Lost or Found.</param>
+/// <param name="Species">The species.</param>
+/// <param name="Status">Active, Closed or Removed.</param>
+/// <param name="AreaText">The free-text area.</param>
+/// <param name="OccurredOn">The day the pet was lost or found.</param>
+/// <param name="CloseReason">Why the author closed the listing (Closed listings only).</param>
+/// <param name="ThumbnailPhotoId">The first photo, for the thumbnail; absent when the listing has none.</param>
+/// <param name="CreatedAt">When the listing was created (UTC).</param>
+internal sealed record MyListingSummaryResponse(
+    Guid Id,
+    string Title,
+    ListingType Type,
+    Species Species,
+    ListingStatus Status,
+    string AreaText,
+    DateOnly OccurredOn,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CloseReason? CloseReason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ThumbnailPhotoId,
+    DateTimeOffset CreatedAt);

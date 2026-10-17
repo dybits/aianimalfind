@@ -37,6 +37,29 @@ internal static class CspProfiles
         "form-action 'self'; " +
         "frame-ancestors 'none'";
 
+    /// <summary>
+    /// The Location profile of the listing form (ADR-0014): the default profile plus <c>blob:</c> images, so the photos a person has just
+    /// chosen can be previewed locally. Still no inline script, no <c>eval</c>, no other origin.
+    /// </summary>
+    public const string Location =
+        "default-src 'self'; " +
+        "script-src 'self'; " +
+        "style-src 'self'; " +
+        "img-src 'self' data: blob:; " +
+        "font-src 'self'; " +
+        "connect-src 'self'; " +
+        "frame-src 'none'; " +
+        "object-src 'none'; " +
+        "base-uri 'none'; " +
+        "form-action 'self'; " +
+        "frame-ancestors 'none'";
+
+    /// <summary>
+    /// The Permissions-Policy of the Location profile: this origin may ask for the position (the "use my current location" button).
+    /// The camera and the microphone stay off: the file picker of a phone needs no camera permission.
+    /// </summary>
+    public const string LocationPermissionsPolicy = "camera=(), microphone=(), geolocation=(self)";
+
     /// <summary>Google needs to see the origin of the page to accept it (Authorised JavaScript origins).</summary>
     public const string GoogleReferrerPolicy = "strict-origin-when-cross-origin";
 

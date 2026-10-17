@@ -1,7 +1,9 @@
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Components;
+using AIAnimalFind.Web.Main;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using SessionOptions = AIAnimalFind.Web.Auth.SessionOptions;
 
@@ -59,8 +61,39 @@ internal static class WebHostingExtensions
 
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
+        services.AddOptions<MainApiOptions>()
+            .Bind(configuration.GetSection(MainApiOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<MainApiOptions>, MainApiOptionsValidator>();
+
         services.AddAuthApiClient();
+        services.AddMainApiClient();
         services.AddSessionAuthentication();
+
+        return services;
+    }
+
+    /// <summary>
+    /// The typed client for Main (ADR-0014): no cookies, no redirects, no retry or resilience handler, one timeout per call, a 256 KB
+    /// JSON cap, the session's access token for a signed-in person and the browser address as <c>X-Forwarded-For</c>.
+    /// </summary>
+    internal static IServiceCollection AddMainApiClient(this IServiceCollection services)
+    {
+        services.AddHttpContextAccessor();
+        services.TryAddTransient<ClientIpForwardingHandler>();
+        services.AddScoped<ISessionAccessToken, SessionAccessToken>();
+        services.AddScoped<MainResultNavigation>();
+        services.AddSingleton<ListingInputValidator>();
+
+        services.AddHttpClient<IMainApiClient, MainApiClient>((provider, client) =>
+                MainApiClient.Configure(client, provider.GetRequiredService<IOptions<MainApiOptions>>().Value))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            })
+            .AddHttpMessageHandler<ClientIpForwardingHandler>();
 
         return services;
     }
@@ -96,6 +129,7 @@ internal static class WebHostingExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         _ = services.GetRequiredService<IOptions<AuthApiOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<MainApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
     }
@@ -116,12 +150,17 @@ internal static class WebHostingExtensions
 
         app.UseAuthentication();
         app.UseAuthorization();
+
+        // After authentication and authorization (an anonymous request never gets the large limit) and before the antiforgery check
+        // reads the form (ADR-0014).
+        app.UseMiddleware<UploadBodySizeMiddleware>();
         app.UseAntiforgery();
         app.UseMiddleware<AntiforgeryFailureMiddleware>();
 
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
         app.MapSignOut();
+        app.MapListingPhotoProxy();
 
         // The Google sign-in endpoint exists only when Google sign-in is switched on (it is also off in every environment without the setting).
         if (app.Services.GetRequiredService<IOptions<GoogleOptions>>().Value.Enabled)

@@ -68,4 +68,73 @@ internal static class UiText
 
     /// <summary>The 429 message of the sign-in forms with the wait written out ("45 seconds").</summary>
     public static string Throttled(string wait) => $"Too many attempts. Try again in {wait}.";
+
+    // FEAT-005 PR 1: publishing and viewing listings (the wording of the story, US-1, US-3/S9, US-5, US-8).
+
+    // Form fields.
+    public const string TypeRequired = "Choose whether the pet was lost or found.";
+    public const string SpeciesRequired = "Choose the species.";
+    public const string DateRequired = "Enter the date.";
+    public const string DateInvalid = "Enter a valid date.";
+    public const string DateInFuture = "The date must not be in the future.";
+    public const string DateTooOld = "The date must not be older than one year.";
+    public const string AreaInvalid = "Enter the area, 3 to 100 characters.";
+    public const string LatitudeInvalid = "Enter the latitude as a number from -90 to 90 with at most 6 decimals, or use your current location.";
+    public const string LongitudeInvalid = "Enter the longitude as a number from -180 to 180 with at most 6 decimals, or use your current location.";
+    public const string RadiusInvalid = "Enter a radius from 50 m to 10 000 m.";
+    public const string DescriptionTooLong = "Description must be at most 2000 characters.";
+    public const string BreedTooLong = "Breed must be at most 60 characters.";
+    public const string ColourTooLong = "Colour must be at most 100 characters.";
+    public const string ChipInvalid = "The chip number can have letters and digits only, at most 23.";
+    public const string SizeInvalid = "Choose one of the listed sizes.";
+    public const string CollarInvalid = "Choose one of the listed answers.";
+    public const string SightingOnlyInvalid = "Only a found pet can be marked as only seen.";
+    public const string FieldInvalid = "Check this value.";
+
+    // Photos (US-1 outline and US-8/S2).
+    public const string PhotoNeededForFound = "Add at least 1 photo of the animal";
+    public const string PhotoTooLarge = "Each photo must be 5 MB or smaller";
+    public const string PhotoUnsupportedType = "Only JPEG, PNG or WebP photos are allowed";
+    public const string PhotoInvalid = "This file is not a valid image";
+    public const string PhotosTooMany = "You can add up to 5 photos";
+    public const string ReselectPhotos = "Please select your photos again";
+
+    // Limits and outages (US-1/S7, US-8).
+    public const string DailyListingLimit = "You have reached the daily limit of 5 new listings";
+    public const string ActiveListingLimit = "You can have at most 20 active listings. Close one first.";
+    public const string TryAgainInAMoment = "Your previous request is still being processed. Please try again in a moment.";
+    public const string PublishingUnavailable = "Publishing is temporarily unavailable. Please try again in a moment.";
+    public const string ListingsUnavailable = "Listings are temporarily unavailable. Please try again in a moment.";
+    public const string UploadTooLarge = "The photos together are larger than 30 MB. Choose fewer or smaller photos.";
+    public const string TooManyRequestsWithoutWait = "Too many requests. Please wait a moment and try again.";
+
+    public const string CorrectMarkedFields = "Please correct the marked fields.";
+
+    // Pages (US-1, US-3/S9, US-5).
+    public const string ListingNoLongerActive = "This listing is no longer active";
+    public const string NoPhoto = "No photo";
+    public const string NoListingsYet = "You have no listings yet";
+    public const string IWantToPostLost = "I lost a pet";
+    public const string IWantToPostFound = "I found a pet";
+    public const string MicrochippedPublic = "Microchipped";
+
+    /// <summary>The words for a close reason of the author's own listing (the story's wording: "Reunited with my pet").</summary>
+    public static string CloseReasonText(string? reason) => reason switch
+    {
+        "Reunited" => "Reunited with my pet",
+        "FoundElsewhere" => "Found elsewhere",
+        "NoLongerSearching" => "No longer searching",
+        "Other" => "Other",
+        _ => string.Empty,
+    };
+
+    /// <summary>The 429 message of the listing form with the wait written out ("45 seconds").</summary>
+    public static string ListingThrottled(string wait) => $"Too many requests. Try again in {wait}.";
+
+    /// <summary>The prefix of a photo error when several photos were sent ("Photo 2: ...").</summary>
+    public static string PhotoNumber(int number, string message) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Photo {number}: {message}");
+
+    /// <summary>The alternative text of a gallery photo ("Photo 1 of 3 of a found cat").</summary>
+    public static string PhotoAlt(int number, int total, string description) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Photo {number} of {total} of {description}");
 }
