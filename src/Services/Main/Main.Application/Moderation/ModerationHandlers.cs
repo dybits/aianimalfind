@@ -13,7 +13,11 @@ public sealed class RemoveListingHandler(ModerationActionRunner runner)
     private static readonly ModerationActionRunner.Plan _plan = new(
         ModerationActionKind.Removed,
         ReportResolution.Removed,
-        (listing, reason, now) => listing.Remove(reason, now),
+        (listing, reason, now, _) =>
+        {
+            listing.Remove(reason, now);
+            return null;
+        },
         (listing, _) => listing.Status == ListingStatus.Removed,
         RequiresOpenReports: false);
 
@@ -22,7 +26,7 @@ public sealed class RemoveListingHandler(ModerationActionRunner runner)
 }
 
 /// <summary>
-/// <c>POST /api/moderation/listings/{id}/restore</c>: returns a Removed listing to Active and marks its open reports Restored.
+/// <c>POST /api/moderation/listings/{id}/restore</c>: returns a Removed listing to the status it had before the removal (Closed when unknown, or when the author already has the maximum of Active listings) and marks its open reports Restored.
 /// A listing that is not Removed answers 409 <c>listing-not-removed</c>.
 /// </summary>
 public sealed class RestoreListingHandler(ModerationActionRunner runner)
@@ -30,9 +34,10 @@ public sealed class RestoreListingHandler(ModerationActionRunner runner)
     private static readonly ModerationActionRunner.Plan _plan = new(
         ModerationActionKind.Restored,
         ReportResolution.Restored,
-        (listing, _, now) => listing.Restore(now),
-        (listing, _) => listing.Status == ListingStatus.Active,
-        RequiresOpenReports: false);
+        (listing, _, now, limitReached) => listing.Restore(now, limitReached),
+        (listing, _) => listing.Status != ListingStatus.Removed,
+        RequiresOpenReports: false,
+        UsesAuthorQuota: true);
 
     public Task<OperationResult<StaffListingView>> HandleAsync(ModerationCommand command, CancellationToken cancellationToken) =>
         runner.RunAsync(command, _plan, cancellationToken);
@@ -47,7 +52,11 @@ public sealed class DismissReportsHandler(ModerationActionRunner runner)
     private static readonly ModerationActionRunner.Plan _plan = new(
         ModerationActionKind.ReportsDismissed,
         ReportResolution.Dismissed,
-        Apply: (listing, _, now) => listing.Touch(now),
+        Apply: (listing, _, now, _) =>
+        {
+            listing.Touch(now);
+            return null;
+        },
         (_, openReports) => openReports == 0,
         RequiresOpenReports: true);
 

@@ -12,6 +12,12 @@ public sealed record StaffListingView(
     int TotalReports = -1,
     int TotalAudit = -1)
 {
+    /// <summary>The notice code of a restore that ended Closed because the author's Active cap was full.</summary>
+    public const string RestoredAsClosedActiveLimit = "restored-as-closed-active-limit";
+
+    /// <summary>A one-off hint for the caller of an action (response only, never stored); <see langword="null"/> when there is none.</summary>
+    public string? ActionNotice { get; init; }
+
     /// <summary>The number of reports in all (the list carries the newest <see cref="StaffListLimits.Max"/>).</summary>
     public int ReportsInAll => TotalReports < 0 ? Reports.Count : TotalReports;
 

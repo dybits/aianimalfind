@@ -78,6 +78,9 @@ public sealed class Listing
 
     public DateTimeOffset? ClosedAt { get; private set; }
 
+    /// <summary>The status (Active or Closed) the listing had when a moderator removed it; <see langword="null"/> for a listing removed before this was recorded, or one that is not Removed.</summary>
+    public ListingStatus? StatusBeforeRemoval { get; private set; }
+
     public string? RemovalReason { get; private set; }
 
     public DateTimeOffset? RemovedAt { get; private set; }
@@ -267,6 +270,7 @@ public sealed class Listing
         Require(!IsDeleted && Status is ListingStatus.Active or ListingStatus.Closed, "listing", DomainErrorCodes.ListingNotRemovable);
         var normalized = ModerationReason.Normalize(reason);
 
+        StatusBeforeRemoval = Status;
         Status = ListingStatus.Removed;
         RemovalReason = normalized;
         RemovedAt = now;
@@ -279,18 +283,42 @@ public sealed class Listing
     /// </summary>
     public void Touch(DateTimeOffset now) => UpdatedAt = now > UpdatedAt ? now : UpdatedAt.AddTicks(1);
 
-    /// <summary>A moderator restores a Removed listing: it is Active again (also when it was Closed before), with no removal and no close reason.</summary>
+    /// <summary>True when a restore would bring the listing back as Active, so the author's Active cap must be checked first.</summary>
+    public bool RestoresAsActive => Status == ListingStatus.Removed && StatusBeforeRemoval == ListingStatus.Active;
+
+    /// <summary>
+    /// A moderator restores a Removed listing to what it was before the removal. An Active one stays Active unless the author's cap is
+    /// full (<paramref name="activeLimitReached"/>), and one whose earlier status is unknown (removed before it was recorded) comes
+    /// back Closed: both end Closed with no close reason, so the author can reopen it (Reopen enforces the cap). A Closed one keeps its
+    /// close reason and time. The removal data is always cleared.
+    /// </summary>
     /// <exception cref="DomainException">The listing is not Removed (<see cref="DomainErrorCodes.ListingNotRemoved"/>).</exception>
-    public void Restore(DateTimeOffset now)
+    public RestoreOutcome Restore(DateTimeOffset now, bool activeLimitReached)
     {
         Require(Status == ListingStatus.Removed && !IsDeleted, "listing", DomainErrorCodes.ListingNotRemoved);
 
-        Status = ListingStatus.Active;
+        var capApplied = StatusBeforeRemoval == ListingStatus.Active && activeLimitReached;
+        if (StatusBeforeRemoval == ListingStatus.Active && !capApplied)
+        {
+            Status = ListingStatus.Active;
+            CloseReason = null;
+            ClosedAt = null;
+        }
+        else
+        {
+            Status = ListingStatus.Closed;
+            if (StatusBeforeRemoval != ListingStatus.Closed)
+            {
+                CloseReason = null;
+                ClosedAt = now;
+            }
+        }
+
+        StatusBeforeRemoval = null;
         RemovalReason = null;
         RemovedAt = null;
-        CloseReason = null;
-        ClosedAt = null;
         UpdatedAt = now;
+        return new RestoreOutcome(Status, capApplied);
     }
 
     /// <summary>

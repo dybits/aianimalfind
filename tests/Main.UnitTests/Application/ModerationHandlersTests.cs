@@ -318,6 +318,112 @@ public sealed class ModerationHandlersTests : IDisposable
         _fixture.Commits.ShouldBe(1);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S1")]
+    public async Task Restore_ActiveBefore_TakesTheLockThenCountsThenRestoresAsActiveWithAuditOutcome()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed);
+        _fixture.WithStored(listing).WithStaffView(listing);
+        _fixture.ActiveCount = 19;
+
+        var result = await _fixture.Restore().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.ActionNotice.ShouldBeNull();
+        listing.Status.ShouldBe(ListingStatus.Active);
+        _fixture.QuotaSteps.ShouldBe(["lock", "count"]);
+        var entry = _fixture.AuditEntries.ShouldHaveSingleItem();
+        entry.ResultingStatus.ShouldBe(ListingStatus.Active);
+        entry.ActiveLimitApplied.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S2")]
+    public async Task Restore_ClosedBefore_StaysClosedAndSkipsTheCount()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed, ListingStatus.Closed);
+        _fixture.WithStored(listing).WithStaffView(listing);
+        _fixture.ActiveCount = 20;
+
+        var result = await _fixture.Restore().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.ActionNotice.ShouldBeNull();
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        _fixture.QuotaSteps.ShouldBe(["lock"]);
+        var entry = _fixture.AuditEntries.ShouldHaveSingleItem();
+        entry.ResultingStatus.ShouldBe(ListingStatus.Closed);
+        entry.ActiveLimitApplied.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public async Task Restore_ActiveBeforeButTheCapIsFull_ComesBackClosedWithTheNoticeAndTheCapFlag()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed);
+        _fixture.WithStored(listing).WithStaffView(listing);
+        _fixture.ActiveCount = 20;
+
+        var result = await _fixture.Restore().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.ActionNotice.ShouldBe(StaffListingView.RestoredAsClosedActiveLimit);
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        var entry = _fixture.AuditEntries.ShouldHaveSingleItem();
+        entry.ResultingStatus.ShouldBe(ListingStatus.Closed);
+        entry.ActiveLimitApplied.ShouldBeTrue();
+        var log = _fixture.Logger.Collector.GetSnapshot().Single(record => record.Id.Id == 8502);
+        log.Message.ShouldContain("Closed");
+        log.Message.ShouldContain("True");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S4")]
+    public async Task Restore_UnknownStatusBefore_ComesBackClosedWithoutCountingOrNotice()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed);
+        typeof(Listing).GetProperty(nameof(Listing.StatusBeforeRemoval))!.SetValue(listing, null);
+        _fixture.WithStored(listing).WithStaffView(listing);
+
+        var result = await _fixture.Restore().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.ActionNotice.ShouldBeNull();
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        _fixture.QuotaSteps.ShouldBe(["lock"]);
+        _fixture.AuditEntries.ShouldHaveSingleItem().ResultingStatus.ShouldBe(ListingStatus.Closed);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public async Task Restore_TheQuotaLockTimesOut_Is409TryAgainAndNothingIsWritten()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed);
+        _fixture.WithStored(listing);
+        _fixture.LockGranted = false;
+
+        var result = await _fixture.Restore().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(ResultCodes.TryAgain);
+        listing.Status.ShouldBe(ListingStatus.Removed);
+        _fixture.AuditEntries.ShouldBeEmpty();
+        _fixture.QuotaSteps.ShouldBe(["lock"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S1")]
+    public async Task Remove_WritesTheAuditEntryWithResultingStatusRemoved_WithoutTheQuotaLock()
+    {
+        var listing = ModerationFixture.StoredListing();
+        _fixture.WithStored(listing).WithStaffView(listing);
+
+        await _fixture.Remove().HandleAsync(ModerationFixture.Command(), Ct);
+
+        _fixture.AuditEntries.ShouldHaveSingleItem().ResultingStatus.ShouldBe(ListingStatus.Removed);
+        _fixture.QuotaSteps.ShouldBeEmpty();
+    }
+
     [Theory]
     [Trait("AC", "FEAT-005/US-7/S2")]
     [InlineData(ListingStatus.Active)]

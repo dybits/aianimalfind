@@ -33,6 +33,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
                 table.HasCheckConstraint("CK_Listings_Size", "[Size] IS NULL OR [Size] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_Collar", "[Collar] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_CloseReason", "[CloseReason] IS NULL OR [CloseReason] IN (1, 2, 3, 4)");
+                table.HasCheckConstraint("CK_Listings_StatusBeforeRemoval", "[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
                 table.HasCheckConstraint("CK_Listings_RadiusMetres", "[RadiusMetres] BETWEEN 50 AND 10000");
                 table.HasCheckConstraint("CK_Listings_SightingOnly", "[SightingOnly] = 0 OR [Type] = 2");
                 table.HasCheckConstraint("CK_Listings_ContactPhone", "[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
@@ -69,6 +70,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
 
         builder.Property(listing => listing.CloseReason).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.ClosedAt);
+        builder.Property(listing => listing.StatusBeforeRemoval).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.RemovalReason).HasMaxLength(500);
         builder.Property(listing => listing.RemovedAt);
 
