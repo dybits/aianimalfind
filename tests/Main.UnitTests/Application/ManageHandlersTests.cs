@@ -33,6 +33,8 @@ public sealed class ManageHandlersTests : IDisposable
         new CloseListingValidator(),
         _fixture.UnitOfWork.Object,
         _fixture.Listings.Object,
+        _fixture.Outbox.Object,
+        _fixture.Signal.Object,
         _fixture.Time,
         logger ?? new FakeLogger<CloseListingHandler>());
 
@@ -40,6 +42,8 @@ public sealed class ManageHandlersTests : IDisposable
         _fixture.UnitOfWork.Object,
         _fixture.Listings.Object,
         _fixture.Quota.Object,
+        _fixture.Outbox.Object,
+        _fixture.Signal.Object,
         _fixture.Time,
         Microsoft.Extensions.Options.Options.Create(_fixture.Options),
         logger ?? new FakeLogger<ReopenListingHandler>());
@@ -48,6 +52,8 @@ public sealed class ManageHandlersTests : IDisposable
         _fixture.UnitOfWork.Object,
         _fixture.Listings.Object,
         _fixture.Store.Object,
+        _fixture.Outbox.Object,
+        _fixture.Signal.Object,
         _fixture.Time,
         logger ?? new FakeLogger<DeleteListingHandler>());
 

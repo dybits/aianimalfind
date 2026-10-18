@@ -2,7 +2,7 @@ namespace Main.Infrastructure.Outbox;
 
 /// <summary>
 /// One integration event waiting for delivery (<c>main.OutboxMessages</c>). Written in the same transaction as the change that
-/// caused it (BR-12). Nothing dispatches the rows in this feature; the later dispatcher marks them with <see cref="DispatchedAt"/>.
+/// caused it (BR-12). The listing state dispatcher (ADR-0016) marks the rows it delivered with <see cref="DispatchedAt"/>.
 /// </summary>
 public sealed class OutboxMessage
 {
@@ -27,7 +27,7 @@ public sealed class OutboxMessage
     /// <summary>The id consumers use to de-duplicate (a version 7 GUID; not a key, ADR-0003).</summary>
     public Guid MessageId { get; private set; }
 
-    /// <summary>The contract name, for example <c>PhotoUploadedV1</c>.</summary>
+    /// <summary>The contract name, for example <c>ListingStateChangedV1</c>.</summary>
     public string Type { get; private set; }
 
     /// <summary>The JSON payload of the contract.</summary>
@@ -39,4 +39,11 @@ public sealed class OutboxMessage
     public DateTimeOffset? DispatchedAt { get; private set; }
 
     public int Attempts { get; private set; }
+
+    /// <summary>Marks the row as delivered.</summary>
+    public void MarkDispatched(DateTimeOffset now)
+    {
+        DispatchedAt = now;
+        Attempts++;
+    }
 }

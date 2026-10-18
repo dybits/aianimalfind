@@ -22,6 +22,8 @@ public sealed class DeleteListingHandler(
     IUnitOfWork unitOfWork,
     IListingRepository listings,
     IPhotoStore store,
+    IOutbox outbox,
+    IListingStateSignal signal,
     TimeProvider time,
     ILogger<DeleteListingHandler> logger)
 {
@@ -61,6 +63,7 @@ public sealed class DeleteListingHandler(
                     }
 
                     listing.Delete(now);
+                    outbox.AddListingStateChanged(listing.Id, now);
                     await unitOfWork.SaveChangesAsync(token);
                     deleted = true;
                     return true;
@@ -85,6 +88,8 @@ public sealed class DeleteListingHandler(
         {
             return denied ?? OperationResult<bool>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
+
+        signal.Notify();
 
         // Committed: the blobs go now, best effort and independent of the request's cancellation.
         foreach (var photoId in photoIds)

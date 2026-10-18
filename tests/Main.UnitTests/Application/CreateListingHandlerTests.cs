@@ -25,7 +25,7 @@ public sealed class CreateListingHandlerTests : IDisposable
     [Fact]
     [Trait("AC", "FEAT-005/US-1/S1")]
     [Trait("AC", "FEAT-005/BR-12")]
-    public async Task Handle_FoundWithTwoPhotos_UploadsFourBlobsWritesTwoOutboxRowsAndReturnsTheAuthorView()
+    public async Task Handle_FoundWithTwoPhotos_UploadsFourBlobsWritesOneOutboxRowAndReturnsTheAuthorView()
     {
         _fixture.WithQuota().WithIds(2).WithProcessedPhotos().WithUploads().WithTransaction();
 
@@ -47,7 +47,7 @@ public sealed class CreateListingHandlerTests : IDisposable
         }
 
         _fixture.Store.Verify(s => s.UploadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<PhotoSize>(), It.IsAny<ReadOnlyMemory<byte>>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
-        _fixture.OutboxRows.ShouldBe([(CreateListingFixture.ListingId, _photo1), (CreateListingFixture.ListingId, _photo2)]);
+        _fixture.OutboxRows.ShouldBe([CreateListingFixture.ListingId]);
         _fixture.Added.ShouldHaveSingleItem().Photos.Count.ShouldBe(2);
         _fixture.Commits.ShouldBe(1);
         _fixture.Store.Verify(s => s.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -82,7 +82,9 @@ public sealed class CreateListingHandlerTests : IDisposable
         result.Value.Type.ShouldBe(ListingType.Lost);
         _fixture.Images.VerifyNoOtherCalls();
         _fixture.Store.VerifyNoOtherCalls();
-        _fixture.OutboxRows.ShouldBeEmpty();
+
+        // A listing without photos still tells the AI service that it exists (one state-document row, no photo list entries).
+        _fixture.OutboxRows.ShouldBe([CreateListingFixture.ListingId]);
     }
 
     [Fact]
@@ -362,7 +364,7 @@ public sealed class CreateListingHandlerTests : IDisposable
         _fixture.Transactions.ShouldBe(2);
         _fixture.Commits.ShouldBe(1);
         _fixture.Added.ShouldHaveSingleItem();
-        _fixture.OutboxRows.ShouldBe([(CreateListingFixture.ListingId, _photo1), (CreateListingFixture.ListingId, _photo2)]);
+        _fixture.OutboxRows.ShouldBe([CreateListingFixture.ListingId]);
         _fixture.Store.Verify(s => s.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _fixture.Store.Verify(s => s.UploadAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<PhotoSize>(), It.IsAny<ReadOnlyMemory<byte>>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }

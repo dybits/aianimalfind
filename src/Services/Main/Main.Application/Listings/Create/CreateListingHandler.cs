@@ -27,6 +27,7 @@ public sealed class CreateListingHandler(
     IListingRepository listings,
     IAuthorDirectory authors,
     IOutbox outbox,
+    IListingStateSignal signal,
     ISequentialIdGenerator ids,
     TimeProvider time,
     IOptions<ListingsOptions> options,
@@ -128,10 +129,7 @@ public sealed class CreateListingHandler(
                     var listing = Listing.Create(ToNewListing(command, listingId, photoIds, processed), now, limits.MaxPhotos);
                     lastBuilt = listing;
                     listings.Add(listing);
-                    foreach (var photo in listing.Photos)
-                    {
-                        outbox.AddPhotoUploaded(listing, photo, now);
-                    }
+                    outbox.AddListingStateChanged(listing.Id, now);
 
                     await unitOfWork.SaveChangesAsync(token);
                     created = listing;
@@ -158,6 +156,7 @@ public sealed class CreateListingHandler(
             var saved = await WasSavedAsync(command.UserId, listingId);
             if (saved is true && lastBuilt is not null)
             {
+                signal.Notify();
                 metrics.ListingCreated(lastBuilt.Type.ToString());
                 MainLog.ListingCreated(logger, lastBuilt.Id, command.UserId, lastBuilt.Photos.Count);
                 return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(lastBuilt));
@@ -177,6 +176,7 @@ public sealed class CreateListingHandler(
             return denied ?? OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
+        signal.Notify();
         metrics.ListingCreated(created.Type.ToString());
         MainLog.ListingCreated(logger, created.Id, command.UserId, created.Photos.Count);
         return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(created));

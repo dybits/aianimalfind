@@ -26,6 +26,7 @@ public sealed class EditListingHandler(
     IListingRepository listings,
     IAuthorDirectory authors,
     IOutbox outbox,
+    IListingStateSignal signal,
     ISequentialIdGenerator ids,
     TimeProvider time,
     IOptions<ListingsOptions> options,
@@ -161,10 +162,7 @@ public sealed class EditListingHandler(
                     await authors.UpsertAsync(command.UserId, command.Email, now, token);
 
                     removed = listing.Edit(ToEdit(command, newPhotoIds, processed), now, options.Value.MaxPhotos);
-                    foreach (var photo in listing.Photos.Where(photo => newPhotoIds.Contains(photo.Id)))
-                    {
-                        outbox.AddPhotoUploaded(listing, photo, now);
-                    }
+                    outbox.AddListingStateChanged(listing.Id, now);
 
                     await unitOfWork.SaveChangesAsync(token);
                     updated = listing;
@@ -206,6 +204,7 @@ public sealed class EditListingHandler(
             return denied ?? OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
+        signal.Notify();
         // Committed: only now are the blobs of the removed photos deleted.
         await _intake.CleanUpAsync(command.ListingId, removed);
         MainLog.ListingChanged(logger, updated.Id, command.UserId, "edited");
@@ -233,6 +232,7 @@ public sealed class EditListingHandler(
             var saved = row is not null && row.Photos.Any(photo => newPhotoIds.Contains(photo.Id));
             if (saved)
             {
+                signal.Notify();
                 var authorOnly = await queries.GetAuthorOnlyAsync(command.ListingId, command.UserId, CancellationToken.None);
                 if (authorOnly is not null)
                 {

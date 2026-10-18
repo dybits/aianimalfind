@@ -32,6 +32,8 @@ public sealed class CloseListingHandler(
     IValidator<CloseListingCommand> validator,
     IUnitOfWork unitOfWork,
     IListingRepository listings,
+    IOutbox outbox,
+    IListingStateSignal signal,
     TimeProvider time,
     ILogger<CloseListingHandler> logger)
 {
@@ -74,6 +76,7 @@ public sealed class CloseListingHandler(
                     }
 
                     listing.Close(command.Reason, now);
+                    outbox.AddListingStateChanged(listing.Id, now);
                     await unitOfWork.SaveChangesAsync(token);
                     closed = listing;
                     return true;
@@ -99,6 +102,7 @@ public sealed class CloseListingHandler(
             return denied ?? OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
+        signal.Notify();
         MainLog.ListingChanged(logger, closed.Id, command.UserId, "closed");
         return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(closed));
     }
