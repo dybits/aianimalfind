@@ -92,6 +92,43 @@ public sealed partial class ListingScriptsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-006/US-3/S1")]
+    public void Photos_OnlyFilesOverTheLimitAreReencoded_OneAtATime_WithTheExifOrientationApplied()
+    {
+        var code = Read("listing-photos.js");
+
+        code.ShouldContain("file.size > maxBytes");
+        code.ShouldContain("imageOrientation: 'from-image'");
+        code.ShouldNotContain("Promise.all");
+        code.ShouldContain("bitmap.close()");
+        code.ShouldContain("canvas.width = 0");
+        code.ShouldContain("maxPixels = 50_000_000");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-3/S2")]
+    public void Photos_TheLadderIs2048At085_2048At07_1600At06_OnAWhiteBackground()
+    {
+        var code = Read("listing-photos.js");
+
+        code.ShouldContain("{ side: maxSide, quality: 0.85 }, { side: maxSide, quality: 0.7 }, lastStep");
+        code.ShouldContain("lastStep = { side: 1600, quality: 0.6 }");
+        code.ShouldContain("fillStyle = '#ffffff'");
+        code.ShouldContain("blob.size <= maxBytes");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-3/S3")]
+    public void Photos_WhileBusyTheFormCannotBeSent_BeforeTheSubmitOnceGuardRuns()
+    {
+        var code = Read("listing-photos.js");
+
+        code.ShouldContain("if (busy)");
+        code.ShouldContain("event.stopImmediatePropagation()");
+        code.ShouldContain("true,");
+    }
+
+    [Fact]
     public void Location_FillsAnEmptyDateFromTheLocalClockAndNeverOverwritesAValue()
     {
         var code = Read("listing-location.js");

@@ -99,6 +99,9 @@ internal static class UiText
     // Photos (US-1 outline and US-8/S2).
     public const string PhotoNeededForFound = "Add at least 1 photo of the animal";
     public const string PhotoTooLarge = "Each photo must be 5 MB or smaller";
+    public const string PhotoOptimising = "Optimising photo {n} of {m}...";
+    public const string PhotoOptimised = "Photo optimised for upload";
+    public const string PhotoTooLargeAfterCompression = "This photo is too large even after compression. Choose a smaller one.";
     public const string PhotoUnsupportedType = "Only JPEG, PNG or WebP photos are allowed";
     public const string PhotoInvalid = "This file is not a valid image";
     public const string PhotosTooMany = "You can add up to 5 photos";
