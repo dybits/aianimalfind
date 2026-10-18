@@ -23,6 +23,9 @@ param developerFirewallRuleName string
 @description('Developer public IPv4 address.')
 param developerIpAddress string
 
+@description('Create the "Allow Azure services" rule (0.0.0.0). Human decision FEAT-007 Gate 2 Q2 (INFRA-004): Functions on Flex Consumption have no fixed outbound IP. The server stays Entra-only.')
+param allowAzureServices bool = false
+
 @description('Tags for the logical server.')
 param serverTags object
 
@@ -49,13 +52,25 @@ resource server 'Microsoft.Sql/servers@2023-08-01' = {
   }
 }
 
-// Single developer IP only. No 0.0.0.0 "Allow Azure services" rule until a service is hosted in Azure.
+// Developer machine: single IPv4.
 resource developerRule 'Microsoft.Sql/servers/firewallRules@2023-08-01' = {
   parent: server
   name: developerFirewallRuleName
   properties: {
     startIpAddress: developerIpAddress
     endIpAddress: developerIpAddress
+  }
+}
+
+// "Allow Azure services and resources to access this server" (0.0.0.0 - 0.0.0.0, special rule name).
+// INFRA-004 (FEAT-007 Gate 2 Q2, human decision, accepted risk): any Azure-hosted client can reach the TDS endpoint,
+// but authentication stays Entra-only (azureADOnlyAuthentication) and each identity is a contained user in its own DB.
+resource allowAzureServicesRule 'Microsoft.Sql/servers/firewallRules@2023-08-01' = if (allowAzureServices) {
+  parent: server
+  name: 'AllowAllWindowsAzureIps'
+  properties: {
+    startIpAddress: '0.0.0.0'
+    endIpAddress: '0.0.0.0'
   }
 }
 
