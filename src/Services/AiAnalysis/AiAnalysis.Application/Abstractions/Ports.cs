@@ -45,13 +45,14 @@ public enum ExtractionStatus
 /// <param name="Status">How the call ended.</param>
 /// <param name="Output">The validated output, for <see cref="ExtractionStatus.Succeeded"/> and <see cref="ExtractionStatus.Declined"/> (nothing contributed).</param>
 /// <param name="Usage">Tokens and estimated cost of the successful attempt(s); zero when nothing was billed.</param>
-public sealed record ExtractionResult(ExtractionStatus Status, StepOutput? Output, StepUsage Usage)
+/// <param name="Calls">How many requests were sent to the provider for this step (transport retries and the cut-off retry included); the caps count them all.</param>
+public sealed record ExtractionResult(ExtractionStatus Status, StepOutput? Output, StepUsage Usage, int Calls = 1)
 {
-    public static ExtractionResult Succeeded(StepOutput output, StepUsage usage) => new(ExtractionStatus.Succeeded, output, usage);
+    public static ExtractionResult Succeeded(StepOutput output, StepUsage usage, int calls = 1) => new(ExtractionStatus.Succeeded, output, usage, calls);
 
-    public static ExtractionResult Declined(StepUsage usage) => new(ExtractionStatus.Declined, StepOutput.Nothing(StepOutcome.Unusable), usage);
+    public static ExtractionResult Declined(StepUsage usage, int calls = 1) => new(ExtractionStatus.Declined, StepOutput.Nothing(StepOutcome.Unusable), usage, calls);
 
-    public static ExtractionResult Failed(ExtractionStatus status) => new(status, null, default);
+    public static ExtractionResult Failed(ExtractionStatus status, int calls = 1) => new(status, null, default, calls);
 }
 
 /// <summary>Turns text into a vector. The only place that talks to the embedding provider.</summary>
@@ -116,6 +117,9 @@ public interface IMaintenanceMarker
     /// <summary>Records that work is due at <paramref name="due"/>; keeps the earlier time when one is already set.</summary>
     Task SetNextDueAsync(DateTimeOffset due, CancellationToken cancellationToken);
 
+    /// <summary>Sets the marker to exactly <paramref name="due"/>, also when an earlier time is set (the daily run, which has just looked at the database).</summary>
+    Task ReplaceAsync(DateTimeOffset due, CancellationToken cancellationToken);
+
     /// <summary>Removes the marker.</summary>
     Task ClearAsync(CancellationToken cancellationToken);
 }
@@ -149,6 +153,12 @@ public interface IUnitOfWork
 /// <summary>The AI database. Aggregate reads are tracked (a later <see cref="IUnitOfWork.SaveChangesAsync"/> writes them); counters and leases are atomic SQL.</summary>
 public interface IAiRepository
 {
+    /// <summary>
+    /// Forgets everything the repository has tracked. Called where no change is pending (the start of a trigger and of every chain cycle), so the
+    /// next <see cref="GetListingAsync"/> reads the row as it is now - another invocation may have changed it meanwhile.
+    /// </summary>
+    void ResetTracking();
+
     /// <summary>Loads the listing with photos, traits (with colours), embedding and work row; <see langword="null"/> when unknown.</summary>
     Task<AiListing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken);
 
@@ -163,6 +173,15 @@ public interface IAiRepository
 
     /// <summary>Starts tracking a new step.</summary>
     void AddStep(PhotoStep photoStep);
+
+    /// <summary>Deletes a stored step at once (a step whose result can no longer be read, so its slot in the unique key is free for the new one).</summary>
+    Task DeleteStepAsync(PhotoStep photoStep, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when the last trigger for this listing was not carried through: the listing has no work row yet, a requested version is not
+    /// processed, or the stored <paramref name="sourceVersion"/> is newer than the processed one.
+    /// </summary>
+    Task<bool> HasUnfinishedWorkAsync(Guid listingId, long sourceVersion, CancellationToken cancellationToken);
 
     /// <summary>Raises <c>RequestedVersion</c> to <paramref name="version"/> (never lowers it).</summary>
     Task RequestVersionAsync(Guid listingId, long version, CancellationToken cancellationToken);
@@ -197,13 +216,28 @@ public interface IAiRepository
     /// <summary>Counts one embedding call.</summary>
     Task AddEmbeddingCallAsync(DateOnly day, CancellationToken cancellationToken);
 
-    /// <summary>The creation times of the author's steps since <paramref name="since"/>, oldest first.</summary>
-    Task<IReadOnlyList<DateTimeOffset>> GetStepTimesAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken);
+    /// <summary>
+    /// Counts one model call for the author unless <paramref name="cap"/> calls were already counted in the 24 hours before <paramref name="now"/>.
+    /// One atomic statement (check and insert under a range lock), so parallel invocations cannot overshoot; the rows outlive the listing.
+    /// </summary>
+    Task<bool> TryReserveAuthorCallAsync(byte[] authorRef, DateTimeOffset now, int cap, CancellationToken cancellationToken);
+
+    /// <summary>Takes back the author's call reserved at <paramref name="reservedAt"/> (a later cap refused the call, so none was made).</summary>
+    Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken);
+
+    /// <summary>The time of the author's oldest counted call after <paramref name="since"/>; <see langword="null"/> when there is none.</summary>
+    Task<DateTimeOffset?> GetOldestAuthorCallAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>Counts <paramref name="extra"/> more calls, unconditionally, for the day and for the author (retries that were billed after the first reservation).</summary>
+    Task AddExtraCallsAsync(DateOnly day, byte[] authorRef, DateTimeOffset now, int extra, CancellationToken cancellationToken);
 
     /// <summary>Listings whose <c>PurgeAfter</c> has passed.</summary>
     Task<IReadOnlyList<Guid>> GetPurgeDueAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>Listings with a Deferred or Failed photo that is due, oldest first.</summary>
+    /// <summary>
+    /// Active listings with a Pending photo, a Deferred or Failed photo that is due, or unfinished work (a requested version not processed
+    /// and no live lease - a crashed owner), oldest first.
+    /// </summary>
     Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>The earliest time anything is due (a deferred photo or a purge); <see langword="null"/> when nothing waits.</summary>

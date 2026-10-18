@@ -129,6 +129,28 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AiAnalysis.Domain.AuthorCall", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<byte[]>("AuthorRef")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "AuthorRef", "CreatedAt" }, "IX_AuthorCalls_AuthorRef_CreatedAt");
+
+                    b.ToTable("AuthorCalls", "ai");
+                });
+
             modelBuilder.Entity("AiAnalysis.Domain.DailyUsage", b =>
                 {
                     b.Property<DateOnly>("Day")
@@ -361,10 +383,6 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                         .HasColumnType("float");
 
                     b.HasKey("Id");
-
-                    b.HasIndex(new[] { "CreatedAt" }, "IX_PhotoSteps_CreatedAt");
-
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CreatedAt" }, "IX_PhotoSteps_CreatedAt"), new[] { "PhotoId" });
 
                     b.HasIndex(new[] { "PhotoId", "ChainKey", "PromptVersion", "ModelId" }, "UX_PhotoSteps_PhotoId_ChainKey_PromptVersion_ModelId")
                         .IsUnique();

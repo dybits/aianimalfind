@@ -558,5 +558,89 @@ public sealed class AnalysisChainRunnerTests : IDisposable
 
         _h.Calls.ShouldBe(1);
         listing.Photos.Single().State.ShouldBe(PhotoState.Analysed);
+        _h.Repo.Steps.ShouldHaveSingleItem().ResultJson.ShouldNotBe("not json");
+    }
+
+    // ---- review fixes: fresh state per cycle, billed retries, author budget ----
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S8")]
+    public async Task Run_EveryCycleStartsFromTheDatabase_NotFromTheTrackedCopyOfTheLastOne()
+    {
+        _h.SeedListing(2);
+        _h.Repo.ReleaseDeniedTimes = 2;
+
+        await _h.RunAsync();
+
+        _h.Repo.Resets.ShouldBe(3);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S3")]
+    public async Task Run_BilledRetriesOfAStep_CountAgainstTheDailyAndTheAuthorCap()
+    {
+        _h.SeedListing(1);
+        _h.Script(new ExtractionResult(ExtractionStatus.Succeeded, Outputs.Animal("grey"), ChainHarness.Usage, 3));
+
+        await _h.RunAsync();
+
+        _h.Repo.ClaudeCalls.Values.ShouldBe([3]);
+        _h.Repo.AuthorCalls.Count.ShouldBe(3);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S3")]
+    public async Task Run_FailedStepWithBilledRetries_StillCountsThem()
+    {
+        _h.SeedListing(1);
+        _h.Script(ExtractionResult.Failed(ExtractionStatus.TransientFailure, calls: 4));
+
+        await _h.RunAsync();
+
+        _h.Repo.ClaudeCalls.Values.ShouldBe([4]);
+        _h.Repo.AuthorCalls.Count.ShouldBe(4);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S4")]
+    public async Task Run_AuthorBudgetSurvivesDeletingAndCreatingTheListingAgain()
+    {
+        _h.Ai.PerUserCallsPer24Hours = 1;
+        _h.SeedListing(1);
+        await _h.RunAsync();
+        await _h.Repo.DeleteListingAsync(ChainHarness.ListingId, TestContext.Current.CancellationToken);
+
+        var again = _h.SeedListing(1);
+        await _h.RunAsync();
+
+        _h.Calls.ShouldBe(1);
+        again.Photos.Single().State.ShouldBe(PhotoState.Deferred);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S3")]
+    public async Task Run_DailyCapRefusesAfterTheAuthorSlot_TheAuthorSlotIsGivenBack()
+    {
+        _h.Ai.DailyClaudeCallCap = 1;
+        _h.SeedListing(2);
+
+        await _h.RunAsync();
+
+        _h.Calls.ShouldBe(1);
+        _h.Repo.AuthorCalls.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S7")]
+    public async Task Run_MissingPhotoBlob_UsesUpNoSlotOfAnyCap()
+    {
+        _h.SeedListing(1);
+        _h.Photos.Setup(p => p.ReadAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync((byte[]?)null);
+
+        await _h.RunAsync();
+
+        _h.Calls.ShouldBe(0);
+        _h.Repo.ClaudeCalls.ShouldBeEmpty();
+        _h.Repo.AuthorCalls.ShouldBeEmpty();
     }
 }

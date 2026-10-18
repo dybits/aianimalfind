@@ -102,7 +102,7 @@ public sealed class AiListing
     /// Makes the photo rows equal to the document's list: photos that are gone are removed (with their steps), new ones start
     /// <see cref="PhotoState.Pending"/>, kept ones take the new position.
     /// </summary>
-    /// <returns>The ids of the removed photos and whether any photo was added or removed (a new cycle).</returns>
+    /// <returns>The removed and the added photos, and whether the order changed; any of the three means the photo set changed (a new cycle).</returns>
     public PhotoSyncResult SyncPhotos(IReadOnlyList<(Guid PhotoId, int Position)> incoming)
     {
         ArgumentNullException.ThrowIfNull(incoming);
@@ -115,6 +115,7 @@ public sealed class AiListing
         }
 
         var added = new List<AiPhoto>();
+        var reordered = false;
         foreach (var (photoId, position) in incoming)
         {
             var existing = _photos.FirstOrDefault(photo => photo.PhotoId == photoId);
@@ -126,11 +127,12 @@ public sealed class AiListing
             }
             else
             {
+                reordered |= existing.Position != position;
                 existing.MoveTo(position);
             }
         }
 
-        return new PhotoSyncResult([.. removed], added);
+        return new PhotoSyncResult([.. removed], added, reordered);
     }
 
     /// <summary>Stores the merged traits; the existing row is updated in place.</summary>
@@ -183,8 +185,9 @@ public sealed class AiListing
 /// <summary>The outcome of <see cref="AiListing.SyncPhotos"/>.</summary>
 /// <param name="Removed">The removed photo rows.</param>
 /// <param name="Added">The new photo rows.</param>
-public sealed record PhotoSyncResult(IReadOnlyList<AiPhoto> Removed, IReadOnlyList<AiPhoto> Added)
+/// <param name="Reordered">True when a kept photo moved to another position.</param>
+public sealed record PhotoSyncResult(IReadOnlyList<AiPhoto> Removed, IReadOnlyList<AiPhoto> Added, bool Reordered = false)
 {
-    /// <summary>True when the set of photos changed.</summary>
-    public bool Changed => Removed.Count > 0 || Added.Count > 0;
+    /// <summary>True when the photos were added, removed or reordered.</summary>
+    public bool Changed => Removed.Count > 0 || Added.Count > 0 || Reordered;
 }

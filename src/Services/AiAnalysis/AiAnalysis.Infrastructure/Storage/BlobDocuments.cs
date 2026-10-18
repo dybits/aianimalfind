@@ -158,13 +158,19 @@ internal sealed class BlobMaintenanceMarker(BlobContainerClient container) : IMa
         return current?.Due;
     }
 
-    public async Task SetNextDueAsync(DateTimeOffset due, CancellationToken cancellationToken)
+    public Task SetNextDueAsync(DateTimeOffset due, CancellationToken cancellationToken) => WriteAsync(due, keepEarlier: true, cancellationToken);
+
+    public Task ReplaceAsync(DateTimeOffset due, CancellationToken cancellationToken) => WriteAsync(due, keepEarlier: false, cancellationToken);
+
+    // One conditional write (If-None-Match: * for a new marker, If-Match for an existing one); a lost race is read again, and giving up is an error
+    // (the caller's invocation is retried), never a silent loss of the due time.
+    private async Task WriteAsync(DateTimeOffset due, bool keepEarlier, CancellationToken cancellationToken)
     {
         var blob = container.GetBlobClient(BlobName);
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
         {
             var current = await ReadAsync(cancellationToken);
-            if (current is { Due: var existing } && existing <= due)
+            if (keepEarlier && current is { Due: var existing } && existing <= due)
             {
                 return;
             }
@@ -184,9 +190,11 @@ internal sealed class BlobMaintenanceMarker(BlobContainerClient container) : IMa
             }
             catch (RequestFailedException exception) when (exception.Status is (int)HttpStatusCode.PreconditionFailed or (int)HttpStatusCode.Conflict)
             {
-                // Someone set it in between: read again and keep the earlier time.
+                // Someone wrote it in between: read again.
             }
         }
+
+        throw new InvalidOperationException("The maintenance marker could not be written after " + MaxAttempts + " attempts.");
     }
 
     public async Task ClearAsync(CancellationToken cancellationToken) =>

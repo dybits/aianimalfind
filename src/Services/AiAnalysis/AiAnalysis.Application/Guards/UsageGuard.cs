@@ -72,7 +72,7 @@ public sealed class UsageGuard(
         return GuardDecision.Allow;
     }
 
-    /// <summary>Checked before every model call: the author's 24-hour cap, then the daily cap (reserved).</summary>
+    /// <summary>Checked before every model call: the author's 24-hour cap, then the daily cap; both are reserved atomically in the database.</summary>
     public async Task<GuardDecision> CheckCallAsync(AiListing listing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(listing);
@@ -80,17 +80,19 @@ public sealed class UsageGuard(
         var now = time.GetUtcNow();
         var settings = options.Value;
 
-        var recent = await repository.GetStepTimesAsync(listing.AuthorRef, now - TimeSpan.FromHours(24), cancellationToken);
-        if (recent.Count >= settings.PerUserCallsPer24Hours)
+        // The author's slot is reserved atomically (and survives the deletion of the listing); a later refusal gives it back.
+        if (!await repository.TryReserveAuthorCallAsync(listing.AuthorRef, now, settings.PerUserCallsPer24Hours, cancellationToken))
         {
             // The slot that frees first is the oldest call of the window plus 24 hours; the daily run picks the photo up after that.
-            var until = DailySchedule.NextRun(recent[0] + TimeSpan.FromHours(24));
+            var oldest = await repository.GetOldestAuthorCallAsync(listing.AuthorRef, now - TimeSpan.FromHours(24), cancellationToken);
+            var until = DailySchedule.NextRun((oldest ?? now) + TimeSpan.FromHours(24));
             metrics.PhotoCapped("per-user");
             return new GuardDecision(GuardOutcome.Deferred, until, "per-user-cap");
         }
 
         if (!await repository.TryReserveClaudeCallAsync(DailySchedule.DayOf(now), settings.DailyClaudeCallCap, cancellationToken))
         {
+            await repository.ReleaseAuthorCallAsync(listing.AuthorRef, now, cancellationToken);
             metrics.PhotoCapped("daily");
             return new GuardDecision(GuardOutcome.Deferred, DailySchedule.NextRun(now), "daily-cap");
         }

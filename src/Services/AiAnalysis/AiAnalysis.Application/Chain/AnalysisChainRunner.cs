@@ -74,6 +74,10 @@ public sealed class AnalysisChainRunner(
 
     private async Task<CycleSummary> RunCycleAsync(Guid listingId, Guid owner, CancellationToken cancellationToken)
     {
+        // Every cycle starts from the database: another invocation may have removed photos, closed the listing or moved the point meanwhile,
+        // and a tracked copy from the previous cycle would hide that. Nothing is pending here (each cycle ends with a save).
+        repository.ResetTracking();
+
         var listing = await repository.GetListingAsync(listingId, cancellationToken);
         if (listing is null || listing.Status != AiListingStatus.Active)
         {
@@ -152,14 +156,7 @@ public sealed class AnalysisChainRunner(
                     break;
                 }
 
-                var callDecision = await guard.CheckCallAsync(listing, cancellationToken);
-                if (callDecision.Outcome == GuardOutcome.Deferred)
-                {
-                    await DeferAsync(listing, photo, callDecision, cancellationToken);
-                    cut = true;
-                    break;
-                }
-
+                // Read first, reserve second: a missing blob must not use up a slot of the caps.
                 var image = await photos.ReadAsync(StateDocumentRules.PhotoBlobName(listingId, photo.PhotoId), settings.MaxImageBytes, cancellationToken);
                 if (image is null)
                 {
@@ -170,14 +167,35 @@ public sealed class AnalysisChainRunner(
                     break;
                 }
 
+                var callDecision = await guard.CheckCallAsync(listing, cancellationToken);
+                if (callDecision.Outcome == GuardOutcome.Deferred)
+                {
+                    await DeferAsync(listing, photo, callDecision, cancellationToken);
+                    cut = true;
+                    break;
+                }
+
                 var started = Stopwatch.GetTimestamp();
                 var result = await extractor.ExtractAsync(new ExtractionRequest(mode, image, mode == StepMode.Incremental ? merged : null), cancellationToken);
                 var duration = Stopwatch.GetElapsedTime(started);
+
+                if (result.Calls > 1)
+                {
+                    // The reservation covered one request; the transport retries and the cut-off retry were billed too and count against the caps.
+                    await repository.AddExtraCallsAsync(DailySchedule.DayOf(time.GetUtcNow()), listing.AuthorRef, time.GetUtcNow(), result.Calls - 1, cancellationToken);
+                }
 
                 if (result.Status is ExtractionStatus.Succeeded or ExtractionStatus.Declined)
                 {
                     output = result.Output!;
                     var json = StepOutputJson.Serialize(output);
+                    if (step is not null)
+                    {
+                        // The stored result could not be read: replace the row (the unique key allows one step per photo, chain, prompt and model).
+                        await repository.DeleteStepAsync(step, cancellationToken);
+                        steps.Remove(step);
+                    }
+
                     var newStep = new PhotoStep(photo.PhotoId, key, extractor.PromptVersion, extractor.ModelId, mode, output, json, result.Usage, time.GetUtcNow());
                     repository.AddStep(newStep);
                     steps.Add(newStep);

@@ -9,9 +9,10 @@ namespace AiAnalysis.Application.Maintenance;
 
 /// <summary>
 /// The daily run (00:15 UTC, 02-architecture 7.5). It reads the marker blob and lists the Event Grid dead letters first; when neither has
-/// due work - or the AI is switched off by configuration - it returns <b>without opening the database</b>, so an idle service never wakes
-/// the serverless database (no scheduler against it). Otherwise it replays dead-lettered documents, purges listings whose retention ended
-/// and resumes deferred or failed photos, oldest first, under the same guards; finally it writes the next due time (or removes the marker).
+/// due work it returns <b>without opening the database</b>, so an idle service never wakes the serverless database (no scheduler against it).
+/// Otherwise it replays dead-lettered documents, purges listings whose retention ended (also while the AI is switched off or the key is not
+/// set - retention does not depend on the model) and resumes pending, deferred or failed photos and runs that a crashed owner left unfinished,
+/// oldest first, under the same guards (only while the AI is on); finally it writes the next due time (or removes the marker).
 /// </summary>
 public sealed class DailyMaintenanceHandler(
     IMaintenanceMarker marker,
@@ -34,13 +35,6 @@ public sealed class DailyMaintenanceHandler(
         if (!markerDue && letters.Count == 0)
         {
             AiLog.MaintenanceIdle(logger, due is null ? "no marker and no dead letters" : "the marker is in the future");
-            return;
-        }
-
-        if (!availability.IsConfiguredOn && letters.Count == 0)
-        {
-            // Nothing the run could do without the model; the marker stays, so the first run after the key is set picks the work up.
-            AiLog.MaintenanceIdle(logger, "the AI is switched off or the key is not set");
             return;
         }
 
@@ -79,9 +73,8 @@ public sealed class DailyMaintenanceHandler(
         var next = await repository.GetNextDueAsync(cancellationToken);
         if (next is { } nextDue)
         {
-            // Keep the marker in step with the database: replace it (SetNextDue keeps the earlier time, so clear first).
-            await marker.ClearAsync(cancellationToken);
-            await marker.SetNextDueAsync(nextDue, cancellationToken);
+            // Keep the marker in step with the database: one conditional write replaces it (SetNextDue would keep the earlier, past time).
+            await marker.ReplaceAsync(nextDue, cancellationToken);
         }
         else
         {

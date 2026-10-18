@@ -11,7 +11,8 @@ namespace AiAnalysis.Application.Reconcile;
 /// Handles one trigger (02-architecture 7.1): reads the <b>current</b> listing state document (never trusts the event), validates it, and
 /// brings the AI data in line - purge for a tombstone, hide and schedule the purge for a Closed or Removed listing, and for an Active
 /// listing store the state, diff the photos and run the chain. Duplicates and out-of-order triggers are harmless: a document that is not
-/// newer than the stored version does nothing, and an invalid document is logged and ignored (success, so the trigger does not retry bad data).
+/// newer than the stored version only finishes what an earlier delivery left undone (a chain that failed, hide steps that failed), and an
+/// invalid document is logged and ignored (success, so the trigger does not retry bad data). Every step is safe to repeat.
 /// </summary>
 public sealed class ReconcileListingHandler(
     IListingStateReader reader,
@@ -45,10 +46,12 @@ public sealed class ReconcileListingHandler(
             return;
         }
 
+        // Nothing is pending in this scope yet; read the row as it is now (a daily run handles many listings with one repository).
+        repository.ResetTracking();
         var listing = await repository.GetListingAsync(document.ListingId, cancellationToken);
         if (listing is not null && document.Version <= listing.SourceVersion)
         {
-            AiLog.StateNotNewer(logger, document.ListingId, document.Version, listing.SourceVersion);
+            await FinishEarlierDeliveryAsync(listing, document, cancellationToken);
             return;
         }
 
@@ -65,6 +68,36 @@ public sealed class ReconcileListingHandler(
             await repository.RequestVersionAsync(document.ListingId, document.Version, cancellationToken);
             await runner.RunAsync(document.ListingId, cancellationToken);
         }
+    }
+
+    // The stored state is already as new as the document, so nothing is stored again. But the delivery that stored it may have failed afterwards
+    // (the model or the embedding was down, a blob delete failed): the platform retries the trigger and this delivery takes over.
+    private async Task FinishEarlierDeliveryAsync(AiListing listing, ListingStateV1 document, CancellationToken cancellationToken)
+    {
+        if (listing.Status != AiListingStatus.Active)
+        {
+            // The hide steps are idempotent: deleting the result documents again and setting the same marker time is harmless.
+            await HideAsync(listing, cancellationToken);
+            AiLog.StateNotNewer(logger, document.ListingId, document.Version, listing.SourceVersion);
+            return;
+        }
+
+        if (!await repository.HasUnfinishedWorkAsync(listing.ListingId, listing.SourceVersion, cancellationToken))
+        {
+            AiLog.StateNotNewer(logger, document.ListingId, document.Version, listing.SourceVersion);
+            return;
+        }
+
+        await repository.RequestVersionAsync(listing.ListingId, listing.SourceVersion, cancellationToken);
+        await runner.RunAsync(listing.ListingId, cancellationToken);
+    }
+
+    private async Task HideAsync(AiListing listing, CancellationToken cancellationToken)
+    {
+        // Hidden at once for everyone else; the analysis data is kept for 30 days in case the listing comes back.
+        await results.DeleteResultsAsync(listing.ListingId, cancellationToken);
+        await marker.SetNextDueAsync(listing.PurgeAfter!.Value, cancellationToken);
+        AiLog.ListingHidden(logger, listing.ListingId, listing.Status, listing.PurgeAfter.Value);
     }
 
     /// <summary>Deletes every AI row of the listing and its result documents.</summary>
@@ -95,17 +128,23 @@ public sealed class ReconcileListingHandler(
             document.OccurredOn!.Value,
             new GeoPoint(document.PublicLocation!.Latitude, document.PublicLocation.Longitude),
             authorRef);
-        listing.SyncPhotos([.. document.Photos!.Select(photo => (photo.PhotoId, photo.Position))]);
+        var sync = listing.SyncPhotos([.. document.Photos!.Select(photo => (photo.PhotoId, photo.Position))]);
+        if (sync.Changed)
+        {
+            // A changed photo set gives a Failed or Deferred photo a fresh start; otherwise it would cut the chain for good (02-architecture 7.3).
+            foreach (var photo in listing.Photos)
+            {
+                photo.ResetFailures();
+            }
+        }
+
         listing.EnsureWork();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         if (status != AiListingStatus.Active)
         {
-            // Hidden at once for everyone else; the analysis data is kept for 30 days in case the listing comes back.
-            await results.DeleteResultsAsync(document.ListingId, cancellationToken);
-            await marker.SetNextDueAsync(listing.PurgeAfter!.Value, cancellationToken);
-            AiLog.ListingHidden(logger, document.ListingId, status, listing.PurgeAfter.Value);
+            await HideAsync(listing, cancellationToken);
         }
     }
 }

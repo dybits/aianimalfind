@@ -12,7 +12,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// </summary>
 public sealed class PersistenceModelTests : IDisposable
 {
-    private static readonly string[] _expectedTables = ["DailyUsage", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
+    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
 
     private readonly AiDbContext _db = new DesignTimeAiDbContextFactory().CreateDbContext([]);
 
@@ -55,6 +55,15 @@ public sealed class PersistenceModelTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-007/US-7/S4")]
+    public void Model_TheAuthorCallsOutliveTheListing_NoForeignKey()
+    {
+        Entity<AuthorCall>().GetForeignKeys().ShouldBeEmpty();
+        Entity<AuthorCall>().FindProperty(nameof(AuthorCall.AuthorRef))!.GetColumnType().ShouldBe("binary(32)");
+        Entity<AuthorCall>().FindPrimaryKey()!.Properties.Single().ValueGenerated.ShouldBe(ValueGenerated.OnAdd);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-007/US-1/S1")]
     public void Model_EnumsAreTinyintWithCheckConstraints()
     {
@@ -73,7 +82,7 @@ public sealed class PersistenceModelTests : IDisposable
     public void Model_TheStepCacheKeyIsUnique_AndTheIndexesOfTheDesignExist()
     {
         Entity<PhotoStep>().GetIndexes().ShouldContain(index => index.GetDatabaseName() == "UX_PhotoSteps_PhotoId_ChainKey_PromptVersion_ModelId" && index.IsUnique);
-        Entity<PhotoStep>().GetIndexes().ShouldContain(index => index.GetDatabaseName() == "IX_PhotoSteps_CreatedAt");
+        Entity<AuthorCall>().GetIndexes().ShouldContain(index => index.GetDatabaseName() == "IX_AuthorCalls_AuthorRef_CreatedAt");
         Entity<AiListing>().GetIndexes().Single(index => index.GetDatabaseName() == "IX_Listings_Match").GetFilter().ShouldBe("[Status] = 1");
         Entity<AiListing>().GetIndexes().Single(index => index.GetDatabaseName() == "IX_Listings_PurgeAfter").GetFilter().ShouldBe("[PurgeAfter] IS NOT NULL");
         Entity<AiPhoto>().GetIndexes().Single(index => index.GetDatabaseName() == "IX_Photos_Deferred").GetFilter().ShouldBe("[State] IN (2, 3)");
@@ -119,13 +128,17 @@ public sealed class PersistenceModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-007/US-1/S1")]
-    public void Migrations_InitialAiSchemaExistsAndIsReversible()
+    public void Migrations_AreInOrderAndReversible()
     {
         var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().Migrations;
 
-        migrations.Keys.ShouldHaveSingleItem().ShouldEndWith("_InitialAiSchema");
-        var type = migrations.Values.Single();
-        type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
+        migrations.Count.ShouldBe(2);
+        migrations.Keys.First().ShouldEndWith("_InitialAiSchema");
+        migrations.Keys.Last().ShouldEndWith("_AddAuthorCalls");
+        foreach (var type in migrations.Values)
+        {
+            type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
+        }
     }
 
     [Fact]

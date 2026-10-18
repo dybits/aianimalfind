@@ -31,6 +31,7 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
         _h = harness;
         _marker.Setup(m => m.GetNextDueAsync(It.IsAny<CancellationToken>())).Returns(() => Task.FromResult(_due));
         _marker.Setup(m => m.SetNextDueAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Callback<DateTimeOffset, CancellationToken>((due, _) => _due = due).Returns(Task.CompletedTask);
+        _marker.Setup(m => m.ReplaceAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Callback<DateTimeOffset, CancellationToken>((due, _) => _due = due).Returns(Task.CompletedTask);
         _marker.Setup(m => m.ClearAsync(It.IsAny<CancellationToken>())).Callback(() => _due = null).Returns(Task.CompletedTask);
         _letters.Setup(l => l.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _results.Setup(r => r.DeleteResultsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
@@ -73,16 +74,53 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-007/US-7/S7")]
-    public async Task Run_AiSwitchedOffAndNoDeadLetters_NeverOpensTheDatabaseAndKeepsTheMarker()
+    [Trait("AC", "FEAT-007/US-5/S3")]
+    public async Task Run_AiSwitchedOffAndMarkerDue_StillPurgesExpiredListings_ButMakesNoModelCall()
     {
         using var off = new ChainHarness(keyPresent: false);
+        var expired = Seed(off.Repo, Guid.Parse("cccccccc-0000-0000-0000-000000000003"), ChainHarness.Now.AddDays(-40));
+        expired.ApplyState(2, AiListingStatus.Closed, ChainHarness.Now.AddDays(-31), expired.ListingType, expired.Species, expired.OccurredOn, expired.Location, expired.AuthorRef);
+        var waiting = Seed(off.Repo, Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"), ChainHarness.Now.AddHours(-30));
         _due = ChainHarness.Now.AddHours(-1);
 
-        await Handler(_strictRepository.Object, off).RunAsync(Ct);
+        await Handler(off.Repo, off).RunAsync(Ct);
 
-        _strictRepository.VerifyNoOtherCalls();
-        _due.ShouldBe(ChainHarness.Now.AddHours(-1));
+        off.Repo.Listings.ContainsKey(expired.ListingId).ShouldBeFalse();
+        off.Repo.Listings.ContainsKey(waiting.ListingId).ShouldBeTrue();
+        off.Calls.ShouldBe(0);
+        waiting.Photos.Single().State.ShouldBe(PhotoState.Deferred);
+        _results.Verify(r => r.DeleteResultsAsync(expired.ListingId, It.IsAny<CancellationToken>()), Times.Once);
+        _due.ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S7")]
+    public async Task Run_ResumesAListingWhoseRunNeverFinished_ButNotWhileAnotherInvocationHoldsTheLease()
+    {
+        var crashed = Seed(_h.Repo, Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"), ChainHarness.Now.AddHours(-30), requested: 2);
+        crashed.Photos.Single().MarkAnalysed(ChainHarness.Now.AddHours(-29));
+        _h.Repo.HoldLease(crashed.ListingId, ChainHarness.Now.AddMinutes(-3));
+        var running = Seed(_h.Repo, Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002"), ChainHarness.Now.AddHours(-20), requested: 2);
+        running.Photos.Single().MarkAnalysed(ChainHarness.Now.AddHours(-19));
+        _h.Repo.HoldLease(running.ListingId, ChainHarness.Now.AddMinutes(4));
+        _due = ChainHarness.Now.AddHours(-1);
+
+        await Handler().RunAsync(Ct);
+
+        _h.Calls.ShouldBe(1);
+        _h.Repo.Processed.ShouldContainKey(crashed.ListingId);
+        _h.Repo.Processed.ShouldNotContainKey(running.ListingId);
+    }
+
+    private static AiListing Seed(FakeAiRepository repository, Guid id, DateTimeOffset since, long requested = 1)
+    {
+        var listing = AiListing.Create(id);
+        listing.ApplyState(1, AiListingStatus.Active, since.AddDays(-1), ListingKind.Found, SpeciesKind.Cat, new DateOnly(2026, 10, 1), new GeoPoint(54, 25), new byte[32]);
+        listing.SyncPhotos([(Guid.NewGuid(), 0)]);
+        listing.EnsureWork();
+        listing.Photos.Single().Defer(since);
+        repository.Seed(listing, requested);
+        return listing;
     }
 
     [Fact]

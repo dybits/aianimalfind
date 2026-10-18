@@ -195,6 +195,37 @@ public sealed class BlobAdapterTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-007/US-7/S7")]
+    public async Task Marker_Replace_WritesTheLaterTimeInOneConditionalWrite()
+    {
+        var (marker, blob) = Marker();
+        var early = DateTimeOffset.UnixEpoch.AddDays(1);
+        blob.Setup(b => b.DownloadContentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Marked(early));
+        var uploads = new List<BlobUploadOptions>();
+        blob.Setup(b => b.UploadAsync(It.IsAny<BinaryData>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<BinaryData, BlobUploadOptions, CancellationToken>((_, o, _) => uploads.Add(o))
+            .ReturnsAsync(Response.FromValue(BlobsModelFactory.BlobContentInfo(new ETag("\"e\""), DateTimeOffset.UnixEpoch, null, null, null, null, 0), Mock.Of<Response>()));
+
+        await marker.ReplaceAsync(early.AddDays(3), Ct);
+
+        uploads.ShouldHaveSingleItem().Conditions.IfMatch.ShouldBe(new ETag("\"m\""));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S7")]
+    public async Task Marker_LosingTheRaceEveryTime_ThrowsInsteadOfGivingUpSilently()
+    {
+        var (marker, blob) = Marker();
+        blob.Setup(b => b.DownloadContentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Marked(DateTimeOffset.UnixEpoch.AddDays(5)));
+        blob.Setup(b => b.UploadAsync(It.IsAny<BinaryData>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RequestFailedException(412, "precondition"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => marker.SetNextDueAsync(DateTimeOffset.UnixEpoch.AddDays(1), Ct));
+
+        blob.Verify(b => b.UploadAsync(It.IsAny<BinaryData>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
     public async Task Marker_DamagedContent_CountsAsNothingKnown()
     {
         var (marker, blob) = Marker();

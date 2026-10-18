@@ -115,6 +115,7 @@ public sealed class ClaudeTraitExtractorTests
         var result = await pending;
 
         result.Status.ShouldBe(ExtractionStatus.Succeeded);
+        result.Calls.ShouldBe(4);
         _caller.Verify(c => c.CallAsync(It.IsAny<ClaudeRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }
 
@@ -131,7 +132,9 @@ public sealed class ClaudeTraitExtractorTests
             _time.Advance(TimeSpan.FromSeconds(seconds));
         }
 
-        (await pending).Status.ShouldBe(ExtractionStatus.TransientFailure);
+        var failed = await pending;
+        failed.Status.ShouldBe(ExtractionStatus.TransientFailure);
+        failed.Calls.ShouldBe(4);
         _caller.Verify(c => c.CallAsync(It.IsAny<ClaudeRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }
 
@@ -198,6 +201,7 @@ public sealed class ClaudeTraitExtractorTests
         result.Status.ShouldBe(ExtractionStatus.Declined);
         result.Output.ShouldBe(StepOutput.Nothing(StepOutcome.Unusable));
         result.Usage.InputTokens.ShouldBe(500);
+        result.Calls.ShouldBe(1);
     }
 
     [Fact]
@@ -211,6 +215,7 @@ public sealed class ClaudeTraitExtractorTests
         result.Status.ShouldBe(ExtractionStatus.Succeeded);
         result.Usage.InputTokens.ShouldBe(2000);
         result.Usage.OutputTokens.ShouldBe(2248);
+        result.Calls.ShouldBe(2);
         _caller.Verify(c => c.CallAsync(It.IsAny<ClaudeRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
@@ -220,7 +225,10 @@ public sealed class ClaudeTraitExtractorTests
     {
         Reply(Answer(null, stop: "max_tokens"), Answer(null, stop: "max_tokens"));
 
-        (await Extractor().ExtractAsync(Full(), Ct)).Status.ShouldBe(ExtractionStatus.PermanentFailure);
+        var result = await Extractor().ExtractAsync(Full(), Ct);
+
+        result.Status.ShouldBe(ExtractionStatus.PermanentFailure);
+        result.Calls.ShouldBe(2);
     }
 
     [Fact]

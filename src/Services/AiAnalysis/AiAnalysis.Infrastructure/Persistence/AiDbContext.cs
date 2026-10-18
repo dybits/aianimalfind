@@ -30,6 +30,8 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options) : DbConte
 
     public DbSet<DailyUsage> DailyUsage => Set<DailyUsage>();
 
+    public DbSet<AuthorCall> AuthorCalls => Set<AuthorCall>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -45,5 +47,6 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options) : DbConte
         modelBuilder.ApplyConfiguration(new ListingEmbeddingConfiguration());
         modelBuilder.ApplyConfiguration(new ListingWorkConfiguration());
         modelBuilder.ApplyConfiguration(new DailyUsageConfiguration());
+        modelBuilder.ApplyConfiguration(new AuthorCallConfiguration());
     }
 }

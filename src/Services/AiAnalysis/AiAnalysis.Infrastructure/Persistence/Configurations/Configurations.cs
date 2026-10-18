@@ -142,9 +142,6 @@ internal sealed class PhotoStepConfiguration : IEntityTypeConfiguration<PhotoSte
 
         builder.HasOne<AiPhoto>().WithMany().HasForeignKey(step => step.PhotoId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(step => new { step.PhotoId, step.ChainKey, step.PromptVersion, step.ModelId }, "UX_PhotoSteps_PhotoId_ChainKey_PromptVersion_ModelId").IsUnique();
-
-        // The per-author cap counts the steps of the last 24 hours.
-        builder.HasIndex(step => step.CreatedAt, "IX_PhotoSteps_CreatedAt").IncludeProperties(step => step.PhotoId);
     }
 }
 
@@ -249,5 +246,21 @@ internal sealed class DailyUsageConfiguration : IEntityTypeConfiguration<DailyUs
         builder.Property(usage => usage.OutputTokens);
         builder.Property(usage => usage.CacheReadTokens);
         builder.Property(usage => usage.CostMicroUsd);
+    }
+}
+
+/// <summary><c>ai.AuthorCalls</c>: one row per model call of an author, for the 24-hour cap. No foreign key: the rows outlive the listing. Written by atomic SQL only.</summary>
+internal sealed class AuthorCallConfiguration : IEntityTypeConfiguration<AuthorCall>
+{
+    public void Configure(EntityTypeBuilder<AuthorCall> builder)
+    {
+        builder.ToTable("AuthorCalls");
+
+        builder.HasKey(call => call.Id);
+        builder.Property(call => call.Id).ValueGeneratedOnAdd();
+        builder.Property(call => call.AuthorRef).HasColumnType("binary(32)").IsRequired();
+        builder.Property(call => call.CreatedAt);
+
+        builder.HasIndex(call => new { call.AuthorRef, call.CreatedAt }, "IX_AuthorCalls_AuthorRef_CreatedAt");
     }
 }

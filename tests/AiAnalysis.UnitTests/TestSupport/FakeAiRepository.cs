@@ -25,6 +25,12 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
 
     public int Saves { get; private set; }
 
+    /// <summary>How often the tracked state was dropped (the runner does it at the start of every cycle).</summary>
+    public int Resets { get; private set; }
+
+    /// <summary>The counted calls of the authors (they survive the deletion of a listing, like the table).</summary>
+    public List<(string Author, DateTimeOffset At)> AuthorCalls { get; } = [];
+
     public int Abandoned { get; private set; }
 
     /// <summary>When set, the next call to <see cref="TryReleaseLeaseAsync"/> reports that a newer version was requested (and requests one).</summary>
@@ -52,6 +58,8 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
         return Task.CompletedTask;
     }
 
+    public void ResetTracking() => Resets++;
+
     public Task<AiListing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken) =>
         Task.FromResult(_listings.GetValueOrDefault(listingId));
 
@@ -76,7 +84,40 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
         return Task.FromResult<IReadOnlyList<PhotoStep>>([.. Steps.Where(step => photoIds.Contains(step.PhotoId))]);
     }
 
-    public void AddStep(PhotoStep photoStep) => Steps.Add(photoStep);
+    public void AddStep(PhotoStep photoStep)
+    {
+        // The real table has a unique index on these four columns; a second row with the same key fails on SaveChanges.
+        var duplicate = Steps.Exists(step => step.PhotoId == photoStep.PhotoId
+            && step.ChainKey.AsSpan().SequenceEqual(photoStep.ChainKey)
+            && step.PromptVersion == photoStep.PromptVersion
+            && step.ModelId == photoStep.ModelId);
+        if (duplicate)
+        {
+            throw new InvalidOperationException("UX_PhotoSteps_PhotoId_ChainKey_PromptVersion_ModelId violated.");
+        }
+
+        Steps.Add(photoStep);
+    }
+
+    public Task DeleteStepAsync(PhotoStep photoStep, CancellationToken cancellationToken)
+    {
+        Steps.Remove(photoStep);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> HasUnfinishedWorkAsync(Guid listingId, long sourceVersion, CancellationToken cancellationToken) =>
+        Task.FromResult(IsUnfinished(listingId, sourceVersion));
+
+    private bool IsUnfinished(Guid listingId, long sourceVersion)
+    {
+        if (!_requested.ContainsKey(listingId) && !Processed.ContainsKey(listingId))
+        {
+            return true;
+        }
+
+        var processed = Processed.GetValueOrDefault(listingId);
+        return _requested.GetValueOrDefault(listingId) > processed || sourceVersion > processed;
+    }
 
     public Task RequestVersionAsync(Guid listingId, long version, CancellationToken cancellationToken)
     {
@@ -161,10 +202,44 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<DateTimeOffset>> GetStepTimesAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken)
+    private static string Key(byte[] authorRef) => Convert.ToHexString(authorRef);
+
+    public Task<bool> TryReserveAuthorCallAsync(byte[] authorRef, DateTimeOffset now, int cap, CancellationToken cancellationToken)
     {
-        var owned = _listings.Values.Where(listing => listing.AuthorRef.AsSpan().SequenceEqual(authorRef)).SelectMany(listing => listing.Photos).Select(photo => photo.PhotoId).ToHashSet();
-        return Task.FromResult<IReadOnlyList<DateTimeOffset>>([.. Steps.Where(step => owned.Contains(step.PhotoId) && step.CreatedAt > since).Select(step => step.CreatedAt).Order()]);
+        var author = Key(authorRef);
+        AuthorCalls.RemoveAll(call => call.Author == author && call.At <= now - TimeSpan.FromHours(24));
+        if (AuthorCalls.Count(call => call.Author == author) >= cap)
+        {
+            return Task.FromResult(false);
+        }
+
+        AuthorCalls.Add((author, now));
+        return Task.FromResult(true);
+    }
+
+    public Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken)
+    {
+        var index = AuthorCalls.FindIndex(call => call.Author == Key(authorRef) && call.At == reservedAt);
+        if (index >= 0)
+        {
+            AuthorCalls.RemoveAt(index);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<DateTimeOffset?> GetOldestAuthorCallAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken) =>
+        Task.FromResult(AuthorCalls.Where(call => call.Author == Key(authorRef) && call.At > since).Select(call => (DateTimeOffset?)call.At).Min());
+
+    public Task AddExtraCallsAsync(DateOnly day, byte[] authorRef, DateTimeOffset now, int extra, CancellationToken cancellationToken)
+    {
+        ClaudeCalls[day] = ClaudeCalls.GetValueOrDefault(day) + extra;
+        for (var index = 0; index < extra; index++)
+        {
+            AuthorCalls.Add((Key(authorRef), now));
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<Guid>> GetPurgeDueAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
@@ -172,8 +247,10 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
 
     public Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Guid>>([.. _listings.Values
-            .Where(listing => listing.Status == AiListingStatus.Active && listing.Photos.Any(photo => photo.State == PhotoState.Pending || photo.IsDue(now)))
-            .OrderBy(listing => listing.Photos.Min(photo => photo.DeferredUntil ?? listing.StatusSince))
+            .Where(listing => listing.Status == AiListingStatus.Active
+                && (listing.Photos.Any(photo => photo.State == PhotoState.Pending || photo.IsDue(now))
+                    || (IsUnfinished(listing.ListingId, listing.SourceVersion) && !(_leases.TryGetValue(listing.ListingId, out var lease) && lease.Until >= now))))
+            .OrderBy(listing => listing.Photos.Select(photo => photo.DeferredUntil ?? listing.StatusSince).DefaultIfEmpty(listing.StatusSince).Min())
             .Select(listing => listing.ListingId)]);
 
     public Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken) =>

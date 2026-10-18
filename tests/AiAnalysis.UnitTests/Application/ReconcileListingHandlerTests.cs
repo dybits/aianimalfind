@@ -347,4 +347,166 @@ public sealed class ReconcileListingHandlerTests : IDisposable
         _h.Calls.ShouldBe(0);
         (await _h.Repo.GetRequestedVersionAsync(ChainHarness.ListingId, Ct)).ShouldBe(5);
     }
+
+    // ---- review fixes: a failed run is retried, a changed photo set gives failed photos a fresh start ----
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S8")]
+    public async Task Handle_ChainFailedOnce_TheRedeliveryOfTheSameDocumentFinishesTheWork()
+    {
+        Serve(Document(version: 5, photos: 2));
+        var attempts = 0;
+        _h.Embeddings.Setup(e => e.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() => ++attempts == 1 ? Task.FromException<float[]>(new HttpRequestException("down")) : Task.FromResult(new float[ListingEmbedding.Dimensions]));
+
+        await Should.ThrowAsync<HttpRequestException>(() => Handler().HandleAsync(_name, Ct));
+        _h.Repo.Processed.ShouldNotContainKey(ChainHarness.ListingId);
+
+        await Handler().HandleAsync(_name, Ct);
+
+        _h.Repo.Processed[ChainHarness.ListingId].ShouldBe(5);
+        _h.Repo.Listings[ChainHarness.ListingId].Embedding.ShouldNotBeNull();
+        _h.Written.Last().AnalysisState.ShouldBe("Analysed");
+        _h.Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S8")]
+    public async Task Handle_CrashedBeforeTheVersionWasRequested_TheRedeliveryRunsTheChain()
+    {
+        // The state was saved (SourceVersion 5), but the request of the version never happened: nothing is requested, nothing processed.
+        var listing = AiListing.Create(ChainHarness.ListingId);
+        listing.ApplyState(5, AiListingStatus.Active, ChainHarness.Now, ListingKind.Lost, SpeciesKind.Dog, new DateOnly(2026, 10, 19), new GeoPoint(54.7, 25.3), new byte[32]);
+        listing.SyncPhotos([(ChainHarness.PhotoId(1), 0)]);
+        listing.EnsureWork();
+        _h.Repo.AddListing(listing);
+        Serve(Document(version: 5, photos: 1));
+
+        await Handler().HandleAsync(_name, Ct);
+
+        _h.Calls.ShouldBe(1);
+        _h.Repo.Processed[ChainHarness.ListingId].ShouldBe(5);
+    }
+
+    [Theory]
+    [InlineData("Closed")]
+    [InlineData("Removed")]
+    [Trait("AC", "FEAT-007/US-5/S3")]
+    public async Task Handle_HideStepFailedOnce_TheRedeliveryDeletesTheResultsAndSetsThePurgeMarker(string status)
+    {
+        Serve(Document(version: 5));
+        await Handler().HandleAsync(_name, Ct);
+        _results.Reset();
+        _results.SetupSequence(r => r.DeleteResultsAsync(ChainHarness.ListingId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("storage down"))
+            .Returns(Task.CompletedTask);
+        var since = ChainHarness.Now.AddHours(2);
+        Serve(Document(version: 6, status: status, since: since));
+
+        await Should.ThrowAsync<HttpRequestException>(() => Handler().HandleAsync(_name, Ct));
+        _marker.Verify(m => m.SetNextDueAsync(since.AddDays(30), It.IsAny<CancellationToken>()), Times.Never);
+
+        await Handler().HandleAsync(_name, Ct);
+
+        _results.Verify(r => r.DeleteResultsAsync(ChainHarness.ListingId, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _marker.Verify(m => m.SetNextDueAsync(since.AddDays(30), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S8")]
+    public async Task Handle_FinishedWork_ARedeliveryDoesNotRunTheChainAgain()
+    {
+        Serve(Document(version: 5, photos: 2));
+        await Handler().HandleAsync(_name, Ct);
+        var calls = _h.Calls;
+
+        await Handler().HandleAsync(_name, Ct);
+
+        _h.Calls.ShouldBe(calls);
+        _h.Written.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S8")]
+    public async Task Handle_EveryTrigger_StartsFromTheDatabase()
+    {
+        Serve(Document(version: 5));
+
+        await Handler().HandleAsync(_name, Ct);
+
+        _h.Repo.Resets.ShouldBeGreaterThanOrEqualTo(2);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-4/S3")]
+    public async Task Handle_PermanentlyFailedPhoto_AfterTheAuthorAddsAPhoto_TheChainRunsAgain()
+    {
+        Serve(Document(version: 5, photos: 1));
+        _h.Script(ExtractionResult.Failed(ExtractionStatus.PermanentFailure));
+        await Handler().HandleAsync(_name, Ct);
+        var first = _h.Repo.Listings[ChainHarness.ListingId].Photos.Single();
+        first.State.ShouldBe(PhotoState.Failed);
+        first.DeferredUntil.ShouldBeNull();
+        _h.Written.Last().AnalysisState.ShouldBe("Failed");
+
+        Serve(Document(version: 6, photos: 2));
+        await Handler().HandleAsync(_name, Ct);
+
+        var listing = _h.Repo.Listings[ChainHarness.ListingId];
+        listing.Photos.ShouldAllBe(photo => photo.State == PhotoState.Analysed);
+        first.FailCount.ShouldBe(0);
+        _h.Written.Last().AnalysisState.ShouldBe("Analysed");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-4/S3")]
+    public async Task Handle_PermanentlyFailedPhoto_NewVersionWithTheSamePhotos_StaysFailedWithoutANewCall()
+    {
+        Serve(Document(version: 5, photos: 1));
+        _h.Script(ExtractionResult.Failed(ExtractionStatus.PermanentFailure));
+        await Handler().HandleAsync(_name, Ct);
+        var calls = _h.Calls;
+
+        Serve(Document(version: 6, photos: 1));
+        await Handler().HandleAsync(_name, Ct);
+
+        _h.Calls.ShouldBe(calls);
+        _h.Repo.Listings[ChainHarness.ListingId].Photos.Single().State.ShouldBe(PhotoState.Failed);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-4/S3")]
+    public async Task Handle_DeferredPhoto_AfterTheOrderOfThePhotosChanged_GetsAFreshStart()
+    {
+        Serve(Document(version: 5, photos: 2));
+        _h.Ai.MaxCallsPerCycle = 1;
+        await Handler().HandleAsync(_name, Ct);
+        var second = _h.Repo.Listings[ChainHarness.ListingId].Photos.Single(photo => photo.PhotoId == ChainHarness.PhotoId(2));
+        second.State.ShouldBe(PhotoState.Deferred);
+        _h.Ai.MaxCallsPerCycle = 10;
+
+        var swapped = Document(version: 6, photos: 2) with
+        {
+            Photos =
+            [
+                new ListingStatePhotoV1(ChainHarness.PhotoId(2), 0, StateDocumentRules.PhotoBlobName(ChainHarness.ListingId, ChainHarness.PhotoId(2))),
+                new ListingStatePhotoV1(ChainHarness.PhotoId(1), 1, StateDocumentRules.PhotoBlobName(ChainHarness.ListingId, ChainHarness.PhotoId(1))),
+            ],
+        };
+        Serve(swapped);
+        await Handler().HandleAsync(_name, Ct);
+
+        second.State.ShouldBe(PhotoState.Analysed);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-4/S3")]
+    public void SyncPhotos_ReportsAddedRemovedAndReordered()
+    {
+        var listing = AiListing.Create(ChainHarness.ListingId);
+        listing.SyncPhotos([(ChainHarness.PhotoId(1), 0), (ChainHarness.PhotoId(2), 1)]).Changed.ShouldBeTrue();
+        listing.SyncPhotos([(ChainHarness.PhotoId(1), 0), (ChainHarness.PhotoId(2), 1)]).Changed.ShouldBeFalse();
+        listing.SyncPhotos([(ChainHarness.PhotoId(2), 0), (ChainHarness.PhotoId(1), 1)]).Reordered.ShouldBeTrue();
+        listing.SyncPhotos([(ChainHarness.PhotoId(2), 0)]).Removed.ShouldHaveSingleItem();
+    }
 }

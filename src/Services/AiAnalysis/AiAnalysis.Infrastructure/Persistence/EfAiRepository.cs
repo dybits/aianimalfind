@@ -12,7 +12,11 @@ namespace AiAnalysis.Infrastructure.Persistence;
 /// </summary>
 internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRepository, IUnitOfWork
 {
+    private static readonly TimeSpan _window = TimeSpan.FromHours(24);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+
+    public void ResetTracking() => db.ChangeTracker.Clear();
 
     public Task<AiListing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken) =>
         db.Listings
@@ -48,6 +52,23 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
         ArgumentNullException.ThrowIfNull(photoStep);
 
         db.PhotoSteps.Add(photoStep);
+    }
+
+    public async Task DeleteStepAsync(PhotoStep photoStep, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(photoStep);
+
+        var id = photoStep.Id;
+        await db.PhotoSteps.Where(step => step.Id == id).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task<bool> HasUnfinishedWorkAsync(Guid listingId, long sourceVersion, CancellationToken cancellationToken)
+    {
+        var work = await db.ListingWork.AsNoTracking()
+            .Where(row => row.ListingId == listingId)
+            .Select(row => new { row.RequestedVersion, row.ProcessedVersion })
+            .FirstOrDefaultAsync(cancellationToken);
+        return work is null || work.RequestedVersion > work.ProcessedVersion || sourceVersion > work.ProcessedVersion;
     }
 
     public Task RequestVersionAsync(Guid listingId, long version, CancellationToken cancellationToken) =>
@@ -125,14 +146,62 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
             cancellationToken);
     }
 
-    public async Task<IReadOnlyList<DateTimeOffset>> GetStepTimesAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken) =>
-        await (from step in db.PhotoSteps.AsNoTracking()
-               join photo in db.Photos.AsNoTracking() on step.PhotoId equals photo.PhotoId
-               join listing in db.Listings.AsNoTracking() on photo.ListingId equals listing.ListingId
-               where listing.AuthorRef == authorRef && step.CreatedAt > since
-               orderby step.CreatedAt
-               select step.CreatedAt)
-            .ToListAsync(cancellationToken);
+    public async Task<bool> TryReserveAuthorCallAsync(byte[] authorRef, DateTimeOffset now, int cap, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(authorRef);
+
+        var since = now - _window;
+
+        // Rows that left the window are of no use any more.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM [ai].[AuthorCalls] WHERE [AuthorRef] = {authorRef} AND [CreatedAt] <= {since}",
+            cancellationToken);
+
+        // Count and insert in one statement; the range lock (UPDLOCK, HOLDLOCK) makes two parallel reservations of one author queue up.
+        var rows = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO [ai].[AuthorCalls] ([AuthorRef], [CreatedAt]) SELECT {authorRef}, {now} WHERE (SELECT COUNT(*) FROM [ai].[AuthorCalls] WITH (UPDLOCK, HOLDLOCK) WHERE [AuthorRef] = {authorRef} AND [CreatedAt] > {since}) < {cap}",
+            cancellationToken);
+        return rows == 1;
+    }
+
+    public Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(authorRef);
+
+        return db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE TOP (1) FROM [ai].[AuthorCalls] WHERE [AuthorRef] = {authorRef} AND [CreatedAt] = {reservedAt}",
+            cancellationToken);
+    }
+
+    public async Task<DateTimeOffset?> GetOldestAuthorCallAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(authorRef);
+
+        return await db.AuthorCalls.AsNoTracking()
+            .Where(call => call.AuthorRef == authorRef && call.CreatedAt > since)
+            .MinAsync(call => (DateTimeOffset?)call.CreatedAt, cancellationToken);
+    }
+
+    public async Task AddExtraCallsAsync(DateOnly day, byte[] authorRef, DateTimeOffset now, int extra, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(authorRef);
+        if (extra <= 0)
+        {
+            return;
+        }
+
+        await EnsureDayAsync(day, cancellationToken);
+        var date = day.ToDateTime(TimeOnly.MinValue);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[DailyUsage] SET [ClaudeCalls] = [ClaudeCalls] + {extra} WHERE [Day] = {date}",
+            cancellationToken);
+        for (var index = 0; index < extra; index++)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO [ai].[AuthorCalls] ([AuthorRef], [CreatedAt]) VALUES ({authorRef}, {now})",
+                cancellationToken);
+        }
+    }
 
     public async Task<IReadOnlyList<Guid>> GetPurgeDueAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
         await db.Listings.AsNoTracking()
@@ -142,16 +211,25 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
 
     public async Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var rows = await (from photo in db.Photos.AsNoTracking()
-                          join listing in db.Listings.AsNoTracking() on photo.ListingId equals listing.ListingId
-                          where listing.Status == AiListingStatus.Active
-                              && (photo.State == PhotoState.Pending
-                                  || ((photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null && photo.DeferredUntil <= now))
-                          select new { listing.ListingId, Since = photo.DeferredUntil ?? listing.StatusSince })
+        var waiting = await (from photo in db.Photos.AsNoTracking()
+                             join listing in db.Listings.AsNoTracking() on photo.ListingId equals listing.ListingId
+                             where listing.Status == AiListingStatus.Active
+                                 && (photo.State == PhotoState.Pending
+                                     || ((photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null && photo.DeferredUntil <= now))
+                             select new { listing.ListingId, Since = photo.DeferredUntil ?? listing.StatusSince })
+            .ToListAsync(cancellationToken);
+
+        // A run that failed or whose owner crashed: a version was requested (or stored) but never processed, and no live lease holds it.
+        var unfinished = await (from listing in db.Listings.AsNoTracking()
+                                join work in db.ListingWork.AsNoTracking() on listing.ListingId equals work.ListingId
+                                where listing.Status == AiListingStatus.Active
+                                    && (work.RequestedVersion > work.ProcessedVersion || listing.SourceVersion > work.ProcessedVersion)
+                                    && (work.LeaseUntil == null || work.LeaseUntil < now)
+                                select new { listing.ListingId, Since = listing.StatusSince })
             .ToListAsync(cancellationToken);
 
         // Oldest first: the photo that has waited longest is served first.
-        return [.. rows.GroupBy(row => row.ListingId).OrderBy(group => group.Min(row => row.Since)).Select(group => group.Key)];
+        return [.. waiting.Concat(unfinished).GroupBy(row => row.ListingId).OrderBy(group => group.Min(row => row.Since)).Select(group => group.Key)];
     }
 
     public async Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken)
@@ -163,7 +241,12 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
             .Where(listing => listing.PurgeAfter != null)
             .MinAsync(listing => listing.PurgeAfter, cancellationToken);
         var pending = await db.Photos.AsNoTracking()
-            .AnyAsync(photo => photo.State == PhotoState.Pending && db.Listings.Any(listing => listing.ListingId == photo.ListingId && listing.Status == AiListingStatus.Active), cancellationToken);
+            .AnyAsync(photo => photo.State == PhotoState.Pending && db.Listings.Any(listing => listing.ListingId == photo.ListingId && listing.Status == AiListingStatus.Active), cancellationToken)
+            || await (from listing in db.Listings.AsNoTracking()
+                      join work in db.ListingWork.AsNoTracking() on listing.ListingId equals work.ListingId
+                      where listing.Status == AiListingStatus.Active
+                          && (work.RequestedVersion > work.ProcessedVersion || listing.SourceVersion > work.ProcessedVersion)
+                      select listing.ListingId).AnyAsync(cancellationToken);
 
         DateTimeOffset?[] candidates = [deferred, purge, pending ? DailySchedule.NextRun(time.GetUtcNow()) : null];
         return candidates.Where(value => value is not null).Min();

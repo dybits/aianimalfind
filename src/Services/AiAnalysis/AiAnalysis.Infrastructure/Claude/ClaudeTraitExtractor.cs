@@ -132,7 +132,7 @@ internal sealed class ClaudeCallException : Exception
 /// <summary>
 /// The adapter behind <see cref="ITraitExtractor"/> (ADR-0017): builds the request, calls the provider through <see cref="IClaudeCaller"/>
 /// with its own retry policy (the SDK's retries are off), and maps the answer. Retries: 429, 5xx and timeouts, three times after 2, 8 and
-/// 30 seconds plus jitter (a longer <c>retry-after</c> wins); a cut-off answer is asked for once more; 401 and 403 mean the key is invalid;
+/// 30 seconds plus jitter (a longer <c>retry-after</c> wins); a cut-off answer is asked for once more; every request sent is reported in <see cref="ExtractionResult.Calls"/> so the caps count the retries too; 401 and 403 mean the key is invalid;
 /// any other 4xx and an invalid answer are not retried. Logs carry codes only, never the photo, the traits or the model's text.
 /// </summary>
 internal sealed class ClaudeTraitExtractor(
@@ -169,11 +169,13 @@ internal sealed class ClaudeTraitExtractor(
         var retries = 0;
         var truncatedRetried = false;
         var billed = default(StepUsage);
+        var attempts = 0;
 
         while (true)
         {
             try
             {
+                attempts++;
                 var response = await caller.CallAsync(raw, cancellationToken);
                 var usage = UsageOf(response, settings.Pricing);
                 billed = Add(billed, usage);
@@ -182,32 +184,32 @@ internal sealed class ClaudeTraitExtractor(
                 switch (mapped.Kind)
                 {
                     case MappingKind.Ok:
-                        return ExtractionResult.Succeeded(mapped.Output!, billed);
+                        return ExtractionResult.Succeeded(mapped.Output!, billed, attempts);
                     case MappingKind.Refused:
                         AiLog.ModelDeclined(logger, response.RefusalCategory ?? "unknown");
-                        return ExtractionResult.Declined(billed);
+                        return ExtractionResult.Declined(billed, attempts);
                     case MappingKind.Truncated when !truncatedRetried:
                         truncatedRetried = true;
                         continue;
                     default:
-                        return ExtractionResult.Failed(ExtractionStatus.PermanentFailure);
+                        return ExtractionResult.Failed(ExtractionStatus.PermanentFailure, attempts);
                 }
             }
             catch (ClaudeCallException exception)
             {
                 if (exception.StatusCode is 401 or 403)
                 {
-                    return ExtractionResult.Failed(ExtractionStatus.KeyInvalid);
+                    return ExtractionResult.Failed(ExtractionStatus.KeyInvalid, attempts);
                 }
 
                 if (!IsRetryable(exception.StatusCode))
                 {
-                    return ExtractionResult.Failed(ExtractionStatus.PermanentFailure);
+                    return ExtractionResult.Failed(ExtractionStatus.PermanentFailure, attempts);
                 }
 
                 if (retries >= RetryDelays.Length)
                 {
-                    return ExtractionResult.Failed(ExtractionStatus.TransientFailure);
+                    return ExtractionResult.Failed(ExtractionStatus.TransientFailure, attempts);
                 }
 
                 var delay = DelayFor(retries, exception.RetryAfter);
