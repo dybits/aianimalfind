@@ -18,7 +18,7 @@ namespace AIAnimalFind.Web.UnitTests.Security;
 /// <para>
 /// FEAT-005. <c>_feature005RequiredHere</c> are the scenarios whose Web part exists in this PR; <c>_feature005Pending</c>
 /// are the ones whose Web part arrives in a later PR, and <c>_feature005NotWeb</c> have no Web part at all (the Main API
-/// alone covers them). Each PR shrinks the pending set; PR 4 empties it.
+/// alone covers them). Each PR shrinks the pending set; PR 4 emptied it.
 /// </para>
 /// </summary>
 public sealed partial class AcceptanceTraceabilityTests
@@ -57,16 +57,14 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-005/US-3/S9",
         "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
         "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4",
-        "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3",
-    ];
-
-    // The scenarios whose Web part arrives in PR 4.
-    private static readonly string[] _feature005Pending =
-    [
         "FEAT-005/US-5/S5",
         "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
         "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5", "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8",
+        "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3",
     ];
+
+    // Nothing is pending: PR 4 completed the Web part.
+    private static readonly string[] _feature005Pending = [];
 
     // No Web part: US-1/S6 (EXIF removal is a Main concern), US-2/S7 (API shapes), US-7/S9 (Main re-checks roles), US-8/S4 (API 401).
     private static readonly string[] _feature005NotWeb =

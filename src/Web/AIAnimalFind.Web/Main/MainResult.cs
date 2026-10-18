@@ -42,8 +42,11 @@ internal sealed record MainFailure(
     /// <summary>Main refused the token (401): the session is over (ADR-0014).</summary>
     public bool IsSessionEnded => StatusCode == 401;
 
-    /// <summary>The caller may not do this (403): the access denied page.</summary>
-    public bool IsForbidden => StatusCode == 403;
+    /// <summary>
+    /// The caller may not do this (403): the access denied page. A 403 that carries one of Main's stable codes (<c>own-listing</c>) is a
+    /// named refusal the page words itself, not a missing permission.
+    /// </summary>
+    public bool IsForbidden => StatusCode == 403 && Code is null;
 
     /// <summary>
     /// Main could not fetch Auth's signing keys (503 <c>auth-keys-unavailable</c>): a short outage, not a bad token. The page says
@@ -52,6 +55,14 @@ internal sealed record MainFailure(
     public bool IsAuthOutage => StatusCode == 503 && Code == AuthKeysUnavailableCode;
 
     internal const string AuthKeysUnavailableCode = "auth-keys-unavailable";
+
+    /// <summary>
+    /// Main could not ask Auth for the current role of a staff member (503 <c>role-check-unavailable</c>): moderation fails closed and the
+    /// page says "Moderation is temporarily unavailable. Try again later."; the session is kept.
+    /// </summary>
+    public bool IsRoleCheckOutage => StatusCode == 503 && Code == RoleCheckUnavailableCode;
+
+    internal const string RoleCheckUnavailableCode = "role-check-unavailable";
 
     public static MainFailure Unavailable(MainUnavailableReason reason, int? statusCode = null, string? traceId = null) =>
         new(statusCode, null, NoFieldErrors, null, traceId, reason);

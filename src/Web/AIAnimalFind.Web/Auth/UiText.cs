@@ -167,6 +167,66 @@ internal static class UiText
     public const string CloseReasonRequired = "Choose a reason.";
     public const string DeleteWarning = "Deleting removes the listing and its photos for good. This cannot be undone.";
 
+    // Reports (US-6).
+    public const string ReportThanks = "Thank you, a moderator will review this";
+    public const string AlreadyReported = "You have already reported this listing";
+    public const string ReportOwnListing = "You cannot report your own listing.";
+    public const string ReportLimit = "You have reached the limit of 10 reports per hour. Please try again later.";
+    public const string ReportReasonRequired = "Choose a reason.";
+    public const string ReportCommentTooLong = "Use at most five hundred characters.";
+    public const string ReportListing = "Report listing";
+    public const string SignInToReport = "Sign in to report";
+    public const string ReportOnlyActive = "Only an active listing can be reported.";
+
+    // Moderation (US-7).
+    /// <summary>How many open reports a listing has ("1 open report", "3 open reports").</summary>
+    public static string ReportCount(int count) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} open {(count == 1 ? "report" : "reports")}");
+
+    public const string NoReportedListings = "No reported listings";
+    public const string ModerationUnavailable = "Moderation is temporarily unavailable. Try again later.";
+    public const string ModerationReasonRequired = "Enter a reason of at most five hundred characters.";
+    public const string ModerationAlreadyRemoved = "This listing is already removed.";
+    public const string ModerationNotRemoved = "This listing is not removed.";
+    public const string ModerationNoOpenReports = "There are no open reports to dismiss.";
+    public const string ModerationRemoved = "The listing was removed.";
+    public const string ModerationRestored = "The listing was restored.";
+    public const string ModerationDismissed = "The reports were dismissed.";
+    public const string ModerationLink = "Moderation";
+    public const string ModerateThisListing = "Moderate this listing";
+
+    /// <summary>The words for a report reason (the story's wording).</summary>
+    public static string ReportReasonText(string? reason) => reason switch
+    {
+        "OffensiveContent" => "Offensive content",
+        "SpamOrScam" => "Spam or scam",
+        "WrongOrFake" => "Wrong or fake information",
+        "Other" => "Other",
+        _ => string.Empty,
+    };
+
+    /// <summary>The words for what a moderator did (the audit trail).</summary>
+    public static string AuditActionText(string? action) => action switch
+    {
+        "Removed" => "Removed",
+        "Restored" => "Restored",
+        "ReportsDismissed" => "Reports dismissed",
+        _ => string.Empty,
+    };
+
+    /// <summary>The words for how a report ended.</summary>
+    public static string ReportResolutionText(string? resolution) => resolution switch
+    {
+        "Removed" => "Listing removed",
+        "Restored" => "Listing restored",
+        "Dismissed" => "Dismissed",
+        _ => "Open",
+    };
+
+    /// <summary>A reason of a queue line with how many reports gave it ("Offensive content (2)").</summary>
+    public static string ReportReasonCount(string? reason, int count) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{ReportReasonText(reason)} ({count})");
+
     /// <summary>The words for a close reason of the author's own listing (the story's wording: "Reunited with my pet").</summary>
     public static string CloseReasonText(string? reason) => reason switch
     {

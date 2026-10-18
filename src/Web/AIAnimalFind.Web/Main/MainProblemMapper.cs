@@ -153,6 +153,64 @@ internal static partial class MainProblemMapper
         };
     }
 
+    /// <summary>
+    /// Maps a refused report to one sentence of Web's own (the page shows it above the form). A 404, a 401 and a 403 are handled by the
+    /// page and the navigation before this is asked.
+    /// </summary>
+    public static string MapReport(MainFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        if (failure.IsUnavailable || failure.IsAuthOutage)
+        {
+            return UiText.ManageUnavailable;
+        }
+
+        return failure.StatusCode switch
+        {
+            400 when failure.FieldErrors.ContainsKey("comment") => UiText.ReportCommentTooLong,
+            400 when failure.FieldErrors.ContainsKey("reason") => UiText.ReportReasonRequired,
+            400 => UiText.BadRequest,
+            403 when failure.Code == "own-listing" => UiText.ReportOwnListing,
+            409 when failure.Code == "already-reported" => UiText.AlreadyReported,
+            429 when failure.Code == "report-limit" => UiText.ReportLimit,
+            429 => failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait,
+            503 => UiText.ManageUnavailable,
+            _ => UiText.ReloadAndTryAgain,
+        };
+    }
+
+    /// <summary>
+    /// Maps a refused moderator action (or a failed moderation read) to one sentence of Web's own. When Auth could not confirm the role
+    /// (503 <c>role-check-unavailable</c>) or Main is not reachable the answer is the story's "Moderation is temporarily unavailable.
+    /// Try again later." A 401 and a 403 are handled by the navigation before this is asked.
+    /// </summary>
+    public static string MapModeration(MainFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        if (failure.IsUnavailable || failure.IsAuthOutage || failure.IsRoleCheckOutage)
+        {
+            return UiText.ModerationUnavailable;
+        }
+
+        return failure.StatusCode switch
+        {
+            400 => failure.FieldErrors.ContainsKey("reason") ? UiText.ModerationReasonRequired : UiText.BadRequest,
+            409 => failure.Code switch
+            {
+                "listing-not-removable" => UiText.ModerationAlreadyRemoved,
+                "listing-not-removed" => UiText.ModerationNotRemoved,
+                "no-open-reports" => UiText.ModerationNoOpenReports,
+                "listing-modified" => UiText.ChangedElsewhere,
+                _ => UiText.ReloadAndTryAgain,
+            },
+            429 => failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait,
+            503 => UiText.ModerationUnavailable,
+            _ => UiText.ReloadAndTryAgain,
+        };
+    }
+
     /// <summary>The text of a contact block that could not show the values; <see langword="null"/> when the listing is not available at all (404).</summary>
     public static string? MapContact(MainFailure failure)
     {

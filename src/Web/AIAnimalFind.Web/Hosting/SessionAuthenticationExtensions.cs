@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace AIAnimalFind.Web.Hosting;
 
-/// <summary>The session cookie, the Admin policy and the antiforgery setup (design sections 2.2 and 7.2).</summary>
+/// <summary>The session cookie, the Admin and Moderator policies and the antiforgery setup (design sections 2.2 and 7.2).</summary>
 internal static class SessionAuthenticationExtensions
 {
     public static IServiceCollection AddSessionAuthentication(this IServiceCollection services)
@@ -21,9 +21,10 @@ internal static class SessionAuthenticationExtensions
 
         services.AddAuthentication(SessionCookie.Scheme).AddCookie(SessionCookie.Scheme);
 
-        // The Admin policy only decides what the UI shows (BR-7): Auth checks the current roles on every API call.
+        // The Admin and Moderator policies only decide what the UI shows (BR-7): Auth checks the current roles on every API call.
         services.AddAuthorizationBuilder()
-            .AddPolicy(SessionCookie.AdminPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(SessionCookie.AdminRole));
+            .AddPolicy(SessionCookie.AdminPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(SessionCookie.AdminRole))
+            .AddPolicy(SessionCookie.ModeratorPolicy, policy => policy.RequireAuthenticatedUser().RequireRole(SessionCookie.ModeratorRole, SessionCookie.AdminRole));
 
         services.AddCascadingAuthenticationState();
 

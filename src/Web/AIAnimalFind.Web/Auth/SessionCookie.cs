@@ -20,6 +20,11 @@ internal static class SessionCookie
 
     public const string AdminRole = "Admin";
 
+    /// <summary>The policy of the moderation pages: the ticket role Moderator or Admin. It only decides what the UI shows (BR-7); Main asks Auth for the current role on every moderation call.</summary>
+    public const string ModeratorPolicy = "Moderator";
+
+    public const string ModeratorRole = "Moderator";
+
     // Claims inside the ticket. Short names on purpose: nothing maps them to the long claim URIs.
     public const string SubjectClaim = "sub";
     public const string EmailClaim = "email";

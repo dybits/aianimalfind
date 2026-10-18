@@ -1,0 +1,182 @@
+@page "/listings/{id:guid}/report"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first (US-6/S5). The author of the listing sees a note instead of the form (US-6/S3);
+   Main decides again and answers 403 own-listing. Only an Active listing can be reported. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+@if (_state == PageState.NotFound)
+{
+    <NotFound />
+}
+else if (_listing is not null)
+{
+    <PageTitle>Report listing</PageTitle>
+
+    <h1>Report listing</h1>
+    <p>@_listing.Title</p>
+
+    @if (_state == PageState.Done)
+    {
+        <p class="notice" role="status" data-report-done>@UiText.ReportThanks</p>
+        <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
+    }
+    else if (_state == PageState.Own)
+    {
+        <p class="notice" role="status">@UiText.ReportOwnListing</p>
+        <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
+    }
+    else if (_state == PageState.NotActive)
+    {
+        <p class="notice" role="status">@UiText.ReportOnlyActive</p>
+        <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
+    }
+    else
+    {
+        <EditForm Model="_input" FormName="report-listing" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
+            <ErrorSummary Id="report-errors" Messages="_summary" />
+
+            <fieldset class="field-group" aria-describedby="@(_summary.Count > 0 ? "report-errors" : null)">
+                <legend>Why are you reporting this listing?</legend>
+                @foreach (var (value, text) in ReportListingInput.Reasons)
+                {
+                    <div class="field field-check">
+                        <input type="radio" id="reason-@value" name="Input.Reason" value="@value" checked="@(_input.Reason == value)" />
+                        <label for="reason-@value">@text</label>
+                    </div>
+                }
+            </fieldset>
+
+            <div class="field">
+                <label for="comment">Comment (optional)</label>
+                <textarea id="comment" name="Input.Comment" rows="4" maxlength="@ReportListingInput.MaxCommentLength" autocomplete="off">@_input.Comment</textarea>
+                <p class="hint">Up to @ReportListingInput.MaxCommentLength characters. A moderator reads it; the author of the listing does not.</p>
+            </div>
+
+            <SubmitButton Label="@UiText.ReportListing" />
+            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+        </EditForm>
+    }
+}
+else if (_state == PageState.Unavailable)
+{
+    <PageTitle>Report listing</PageTitle>
+
+    <h1>Report listing</h1>
+    <p class="notice" role="status">@UiText.ManageUnavailable</p>
+}
+
+@code {
+    private enum PageState
+    {
+        Loading,
+        Form,
+        Done,
+        Own,
+        NotActive,
+        NotFound,
+        Unavailable,
+    }
+
+    private ListingDetailsWire? _listing;
+    private ReportListingInput _input = new();
+    private IReadOnlyList<string> _summary = [];
+    private PageState _state = PageState.Loading;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "report-listing")]
+    private ReportListingInput? Input { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _input = Input ??= new ReportListingInput();
+
+        var result = await MainApi.GetListingAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/report"))
+            {
+                return;
+            }
+
+            Fail(MainProblemMapper.ClassifyRead(result.Failure) is MainReadOutcome.NotFound or MainReadOutcome.Gone);
+            return;
+        }
+
+        _listing = result.Value;
+        _state = _listing.Viewer?.IsAuthor == true
+            ? PageState.Own
+            : _listing.Status == "Active" ? PageState.Form : PageState.NotActive;
+    }
+
+    private void Fail(bool notFound)
+    {
+        _state = notFound ? PageState.NotFound : PageState.Unavailable;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = notFound ? StatusCodes.Status404NotFound : StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (HttpContext is null || _listing is null)
+        {
+            return;
+        }
+
+        var problems = new List<string>();
+        if (!_input.HasReason)
+        {
+            problems.Add(UiText.ReportReasonRequired);
+        }
+
+        if (_input.CommentTooLong)
+        {
+            problems.Add(UiText.ReportCommentTooLong);
+        }
+
+        if (problems.Count > 0)
+        {
+            _summary = problems;
+            return;
+        }
+
+        var comment = string.IsNullOrWhiteSpace(_input.Comment) ? null : _input.Comment.Trim();
+        var result = await MainApi.ReportListingAsync(Id, _input.Reason!, comment, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            _summary = [];
+            _state = PageState.Done;
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/report"))
+        {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status404NotFound)
+        {
+            _listing = null;
+            Fail(notFound: true);
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status403Forbidden || result.Failure.Code == "own-listing")
+        {
+            // Main answered 403 own-listing (the generic 403 was handled by the navigation above): show the note instead of the form.
+            _state = PageState.Own;
+            return;
+        }
+
+        _summary = [MainProblemMapper.MapReport(result.Failure)];
+    }
+}

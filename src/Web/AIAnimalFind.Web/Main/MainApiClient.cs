@@ -33,6 +33,12 @@ internal sealed partial class MainApiClient(
     internal const string ReopenOperation = "reopen-listing";
     internal const string DeleteOperation = "delete-listing";
     internal const string ContactOperation = "get-contact";
+    internal const string ReportOperation = "report-listing";
+    internal const string QueueOperation = "moderation-queue";
+    internal const string StaffListingOperation = "staff-listing";
+    internal const string RemoveOperation = "remove-listing";
+    internal const string RestoreOperation = "restore-listing";
+    internal const string DismissOperation = "dismiss-reports";
 
     /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
     internal const string ProblemTypePrefix = "https://aianimalfind.dev/problems/";
@@ -97,6 +103,43 @@ internal sealed partial class MainApiClient(
     {
         var message = new HttpRequestMessage(HttpMethod.Delete, $"api/listings/{id:D}");
         return await SendAsync<bool>(message, DeleteOperation, options.Value.Timeout, HttpStatusCode.NoContent, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ReportedWire>> ReportListingAsync(Guid id, string reason, string? comment, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reason);
+
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{id:D}/reports") { Content = JsonContent.Create(new { reason, comment }, options: _json) };
+        return await SendAsync<ReportedWire>(message, ReportOperation, options.Value.Timeout, HttpStatusCode.Created, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ModerationQueueWire>> GetModerationQueueAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/moderation/reports?page={page}&pageSize={pageSize}");
+        return await SendAsync<ModerationQueueWire>(message, QueueOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<StaffListingWire>> GetStaffListingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/moderation/listings/{id:D}");
+        return await SendAsync<StaffListingWire>(message, StaffListingOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public Task<MainResult<StaffListingWire>> RemoveListingAsync(Guid id, string reason, CancellationToken cancellationToken) =>
+        ModerateAsync(id, "remove", RemoveOperation, reason, cancellationToken);
+
+    public Task<MainResult<StaffListingWire>> RestoreListingAsync(Guid id, string reason, CancellationToken cancellationToken) =>
+        ModerateAsync(id, "restore", RestoreOperation, reason, cancellationToken);
+
+    public Task<MainResult<StaffListingWire>> DismissReportsAsync(Guid id, string reason, CancellationToken cancellationToken) =>
+        ModerateAsync(id, "dismiss-reports", DismissOperation, reason, cancellationToken);
+
+    private async Task<MainResult<StaffListingWire>> ModerateAsync(Guid id, string action, string operation, string reason, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reason);
+
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/moderation/listings/{id:D}/{action}") { Content = JsonContent.Create(new { reason }, options: _json) };
+        return await SendAsync<StaffListingWire>(message, operation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
     public async Task<MainResult<ContactWire>> GetContactAsync(Guid id, CancellationToken cancellationToken)

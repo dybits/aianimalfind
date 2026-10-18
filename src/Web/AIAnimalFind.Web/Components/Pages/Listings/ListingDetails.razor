@@ -51,6 +51,14 @@
         </div>
     }
 
+    @if (_listing.Viewer?.IsStaff == true)
+    {
+        <p class="notice" role="status" data-staff-notice>
+            You are viewing this listing as staff@(_listing.Status is "Removed" ? " - removed" + (_listing.Removal?.Reason is { Length: > 0 } staffReason ? ": " + staffReason : string.Empty) : string.Empty).
+            <a href="/admin/listings/@_listing.Id.ToString("D")">@UiText.ModerateThisListing</a>
+        </p>
+    }
+
     <section aria-label="Photos">
         @if (_photos.Count == 0)
         {
@@ -132,6 +140,46 @@
 
     <ContactBlock ListingId="_listing.Id" Shared="_listing.ContactShared ?? new ContactSharedWire(false, false)" IsAuthor="_listing.Viewer?.IsAuthor == true" Settings="_listing.ContactSettings" />
 
+    @if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active")
+    {
+        <p class="report-link" data-report-link>
+            @if (_signedIn)
+            {
+                <a href="/listings/@_listing.Id.ToString("D")/report">@UiText.ReportListing</a>
+            }
+            else
+            {
+                <a href="@SignInToReportUrl(_listing.Id)">@UiText.SignInToReport</a>
+            }
+        </p>
+    }
+
+    @if (_listing.Viewer?.IsStaff == true)
+    {
+        <section aria-label="Staff only">
+            <h2>Staff only</h2>
+            <dl class="facts">
+                @if (_listing.ExactLocation is { } staffExact)
+                {
+                    <dt>Exact location</dt>
+                    <dd data-exact-location>@Exact(staffExact.Latitude), @Exact(staffExact.Longitude)</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
+                {
+                    <dt>Microchip number</dt>
+                    <dd>@_listing.ChipNumber</dd>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(_listing.AuthorEmail))
+                {
+                    <dt>Author</dt>
+                    <dd data-author-email>@_listing.AuthorEmail</dd>
+                }
+            </dl>
+        </section>
+    }
+
     @if (_listing.Viewer?.IsAuthor == true)
     {
         <section aria-label="Only you see this">
@@ -187,9 +235,15 @@ else
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private bool _signedIn;
+
     protected override async Task OnInitializedAsync()
     {
         var cancellation = HttpContext?.RequestAborted ?? CancellationToken.None;
+        _signedIn = AuthenticationState is not null && (await AuthenticationState).User.Identity?.IsAuthenticated == true;
         var result = await MainApi.GetListingAsync(Id, cancellation);
 
         if (result.IsSuccess)
@@ -258,6 +312,13 @@ else
             HttpContext.Response.StatusCode = status;
         }
     }
+
+    /// <summary>The sign-in page with the report page as the way back.</summary>
+    private static string SignInToReportUrl(Guid id) =>
+        "/login?returnUrl=" + Uri.EscapeDataString($"/listings/{id:D}/report");
+
+    /// <summary>An exact coordinate with up to six decimals (staff only; the public page rounds to the grid).</summary>
+    private static string Exact(double value) => value.ToString("0.0#####", CultureInfo.InvariantCulture);
 
     private static string Coordinate(double value) => value.ToString("0.0####", CultureInfo.InvariantCulture);
 

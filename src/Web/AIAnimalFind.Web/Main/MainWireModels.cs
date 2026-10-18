@@ -61,6 +61,9 @@ internal sealed class ListingDetailsWire
     // Author only: the contact consent as saved, including the phone number the author chose to share.
     public ContactSettingsWire? ContactSettings { get; init; }
 
+    // Staff only: the account email of the author. Personal data.
+    public string? AuthorEmail { get; init; }
+
     // Personal data (the exact point, the chip number): never through string formatting.
     public override string ToString() => "[redacted]";
 }
@@ -171,4 +174,77 @@ public sealed class ListingSummaryWire
     public double? ApproxDistanceKm { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>The answer of a filed report (<c>{"reported":true}</c>).</summary>
+internal sealed class ReportedWire
+{
+    public bool Reported { get; init; }
+}
+
+/// <summary>A page of the moderation queue (what Web reads of <c>GET /api/moderation/reports</c>).</summary>
+internal sealed class ModerationQueueWire
+{
+    public List<ModerationQueueItemWire>? Items { get; init; }
+
+    public int Page { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int Total { get; init; }
+}
+
+/// <summary>One reported listing of the queue.</summary>
+internal sealed class ModerationQueueItemWire
+{
+    public Guid ListingId { get; init; }
+
+    public string? Title { get; init; }
+
+    public string? Type { get; init; }
+
+    public string? Species { get; init; }
+
+    public string? Status { get; init; }
+
+    public int OpenReportCount { get; init; }
+
+    public DateTimeOffset OldestOpenReportAt { get; init; }
+
+    public List<ReasonCountWire>? Reasons { get; init; }
+}
+
+internal sealed record ReasonCountWire(string? Reason, int Count);
+
+/// <summary>A listing as staff see it: the staff shape, every report and the audit trail. Personal data (emails): never printed.</summary>
+internal sealed class StaffListingWire
+{
+    public ListingDetailsWire? Listing { get; init; }
+
+    public List<StaffReportWire>? Reports { get; init; }
+
+    public List<AuditEntryWire>? Audit { get; init; }
+
+    public override string ToString() => "[redacted]";
+}
+
+/// <summary>A report with its reporter (staff only).</summary>
+internal sealed record StaffReportWire(
+    Guid Id,
+    string? Reason,
+    string? Comment,
+    string? ReporterEmail,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ResolvedAt,
+    string? Resolution)
+{
+    public bool IsOpen => ResolvedAt is null;
+
+    public override string ToString() => "[redacted]";
+}
+
+/// <summary>One entry of the audit trail.</summary>
+internal sealed record AuditEntryWire(string? Action, string? Reason, string? ActorEmail, DateTimeOffset OccurredAt)
+{
+    public override string ToString() => "[redacted]";
 }
