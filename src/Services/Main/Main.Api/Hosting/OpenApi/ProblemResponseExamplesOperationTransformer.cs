@@ -220,6 +220,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 Problem(409, "Conflict", MainProblems.TypeOf("listing-modified")));
         }
 
+        if (operationId == ModerationEndpoints.RestoreName)
+        {
+            yield return (
+                "TryAgain",
+                "Another request of the author held the quota lock for more than five seconds",
+                Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
+        }
+
         if (operationId is CreateListingEndpoint.Name or ManageListingEndpoints.ReopenName)
         {
             yield return (
@@ -278,6 +286,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 new JsonObject
                 {
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
+                    ["description"] = new JsonArray("description.unsafe-characters"),
                     ["phone"] = new JsonArray("phone.invalid"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
@@ -296,6 +305,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 new JsonObject
                 {
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
+                    ["areaText"] = new JsonArray("areaText.unsafe-characters"),
                     ["radiusMetres"] = new JsonArray("radius.out-of-range"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),

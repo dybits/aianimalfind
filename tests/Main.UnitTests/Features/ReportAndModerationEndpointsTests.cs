@@ -238,6 +238,24 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public async Task Restore_CappedToClosed_ReturnsTheNoticeAndTheAuditOutcome()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed);
+        var audit = new AuditRow(ModerationActionKind.Restored, "Fine", ModerationFixture.ModeratorEmail, ListingBuilder.Now, ListingStatus.Closed, true);
+        _moderation.WithStored(listing).WithStaffView(listing, null, [audit]);
+        _moderation.ActiveCount = 20;
+
+        var result = await ModerationEndpoints.RestoreAsync(listing.Id, new ModerationReasonRequest("Fine"), Moderator(), _moderation.Restore(), Ct);
+
+        var body = result.ShouldBeOfType<Ok<StaffListingResponse>>().Value.ShouldNotBeNull();
+        body.ActionNotice.ShouldBe("restored-as-closed-active-limit");
+        var entry = body.Audit.ShouldHaveSingleItem();
+        entry.ResultingStatus.ShouldBe(ListingStatus.Closed);
+        entry.ActiveLimitApplied.ShouldBeTrue();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-7/S6")]
     public async Task StaffListing_UnknownListing_Is404()
     {

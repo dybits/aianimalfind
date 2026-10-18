@@ -98,8 +98,12 @@ internal static class ModerationEndpoints
             .WithName(RestoreName)
             .WithSummary("Restore a removed listing")
             .WithDescription(
-                "Returns a Removed listing to Active (also when it was Closed before) with a reason of 1 to 500 characters. Its open reports " +
-                "are resolved as Restored and one audit entry is written. A listing that is not Removed answers 409 listing-not-removed.")
+                "Returns a Removed listing to the status it had before the removal, with a reason of 1 to 500 characters. A listing that was " +
+                "Closed stays Closed; one that was Active comes back Active, unless its author already has 20 Active listings or the earlier " +
+                "status is unknown (removed before it was recorded): then it comes back Closed and the response carries actionNotice " +
+                "restored-as-closed-active-limit when the cap was the reason. The author can reopen it later. The check runs under the author's " +
+                "quota lock. Its open reports are resolved as Restored and one audit entry (with resultingStatus and activeLimitApplied) is " +
+                "written. A listing that is not Removed answers 409 listing-not-removed; a quota lock timeout answers 409 try-again.")
             .Produces<StaffListingResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
