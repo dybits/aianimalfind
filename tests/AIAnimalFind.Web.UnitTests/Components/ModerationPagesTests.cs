@@ -677,6 +677,52 @@ public sealed class ModerationPagesTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public async Task Staff_RestoreThatEndedClosedBecauseOfTheCap_GoesBackWithTheRestoredAsClosedStatus()
+    {
+        StaffReturns(Staff("Removed", openReport: false));
+        _main.Setup(m => m.RestoreListingAsync(_listingId, "Reviewed, content is fine", Any))
+            .ReturnsAsync(MainResult<StaffListingWire>.Success(new StaffListingWire { Listing = Staff().Listing, ActionNotice = "restored-as-closed-active-limit" }));
+        var cut = RenderStaff();
+        StaffInput(cut, "RestoreInput").Reason = "Reviewed, content is fine";
+
+        await FormOf(cut, "restore-reason").SubmitAsync();
+
+        Uri.ShouldEndWith("?done=restored-as-closed");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public void Staff_RestoredAsClosedStatus_ShowsTheMessageInALiveRegion()
+    {
+        StaffReturns(Staff());
+
+        var cut = RenderStaff("?done=restored-as-closed");
+
+        var notice = cut.Find("[data-moderation-done]");
+        notice.GetAttribute("role").ShouldBe("status");
+        notice.TextContent.ShouldBe("Restored as Closed: the author already has 20 Active listings. The author can reopen it later.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public void Staff_AuditEntryWithAnOutcome_ShowsTheResultingStatusAndTheCapFlag()
+    {
+        var staff = Staff("Closed");
+        staff = new StaffListingWire
+        {
+            Listing = staff.Listing,
+            Reports = staff.Reports,
+            Audit = [new AuditEntryWire("Restored", "Fine", "mod@example.com", new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero), "Closed", true)],
+        };
+        StaffReturns(staff);
+
+        var cut = RenderStaff();
+
+        cut.Find("[data-audit] [data-audit-outcome]").TextContent.ShouldBe("Now Closed - active limit reached");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-7/S3")]
     public async Task Staff_Dismiss_SendsTheReasonAndGoesBackWithTheDismissedStatus()
     {

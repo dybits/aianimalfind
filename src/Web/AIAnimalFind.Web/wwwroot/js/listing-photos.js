@@ -1,5 +1,5 @@
 // Progressive enhancement for the photo field of the listing form: it checks the chosen files before the upload (count, size, type),
-// shows local previews and makes very large photos smaller. The server checks everything again; without this file the form still works.
+// shows local previews and makes photos over the size limit smaller (one at a time). The server checks everything again; without this file the form still works.
 // It is a same-origin module. It reads and writes no storage and no cookie, and nothing leaves the page: previews use blob: addresses
 // that are released as soon as the selection changes. The texts come from data- attributes written by the server.
 
@@ -19,9 +19,9 @@ function clearPreviews(list) {
   list.replaceChildren();
 }
 
-function showPreviews(list, files, altText) {
+function showPreviews(list, files, altText, captionText, optimised) {
   clearPreviews(list);
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     const item = document.createElement('li');
     const image = document.createElement('img');
     image.src = URL.createObjectURL(file);
@@ -29,37 +29,65 @@ function showPreviews(list, files, altText) {
     image.width = 96;
     image.height = 96;
     item.append(image);
+    if (optimised[index] && captionText) {
+      const caption = document.createElement('span');
+      caption.className = 'hint';
+      caption.textContent = captionText;
+      item.append(caption);
+    }
+
     list.append(item);
   }
 }
 
-// A photo wider or taller than the limit is redrawn smaller as a JPEG (quality 0.9). Where the browser cannot do that, or anything
-// fails, the original is kept: the server shrinks it anyway.
-async function shrink(file, maxSide) {
+// A photo over the size limit is redrawn as a JPEG and tried down a short ladder of (longest side, quality) steps until it fits. The
+// bitmap is decoded with the EXIF orientation applied, so the result is upright; the canvas drops all metadata (EXIF, GPS). Photos that
+// already fit are left untouched. Where the browser cannot do this, or nothing fits, the caller shows the "too large" message.
+const maxPixels = 50_000_000;
+const lastStep = { side: 1600, quality: 0.6 };
+
+function toJpegBlob(canvas, quality) {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+}
+
+async function compress(file, maxBytes, maxSide) {
+  const ladder = [{ side: maxSide, quality: 0.85 }, { side: maxSide, quality: 0.7 }, lastStep];
+  let bitmap;
+  const canvas = document.createElement('canvas');
   try {
-    const bitmap = await createImageBitmap(file);
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const longSide = Math.max(bitmap.width, bitmap.height);
-    if (longSide <= maxSide) {
-      bitmap.close();
-      return file;
+    // The guard runs after the decode: it limits the canvas work, not the decode peak (the server caps decoding too).
+    if (bitmap.width * bitmap.height > maxPixels) {
+      return null;
     }
 
-    const scale = maxSide / longSide;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
+    for (const step of ladder) {
+      const scale = Math.min(1, step.side / longSide);
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-    if (!blob || blob.size >= file.size) {
-      return file;
+      const blob = await toJpegBlob(canvas, step.quality);
+      if (blob && blob.size <= maxBytes) {
+        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+        return new File([blob], name, { type: 'image/jpeg' });
+      }
     }
 
-    const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-    return new File([blob], name, { type: 'image/jpeg' });
+    return null;
   } catch {
-    return file;
+    return null;
+  } finally {
+    if (bitmap) {
+      bitmap.close();
+    }
+
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 
@@ -84,46 +112,94 @@ function initPhotoInputs() {
     const maxCount = Number.parseInt(input.dataset.maxCount, 10) || 5;
     const maxBytes = Number.parseInt(input.dataset.maxBytes, 10) || 5 * 1024 * 1024;
     const maxSide = Number.parseInt(input.dataset.maxSide, 10) || 2048;
+    let busy = false;
+    let run = 0;
+
+    // While photos are being optimised the form cannot be sent (this listener runs before the guard of forms.js).
+    input.form?.addEventListener(
+      'submit',
+      (event) => {
+        if (busy) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
 
     input.addEventListener('change', async () => {
-      let files = [...input.files];
+      const mine = ++run;
+      busy = false;
+      const files = [...input.files];
+      const optimised = files.map(() => false);
       say(output, '');
       if (list) {
         clearPreviews(list);
       }
 
       if (files.length === 0) {
+        busy = false;
         return;
       }
 
       if (files.length > maxCount) {
         say(output, input.dataset.messageTooMany);
         input.value = '';
+        busy = false;
         return;
       }
 
       if (files.some((file) => !allowedTypes.includes(file.type))) {
         say(output, input.dataset.messageType);
         input.value = '';
+        busy = false;
         return;
       }
 
-      if (canReplaceFiles()) {
-        files = await Promise.all(files.map((file) => shrink(file, maxSide)));
-      }
-
-      if (files.some((file) => file.size > maxBytes)) {
+      const big = files.filter((file) => file.size > maxBytes);
+      if (big.length > 0 && !canReplaceFiles()) {
         say(output, input.dataset.messageTooLarge);
         input.value = '';
+        busy = false;
         return;
       }
 
-      if (canReplaceFiles()) {
+      if (big.length > 0) {
+        busy = true;
+        let position = 0;
+        for (const [index, file] of files.entries()) {
+          if (file.size <= maxBytes) {
+            continue;
+          }
+
+          position += 1;
+          say(
+            output,
+            (input.dataset.messageOptimising ?? '').replace('{n}', String(position)).replace('{m}', String(big.length)),
+          );
+          const smaller = await compress(file, maxBytes, maxSide);
+          if (mine !== run) {
+            return;
+          }
+
+          if (!smaller) {
+            say(output, input.dataset.messageCompressFailed);
+            input.value = '';
+            busy = false;
+            return;
+          }
+
+          files[index] = smaller;
+          optimised[index] = true;
+        }
+
+        say(output, '');
         setFiles(input, files);
+        busy = false;
       }
 
       if (list) {
-        showPreviews(list, files, input.dataset.previewAlt);
+        showPreviews(list, files, input.dataset.previewAlt, input.dataset.messageOptimised, optimised);
       }
     });
   }

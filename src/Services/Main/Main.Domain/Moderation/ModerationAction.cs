@@ -1,3 +1,5 @@
+using Main.Domain.Listings;
+
 namespace Main.Domain.Moderation;
 
 /// <summary>
@@ -13,7 +15,7 @@ public sealed class ModerationAction
         Reason = string.Empty;
     }
 
-    private ModerationAction(Guid id, Guid listingId, Guid actorUserId, string actorEmail, ModerationActionKind action, string reason, DateTimeOffset now)
+    private ModerationAction(Guid id, Guid listingId, Guid actorUserId, string actorEmail, ModerationActionKind action, string reason, DateTimeOffset now, ListingStatus? resultingStatus, bool activeLimitApplied)
     {
         Id = id;
         ListingId = listingId;
@@ -22,6 +24,8 @@ public sealed class ModerationAction
         Action = action;
         Reason = reason;
         OccurredAt = now;
+        ResultingStatus = resultingStatus;
+        ActiveLimitApplied = activeLimitApplied;
     }
 
     public Guid Id { get; private set; }
@@ -38,6 +42,12 @@ public sealed class ModerationAction
 
     public DateTimeOffset OccurredAt { get; private set; }
 
+    /// <summary>The status the listing had after the action (Removed, Active or Closed); <see langword="null"/> for a dismissal and for entries written before this was recorded.</summary>
+    public ListingStatus? ResultingStatus { get; private set; }
+
+    /// <summary>True when a restore ended Closed instead of Active because the author already had the maximum of Active listings.</summary>
+    public bool ActiveLimitApplied { get; private set; }
+
     /// <summary>Creates an audit entry. The reason must be 1 to 500 characters.</summary>
     /// <exception cref="DomainException">The reason is empty or too long.</exception>
     public static ModerationAction Create(
@@ -47,7 +57,9 @@ public sealed class ModerationAction
         string actorEmail,
         ModerationActionKind action,
         string? reason,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        ListingStatus? resultingStatus = null,
+        bool activeLimitApplied = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(actorEmail);
         if (!Enum.IsDefined(action))
@@ -55,6 +67,11 @@ public sealed class ModerationAction
             throw new ArgumentOutOfRangeException(nameof(action));
         }
 
-        return new ModerationAction(id, listingId, actorUserId, actorEmail.Trim(), action, ModerationReason.Normalize(reason), now);
+        if (resultingStatus is { } status && !Enum.IsDefined(status))
+        {
+            throw new ArgumentOutOfRangeException(nameof(resultingStatus));
+        }
+
+        return new ModerationAction(id, listingId, actorUserId, actorEmail.Trim(), action, ModerationReason.Normalize(reason), now, resultingStatus, activeLimitApplied);
     }
 }

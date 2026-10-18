@@ -138,6 +138,11 @@ else if (_view?.Listing is { } listing)
                     <li>
                         <strong>@UiText.AuditActionText(entry.Action)</strong>
                         <span class="hint">@entry.OccurredAt.ToString("d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) UTC - @entry.ActorEmail</span>
+                        @if (UiText.AuditOutcomeText(entry.ResultingStatus, entry.ActiveLimitApplied) is { Length: > 0 } outcome)
+                        {
+                            <span class="hint" data-audit-outcome>@outcome</span>
+                        }
+
                         <p>@entry.Reason</p>
                     </li>
                 }
@@ -210,6 +215,8 @@ else if (_state == PageState.Unavailable)
         Unavailable,
     }
 
+    private const string RestoredAsClosedNotice = "restored-as-closed-active-limit";
+
     private StaffListingWire? _view;
     private IReadOnlyList<StaffReportWire> _reports = [];
     private IReadOnlyList<AuditEntryWire> _audit = [];
@@ -243,6 +250,7 @@ else if (_state == PageState.Unavailable)
     {
         "removed" => UiText.ModerationRemoved,
         "restored" => UiText.ModerationRestored,
+        "restored-as-closed" => UiText.ModerationRestoredAsClosed,
         "dismissed" => UiText.ModerationDismissed,
         _ => null,
     };
@@ -313,7 +321,8 @@ else if (_state == PageState.Unavailable)
         if (result.IsSuccess)
         {
             // Back to the page with a fixed word: the status text is chosen here, a refresh does not repeat the action.
-            Redirect.RedirectTo($"/admin/listings/{Id:D}?done={done}");
+            var outcome = result.Value.ActionNotice == RestoredAsClosedNotice ? "restored-as-closed" : done;
+            Redirect.RedirectTo($"/admin/listings/{Id:D}?done={outcome}");
             return;
         }
 

@@ -185,4 +185,26 @@ public sealed class MainProblemMapperTests
         Should.Throw<ArgumentNullException>(() => MainProblemMapper.MapCreate(null!, 0));
         Should.Throw<ArgumentNullException>(() => MainProblemMapper.ClassifyRead(null!));
     }
+
+    [Theory]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    [InlineData("areaText", "areaText.unsafe-characters", "Area contains characters that are not allowed.")]
+    [InlineData("description", "description.unsafe-characters", "Description contains characters that are not allowed.")]
+    [InlineData("breed", "breed.unsafe-characters", "Breed contains characters that are not allowed.")]
+    [InlineData("colour", "colour.unsafe-characters", "Colour contains characters that are not allowed.")]
+    [InlineData("phone", "phone.unsafe-characters", "Phone number contains characters that are not allowed.")]
+    public void MapCreateAndEdit_UnsafeCharacterCodes_AreTheFieldMessages(string field, string code, string text)
+    {
+        var failure = Failure(400, errors: new() { [field] = [code] });
+
+        MainProblemMapper.MapCreate(failure, photoCount: 0).Fields[field].ShouldBe([text]);
+        MainProblemMapper.MapEdit(failure, photoCount: 0).Fields[field].ShouldBe([text]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public void MapModeration_TryAgain_IsTheTryAgainText()
+    {
+        MainProblemMapper.MapModeration(Failure(409, "try-again")).ShouldBe(UiText.TryAgainInAMoment);
+    }
 }

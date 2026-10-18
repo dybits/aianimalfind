@@ -18,7 +18,11 @@ internal sealed class ModerationActionConfiguration : IEntityTypeConfiguration<M
     {
         builder.ToTable(
             "ModerationActions",
-            table => table.HasCheckConstraint("CK_ModerationActions_Action", "[Action] IN (1, 2, 3)"));
+            table =>
+            {
+                table.HasCheckConstraint("CK_ModerationActions_Action", "[Action] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_ModerationActions_ResultingStatus", "[ResultingStatus] IS NULL OR [ResultingStatus] IN (1, 2, 3)");
+            });
 
         builder.HasKey(action => action.Id);
         builder.Property(action => action.Id).ValueGeneratedNever();
@@ -28,6 +32,8 @@ internal sealed class ModerationActionConfiguration : IEntityTypeConfiguration<M
         builder.Property(action => action.Action).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(action => action.Reason).IsRequired().HasMaxLength(ModerationReason.MaxLength);
         builder.Property(action => action.OccurredAt);
+        builder.Property(action => action.ResultingStatus).HasConversion<byte?>().HasColumnType("tinyint");
+        builder.Property(action => action.ActiveLimitApplied).HasDefaultValue(false);
 
         builder.HasOne<Listing>()
             .WithMany()

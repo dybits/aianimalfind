@@ -110,21 +110,100 @@ public sealed class ModerationDomainTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-7/S2")]
-    public void Restore_ARemovedListing_ReturnsToActiveWithoutRemovalOrCloseReason()
+    [Trait("AC", "FEAT-006/US-1/S1")]
+    public void Restore_ARemovedActiveListing_ReturnsToActiveWithoutRemovalData()
     {
         var listing = ActiveListing();
-        listing.Close(CloseReason.Other, ListingBuilder.Now.AddHours(1));
         listing.Remove("Spam", _later);
+        listing.StatusBeforeRemoval.ShouldBe(ListingStatus.Active);
+        listing.RestoresAsActive.ShouldBeTrue();
 
-        listing.Restore(_later.AddHours(1));
+        var outcome = listing.Restore(_later.AddHours(1), activeLimitReached: false);
 
+        outcome.ShouldBe(new RestoreOutcome(ListingStatus.Active, false));
         listing.Status.ShouldBe(ListingStatus.Active);
+        listing.StatusBeforeRemoval.ShouldBeNull();
         listing.RemovalReason.ShouldBeNull();
         listing.RemovedAt.ShouldBeNull();
         listing.CloseReason.ShouldBeNull();
         listing.ClosedAt.ShouldBeNull();
         listing.UpdatedAt.ShouldBe(_later.AddHours(1));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S2")]
+    public void Restore_ARemovedClosedListing_StaysClosedWithItsOriginalCloseData()
+    {
+        var closedAt = ListingBuilder.Now.AddHours(1);
+        var listing = ActiveListing();
+        listing.Close(CloseReason.Reunited, closedAt);
+        listing.Remove("Spam", _later);
+        listing.StatusBeforeRemoval.ShouldBe(ListingStatus.Closed);
+        listing.RestoresAsActive.ShouldBeFalse();
+
+        var outcome = listing.Restore(_later.AddHours(1), activeLimitReached: true);
+
+        outcome.ShouldBe(new RestoreOutcome(ListingStatus.Closed, false));
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        listing.CloseReason.ShouldBe(CloseReason.Reunited);
+        listing.ClosedAt.ShouldBe(closedAt);
+        listing.StatusBeforeRemoval.ShouldBeNull();
+        listing.RemovalReason.ShouldBeNull();
+        listing.RemovedAt.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public void Restore_AnActiveListingWhenTheCapIsFull_ComesBackClosedWithoutCloseReason()
+    {
+        var listing = ActiveListing();
+        listing.Remove("Spam", _later);
+        var restoredAt = _later.AddHours(1);
+
+        var outcome = listing.Restore(restoredAt, activeLimitReached: true);
+
+        outcome.ShouldBe(new RestoreOutcome(ListingStatus.Closed, true));
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        listing.CloseReason.ShouldBeNull();
+        listing.ClosedAt.ShouldBe(restoredAt);
+        listing.RemovalReason.ShouldBeNull();
+        listing.RemovedAt.ShouldBeNull();
+        listing.StatusBeforeRemoval.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S4")]
+    public void Restore_ALegacyRemovedListingWithoutRecordedStatus_ComesBackClosed()
+    {
+        var listing = ActiveListing();
+        listing.Remove("Spam", _later);
+        typeof(Listing).GetProperty(nameof(Listing.StatusBeforeRemoval))!.SetValue(listing, null);
+        listing.RestoresAsActive.ShouldBeFalse();
+        var restoredAt = _later.AddHours(1);
+
+        var outcome = listing.Restore(restoredAt, activeLimitReached: false);
+
+        outcome.ShouldBe(new RestoreOutcome(ListingStatus.Closed, false));
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        listing.CloseReason.ShouldBeNull();
+        listing.ClosedAt.ShouldBe(restoredAt);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S4")]
+    public void Restore_ALegacyAuthorClosedListing_KeepsItsCloseReasonAndTime()
+    {
+        var closedAt = ListingBuilder.Now.AddHours(1);
+        var listing = ActiveListing();
+        listing.Close(CloseReason.Reunited, closedAt);
+        listing.Remove("Spam", _later);
+        typeof(Listing).GetProperty(nameof(Listing.StatusBeforeRemoval))!.SetValue(listing, null);
+
+        listing.Restore(_later.AddHours(1), activeLimitReached: false);
+
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        listing.CloseReason.ShouldBe(CloseReason.Reunited);
+        listing.ClosedAt.ShouldBe(closedAt);
     }
 
     [Theory]
@@ -139,7 +218,7 @@ public sealed class ModerationDomainTests
             listing.Close(CloseReason.Reunited, ListingBuilder.Now.AddHours(1));
         }
 
-        var error = Should.Throw<DomainException>(() => listing.Restore(_later));
+        var error = Should.Throw<DomainException>(() => listing.Restore(_later, false));
 
         error.Code.ShouldBe(DomainErrorCodes.ListingNotRemoved);
         DomainErrorCodes.IsStateConflict(error.Code).ShouldBeTrue();
@@ -290,5 +369,19 @@ public sealed class ModerationDomainTests
         ModerationReason.Normalize("  ok ").ShouldBe("ok");
         Should.Throw<DomainException>(() => ModerationReason.Normalize(null)).Code.ShouldBe(DomainErrorCodes.ReasonRequired);
         Should.Throw<DomainException>(() => ModerationReason.Normalize(new string('a', 501))).Code.ShouldBe(DomainErrorCodes.ReasonTooLong);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
+    public void ModerationAction_RecordsTheResultingStatusAndTheCapFlag()
+    {
+        var action = ModerationAction.Create(Guid.NewGuid(), ListingBuilder.ListingId, Guid.NewGuid(), "mod@example.com", ModerationActionKind.Restored, "Fine", _later, ListingStatus.Closed, activeLimitApplied: true);
+        var plain = ModerationAction.Create(Guid.NewGuid(), ListingBuilder.ListingId, Guid.NewGuid(), "mod@example.com", ModerationActionKind.ReportsDismissed, "Fine", _later);
+
+        action.ResultingStatus.ShouldBe(ListingStatus.Closed);
+        action.ActiveLimitApplied.ShouldBeTrue();
+        plain.ResultingStatus.ShouldBeNull();
+        plain.ActiveLimitApplied.ShouldBeFalse();
+        Should.Throw<ArgumentOutOfRangeException>(() => ModerationAction.Create(Guid.NewGuid(), ListingBuilder.ListingId, Guid.NewGuid(), "mod@example.com", ModerationActionKind.Restored, "r", _later, (ListingStatus)9));
     }
 }

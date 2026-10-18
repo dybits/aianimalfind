@@ -1,9 +1,11 @@
 using Main.Application.Abstractions;
+using Main.Application.Listings;
 using Main.Application.Moderation;
 using Main.Application.Observability;
 using Main.Domain.Listings;
 using Main.Domain.Moderation;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 
@@ -33,6 +35,19 @@ internal sealed class ModerationFixture : IDisposable
 
     public Mock<IModerationQueries> ModerationQueries { get; } = new(MockBehavior.Strict);
 
+    public Mock<IQuotaCounter> Quota { get; } = new(MockBehavior.Strict);
+
+    public ListingsOptions Options { get; } = new();
+
+    /// <summary>The author's Active listings as the quota counter reports them.</summary>
+    public int ActiveCount { get; set; }
+
+    /// <summary>False makes the author's quota lock time out.</summary>
+    public bool LockGranted { get; set; } = true;
+
+    /// <summary>"lock" and "count" in the order they happened (kept apart from <see cref="Journal"/>, which stays about saves).</summary>
+    public List<string> QuotaSteps { get; } = [];
+
     public FakeTimeProvider Time { get; } = new(ListingBuilder.Now);
 
     public TestMeterFactory Meters { get; } = new();
@@ -56,6 +71,8 @@ internal sealed class ModerationFixture : IDisposable
         Ids.Object,
         ListingQueries.Object,
         ModerationQueries.Object,
+        Quota.Object,
+        Microsoft.Extensions.Options.Options.Create(Options),
         Time,
         new MainMetrics(Meters),
         Logger);
@@ -69,14 +86,17 @@ internal sealed class ModerationFixture : IDisposable
     public static ModerationCommand Command(string? reason = "Offensive content", Guid? listing = null) =>
         new(Moderator, ModeratorEmail, listing ?? ListingBuilder.ListingId, reason);
 
-    public static Listing StoredListing(ListingStatus status = ListingStatus.Active)
+    /// <param name="status">The stored status.</param>
+    /// <param name="removedFrom">For a Removed listing: the status it had before (Active or Closed).</param>
+    public static Listing StoredListing(ListingStatus status = ListingStatus.Active, ListingStatus removedFrom = ListingStatus.Active)
     {
         var listing = ManageListingFixture.StoredListing();
-        if (status == ListingStatus.Closed)
+        if (status == ListingStatus.Closed || (status == ListingStatus.Removed && removedFrom == ListingStatus.Closed))
         {
             listing.Close(CloseReason.Reunited, ListingBuilder.Now);
         }
-        else if (status == ListingStatus.Removed)
+
+        if (status == ListingStatus.Removed)
         {
             listing.Remove("Earlier removal", ListingBuilder.Now);
         }
@@ -108,12 +128,36 @@ internal sealed class ModerationFixture : IDisposable
                 return saveFailure is null ? Task.CompletedTask : Task.FromException(saveFailure);
             });
         Listings.Setup(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(stored);
+        UnitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(ListingBuilder.AuthorId, It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                QuotaSteps.Add("lock");
+                return Task.FromResult(LockGranted);
+            });
+        Quota.Setup(q => q.GetAsync(ListingBuilder.AuthorId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                QuotaSteps.Add("count");
+                return Task.FromResult(new ListingQuota(0, null, ActiveCount));
+            });
         Reports.Setup(r => r.GetOpenAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(openReports ?? []);
         Audit.Setup(a => a.Add(It.IsAny<ModerationAction>())).Callback<ModerationAction>(AuditEntries.Add);
         Audit.Setup(a => a.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => AuditEntries.Count > 0);
         Ids.Setup(i => i.NewId()).Returns(() => Guid.NewGuid());
         return this;
     }
+
+    /// <summary>Makes the unit of work run the operation twice, as after a lost commit answer: the second run finds the first run's audit entry.</summary>
+    public void UnitTestRunTwice() =>
+        UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                await operation(token);
+                if (await operation(token))
+                {
+                    Commits++;
+                }
+            });
 
     /// <summary>The read ports that rebuild the staff view after a successful action.</summary>
     public ModerationFixture WithStaffView(Listing listing, IReadOnlyList<StaffReportRow>? reports = null, IReadOnlyList<AuditRow>? audit = null)

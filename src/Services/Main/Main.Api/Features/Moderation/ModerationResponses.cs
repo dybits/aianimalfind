@@ -62,7 +62,14 @@ internal sealed record ReasonCountResponse(ReportReason Reason, int Count);
 /// <param name="Audit">The newest 50 audit entries of the listing, newest first.</param>
 /// <param name="TotalReports">The number of reports in all.</param>
 /// <param name="TotalAudit">The number of audit entries in all.</param>
-internal sealed record StaffListingResponse(ListingDetailsResponse Listing, IReadOnlyList<StaffReportResponse> Reports, IReadOnlyList<AuditEntryResponse> Audit, int TotalReports, int TotalAudit)
+/// <param name="ActionNotice">Set by a restore that ended Closed because the author already had 20 Active listings (<c>restored-as-closed-active-limit</c>); not stored, absent otherwise.</param>
+internal sealed record StaffListingResponse(
+    ListingDetailsResponse Listing,
+    IReadOnlyList<StaffReportResponse> Reports,
+    IReadOnlyList<AuditEntryResponse> Audit,
+    int TotalReports,
+    int TotalAudit,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ActionNotice = null)
 {
     public static StaffListingResponse From(StaffListingView view)
     {
@@ -72,9 +79,10 @@ internal sealed record StaffListingResponse(ListingDetailsResponse Listing, IRea
             ListingResponseMapper.ToResponse(view.Listing),
             [.. view.Reports.Select(report => new StaffReportResponse(
                 report.Id, report.Reason, report.Comment, report.ReporterEmail, report.CreatedAt, report.ResolvedAt, report.Resolution))],
-            [.. view.Audit.Select(entry => new AuditEntryResponse(entry.Action, entry.Reason, entry.ActorEmail, entry.OccurredAt))],
+            [.. view.Audit.Select(entry => new AuditEntryResponse(entry.Action, entry.Reason, entry.ActorEmail, entry.OccurredAt, entry.ResultingStatus, entry.ActiveLimitApplied))],
             view.ReportsInAll,
-            view.AuditInAll);
+            view.AuditInAll,
+            view.ActionNotice);
     }
 }
 
@@ -103,7 +111,15 @@ internal sealed record StaffReportResponse(
 /// <param name="Reason">The reason the moderator gave.</param>
 /// <param name="ActorEmail">The moderator's account email at that time.</param>
 /// <param name="OccurredAt">When it happened (UTC).</param>
-internal sealed record AuditEntryResponse(ModerationActionKind Action, string Reason, string ActorEmail, DateTimeOffset OccurredAt)
+/// <param name="ResultingStatus">The status the listing had after the action (Removed, Active or Closed); absent for a dismissal and for entries written before this was recorded.</param>
+/// <param name="ActiveLimitApplied">True when a restore ended Closed instead of Active because the author already had 20 Active listings.</param>
+internal sealed record AuditEntryResponse(
+    ModerationActionKind Action,
+    string Reason,
+    string ActorEmail,
+    DateTimeOffset OccurredAt,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ListingStatus? ResultingStatus = null,
+    bool ActiveLimitApplied = false)
 {
     public override string ToString() => "[redacted]";
 }

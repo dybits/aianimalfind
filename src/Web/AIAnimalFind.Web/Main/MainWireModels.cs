@@ -225,6 +225,9 @@ internal sealed class StaffListingWire
 
     public List<AuditEntryWire>? Audit { get; init; }
 
+    /// <summary>Set by a restore that ended Closed because the author's Active cap was full (<c>restored-as-closed-active-limit</c>).</summary>
+    public string? ActionNotice { get; init; }
+
     public override string ToString() => "[redacted]";
 }
 
@@ -244,7 +247,13 @@ internal sealed record StaffReportWire(
 }
 
 /// <summary>One entry of the audit trail.</summary>
-internal sealed record AuditEntryWire(string? Action, string? Reason, string? ActorEmail, DateTimeOffset OccurredAt)
+internal sealed record AuditEntryWire(
+    string? Action,
+    string? Reason,
+    string? ActorEmail,
+    DateTimeOffset OccurredAt,
+    string? ResultingStatus = null,
+    bool ActiveLimitApplied = false)
 {
     public override string ToString() => "[redacted]";
 }

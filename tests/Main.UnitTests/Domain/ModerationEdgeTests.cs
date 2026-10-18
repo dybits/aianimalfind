@@ -73,7 +73,7 @@ public sealed class ModerationEdgeTests
         var listing = ActiveListing();
 
         listing.Remove("First", _later);
-        listing.Restore(_later.AddHours(1));
+        listing.Restore(_later.AddHours(1), false);
         listing.Status.ShouldBe(ListingStatus.Active);
         listing.RemovalReason.ShouldBeNull();
         listing.Remove("Second", _later.AddHours(2));
@@ -91,7 +91,7 @@ public sealed class ModerationEdgeTests
         listing.Remove("Spam", _later);
         listing.Delete(_later.AddHours(1));
 
-        var ex = Should.Throw<DomainException>(() => listing.Restore(_later.AddHours(2)));
+        var ex = Should.Throw<DomainException>(() => listing.Restore(_later.AddHours(2), false));
 
         ex.Code.ShouldBe(DomainErrorCodes.ListingNotRemoved);
     }

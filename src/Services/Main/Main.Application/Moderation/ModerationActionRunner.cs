@@ -7,6 +7,7 @@ using Main.Domain;
 using Main.Domain.Listings;
 using Main.Domain.Moderation;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Main.Application.Moderation;
 
@@ -24,22 +25,28 @@ public sealed class ModerationActionRunner(
     ISequentialIdGenerator ids,
     IListingQueries listingQueries,
     IModerationQueries moderationQueries,
+    IQuotaCounter quota,
+    IOptions<ListingsOptions> options,
     TimeProvider time,
     MainMetrics metrics,
     ILogger<ModerationActionRunner> logger)
 {
+    private static readonly TimeSpan _dailyWindow = TimeSpan.FromHours(24);
+
     /// <summary>The change of one action.</summary>
     /// <param name="Kind">The audit action.</param>
     /// <param name="Resolution">How the open reports end.</param>
-    /// <param name="Apply">The change to the listing (may throw <see cref="DomainException"/>); <see langword="null"/> when the listing stays as it is.</param>
+    /// <param name="Apply">The change to the listing (may throw <see cref="DomainException"/>); the flag tells whether the author's Active cap is reached. Returns the outcome of a restore; <see langword="null"/> otherwise.</param>
     /// <param name="IsDone">True when a retried attempt finds the listing already in the wanted state without an audit entry of this request: another moderator acted, so the answer is 409.</param>
     /// <param name="RequiresOpenReports">The action needs at least one open report (dismiss).</param>
+    /// <param name="UsesAuthorQuota">The action can raise the author's Active count (restore): it takes the author's quota lock, then counts, then applies.</param>
     public sealed record Plan(
         ModerationActionKind Kind,
         ReportResolution Resolution,
-        Action<Listing, string, DateTimeOffset>? Apply,
+        Func<Listing, string, DateTimeOffset, bool, RestoreOutcome?>? Apply,
         Func<Listing, int, bool> IsDone,
-        bool RequiresOpenReports);
+        bool RequiresOpenReports,
+        bool UsesAuthorQuota = false);
 
     public async Task<OperationResult<StaffListingView>> RunAsync(ModerationCommand command, Plan plan, CancellationToken cancellationToken)
     {
@@ -58,6 +65,7 @@ public sealed class ModerationActionRunner(
         var attempts = 0;
         var resolved = 0;
         var done = false;
+        RestoreOutcome? outcome = null;
         OperationResult<StaffListingView>? denied = null;
 
         try
@@ -69,11 +77,18 @@ public sealed class ModerationActionRunner(
                     done = false;
                     denied = null;
                     resolved = 0;
+                    outcome = null;
 
                     var listing = await listings.GetForUpdateAsync(command.ListingId, token);
                     if (listing is null || listing.IsDeleted)
                     {
                         denied = OperationResult<StaffListingView>.NotFound();
+                        return false;
+                    }
+
+                    if (plan.UsesAuthorQuota && !await unitOfWork.AcquireUserQuotaLockAsync(listing.AuthorId, token))
+                    {
+                        denied = OperationResult<StaffListingView>.Conflict(ResultCodes.TryAgain);
                         return false;
                     }
 
@@ -101,13 +116,25 @@ public sealed class ModerationActionRunner(
                         return false;
                     }
 
-                    plan.Apply?.Invoke(listing, reason, now);
+                    // The count is needed only when the listing would come back Active, and only under the author's lock.
+                    var limitReached = plan.UsesAuthorQuota && listing.RestoresAsActive
+                        && (await quota.GetAsync(listing.AuthorId, now - _dailyWindow, token)).ActiveCount >= options.Value.ActiveLimit;
+                    outcome = plan.Apply?.Invoke(listing, reason, now, limitReached);
                     foreach (var report in open)
                     {
                         report.Resolve(plan.Resolution, now);
                     }
 
-                    audit.Add(ModerationAction.Create(auditId, listing.Id, command.ActorId, command.ActorEmail, plan.Kind, reason, now));
+                    audit.Add(ModerationAction.Create(
+                        auditId,
+                        listing.Id,
+                        command.ActorId,
+                        command.ActorEmail,
+                        plan.Kind,
+                        reason,
+                        now,
+                        plan.Kind == ModerationActionKind.Removed ? ListingStatus.Removed : outcome?.Result,
+                        outcome?.ActiveLimitApplied ?? false));
                     await unitOfWork.SaveChangesAsync(token);
                     resolved = open.Count;
                     done = true;
@@ -134,11 +161,21 @@ public sealed class ModerationActionRunner(
             return denied ?? OperationResult<StaffListingView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
-        Record(plan.Kind, command, resolved);
-        return await StaffListingLoader.LoadAsync(listingQueries, moderationQueries, command.ListingId, cancellationToken);
+        var view = await StaffListingLoader.LoadAsync(listingQueries, moderationQueries, command.ListingId, cancellationToken);
+
+        // The notice is for this response only and is not stored: the audit row carries the facts. After a retry that found its own
+        // earlier entry (outcome unknown), the newest entry of the loaded view says what happened.
+        var newest = view.IsSuccess && view.Value.Audit.Count > 0 ? view.Value.Audit[0] : null;
+        var resultingStatus = outcome?.Result ?? newest?.ResultingStatus;
+        var capApplied = outcome?.ActiveLimitApplied ?? (plan.Kind == ModerationActionKind.Restored && newest is { ActiveLimitApplied: true });
+        Record(plan.Kind, command, resolved, resultingStatus, capApplied);
+
+        return plan.Kind == ModerationActionKind.Restored && capApplied && view.IsSuccess
+            ? OperationResult<StaffListingView>.Ok(view.Value with { ActionNotice = StaffListingView.RestoredAsClosedActiveLimit })
+            : view;
     }
 
-    private void Record(ModerationActionKind kind, ModerationCommand command, int resolved)
+    private void Record(ModerationActionKind kind, ModerationCommand command, int resolved, ListingStatus? resultingStatus, bool capApplied)
     {
         switch (kind)
         {
@@ -147,8 +184,9 @@ public sealed class ModerationActionRunner(
                 MainLog.ListingRemoved(logger, command.ListingId, command.ActorId, resolved);
                 break;
             case ModerationActionKind.Restored:
-                metrics.ModerationActionDone("restored");
-                MainLog.ListingRestored(logger, command.ListingId, command.ActorId, resolved);
+                var statusName = resultingStatus?.ToString() ?? "unknown";
+                metrics.ModerationActionDone(capApplied ? "restored-as-closed" : "restored");
+                MainLog.ListingRestored(logger, command.ListingId, command.ActorId, resolved, statusName, capApplied);
                 break;
             default:
                 metrics.ModerationActionDone("reports-dismissed");

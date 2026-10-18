@@ -24,6 +24,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     internal const string ContactNoneExampleName = "NothingShared";
     internal const string StaffExampleName = "StaffView";
     internal const string ReportedExampleName = "Reported";
+    internal const string RestoredAsClosedExampleName = "RestoredAsClosed";
 
     private const string ListingId = "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
     private const string PhotoId = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47";
@@ -75,9 +76,16 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 AddExamples(operation, "200", (ListExampleName, "One page of reported listings, most reported first", QueuePage()));
                 break;
 
+            case ModerationEndpoints.RestoreName:
+                AddExamples(
+                    operation,
+                    "200",
+                    (StaffExampleName, "The listing, its reports and the audit trail as staff see them", StaffResponse()),
+                    (RestoredAsClosedExampleName, "A restore that ended Closed because the author already has 20 Active listings", RestoredAsClosedResponse()));
+                break;
+
             case ModerationEndpoints.StaffListingName:
             case ModerationEndpoints.RemoveName:
-            case ModerationEndpoints.RestoreName:
             case ModerationEndpoints.DismissName:
                 AddExamples(operation, "200", (StaffExampleName, "The listing, its reports and the audit trail as staff see them", StaffResponse()));
                 break;
@@ -169,6 +177,22 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         }),
         ["audit"] = new JsonArray(),
     };
+
+    private static JsonObject RestoredAsClosedResponse()
+    {
+        var response = StaffResponse();
+        response["actionNotice"] = "restored-as-closed-active-limit";
+        response["audit"] = new JsonArray(new JsonObject
+        {
+            ["action"] = "Restored",
+            ["reason"] = "Reviewed, content is fine",
+            ["actorEmail"] = "moderator@example.com",
+            ["occurredAt"] = "2026-10-16T09:30:00+00:00",
+            ["resultingStatus"] = "Closed",
+            ["activeLimitApplied"] = true,
+        });
+        return response;
+    }
 
     private static JsonObject QueuePage() => new()
     {

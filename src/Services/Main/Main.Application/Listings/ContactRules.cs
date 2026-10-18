@@ -1,6 +1,7 @@
 using FluentValidation;
 using Main.Domain;
 using Main.Domain.Listings;
+using Main.Domain.Moderation;
 
 namespace Main.Application.Listings;
 
@@ -15,7 +16,11 @@ internal static class ContactRules
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (showPhone && !PhoneNumber.IsValid(phone))
+        if (showPhone && phone is not null && FreeText.HasUnsafeCharacters(phone, allowLineBreaks: false))
+        {
+            context.AddFailure("phone", DomainErrorCodes.PhoneUnsafe);
+        }
+        else if (showPhone && !PhoneNumber.IsValid(phone))
         {
             context.AddFailure("phone", DomainErrorCodes.PhoneInvalid);
         }

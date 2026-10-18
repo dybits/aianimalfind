@@ -28,6 +28,11 @@ public static class DomainErrorCodes
     public const string ReasonRequired = "reason.required";
     public const string ReasonTooLong = "reason.too-long";
     public const string CommentTooLong = "comment.too-long";
+    public const string AreaTextUnsafe = "areaText.unsafe-characters";
+    public const string DescriptionUnsafe = "description.unsafe-characters";
+    public const string BreedUnsafe = "breed.unsafe-characters";
+    public const string ColourUnsafe = "colour.unsafe-characters";
+    public const string PhoneUnsafe = "phone.unsafe-characters";
 
     // State conflicts (HTTP 409): the listing is not in a state that allows the change.
     public const string ListingNotEditable = "listing-not-editable";

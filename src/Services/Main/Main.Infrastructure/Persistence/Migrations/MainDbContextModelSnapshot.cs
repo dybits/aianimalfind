@@ -134,6 +134,9 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
 
+                    b.Property<byte?>("StatusBeforeRemoval")
+                        .HasColumnType("tinyint");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(140)
@@ -183,6 +186,8 @@ namespace Main.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Listings_Species", "[Species] IN (1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Listings_Status", "[Status] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_Listings_StatusBeforeRemoval", "[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_Listings_Type", "[Type] IN (1, 2)");
                         });
@@ -280,6 +285,11 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.Property<byte>("Action")
                         .HasColumnType("tinyint");
 
+                    b.Property<bool>("ActiveLimitApplied")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ActorEmail")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -299,6 +309,9 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<byte?>("ResultingStatus")
+                        .HasColumnType("tinyint");
+
                     b.HasKey("Id");
 
                     b.HasIndex(new[] { "ListingId", "OccurredAt" }, "IX_ModerationActions_ListingId_OccurredAt");
@@ -306,6 +319,8 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.ToTable("ModerationActions", "main", t =>
                         {
                             t.HasCheckConstraint("CK_ModerationActions_Action", "[Action] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_ModerationActions_ResultingStatus", "[ResultingStatus] IS NULL OR [ResultingStatus] IN (1, 2, 3)");
                         });
                 });
 

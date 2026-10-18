@@ -82,6 +82,11 @@ internal static class UiText
     public const string LatitudeInvalid = "Enter the latitude as a number from -90 to 90 with at most 6 decimals, or use your current location.";
     public const string LongitudeInvalid = "Enter the longitude as a number from -180 to 180 with at most 6 decimals, or use your current location.";
     public const string RadiusInvalid = "Enter a radius from 50 m to 10 000 m.";
+    public const string AreaUnsafe = "Area contains characters that are not allowed.";
+    public const string DescriptionUnsafe = "Description contains characters that are not allowed.";
+    public const string BreedUnsafe = "Breed contains characters that are not allowed.";
+    public const string ColourUnsafe = "Colour contains characters that are not allowed.";
+    public const string PhoneUnsafe = "Phone number contains characters that are not allowed.";
     public const string DescriptionTooLong = "Description must be at most 2000 characters.";
     public const string BreedTooLong = "Breed must be at most 60 characters.";
     public const string ColourTooLong = "Colour must be at most 100 characters.";
@@ -94,6 +99,9 @@ internal static class UiText
     // Photos (US-1 outline and US-8/S2).
     public const string PhotoNeededForFound = "Add at least 1 photo of the animal";
     public const string PhotoTooLarge = "Each photo must be 5 MB or smaller";
+    public const string PhotoOptimising = "Optimising photo {n} of {m}...";
+    public const string PhotoOptimised = "Photo optimised for upload";
+    public const string PhotoTooLargeAfterCompression = "This photo is too large even after compression. Choose a smaller one.";
     public const string PhotoUnsupportedType = "Only JPEG, PNG or WebP photos are allowed";
     public const string PhotoInvalid = "This file is not a valid image";
     public const string PhotosTooMany = "You can add up to 5 photos";
@@ -191,6 +199,7 @@ internal static class UiText
     public const string ModerationNoOpenReports = "There are no open reports to dismiss.";
     public const string ModerationRemoved = "The listing was removed.";
     public const string ModerationRestored = "The listing was restored.";
+    public const string ModerationRestoredAsClosed = "Restored as Closed: the author already has 20 Active listings. The author can reopen it later.";
     public const string ModerationDismissed = "The reports were dismissed.";
     public const string ModerationLink = "Moderation";
     public const string ModerateThisListing = "Moderate this listing";
@@ -211,6 +220,16 @@ internal static class UiText
         "Removed" => "Removed",
         "Restored" => "Restored",
         "ReportsDismissed" => "Reports dismissed",
+        _ => string.Empty,
+    };
+
+    /// <summary>The audit trail line for the status a restore ended with ("Now Closed - active limit reached").</summary>
+    public static string AuditOutcomeText(string? resultingStatus, bool activeLimitApplied) => (resultingStatus, activeLimitApplied) switch
+    {
+        ("Closed", true) => "Now Closed - active limit reached",
+        ("Active", _) => "Now Active",
+        ("Closed", _) => "Now Closed",
+        ("Removed", _) => "Now Removed",
         _ => string.Empty,
     };
 

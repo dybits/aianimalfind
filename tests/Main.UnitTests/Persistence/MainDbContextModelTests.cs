@@ -97,13 +97,14 @@ public sealed class MainDbContextModelTests : IDisposable
         checks.Keys.ShouldBe(
             [
                 "CK_Listings_Type", "CK_Listings_Species", "CK_Listings_Status", "CK_Listings_Size", "CK_Listings_Collar",
-                "CK_Listings_CloseReason", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly", "CK_Listings_ContactPhone",
+                "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly", "CK_Listings_ContactPhone",
             ],
             ignoreOrder: true);
         checks["CK_Listings_RadiusMetres"].ShouldBe("[RadiusMetres] BETWEEN 50 AND 10000");
         checks["CK_Listings_SightingOnly"].ShouldBe("[SightingOnly] = 0 OR [Type] = 2");
         checks["CK_Listings_ContactPhone"].ShouldBe("[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
         checks["CK_Listings_Status"].ShouldBe("[Status] IN (1, 2, 3)");
+        checks["CK_Listings_StatusBeforeRemoval"].ShouldBe("[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
         Entity<ListingPhoto>().GetCheckConstraints().Select(check => check.Sql).ShouldBe(["[Position] BETWEEN 0 AND 4"]);
     }
 

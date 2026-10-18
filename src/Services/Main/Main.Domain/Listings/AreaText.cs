@@ -1,3 +1,5 @@
+using Main.Domain.Moderation;
+
 namespace Main.Domain.Listings;
 
 /// <summary>The free-text area of a listing ("Vilnius, Antakalnis"): 3 to 100 characters after trimming.</summary>
@@ -29,6 +31,11 @@ public readonly record struct AreaText
 
     public static AreaText Create(string? input)
     {
+        if (input is not null && FreeText.HasUnsafeCharacters(input, allowLineBreaks: false))
+        {
+            throw new DomainException("areaText", DomainErrorCodes.AreaTextUnsafe);
+        }
+
         var trimmed = input?.Trim() ?? string.Empty;
         return !IsValid(trimmed)
             ? throw new DomainException("areaText", DomainErrorCodes.AreaTextLength)

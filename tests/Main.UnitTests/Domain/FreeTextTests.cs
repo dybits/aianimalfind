@@ -10,7 +10,7 @@ public sealed class FreeTextTests
 {
     [Theory]
     [InlineData("plain text with spaces", false)]
-    [InlineData("two\nlines\r\n\ttabbed", false)]
+    [InlineData("two\nlines\r\n", false)]
     [InlineData("bell\a", true)]
     [InlineData("nul\0", true)]
     [InlineData("rtl ‮ override", true)]
@@ -49,5 +49,40 @@ public sealed class FreeTextTests
         {
             ModerationReason.Normalize(reason).ShouldBe(reason);
         }
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-006/US-2/S1")]
+    [InlineData("Kočka - \U0001F431", false, false)]
+    [InlineData("rtl ‮ override", false, true)]
+    [InlineData("zero​width", false, true)]
+    [InlineData("bell\u0007", false, true)]
+    [InlineData("tab\there", false, true)]
+    [InlineData("tab\there", true, true)]
+    [InlineData("next\u0085line", true, true)]
+    [InlineData("tag \U000E0041", false, true)]
+    [InlineData("tag \U000E0041", true, true)]
+    [InlineData("zwj \U0001F408‍⬛", true, true)]
+    [InlineData("line\r\nbreak", false, true)]
+    [InlineData("line\r\nbreak", true, false)]
+    public void HasUnsafeCharacters_ScansCodePoints(string text, bool allowLineBreaks, bool unsafeText)
+    {
+        FreeText.HasUnsafeCharacters(text, allowLineBreaks).ShouldBe(unsafeText);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-2/S1")]
+    public void HasUnsafeCharacters_LoneSurrogates_AreUnsafeButPairsAreNot()
+    {
+        FreeText.HasUnsafeCharacters("lone " + '\uD800' + " high", false).ShouldBeTrue();
+        FreeText.HasUnsafeCharacters("lone " + '\uDC00' + " low", true).ShouldBeTrue();
+        FreeText.HasUnsafeCharacters("end" + '\uD83D', false).ShouldBeTrue();
+        FreeText.HasUnsafeCharacters("pair 🐱", false).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void HasUnsafeCharacters_NullText_Throws()
+    {
+        Should.Throw<ArgumentNullException>(() => FreeText.HasUnsafeCharacters(null!, false));
     }
 }

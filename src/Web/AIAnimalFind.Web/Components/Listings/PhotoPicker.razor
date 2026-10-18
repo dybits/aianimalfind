@@ -10,6 +10,7 @@
            data-photos-input data-max-count="5" data-max-bytes="5242880" data-max-side="2048"
            data-message-too-many="@UiText.PhotosTooMany" data-message-too-large="@UiText.PhotoTooLarge" data-message-type="@UiText.PhotoUnsupportedType"
            data-preview-alt="Preview of the chosen photo"
+           data-message-optimising="@UiText.PhotoOptimising" data-message-optimised="@UiText.PhotoOptimised" data-message-compress-failed="@UiText.PhotoTooLargeAfterCompression"
            aria-describedby="@Describes()" aria-invalid="@(Errors.Fields.ContainsKey("photos") ? "true" : null)" autofocus="@(FocusField == "photos")" />
     <p class="hint" id="photos-hint">@(Required ? "A found pet needs at least one photo." : "A photo helps others recognise the animal.")</p>
     @if (Errors.Fields.TryGetValue("photos", out var messages))

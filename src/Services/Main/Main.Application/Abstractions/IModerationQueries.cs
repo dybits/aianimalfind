@@ -63,7 +63,13 @@ public sealed record StaffReportRow(
 }
 
 /// <summary>An audit entry as staff see it. The actor's email is personal data: never logged.</summary>
-public sealed record AuditRow(ModerationActionKind Action, string Reason, string ActorEmail, DateTimeOffset OccurredAt)
+public sealed record AuditRow(
+    ModerationActionKind Action,
+    string Reason,
+    string ActorEmail,
+    DateTimeOffset OccurredAt,
+    ListingStatus? ResultingStatus = null,
+    bool ActiveLimitApplied = false)
 {
     public override string ToString() => "[redacted]";
 }

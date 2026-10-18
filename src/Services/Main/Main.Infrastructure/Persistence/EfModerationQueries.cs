@@ -110,7 +110,7 @@ internal sealed class EfModerationQueries(MainDbContext db) : IModerationQueries
             .Where(action => action.ListingId == listingId)
             .OrderByDescending(action => action.OccurredAt)
             .ThenBy(action => action.Id)
-            .Select(action => new AuditRow(action.Action, action.Reason, action.ActorEmail, action.OccurredAt));
+            .Select(action => new AuditRow(action.Action, action.Reason, action.ActorEmail, action.OccurredAt, action.ResultingStatus, action.ActiveLimitApplied));
 
     /// <summary>A queue line before the reasons are attached.</summary>
     internal sealed record QueueProjection(

@@ -49,8 +49,8 @@ public static partial class MainLog
     public static partial void ListingRemoved(ILogger logger, Guid listingId, Guid actorId, int resolvedReports);
 
     /// <summary>A moderator restored a listing.</summary>
-    [LoggerMessage(EventId = 8502, Level = LogLevel.Information, Message = "Listing {ListingId} restored by moderator {ActorId}; {ResolvedReports} reports resolved.")]
-    public static partial void ListingRestored(ILogger logger, Guid listingId, Guid actorId, int resolvedReports);
+    [LoggerMessage(EventId = 8502, Level = LogLevel.Information, Message = "Listing {ListingId} restored by moderator {ActorId} as {ResultingStatus} (active limit applied: {CappedToClosed}); {ResolvedReports} reports resolved.")]
+    public static partial void ListingRestored(ILogger logger, Guid listingId, Guid actorId, int resolvedReports, string resultingStatus, bool cappedToClosed);
 
     /// <summary>A moderator dismissed the open reports of a listing.</summary>
     [LoggerMessage(EventId = 8503, Level = LogLevel.Information, Message = "Reports of listing {ListingId} dismissed by moderator {ActorId}; {ResolvedReports} reports resolved.")]
