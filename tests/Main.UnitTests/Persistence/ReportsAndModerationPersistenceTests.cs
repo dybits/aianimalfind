@@ -172,7 +172,10 @@ public sealed class ReportsAndModerationPersistenceTests : IDisposable
         checks["CK_ListingReports_Reason"].ShouldBe("[Reason] IN (1, 2, 3, 4)");
         checks["CK_ListingReports_Resolution"].ShouldBe("[Resolution] IS NULL OR [Resolution] IN (1, 2, 3)");
         checks["CK_ListingReports_Resolved"].ShouldContain("[ResolvedAt] IS NULL AND [Resolution] IS NULL");
-        Entity<ModerationAction>().GetCheckConstraints().Single().Sql.ShouldBe("[Action] IN (1, 2, 3)");
+        var auditChecks = Entity<ModerationAction>().GetCheckConstraints().ToDictionary(check => check.Name!, check => check.Sql);
+        auditChecks["CK_ModerationActions_Action"].ShouldBe("[Action] IN (1, 2, 3)");
+        auditChecks["CK_ModerationActions_ResultingStatus"].ShouldBe("[ResultingStatus] IS NULL OR [ResultingStatus] IN (1, 2, 3)");
+        auditChecks.Count.ShouldBe(2);
     }
 
     [Fact]
