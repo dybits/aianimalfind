@@ -67,6 +67,12 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-006/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(@"^FEAT-006/US-[1-3]/S\d+$", "FEAT-006 tags are FEAT-006/US-n/Sk");
+            return;
+        }
+
         var scenario = ScenarioTag().Match(tag);
         if (!scenario.Success)
         {

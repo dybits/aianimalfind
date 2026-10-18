@@ -109,6 +109,7 @@ public sealed class Listing
         var breed = NullIfEmpty(data.Breed);
         var colour = NullIfEmpty(data.Colour);
 
+        RequireSafeText(data.Description, data.Breed, data.Colour);
         Require(description.Length <= MaxDescriptionLength, "description", DomainErrorCodes.DescriptionTooLong);
         Require(breed is null || breed.Length <= MaxBreedLength, "breed", DomainErrorCodes.BreedTooLong);
         Require(colour is null || colour.Length <= MaxColourLength, "colour", DomainErrorCodes.ColourTooLong);
@@ -174,6 +175,7 @@ public sealed class Listing
         var colour = NullIfEmpty(data.Colour);
         var phone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone);
 
+        RequireSafeText(data.Description, data.Breed, data.Colour);
         Require(description.Length <= MaxDescriptionLength, "description", DomainErrorCodes.DescriptionTooLong);
         Require(breed is null || breed.Length <= MaxBreedLength, "breed", DomainErrorCodes.BreedTooLong);
         Require(colour is null || colour.Length <= MaxColourLength, "colour", DomainErrorCodes.ColourTooLong);
@@ -306,6 +308,14 @@ public sealed class Listing
         IsDeleted = true;
         DeletedAt = now;
         UpdatedAt = now;
+    }
+
+    /// <summary>The raw (untrimmed) texts must not hide control or format characters, so a leading one cannot be trimmed away first.</summary>
+    private static void RequireSafeText(string? description, string? breed, string? colour)
+    {
+        Require(description is null || !FreeText.HasUnsafeCharacters(description, allowLineBreaks: true), "description", DomainErrorCodes.DescriptionUnsafe);
+        Require(breed is null || !FreeText.HasUnsafeCharacters(breed, allowLineBreaks: false), "breed", DomainErrorCodes.BreedUnsafe);
+        Require(colour is null || !FreeText.HasUnsafeCharacters(colour, allowLineBreaks: false), "colour", DomainErrorCodes.ColourUnsafe);
     }
 
     private static string? NullIfEmpty(string? value)

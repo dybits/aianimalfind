@@ -92,6 +92,9 @@ public sealed class CreateListingValidator : AbstractValidator<CreateListingComm
             .WithMessage(DomainErrorCodes.SightingOnlyNotFound);
 
         RuleFor(command => command).Custom((command, context) =>
+            TextRules.Check(context, command.AreaText, command.Description, command.Breed, command.Colour));
+
+        RuleFor(command => command).Custom((command, context) =>
             ContactRules.Check(context, command.ShowEmail, command.Email, command.ShowPhone, command.Phone));
 
         RuleFor(command => command.Photos).Custom((photos, context) =>

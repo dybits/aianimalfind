@@ -238,6 +238,68 @@ public sealed class CreateListingValidatorTests
         errors["collar"].ShouldBe([CreateListingValidator.CollarInvalid]);
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    [InlineData("areaText", "Vilnius ‮ Antakalnis", DomainErrorCodes.AreaTextUnsafe)]
+    [InlineData("description", "hello ​ world", DomainErrorCodes.DescriptionUnsafe)]
+    [InlineData("description", "\u0085leading", DomainErrorCodes.DescriptionUnsafe)]
+    [InlineData("breed", "Mix\u0007", DomainErrorCodes.BreedUnsafe)]
+    [InlineData("breed", "\tMix", DomainErrorCodes.BreedUnsafe)]
+    [InlineData("colour", "Grey\nBlack", DomainErrorCodes.ColourUnsafe)]
+    public void Validate_UnsafeCharacters_AreRejectedPerField(string field, string value, string code)
+    {
+        var command = CreateListingFixture.Command(photos: 1);
+        command = field switch
+        {
+            "areaText" => command with { AreaText = value },
+            "description" => command with { Description = value },
+            "breed" => command with { Breed = value },
+            _ => command with { Colour = value },
+        };
+
+        Errors(command)[field].ShouldBe([code]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-2/S3")]
+    public void Validate_CleanTextWithEmojiAndLineBreaksInDescription_IsAccepted()
+    {
+        var command = CreateListingFixture.Command(photos: 1) with { AreaText = "Kočka - \U0001F431", Description = "line one\r\nline two" };
+
+        Validate(command).IsValid.ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    [InlineData("+3706‮0000000", DomainErrorCodes.PhoneUnsafe)]
+    [InlineData("\u0085+37060000000", DomainErrorCodes.PhoneUnsafe)]
+    [InlineData("abc", DomainErrorCodes.PhoneInvalid)]
+    public void Validate_Phone_UnsafeCharactersGetTheirOwnCode(string phone, string code)
+    {
+        var command = CreateListingFixture.Command(photos: 1) with { ShowPhone = true, Phone = phone };
+
+        Errors(command)["phone"].ShouldBe([code]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    public void Validate_PhoneWithoutConsent_IsIgnoredEvenWhenUnsafe()
+    {
+        var command = CreateListingFixture.Command(photos: 1) with { ShowPhone = false, Phone = "bad‮" };
+
+        Validate(command).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    public void Domain_UnsafeText_IsRefusedByTheAggregateToo()
+    {
+        var raw = ListingBuilder.New(description: "a‮b");
+
+        Should.Throw<DomainException>(() => Listing.Create(raw, ListingBuilder.Now)).Code.ShouldBe(DomainErrorCodes.DescriptionUnsafe);
+        Should.Throw<DomainException>(() => AreaText.Create("x​y")).Code.ShouldBe(DomainErrorCodes.AreaTextUnsafe);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-1/S5")]
     public void Validate_Messages_AreCodesNeverFreeText()
