@@ -77,7 +77,8 @@ internal sealed class AnthropicCaller(IOptions<AnthropicKeyOptions> key, IOption
         }
         catch (AnthropicApiException exception)
         {
-            throw new ClaudeCallException((int)exception.StatusCode, RetryAfterOf(exception));
+            // The SDK exception does not expose the response headers, so no retry-after hint is available; the extractor's own back-off applies.
+            throw new ClaudeCallException((int)exception.StatusCode, retryAfter: null);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or TimeoutException or IOException or AnthropicIOException && !cancellationToken.IsCancellationRequested)
         {
@@ -98,11 +99,4 @@ internal sealed class AnthropicCaller(IOptions<AnthropicKeyOptions> key, IOption
 
     private static Dictionary<string, JsonElement> SchemaOf(JsonElement schema) =>
         schema.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone());
-
-    // The SDK exception does not expose the response headers, so a retry-after hint cannot be read; the extractor's own back-off applies.
-    private static TimeSpan? RetryAfterOf(AnthropicApiException exception)
-    {
-        ArgumentNullException.ThrowIfNull(exception);
-        return null;
-    }
 }

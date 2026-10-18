@@ -40,7 +40,9 @@ missing": no model call is made, photos stay `Pending`, one warning (event 9001)
 
 ```bash
 # Prompt without echo, write to the vault, forget the variable. Then restart the function so it reads the new value.
-read -rs ANTHROPIC_KEY && az keyvault secret set --vault-name kv-aianimalfind-dev-sdc --name Anthropic--ApiKey --value "$ANTHROPIC_KEY" --output none; unset ANTHROPIC_KEY
+# The key goes through a private temporary file (--file), never through the command line, where other processes could read it.
+KEY_FILE=$(umask 077; mktemp) && read -rs ANTHROPIC_KEY && printf '%s' "$ANTHROPIC_KEY" > "$KEY_FILE" && unset ANTHROPIC_KEY
+az keyvault secret set --vault-name kv-aianimalfind-dev-sdc --name Anthropic--ApiKey --file "$KEY_FILE" --encoding utf-8 --output none; rm -f "$KEY_FILE"
 az functionapp restart --name func-aianimalfind-dev-sdc --resource-group rg-aianimalfind-dev-sdc
 ```
 

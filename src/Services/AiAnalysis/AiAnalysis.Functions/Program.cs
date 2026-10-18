@@ -1,6 +1,8 @@
 using AiAnalysis.Functions.Hosting;
 using AiAnalysis.Infrastructure;
 using AiAnalysis.Infrastructure.KeyVault;
+using Azure.Core;
+using Microsoft.ApplicationInsights.Extensibility;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Builder;
 using Microsoft.Extensions.Configuration;
@@ -17,6 +19,10 @@ try
     builder.Services.AddAiAnalysis(builder.Configuration, builder.Environment);
     builder.Services.AddApplicationInsightsTelemetryWorkerService();
     builder.Services.ConfigureFunctionsApplicationInsights();
+
+    // The Application Insights resource has local authentication disabled (INFRA-004): the worker's own telemetry must sign in with the
+    // ADR-0008 credential (the identity has Monitoring Metrics Publisher), otherwise the logs and the cost trace are rejected with 401.
+    builder.Services.AddOptions<TelemetryConfiguration>().Configure<TokenCredential>((configuration, credential) => configuration.SetAzureTokenCredential(credential));
 
     var host = builder.Build();
     KeyVaultSetup.EnsureVaultIsLastSource((IConfigurationRoot)host.Services.GetRequiredService<IConfiguration>(), vault);
