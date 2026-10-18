@@ -1,0 +1,70 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using AiAnalysis.Domain;
+
+namespace AiAnalysis.Application.Chain;
+
+/// <summary>
+/// The canonical English text that is embedded (ADR-0017): <c>"{species}. Breed guess: {breed}. Colours: {c1, c2}. Size: {size}.
+/// Collar: {collar} {collarDescription}. Markings: {markings}. {description}"</c>. The same merged traits always give the same text and
+/// the same hash, so an unchanged trait set costs no embedding call (BR-13). Alternatives are not part of the text.
+/// </summary>
+public static class EmbeddingText
+{
+    private const string Unknown = "unknown";
+
+    /// <summary>Builds the text.</summary>
+    public static string Build(MergedTraits traits)
+    {
+        ArgumentNullException.ThrowIfNull(traits);
+
+        var species = traits.Species is { } s ? s.Value.ToString().ToLowerInvariant() : "animal";
+        var breed = traits.BreedGuess?.Value ?? Unknown;
+        var colours = traits.PrimaryColours.Select(colour => colour.Value).ToList();
+        var colourText = colours.Count == 0 ? Unknown : string.Join(", ", colours);
+        var size = traits.Size is { } z ? z.Value.ToString().ToLowerInvariant() : Unknown;
+        var collar = traits.Collar is { } c ? (c.Value == CollarState.Yes ? "yes" : "no") : Unknown;
+        var collarDescription = string.IsNullOrWhiteSpace(traits.CollarDescription) ? string.Empty : " " + traits.CollarDescription;
+        var markings = traits.Markings?.Value ?? "none";
+
+        var text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{species}. Breed guess: {breed}. Colours: {colourText}. Size: {size}. Collar: {collar}{collarDescription}. Markings: {markings}. {traits.Description}");
+
+        return Normalize(text);
+    }
+
+    /// <summary>SHA-256 of the UTF-8 text.</summary>
+    public static byte[] Hash(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return SHA256.HashData(Encoding.UTF8.GetBytes(text));
+    }
+
+    // One space between words, no line breaks: the model output cannot change the layout of the text.
+    private static string Normalize(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        var space = false;
+        foreach (var character in text)
+        {
+            if (char.IsWhiteSpace(character) || char.IsControl(character))
+            {
+                space = builder.Length > 0;
+                continue;
+            }
+
+            if (space)
+            {
+                builder.Append(' ');
+                space = false;
+            }
+
+            builder.Append(character);
+        }
+
+        return builder.ToString();
+    }
+}
