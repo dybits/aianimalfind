@@ -1,0 +1,94 @@
+@page "/admin/listings/reports"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize(Policy = SessionCookie.ModeratorPolicy)]
+@* Convenience only (BR-7): the policy checks the ticket role. Main asks Auth for the current role on every call and answers 403 for a
+   revoked Moderator (the access denied page) and 503 when Auth cannot be asked ("Moderation is temporarily unavailable"). *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+<PageTitle>Reported listings</PageTitle>
+
+<h1>Reported listings</h1>
+
+@if (_unavailable)
+{
+    <p class="notice" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
+}
+else if (_queue is { Total: 0 })
+{
+    <p data-queue-empty>@UiText.NoReportedListings</p>
+}
+else if (_queue is not null)
+{
+    <ul class="listing-list" data-moderation-queue>
+        @foreach (var item in _queue.Items ?? [])
+        {
+            <li class="listing-row">
+                <div>
+                    <a href="/admin/listings/@item.ListingId.ToString("D")">@item.Title</a>
+                    <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
+                    <p class="hint">
+                        <span data-report-count>@UiText.ReportCount(item.OpenReportCount)</span>,
+                        oldest on @item.OldestOpenReportAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)
+                    </p>
+                    <ul class="reasons" aria-label="Reasons">
+                        @foreach (var reason in item.Reasons ?? [])
+                        {
+                            <li>@UiText.ReportReasonCount(reason.Reason, reason.Count)</li>
+                        }
+                    </ul>
+                </div>
+            </li>
+        }
+    </ul>
+
+    <nav aria-label="Pages">
+        @if (CurrentPage > 1)
+        {
+            <a href="/admin/listings/reports?page=@(CurrentPage - 1)">Previous page</a>
+        }
+
+        @if (CurrentPage * PageSize < _queue.Total)
+        {
+            <a href="/admin/listings/reports?page=@(CurrentPage + 1)">Next page</a>
+        }
+    </nav>
+}
+
+@code {
+    private const int PageSize = 20;
+
+    private ModerationQueueWire? _queue;
+    private bool _unavailable;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageFromQuery { get; set; }
+
+    private int CurrentPage => Math.Clamp(PageFromQuery ?? 1, 1, 1000);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MainApi.GetModerationQueueAsync(CurrentPage, PageSize, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            _queue = result.Value;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, "/admin/listings/reports"))
+        {
+            return;
+        }
+
+        _unavailable = true;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+}

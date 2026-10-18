@@ -35,6 +35,7 @@ namespace Main.Api.Features.Listings;
 /// <param name="Removal">Author only: the moderator's reason, when the listing was removed.</param>
 /// <param name="Version">Author only: the row version (base64) that an edit sends back.</param>
 /// <param name="ContactSettings">Author only: the contact consent as saved (including the phone number the author chose to share).</param>
+/// <param name="AuthorEmail">Staff only: the author's account email. Personal data.</param>
 internal sealed record ListingDetailsResponse(
     Guid Id,
     string Title,
@@ -62,7 +63,8 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RemovalResponse? Removal = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContactSettingsResponse? ContactSettings = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContactSettingsResponse? ContactSettings = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null);
 
 /// <summary>The public point of a listing: the centre of a ~300 m grid cell, never the exact point.</summary>
 /// <param name="Latitude">Degrees north.</param>
@@ -97,7 +99,7 @@ internal sealed record ContactSharedResponse(bool Email, bool Phone);
 
 /// <summary>Who is looking at the listing.</summary>
 /// <param name="IsAuthor">The caller is the author.</param>
-/// <param name="IsStaff">The caller is a moderator (always false until the moderation feature).</param>
+/// <param name="IsStaff">The caller is a Moderator or Admin whom Auth confirmed for this request (then the exact location, the chip number, the removal and the author's email are included).</param>
 internal sealed record ViewerResponse(bool IsAuthor, bool IsStaff);
 
 /// <summary>The reason a moderator removed the listing.</summary>

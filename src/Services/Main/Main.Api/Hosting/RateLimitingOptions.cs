@@ -36,6 +36,9 @@ internal sealed class RateLimitingOptions
 
     /// <summary>Photo reads (a gallery loads several at once): 600 per minute per client IP.</summary>
     public RateLimitRule Photos { get; set; } = new() { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), Segments = 6 };
+
+    /// <summary>Moderation endpoints (queue, staff view, actions): 60 per minute per authenticated caller (US-7, ADR-0012: also bounds the Auth role checks).</summary>
+    public RateLimitRule Moderation { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), Segments = 6 };
 }
 
 /// <summary>One sliding-window rule.</summary>
@@ -66,6 +69,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
         Check("Read", options.Read, failures);
         Check("Search", options.Search, failures);
         Check("Photos", options.Photos, failures);
+        Check("Moderation", options.Moderation, failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

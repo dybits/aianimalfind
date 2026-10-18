@@ -23,6 +23,9 @@ internal static class MainProblems
     /// <summary>The code of a failure to fetch Auth's signing keys: authenticated endpoints answer 503 instead of 401 (plan D5).</summary>
     internal const string AuthKeysUnavailableCode = "auth-keys-unavailable";
 
+    /// <summary>The code of a failed live role check: Auth could not be asked, so a staff action fails closed (503).</summary>
+    internal const string RoleCheckUnavailableCode = "role-check-unavailable";
+
     /// <summary>How long a client should wait before retrying after an outage of a dependency.</summary>
     internal static readonly TimeSpan UnavailableRetryAfter = TimeSpan.FromSeconds(30);
 
@@ -45,6 +48,12 @@ internal static class MainProblems
         statusCode: StatusCodes.Status410Gone,
         title: "Gone",
         type: TypeOf(ListingClosedCode));
+
+    /// <summary>The caller may not do this (403): a domain refusal with a stable code (<c>own-listing</c>) or, without a code, a missing permission.</summary>
+    public static ProblemHttpResult Forbidden(string? code = null) => TypedResults.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Forbidden",
+        type: code is null ? ForbiddenType : TypeOf(code));
 
     public static ProblemHttpResult Conflict(string code) => TypedResults.Problem(
         statusCode: StatusCodes.Status409Conflict,
@@ -105,6 +114,7 @@ internal static class MainProblems
             ResultStatus.Invalid => Validation(result.Errors),
             ResultStatus.NotFound => NotFound(),
             ResultStatus.Gone => Gone(),
+            ResultStatus.Forbidden => Forbidden(result.Code),
             ResultStatus.Conflict => Conflict(result.Code ?? "conflict"),
             ResultStatus.TooManyRequests => TooManyRequests(result.Code ?? "rate-limit", result.RetryAfter ?? TimeSpan.FromSeconds(60)),
             ResultStatus.Unavailable => Unavailable(result.Code ?? "unavailable"),

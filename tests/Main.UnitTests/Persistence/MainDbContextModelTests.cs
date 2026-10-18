@@ -1,5 +1,6 @@
 using Main.Domain.Authors;
 using Main.Domain.Listings;
+using Main.Domain.Moderation;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,12 +23,12 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Tables_AreTheFourTablesOfPr1InSchemaMain()
+    public void Model_Tables_AreTheSixTablesInSchemaMain()
     {
         var tables = DesignModel.GetRelationalModel().Tables.Where(table => !table.IsExcludedFromMigrations).Select(table => (table.Schema, table.Name)).ToList();
 
         tables.ShouldAllBe(table => table.Schema == "main");
-        tables.Select(table => table.Name).ShouldBe(["Authors", "ListingPhotos", "Listings", "OutboxMessages"], ignoreOrder: true);
+        tables.Select(table => table.Name).ShouldBe(["Authors", "ListingPhotos", "ListingReports", "Listings", "ModerationActions", "OutboxMessages"], ignoreOrder: true);
     }
 
     [Fact]
@@ -240,10 +241,10 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_NoExtraEntities_ReportsAndModerationComeInPr4_SearchRowIsKeylessView()
+    public void Model_Entities_AreTheSixTablesAndTheKeylessSearchView()
     {
         DesignModel.GetEntityTypes().Select(type => type.ClrType).ShouldBe(
-            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingSearchRow)],
+            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(ListingSearchRow)],
             ignoreOrder: true);
     }
 }

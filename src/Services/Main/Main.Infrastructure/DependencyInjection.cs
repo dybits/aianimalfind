@@ -75,6 +75,9 @@ public static class DependencyInjection
         services.AddScoped<IListingQueries, EfListingQueries>();
         services.AddScoped<IListingSearch, EfListingSearch>();
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
+        services.AddScoped<IReportRepository, EfReportRepository>();
+        services.AddScoped<IModerationQueries, EfModerationQueries>();
+        services.AddScoped<IModerationAuditWriter, EfModerationAuditWriter>();
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
@@ -98,6 +101,18 @@ public static class DependencyInjection
             });
         services.AddSingleton<IDocumentRetriever, AuthJwksDocumentRetriever>();
         services.AddSingleton<AuthJwksRetriever>();
+
+        // The live staff role check (ADR-0012 section 2): the caller's own token goes to Auth me - no redirect, no cookie, 64 KB cap, 5 s, no retry.
+        services.AddHttpContextAccessor();
+        services.AddHttpClient(AuthMeClient.ClientName, AuthMeClient.Configure)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            });
+        services.AddScoped<IAuthMeClient, AuthMeClient>();
+        services.AddScoped<ICurrentStaffRoleChecker, CurrentStaffRoleChecker>();
 
         return services;
     }

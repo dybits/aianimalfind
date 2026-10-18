@@ -23,15 +23,21 @@ public static class DomainErrorCodes
     public const string ShowEmailNoEmail = "showEmail.no-email";
     public const string VersionInvalid = "version.invalid";
     public const string RemovePhotoIdsInvalid = "removePhotoIds.invalid";
+    public const string CommentInvalid = "comment.invalid";
     public const string ReasonInvalid = "reason.invalid";
+    public const string ReasonRequired = "reason.required";
+    public const string ReasonTooLong = "reason.too-long";
+    public const string CommentTooLong = "comment.too-long";
 
     // State conflicts (HTTP 409): the listing is not in a state that allows the change.
     public const string ListingNotEditable = "listing-not-editable";
     public const string ListingNotActive = "listing-not-active";
     public const string ListingNotClosed = "listing-not-closed";
     public const string ListingModified = "listing-modified";
+    public const string ListingNotRemovable = "listing-not-removable";
+    public const string ListingNotRemoved = "listing-not-removed";
 
     /// <summary>True for the codes that mean "the state of the listing does not allow this" (a 409), not "the input is wrong" (a 400).</summary>
     public static bool IsStateConflict(string code) =>
-        code is ListingNotEditable or ListingNotActive or ListingNotClosed or ListingModified;
+        code is ListingNotEditable or ListingNotActive or ListingNotClosed or ListingModified or ListingNotRemovable or ListingNotRemoved;
 }

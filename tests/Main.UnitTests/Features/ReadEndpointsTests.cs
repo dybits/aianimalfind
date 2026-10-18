@@ -22,6 +22,9 @@ public sealed class ReadEndpointsTests
     private readonly Mock<IListingQueries> _queries = new(MockBehavior.Strict);
     private readonly Mock<IPhotoStore> _store = new(MockBehavior.Strict);
 
+    // Strict: a visitor, a user and an author never reach Auth (the token pre-check), so any call fails the test.
+    private readonly Mock<ICurrentStaffRoleChecker> _staff = new(MockBehavior.Strict);
+
     private static ClaimsPrincipal Anonymous => new(new ClaimsIdentity());
 
     private void SetupListing(PublicListingRow? row, AuthorOnlyRow? authorOnly = null)
@@ -31,7 +34,7 @@ public sealed class ReadEndpointsTests
     }
 
     private Task<IResult> GetListing(ClaimsPrincipal principal) =>
-        GetListingEndpoint.HandleAsync(ListingBuilder.ListingId, principal, new GetListingHandler(_queries.Object), TestContext.Current.CancellationToken);
+        GetListingEndpoint.HandleAsync(ListingBuilder.ListingId, principal, new GetListingHandler(_queries.Object), _staff.Object, TestContext.Current.CancellationToken);
 
     [Fact]
     [Trait("AC", "FEAT-005/US-5/S1")]
@@ -118,6 +121,7 @@ public sealed class ReadEndpointsTests
             principal,
             http,
             new GetPhotoHandler(_queries.Object, _store.Object),
+            _staff.Object,
             TestContext.Current.CancellationToken,
             size);
         return (result, http);
@@ -228,7 +232,7 @@ public sealed class ReadEndpointsTests
         var http = new DefaultHttpContext(features);
 
         await GetListingPhotoEndpoint.HandleAsync(
-            ListingBuilder.ListingId, RowBuilder.Photo, Anonymous, http, new GetPhotoHandler(_queries.Object, _store.Object), TestContext.Current.CancellationToken);
+            ListingBuilder.ListingId, RowBuilder.Photo, Anonymous, http, new GetPhotoHandler(_queries.Object, _store.Object), _staff.Object, TestContext.Current.CancellationToken);
         stream.CanRead.ShouldBeTrue();
         foreach (var (callback, state) in responseFeature.Completed)
         {

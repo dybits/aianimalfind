@@ -16,6 +16,8 @@ public sealed class MainMetrics
     private readonly Histogram<double> _photoProcessingDuration;
     private readonly Counter<long> _rateLimitRejected;
     private readonly Histogram<double> _searchDuration;
+    private readonly Counter<long> _moderationActions;
+    private readonly Counter<long> _reportsFiled;
 
     public MainMetrics(IMeterFactory meterFactory)
     {
@@ -27,6 +29,8 @@ public sealed class MainMetrics
         _photoProcessingDuration = meter.CreateHistogram<double>("main.photos.processing.duration", unit: "ms", description: "Time to validate and re-encode one photo.");
         _rateLimitRejected = meter.CreateCounter<long>("main.ratelimit.rejected", unit: "{request}", description: "Requests answered 429, by policy.");
         _searchDuration = meter.CreateHistogram<double>("main.search.duration", unit: "ms", description: "Time to validate and answer one listing search.");
+        _moderationActions = meter.CreateCounter<long>("main.moderation.actions", unit: "{action}", description: "Moderator actions, by action.");
+        _reportsFiled = meter.CreateCounter<long>("main.reports.filed", unit: "{report}", description: "Listing reports filed.");
     }
 
     public void ListingCreated(string type) => _listingsCreated.Add(1, new KeyValuePair<string, object?>("type", type));
@@ -38,4 +42,8 @@ public sealed class MainMetrics
     public void RateLimitRejected(string policy) => _rateLimitRejected.Add(1, new KeyValuePair<string, object?>("policy", policy));
 
     public void SearchCompleted(TimeSpan duration) => _searchDuration.Record(duration.TotalMilliseconds);
+
+    public void ModerationActionDone(string action) => _moderationActions.Add(1, new KeyValuePair<string, object?>("action", action));
+
+    public void ReportFiled() => _reportsFiled.Add(1);
 }

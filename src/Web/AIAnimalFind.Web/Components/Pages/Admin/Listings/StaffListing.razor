@@ -1,0 +1,349 @@
+@page "/admin/listings/{id:guid}"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting
+@using AIAnimalFind.Web.Main
+@attribute [Authorize(Policy = SessionCookie.ModeratorPolicy)]
+@* Convenience only (BR-7): the policy checks the ticket role. Every call goes to Main, which asks Auth for the current role; a 403 sends the
+   person to the access denied page, a 503 role-check-unavailable shows "Moderation is temporarily unavailable". Personal data on this page
+   (the exact location, the emails) is for staff only and is never part of a public page. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+@if (_state == PageState.NotFound)
+{
+    <NotFound />
+}
+else if (_view?.Listing is { } listing)
+{
+    <PageTitle>@listing.Title</PageTitle>
+
+    <h1>@listing.Title</h1>
+    <p>
+        <span class="badge badge-@(listing.Status?.ToLowerInvariant())" data-status>@listing.Status</span>
+        <a href="/listings/@listing.Id.ToString("D")">Public page</a>
+        <a href="/admin/listings/reports">Reported listings</a>
+    </p>
+
+    @if (StatusMessage is not null)
+    {
+        <p class="notice" role="status" data-moderation-done>@StatusMessage</p>
+    }
+
+    @if (_message is not null)
+    {
+        <p class="notice" role="alert" data-moderation-message>@_message</p>
+    }
+
+    @if (listing.Status == "Removed" && listing.Removal is { } removal)
+    {
+        <p data-removal>Removed - @removal.Reason</p>
+    }
+
+    <section aria-label="Photos">
+        @if ((listing.Photos ?? []).Count == 0)
+        {
+            <p class="no-photo">@UiText.NoPhoto</p>
+        }
+        else
+        {
+            <ul class="gallery">
+                @foreach (var photo in listing.Photos!.OrderBy(photo => photo.Position))
+                {
+                    <li>
+                        <a href="@ListingPhotoProxyEndpoint.PathOf(listing.Id, photo.Id, "full")">
+                            <img src="@ListingPhotoProxyEndpoint.PathOf(listing.Id, photo.Id, "thumb")" loading="lazy" alt="Photo @(photo.Position + 1)" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <dl class="facts">
+        <dt>Kind</dt>
+        <dd>@listing.Type @(listing.Species?.ToLowerInvariant())</dd>
+        <dt>Date</dt>
+        <dd>@listing.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
+        <dt>Area</dt>
+        <dd>@listing.AreaText</dd>
+        @if (listing.ExactLocation is { } exact)
+        {
+            <dt>Exact location</dt>
+            <dd data-exact-location>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(listing.ChipNumber))
+        {
+            <dt>Microchip number</dt>
+            <dd>@listing.ChipNumber</dd>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(listing.AuthorEmail))
+        {
+            <dt>Author</dt>
+            <dd data-author-email>@listing.AuthorEmail</dd>
+        }
+    </dl>
+
+    @if (!string.IsNullOrWhiteSpace(listing.Description))
+    {
+        <section aria-label="Description">
+            <h2>Description</h2>
+            <p class="description">@listing.Description</p>
+        </section>
+    }
+
+    <section aria-label="Reports">
+        <h2>Reports</h2>
+        @if (_reports.Count == 0)
+        {
+            <p>No reports.</p>
+        }
+        else
+        {
+            <ul class="report-list" data-reports>
+                @foreach (var report in _reports)
+                {
+                    <li>
+                        <strong>@UiText.ReportReasonText(report.Reason)</strong>
+                        <span class="hint">@UiText.ReportResolutionText(report.Resolution) - @report.CreatedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span>
+                        @if (!string.IsNullOrWhiteSpace(report.Comment))
+                        {
+                            <p>@report.Comment</p>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(report.ReporterEmail))
+                        {
+                            <p class="hint" data-reporter>Reported by @report.ReporterEmail</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section aria-label="Audit trail">
+        <h2>Audit trail</h2>
+        @if (_audit.Count == 0)
+        {
+            <p>No moderator action yet.</p>
+        }
+        else
+        {
+            <ul class="audit-list" data-audit>
+                @foreach (var entry in _audit)
+                {
+                    <li>
+                        <strong>@UiText.AuditActionText(entry.Action)</strong>
+                        <span class="hint">@entry.OccurredAt.ToString("d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) UTC - @entry.ActorEmail</span>
+                        <p>@entry.Reason</p>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section aria-label="Actions">
+        <h2>Actions</h2>
+
+        @if (listing.Status != "Removed")
+        {
+            <EditForm Model="_removeInput" FormName="remove" OnSubmit="RemoveAsync" method="post" novalidate data-submit-once>
+                <div class="field">
+                    <label for="remove-reason">Reason for removing this listing</label>
+                    <textarea id="remove-reason" name="RemoveInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "remove" ? "true" : null)">@_removeInput.Reason</textarea>
+                    @if (_invalid == "remove")
+                    {
+                        <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
+                    }
+                </div>
+                <SubmitButton Label="Remove listing" />
+            </EditForm>
+        }
+        else
+        {
+            <EditForm Model="_restoreInput" FormName="restore" OnSubmit="RestoreAsync" method="post" novalidate data-submit-once>
+                <div class="field">
+                    <label for="restore-reason">Reason for restoring this listing</label>
+                    <textarea id="restore-reason" name="RestoreInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "restore" ? "true" : null)">@_restoreInput.Reason</textarea>
+                    @if (_invalid == "restore")
+                    {
+                        <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
+                    }
+                </div>
+                <SubmitButton Label="Restore listing" />
+            </EditForm>
+        }
+
+        @if (_reports.Any(report => report.IsOpen))
+        {
+            <EditForm Model="_dismissInput" FormName="dismiss" OnSubmit="DismissAsync" method="post" novalidate data-submit-once>
+                <div class="field">
+                    <label for="dismiss-reason">Reason for dismissing the reports</label>
+                    <textarea id="dismiss-reason" name="DismissInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "dismiss" ? "true" : null)">@_dismissInput.Reason</textarea>
+                    @if (_invalid == "dismiss")
+                    {
+                        <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
+                    }
+                </div>
+                <SubmitButton Label="Dismiss reports" />
+            </EditForm>
+        }
+    </section>
+}
+else if (_state == PageState.Unavailable)
+{
+    <PageTitle>Moderation</PageTitle>
+
+    <h1>Moderation</h1>
+    <p class="notice" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
+}
+
+@code {
+    private enum PageState
+    {
+        Loading,
+        Ready,
+        NotFound,
+        Unavailable,
+    }
+
+    private StaffListingWire? _view;
+    private IReadOnlyList<StaffReportWire> _reports = [];
+    private IReadOnlyList<AuditEntryWire> _audit = [];
+    private ModerationReasonInput _removeInput = new();
+    private ModerationReasonInput _restoreInput = new();
+    private ModerationReasonInput _dismissInput = new();
+    private PageState _state = PageState.Loading;
+    private string? _message;
+    private string? _invalid;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")]
+    private string? Done { get; set; }
+
+    [SupplyParameterFromForm(FormName = "remove")]
+    private ModerationReasonInput? RemoveInput { get; set; }
+
+    [SupplyParameterFromForm(FormName = "restore")]
+    private ModerationReasonInput? RestoreInput { get; set; }
+
+    [SupplyParameterFromForm(FormName = "dismiss")]
+    private ModerationReasonInput? DismissInput { get; set; }
+
+    /// <summary>The status text after an action (the redirect carries a fixed word, never text).</summary>
+    private string? StatusMessage => Done switch
+    {
+        "removed" => UiText.ModerationRemoved,
+        "restored" => UiText.ModerationRestored,
+        "dismissed" => UiText.ModerationDismissed,
+        _ => null,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _removeInput = RemoveInput ??= new ModerationReasonInput();
+        _restoreInput = RestoreInput ??= new ModerationReasonInput();
+        _dismissInput = DismissInput ??= new ModerationReasonInput();
+
+        var result = await MainApi.GetStaffListingAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            Show(result.Value);
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/admin/listings/{Id:D}"))
+        {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status404NotFound)
+        {
+            _state = PageState.NotFound;
+            SetStatus(StatusCodes.Status404NotFound);
+            return;
+        }
+
+        _state = PageState.Unavailable;
+        SetStatus(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private void Show(StaffListingWire view)
+    {
+        _view = view;
+        _reports = view.Reports ?? [];
+        _audit = view.Audit ?? [];
+        _state = PageState.Ready;
+    }
+
+    private Task RemoveAsync() => ActAsync("remove", "removed", _removeInput, MainApi.RemoveListingAsync);
+
+    private Task RestoreAsync() => ActAsync("restore", "restored", _restoreInput, MainApi.RestoreListingAsync);
+
+    private Task DismissAsync() => ActAsync("dismiss", "dismissed", _dismissInput, MainApi.DismissReportsAsync);
+
+    private async Task ActAsync(
+        string form,
+        string done,
+        ModerationReasonInput input,
+        Func<Guid, string, CancellationToken, Task<MainResult<StaffListingWire>>> action)
+    {
+        if (HttpContext is null || _view is null)
+        {
+            return;
+        }
+
+        _message = null;
+        _invalid = null;
+        if (!input.IsValid)
+        {
+            _invalid = form;
+            return;
+        }
+
+        var result = await action(Id, input.Reason!.Trim(), HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            // Back to the page with a fixed word: the status text is chosen here, a refresh does not repeat the action.
+            Redirect.RedirectTo($"/admin/listings/{Id:D}?done={done}");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/admin/listings/{Id:D}"))
+        {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status404NotFound)
+        {
+            _view = null;
+            _state = PageState.NotFound;
+            SetStatus(StatusCodes.Status404NotFound);
+            return;
+        }
+
+        _message = MainProblemMapper.MapModeration(result.Failure);
+        if (result.Failure.IsRoleCheckOutage || result.Failure.IsUnavailable)
+        {
+            SetStatus(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+
+    private static string Coordinate(double value) => value.ToString("0.0#####", CultureInfo.InvariantCulture);
+}

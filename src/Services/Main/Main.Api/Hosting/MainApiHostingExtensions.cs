@@ -1,6 +1,8 @@
 using FluentValidation;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
+using Main.Api.Features.Reports;
 using Main.Application.Listings;
 using Main.Application.Listings.Close;
 using Main.Application.Listings.Contact;
@@ -12,6 +14,8 @@ using Main.Application.Listings.Mine;
 using Main.Application.Listings.Photos;
 using Main.Application.Listings.Reopen;
 using Main.Application.Listings.Search;
+using Main.Application.Moderation;
+using Main.Application.Reports;
 using Main.Infrastructure;
 using Main.Infrastructure.Auth;
 using Main.Infrastructure.Persistence;
@@ -96,6 +100,8 @@ internal static class MainApiHostingExtensions
 
         endpoints.MapListings();
         endpoints.MapMyListings();
+        endpoints.MapReports();
+        endpoints.MapModeration();
 
         return endpoints;
     }
@@ -131,6 +137,13 @@ internal static class MainApiHostingExtensions
         services.AddScoped<CloseListingHandler>();
         services.AddScoped<ReopenListingHandler>();
         services.AddScoped<DeleteListingHandler>();
+        services.AddScoped<ReportListingHandler>();
+        services.AddScoped<GetModerationQueueHandler>();
+        services.AddScoped<GetStaffListingHandler>();
+        services.AddScoped<ModerationActionRunner>();
+        services.AddScoped<RemoveListingHandler>();
+        services.AddScoped<RestoreListingHandler>();
+        services.AddScoped<DismissReportsHandler>();
 
         return services;
     }

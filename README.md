@@ -679,6 +679,19 @@ spatial index being usable by the distance predicate (`SELECT ... WITH (INDEX(SI
 and 61 requests in a minute answered with 429 and `Retry-After` on the 61st (MC5). Never paste a coordinate of a real person into a
 report.
 
+### Reports and moderation (Session MD)
+
+A signed-in user can report an Active listing of someone else (`POST /api/listings/{id}/reports`, page `/listings/{id}/report`,
+one report per listing and user, 10 per rolling hour). Moderators and Admins work in `/admin/listings/reports` (queue, 20 per
+page) and `/admin/listings/{id}` (staff view with the exact location, the author email, reports and the audit trail; remove,
+restore and dismiss each need a reason of 1 to 500 characters). **Auth must be running for staff actions:** Main checks the
+caller's current role with Auth `GET /api/auth/me` on every moderation request (and for the staff view of the public detail), so
+a revoked Moderator gets 403 at once and an Auth outage answers 503 `role-check-unavailable` ("Moderation is temporarily
+unavailable. Try again later."); the public detail and photo endpoints then fall back to the public view. Moderation requests are
+limited to 60 per minute per account (`RateLimiting:Moderation`). New migration `ListingReportsAndModeration` (additive:
+`ListingReports`, `ModerationActions`). The manual session `MD1`..`MD8` (feature plan, local only) covers the migration down and
+up, a report, the queue, remove with the author view, restore and dismiss, role revocation and an Auth outage.
+
 ## Testing
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a

@@ -44,6 +44,20 @@ public sealed class ListingManageTests
     // ---- edit ----
 
     [Fact]
+    public void Touch_AlwaysMovesUpdatedAtForward_EvenWithTheSameClock()
+    {
+        var listing = ManageListingFixture.StoredListing();
+        var before = listing.UpdatedAt;
+
+        listing.Touch(before);
+        var sameClock = listing.UpdatedAt;
+        listing.Touch(before.AddHours(1));
+
+        sameClock.ShouldBeGreaterThan(before);
+        listing.UpdatedAt.ShouldBe(before.AddHours(1));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
     public void Edit_ChangesTheFieldsAndAddsAPhotoWithinFive()
     {

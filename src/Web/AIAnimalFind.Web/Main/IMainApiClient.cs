@@ -48,6 +48,24 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/listings</c>: the public search. The query string is built from the typed request only; anyone may call it.</summary>
     Task<MainResult<ListingPageWire>> SearchListingsAsync(SearchListingsRequest request, CancellationToken cancellationToken);
 
+    /// <summary><c>POST /api/listings/{id}/reports</c> with the reason (OffensiveContent, SpamOrScam, WrongOrFake, Other) and an optional comment; success is 201.</summary>
+    Task<MainResult<ReportedWire>> ReportListingAsync(Guid id, string reason, string? comment, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/moderation/reports</c>; a Moderator or Admin (Main asks Auth for the current role on every call).</summary>
+    Task<MainResult<ModerationQueueWire>> GetModerationQueueAsync(int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/moderation/listings/{id}</c>: the staff view of a listing in any status.</summary>
+    Task<MainResult<StaffListingWire>> GetStaffListingAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/moderation/listings/{id}/remove</c> with a reason of 1 to 500 characters; success is 200.</summary>
+    Task<MainResult<StaffListingWire>> RemoveListingAsync(Guid id, string reason, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/moderation/listings/{id}/restore</c> with a reason of 1 to 500 characters; success is 200.</summary>
+    Task<MainResult<StaffListingWire>> RestoreListingAsync(Guid id, string reason, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/moderation/listings/{id}/dismiss-reports</c> with a reason of 1 to 500 characters; success is 200.</summary>
+    Task<MainResult<StaffListingWire>> DismissReportsAsync(Guid id, string reason, CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
     Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
 

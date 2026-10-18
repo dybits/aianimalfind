@@ -19,6 +19,9 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
     public Task<ContactRow?> GetContactAsync(Guid id, CancellationToken cancellationToken) =>
         ContactRowOf(id).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<string?> GetAuthorEmailAsync(Guid authorId, CancellationToken cancellationToken) =>
+        AuthorEmail(authorId).FirstOrDefaultAsync(cancellationToken);
+
     public Task<PhotoAccessRow?> GetPhotoAccessAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken) =>
         PhotoAccess(listingId, photoId).FirstOrDefaultAsync(cancellationToken);
 
@@ -97,6 +100,10 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.ShowEmail,
                 listing.ContactPhone,
                 db.Authors.Where(author => author.UserId == listing.AuthorId).Select(author => author.Email).FirstOrDefault()));
+
+    /// <summary>The account email snapshot of an author (staff view only).</summary>
+    internal IQueryable<string> AuthorEmail(Guid authorId) =>
+        db.Authors.AsNoTracking().Where(author => author.UserId == authorId).Select(author => author.Email);
 
     /// <summary>The visibility facts of a listing, when it has the photo.</summary>
     internal IQueryable<PhotoAccessRow> PhotoAccess(Guid listingId, Guid photoId) =>

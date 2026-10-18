@@ -1,3 +1,5 @@
+using Main.Domain.Moderation;
+
 namespace Main.Domain.Listings;
 
 /// <summary>
@@ -248,6 +250,42 @@ public sealed class Listing
         Require(Status == ListingStatus.Closed && !IsDeleted, "listing", DomainErrorCodes.ListingNotClosed);
 
         Status = ListingStatus.Active;
+        CloseReason = null;
+        ClosedAt = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// A moderator removes an Active or Closed listing with a reason (US-7). The listing leaves every public view; its author still sees
+    /// it with the reason. The contact consent and the close reason are kept for a restore.
+    /// </summary>
+    /// <exception cref="DomainException">The reason is empty or too long, or the listing is Removed or deleted (<see cref="DomainErrorCodes.ListingNotRemovable"/>).</exception>
+    public void Remove(string? reason, DateTimeOffset now)
+    {
+        Require(!IsDeleted && Status is ListingStatus.Active or ListingStatus.Closed, "listing", DomainErrorCodes.ListingNotRemovable);
+        var normalized = ModerationReason.Normalize(reason);
+
+        Status = ListingStatus.Removed;
+        RemovalReason = normalized;
+        RemovedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Marks the listing as touched without changing its content, so the row version moves: a moderator action that leaves the listing
+    /// as it is (dismissing reports) still conflicts with another action on the same listing. The time always moves forward.
+    /// </summary>
+    public void Touch(DateTimeOffset now) => UpdatedAt = now > UpdatedAt ? now : UpdatedAt.AddTicks(1);
+
+    /// <summary>A moderator restores a Removed listing: it is Active again (also when it was Closed before), with no removal and no close reason.</summary>
+    /// <exception cref="DomainException">The listing is not Removed (<see cref="DomainErrorCodes.ListingNotRemoved"/>).</exception>
+    public void Restore(DateTimeOffset now)
+    {
+        Require(Status == ListingStatus.Removed && !IsDeleted, "listing", DomainErrorCodes.ListingNotRemoved);
+
+        Status = ListingStatus.Active;
+        RemovalReason = null;
+        RemovedAt = null;
         CloseReason = null;
         ClosedAt = null;
         UpdatedAt = now;

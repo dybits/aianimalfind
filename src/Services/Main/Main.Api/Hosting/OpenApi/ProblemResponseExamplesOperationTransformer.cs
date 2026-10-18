@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
+using Main.Api.Features.Reports;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -19,7 +21,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     private const string TraceId = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00";
     private const string Rfc9110 = "https://tools.ietf.org/html/rfc9110#section-";
 
-    private static readonly string[] _statusCodes = ["400", "401", "404", "409", "410", "413", "415", "429", "503"];
+    private static readonly string[] _statusCodes = ["400", "401", "403", "404", "409", "410", "413", "415", "429", "503"];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -60,6 +62,24 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
 
             case "401":
                 yield return ("Unauthorized", "Missing, invalid or expired access token", Problem(401, "Unauthorized", Rfc9110 + "15.5.2"));
+                break;
+
+            case "403":
+                if (operationId == ReportListingEndpoint.Name)
+                {
+                    yield return (
+                        "OwnListing",
+                        "The listing belongs to the caller; nobody reports their own listing",
+                        Problem(403, "Forbidden", MainProblems.TypeOf("own-listing")));
+                }
+                else
+                {
+                    yield return (
+                        "NotStaff",
+                        "The caller is not a Moderator or Admin now (Auth confirms the role on every call), or the token never said so",
+                        Problem(403, "Forbidden", Rfc9110 + "15.5.4"));
+                }
+
                 break;
 
             case "404":
@@ -104,6 +124,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         Problem(429, "Too Many Requests", MainProblems.TypeOf("daily-listing-limit")));
                 }
 
+                if (operationId == ReportListingEndpoint.Name)
+                {
+                    yield return (
+                        "ReportLimit",
+                        "10 reports in the last hour; Retry-After says when the oldest one leaves the window",
+                        Problem(429, "Too Many Requests", MainProblems.TypeOf("report-limit")));
+                }
+
                 yield return (
                     "TooManyRequests",
                     "The rate limit of the endpoint was exceeded",
@@ -125,6 +153,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "ImageProcessingBusy",
                         "Too many images are being processed; nothing was uploaded or saved, try again after the wait",
                         Problem(503, "Service Unavailable", MainProblems.TypeOf("image-processing-busy")));
+                }
+
+                if (IsModeration(operationId))
+                {
+                    yield return (
+                        "RoleCheckUnavailable",
+                        "Auth could not be asked for the current role; the staff action fails closed, try again after the wait",
+                        Problem(503, "Service Unavailable", MainProblems.TypeOf(MainProblems.RoleCheckUnavailableCode)));
                 }
 
                 if (operationId is not (GetListingPhotoEndpoint.Name or MyListingsEndpoints.Name or GetListingEndpoint.Name))
@@ -150,8 +186,40 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         }
     }
 
+    private static bool IsModeration(string? operationId) =>
+        operationId is ModerationEndpoints.QueueName or ModerationEndpoints.StaffListingName or ModerationEndpoints.RemoveName
+            or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName;
+
     private static IEnumerable<(string Name, string Summary, JsonObject Value)> ConflictExamples(string? operationId)
     {
+        if (operationId == ReportListingEndpoint.Name)
+        {
+            yield return ("AlreadyReported", "The caller already reported this listing", Problem(409, "Conflict", MainProblems.TypeOf("already-reported")));
+        }
+
+        if (operationId == ModerationEndpoints.RemoveName)
+        {
+            yield return ("ListingNotRemovable", "The listing is already Removed", Problem(409, "Conflict", MainProblems.TypeOf("listing-not-removable")));
+        }
+
+        if (operationId == ModerationEndpoints.RestoreName)
+        {
+            yield return ("ListingNotRemoved", "The listing is not Removed, so there is nothing to restore", Problem(409, "Conflict", MainProblems.TypeOf("listing-not-removed")));
+        }
+
+        if (operationId == ModerationEndpoints.DismissName)
+        {
+            yield return ("NoOpenReports", "The listing has no unresolved reports", Problem(409, "Conflict", MainProblems.TypeOf("no-open-reports")));
+        }
+
+        if (operationId is ModerationEndpoints.RemoveName or ModerationEndpoints.RestoreName)
+        {
+            yield return (
+                "ListingModified",
+                "Another moderator changed the listing first; nothing was changed",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-modified")));
+        }
+
         if (operationId is CreateListingEndpoint.Name or ManageListingEndpoints.ReopenName)
         {
             yield return (
@@ -231,6 +299,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["radiusMetres"] = new JsonArray("radius.out-of-range"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
+        ReportListingEndpoint.Name => (
+            "InvalidReport",
+            "The reason is not one of OffensiveContent, SpamOrScam, WrongOrFake, Other, or the comment is longer than 500 characters",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject { ["reason"] = new JsonArray("reason.invalid"), ["comment"] = new JsonArray("comment.too-long") })),
+        ModerationEndpoints.RemoveName or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName => (
+            "ReasonRequired",
+            "The reason is empty or longer than 500 characters",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject { ["reason"] = new JsonArray("reason.required") })),
         SearchListingsEndpoint.Name => (
             "InvalidSearch",
             "Search parameters are invalid; the values are stable codes and never repeat the input",

@@ -32,7 +32,9 @@ public sealed record ListingDetailsView(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     bool IsAuthor,
-    AuthorOnlyView? AuthorOnly);
+    AuthorOnlyView? AuthorOnly,
+    bool IsStaff = false,
+    StaffOnlyView? StaffOnly = null);
 
 /// <summary>What only the author sees of a listing.</summary>
 public sealed record AuthorOnlyView(
@@ -46,6 +48,21 @@ public sealed record AuthorOnlyView(
     byte[] Version,
     string? ContactPhone = null,
     int RadiusMetres = 0);
+
+/// <summary>What only staff see of a listing (never the version or the contact settings: those are the author's). The author's email is personal data: never logged.</summary>
+public sealed record StaffOnlyView(
+    double ExactLatitude,
+    double ExactLongitude,
+    int RadiusMetres,
+    string? ChipNumber,
+    CloseReason? CloseReason,
+    DateTimeOffset? ClosedAt,
+    string? RemovalReason,
+    DateTimeOffset? RemovedAt,
+    string? AuthorEmail)
+{
+    public override string ToString() => "[redacted]";
+}
 
 /// <summary>Builds the views from rows and from the aggregate.</summary>
 public static class ListingViews
@@ -77,6 +94,28 @@ public static class ListingViews
                 authorOnly.Version,
                 authorOnly.ContactPhone,
                 authorOnly.RadiusMetres));
+    }
+
+    /// <summary>The staff view: the public row plus the exact location, the chip number, the removal and the author's email.</summary>
+    public static ListingDetailsView ForStaff(PublicListingRow row, AuthorOnlyRow details, string? authorEmail)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(details);
+
+        return From(row, isAuthor: false, authorOnly: null) with
+        {
+            IsStaff = true,
+            StaffOnly = new StaffOnlyView(
+                details.ExactLatitude,
+                details.ExactLongitude,
+                details.RadiusMetres,
+                details.ChipNumber,
+                details.CloseReason,
+                details.ClosedAt,
+                details.RemovalReason,
+                details.RemovedAt,
+                authorEmail),
+        };
     }
 
     /// <summary>The author's view of a listing that was just created (the aggregate, after its row version was read back).</summary>

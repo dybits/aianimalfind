@@ -41,6 +41,35 @@ public sealed class MainProblemsTests
         problem.ProblemDetails.Type.ShouldBe($"https://aianimalfind.dev/problems/{code}");
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-005/US-6/S3")]
+    [InlineData("own-listing")]
+    public void Forbidden_WithACode_TypeIsTheStableCode(string code)
+    {
+        var problem = MainProblems.Forbidden(code);
+
+        problem.StatusCode.ShouldBe(403);
+        problem.ProblemDetails.Type.ShouldBe($"https://aianimalfind.dev/problems/{code}");
+        problem.ProblemDetails.Detail.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S7")]
+    public void Forbidden_WithoutACode_IsThePlainRfcForbidden()
+    {
+        var problem = MainProblems.Forbidden();
+
+        problem.StatusCode.ShouldBe(403);
+        problem.ProblemDetails.Type.ShouldBe("https://tools.ietf.org/html/rfc9110#section-15.5.4");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-6/S3")]
+    public void FromFailure_Forbidden_Is403WithTheCode()
+    {
+        MainProblems.FromFailure(OperationResult<int>.Forbidden("own-listing")).ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(403);
+    }
+
     [Fact]
     public void Unavailable_Is503WithRetryAfterThirtyAndTheCodeAsType()
     {

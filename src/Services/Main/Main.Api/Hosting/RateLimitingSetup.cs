@@ -26,6 +26,7 @@ internal static class RateLimitingSetup
             options.AddPolicy(RateLimitPolicies.Read, context => RateLimitPolicies.CreateRead(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Search, context => RateLimitPolicies.CreateSearch(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Photos, context => RateLimitPolicies.CreatePhotos(context, Settings(context)));
+            options.AddPolicy(RateLimitPolicies.Moderation, context => RateLimitPolicies.CreateModeration(context, Settings(context)));
         });
 
         return services;

@@ -8,7 +8,7 @@ namespace Main.UnitTests.Security;
 /// Keeps the <c>[Trait("AC", ...)]</c> tags honest, because QA builds the traceability from them: every tag points at a scenario
 /// of the FEAT-005 story (<c>FEAT-005/US-n/Sk</c>, <c>FEAT-005/BR-n</c> or <c>FEAT-005/NFR-x</c>), and every scenario this PR is
 /// supposed to cover has a tagged test. <c>_pending</c> lists the scenarios whose (remaining) part arrives in a later PR; each
-/// PR shrinks it, PR 4 empties it. A pending scenario may already carry tags.
+/// PR shrinks it, PR 4 emptied it. A pending scenario may already carry tags.
 /// <para>
 /// Scenarios that only a running host, the database or Blob Storage can show (the spatial index, the applock, the real rowversion,
 /// Entra access to Blob) are manual checks of the sessions MA to MD in the README.
@@ -29,7 +29,7 @@ public sealed partial class AcceptanceTraceabilityTests
         [8] = 4,
     };
 
-    // PR 1 (Main foundation, US-1, US-5 public/author detail and photos, US-8 create-time caps, minimal My listings), PR 2 (US-2 contact, US-3 manage) and PR 3 (US-4 search, US-2/S7 search part).
+    // All four PRs: PR 1 (Main foundation, US-1, US-5 public/author detail and photos, US-8 create-time caps, minimal My listings), PR 2 (US-2 contact, US-3 manage), PR 3 (US-4 search, US-2/S7 search part) and PR 4 (US-5/S5 and US-6 and US-7 moderation).
     private static readonly string[] _requiredHere =
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4",
@@ -38,17 +38,15 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
         "FEAT-005/US-3/S9",
         "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
-        "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4",
+        "FEAT-005/US-5/S1", "FEAT-005/US-5/S2", "FEAT-005/US-5/S3", "FEAT-005/US-5/S4", "FEAT-005/US-5/S5",
+        "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
+        "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5",
+        "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8", "FEAT-005/US-7/S9",
         "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3", "FEAT-005/US-8/S4",
     ];
 
-    // Scenarios (or the remaining part of them) that arrive in PR 2 to PR 4.
-    private static readonly string[] _pending =
-    [
-        "FEAT-005/US-5/S5",
-        "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
-        "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5", "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8", "FEAT-005/US-7/S9",
-    ];
+    // Nothing is pending: PR 4 (reports, moderation, the staff views and the remaining abuse limits) completes the 55 scenarios.
+    private static readonly string[] _pending = [];
 
     private static List<string> AllScenarios() =>
     [

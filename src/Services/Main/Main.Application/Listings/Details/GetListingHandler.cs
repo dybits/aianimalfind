@@ -10,10 +10,12 @@ namespace Main.Application.Listings.Details;
 /// </summary>
 public sealed class GetListingHandler(IListingQueries queries)
 {
-    /// <param name="id">The listing id from the route.</param>
-    /// <param name="viewerId">The token <c>sub</c> of a signed-in viewer, or <see langword="null"/> for a visitor.</param>
-    /// <param name="cancellationToken">Cancellation.</param>
-    public async Task<OperationResult<ListingDetailsView>> HandleAsync(Guid id, Guid? viewerId, CancellationToken cancellationToken)
+    /// <summary>The detail for a viewer whose staff role is not known (a visitor, a user, the author).</summary>
+    public Task<OperationResult<ListingDetailsView>> HandleAsync(Guid id, Guid? viewerId, CancellationToken cancellationToken) =>
+        HandleAsync(id, viewerId, isStaff: false, cancellationToken);
+
+    /// <summary>The detail for a viewer; <paramref name="isStaff"/> is true when Auth confirmed a Moderator or Admin role for this request (ignored for a visitor).</summary>
+    public async Task<OperationResult<ListingDetailsView>> HandleAsync(Guid id, Guid? viewerId, bool isStaff, CancellationToken cancellationToken)
     {
         var row = await queries.GetPublicAsync(id, cancellationToken);
         if (row is null)
@@ -21,7 +23,7 @@ public sealed class GetListingHandler(IListingQueries queries)
             return OperationResult<ListingDetailsView>.NotFound();
         }
 
-        var viewer = ListingVisibility.ViewerOf(viewerId, row.AuthorId);
+        var viewer = ListingVisibility.ViewerOf(viewerId, row.AuthorId, isStaff);
         switch (ListingVisibility.DecideListing(viewer, row.Status, row.IsDeleted))
         {
             case ListingVisibilityDecision.ShowPublic:
@@ -32,6 +34,16 @@ public sealed class GetListingHandler(IListingQueries queries)
                 return authorOnly is null
                     ? OperationResult<ListingDetailsView>.NotFound()
                     : OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(row, authorOnly));
+
+            case ListingVisibilityDecision.ShowStaff:
+                var staffOnly = await queries.GetAuthorOnlyAsync(id, row.AuthorId, cancellationToken);
+                if (staffOnly is null)
+                {
+                    return OperationResult<ListingDetailsView>.NotFound();
+                }
+
+                var email = await queries.GetAuthorEmailAsync(row.AuthorId, cancellationToken);
+                return OperationResult<ListingDetailsView>.Ok(ListingViews.ForStaff(row, staffOnly, email));
 
             case ListingVisibilityDecision.Gone:
                 return OperationResult<ListingDetailsView>.Gone();
