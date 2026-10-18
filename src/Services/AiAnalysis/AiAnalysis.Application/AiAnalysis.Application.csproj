@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Logging, options and metrics abstractions only; no Azure, EF or HTTP types belong in this layer. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiAnalysis.Domain\AiAnalysis.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Contracts\AIAnimalFind.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiAnalysis.UnitTests" />
+    <!-- Moq (Castle DynamicProxy) must be able to mock the internal ports. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+    <InternalsVisibleTo Include="AiAnalysis.Infrastructure" />
+  </ItemGroup>
+
+</Project>

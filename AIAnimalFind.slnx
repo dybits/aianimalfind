@@ -19,12 +19,19 @@
     <Project Path="src/Services/Main/Main.Domain/Main.Domain.csproj" />
     <Project Path="src/Services/Main/Main.Infrastructure/Main.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Services/AiAnalysis/">
+    <Project Path="src/Services/AiAnalysis/AiAnalysis.Application/AiAnalysis.Application.csproj" />
+    <Project Path="src/Services/AiAnalysis/AiAnalysis.Domain/AiAnalysis.Domain.csproj" />
+    <Project Path="src/Services/AiAnalysis/AiAnalysis.Functions/AiAnalysis.Functions.csproj" />
+    <Project Path="src/Services/AiAnalysis/AiAnalysis.Infrastructure/AiAnalysis.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Web/">
     <Project Path="src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/AIAnimalFind.Web.UnitTests/AIAnimalFind.Web.UnitTests.csproj" />
+    <Project Path="tests/AiAnalysis.UnitTests/AiAnalysis.UnitTests.csproj" />
     <Project Path="tests/Auth.UnitTests/Auth.UnitTests.csproj" />
     <Project Path="tests/Main.UnitTests/Main.UnitTests.csproj" />
   </Folder>
