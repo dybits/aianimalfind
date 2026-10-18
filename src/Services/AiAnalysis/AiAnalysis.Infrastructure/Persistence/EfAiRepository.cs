@@ -1,0 +1,180 @@
+using AiAnalysis.Application;
+using AiAnalysis.Application.Abstractions;
+using AiAnalysis.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace AiAnalysis.Infrastructure.Persistence;
+
+/// <summary>
+/// EF Core implementation of <see cref="IAiRepository"/> and <see cref="IUnitOfWork"/>. Aggregates are tracked and written by
+/// <see cref="SaveChangesAsync"/>; leases and counters are single atomic SQL statements, so parallel invocations cannot overshoot a cap or
+/// run one listing's chain twice. The SQL is verified by the manual live session; the logic around it is unit-tested through the ports.
+/// </summary>
+internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRepository, IUnitOfWork
+{
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+
+    public Task<AiListing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken) =>
+        db.Listings
+            .Include(listing => listing.Photos)
+            .Include(listing => listing.Traits!).ThenInclude(traits => traits.Colours)
+            .Include(listing => listing.Embedding)
+            .Include(listing => listing.Work)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(listing => listing.ListingId == listingId, cancellationToken);
+
+    public void AddListing(AiListing listing)
+    {
+        ArgumentNullException.ThrowIfNull(listing);
+
+        db.Listings.Add(listing);
+    }
+
+    public async Task DeleteListingAsync(Guid listingId, CancellationToken cancellationToken)
+    {
+        // Photos, steps, traits, colours, embedding and work rows go with it through the cascading foreign keys.
+        await db.Listings.Where(listing => listing.ListingId == listingId).ExecuteDeleteAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<PhotoStep>> GetStepsAsync(Guid listingId, CancellationToken cancellationToken) =>
+        await db.PhotoSteps
+            .AsNoTracking()
+            .Where(step => db.Photos.Any(photo => photo.PhotoId == step.PhotoId && photo.ListingId == listingId))
+            .ToListAsync(cancellationToken);
+
+    public void AddStep(PhotoStep photoStep)
+    {
+        ArgumentNullException.ThrowIfNull(photoStep);
+
+        db.PhotoSteps.Add(photoStep);
+    }
+
+    public Task RequestVersionAsync(Guid listingId, long version, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[ListingWork] SET [RequestedVersion] = CASE WHEN [RequestedVersion] < {version} THEN {version} ELSE [RequestedVersion] END WHERE [ListingId] = {listingId}",
+            cancellationToken);
+
+    public async Task<bool> TryAcquireLeaseAsync(Guid listingId, Guid owner, DateTimeOffset now, TimeSpan duration, CancellationToken cancellationToken)
+    {
+        var until = now + duration;
+        var rows = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[ListingWork] SET [LeaseOwner] = {owner}, [LeaseUntil] = {until} WHERE [ListingId] = {listingId} AND ([LeaseUntil] IS NULL OR [LeaseUntil] < {now})",
+            cancellationToken);
+        return rows == 1;
+    }
+
+    public Task RenewLeaseAsync(Guid listingId, Guid owner, DateTimeOffset now, TimeSpan duration, CancellationToken cancellationToken)
+    {
+        var until = now + duration;
+        return db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[ListingWork] SET [LeaseUntil] = {until} WHERE [ListingId] = {listingId} AND [LeaseOwner] = {owner}",
+            cancellationToken);
+    }
+
+    public async Task<long> GetRequestedVersionAsync(Guid listingId, CancellationToken cancellationToken) =>
+        await db.ListingWork.AsNoTracking()
+            .Where(work => work.ListingId == listingId)
+            .Select(work => work.RequestedVersion)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<bool> TryReleaseLeaseAsync(Guid listingId, Guid owner, long processedVersion, CancellationToken cancellationToken)
+    {
+        var rows = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[ListingWork] SET [ProcessedVersion] = {processedVersion}, [LeaseOwner] = NULL, [LeaseUntil] = NULL WHERE [ListingId] = {listingId} AND [LeaseOwner] = {owner} AND [RequestedVersion] <= {processedVersion}",
+            cancellationToken);
+        return rows == 1;
+    }
+
+    public Task AbandonLeaseAsync(Guid listingId, Guid owner, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[ListingWork] SET [LeaseOwner] = NULL, [LeaseUntil] = NULL WHERE [ListingId] = {listingId} AND [LeaseOwner] = {owner}",
+            cancellationToken);
+
+    public async Task<bool> TryReserveClaudeCallAsync(DateOnly day, int cap, CancellationToken cancellationToken)
+    {
+        await EnsureDayAsync(day, cancellationToken);
+        var date = day.ToDateTime(TimeOnly.MinValue);
+        var rows = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[DailyUsage] SET [ClaudeCalls] = [ClaudeCalls] + 1 WHERE [Day] = {date} AND [ClaudeCalls] < {cap}",
+            cancellationToken);
+        return rows == 1;
+    }
+
+    public async Task AddClaudeUsageAsync(DateOnly day, StepUsage usage, CancellationToken cancellationToken)
+    {
+        await EnsureDayAsync(day, cancellationToken);
+        var date = day.ToDateTime(TimeOnly.MinValue);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[DailyUsage] SET [InputTokens] = [InputTokens] + {(long)usage.InputTokens}, [OutputTokens] = [OutputTokens] + {(long)usage.OutputTokens}, [CacheReadTokens] = [CacheReadTokens] + {(long)usage.CacheReadTokens}, [CostMicroUsd] = [CostMicroUsd] + {usage.CostMicroUsd} WHERE [Day] = {date}",
+            cancellationToken);
+    }
+
+    public async Task<DailyUsageSnapshot> GetDailyUsageAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var usage = await db.DailyUsage.AsNoTracking().Where(row => row.Day == day).Select(row => new { row.ClaudeCalls, row.CostMicroUsd }).FirstOrDefaultAsync(cancellationToken);
+        return usage is null ? default : new DailyUsageSnapshot(usage.ClaudeCalls, usage.CostMicroUsd);
+    }
+
+    public async Task AddEmbeddingCallAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        await EnsureDayAsync(day, cancellationToken);
+        var date = day.ToDateTime(TimeOnly.MinValue);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [ai].[DailyUsage] SET [EmbeddingCalls] = [EmbeddingCalls] + 1 WHERE [Day] = {date}",
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> GetStepTimesAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken) =>
+        await (from step in db.PhotoSteps.AsNoTracking()
+               join photo in db.Photos.AsNoTracking() on step.PhotoId equals photo.PhotoId
+               join listing in db.Listings.AsNoTracking() on photo.ListingId equals listing.ListingId
+               where listing.AuthorRef == authorRef && step.CreatedAt > since
+               orderby step.CreatedAt
+               select step.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> GetPurgeDueAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        await db.Listings.AsNoTracking()
+            .Where(listing => listing.PurgeAfter != null && listing.PurgeAfter <= now)
+            .Select(listing => listing.ListingId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var rows = await (from photo in db.Photos.AsNoTracking()
+                          join listing in db.Listings.AsNoTracking() on photo.ListingId equals listing.ListingId
+                          where listing.Status == AiListingStatus.Active
+                              && (photo.State == PhotoState.Pending
+                                  || ((photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null && photo.DeferredUntil <= now))
+                          select new { listing.ListingId, Since = photo.DeferredUntil ?? listing.StatusSince })
+            .ToListAsync(cancellationToken);
+
+        // Oldest first: the photo that has waited longest is served first.
+        return [.. rows.GroupBy(row => row.ListingId).OrderBy(group => group.Min(row => row.Since)).Select(group => group.Key)];
+    }
+
+    public async Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken)
+    {
+        var deferred = await db.Photos.AsNoTracking()
+            .Where(photo => (photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null)
+            .MinAsync(photo => photo.DeferredUntil, cancellationToken);
+        var purge = await db.Listings.AsNoTracking()
+            .Where(listing => listing.PurgeAfter != null)
+            .MinAsync(listing => listing.PurgeAfter, cancellationToken);
+        var pending = await db.Photos.AsNoTracking()
+            .AnyAsync(photo => photo.State == PhotoState.Pending && db.Listings.Any(listing => listing.ListingId == photo.ListingId && listing.Status == AiListingStatus.Active), cancellationToken);
+
+        DateTimeOffset?[] candidates = [deferred, purge, pending ? DailySchedule.NextRun(time.GetUtcNow()) : null];
+        return candidates.Where(value => value is not null).Min();
+    }
+
+    // The row of a day is created on first use; two parallel invocations cannot create it twice (HOLDLOCK serialises the check and the insert).
+    private async Task EnsureDayAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var date = day.ToDateTime(TimeOnly.MinValue);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"MERGE [ai].[DailyUsage] WITH (HOLDLOCK) AS target USING (SELECT {date} AS [Day]) AS source ON target.[Day] = source.[Day] WHEN NOT MATCHED THEN INSERT ([Day], [ClaudeCalls], [EmbeddingCalls], [InputTokens], [OutputTokens], [CacheReadTokens], [CostMicroUsd]) VALUES (source.[Day], 0, 0, 0, 0, 0, 0);",
+            cancellationToken);
+    }
+}

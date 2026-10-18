@@ -1,0 +1,155 @@
+using AiAnalysis.Domain;
+using AiAnalysis.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace AiAnalysis.UnitTests.Infrastructure;
+
+/// <summary>
+/// The EF model is checked offline (no connection): keys, column types, constraints, cascades and the design-time factory. The SQL itself - vector
+/// column, spatial index, leases, counters - is a manual check of the live session.
+/// </summary>
+public sealed class PersistenceModelTests : IDisposable
+{
+    private static readonly string[] _expectedTables = ["DailyUsage", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
+
+    private readonly AiDbContext _db = new DesignTimeAiDbContextFactory().CreateDbContext([]);
+
+    public void Dispose() => _db.Dispose();
+
+    private IEntityType Entity<T>() => _db.Model.FindEntityType(typeof(T)).ShouldNotBeNull();
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_EveryTableLivesInTheAiSchema()
+    {
+        _db.Model.GetEntityTypes().ShouldAllBe(entity => entity.GetSchema() == "ai");
+        _db.Model.GetEntityTypes().Select(entity => entity.GetTableName()!).OrderBy(name => name, StringComparer.Ordinal).ShouldBe(
+            _expectedTables.OrderBy(name => name, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_KeysThatComeFromMainAreClientAssigned_TheStepKeyIsGenerated()
+    {
+        foreach (var type in new[] { typeof(AiListing), typeof(AiPhoto), typeof(ListingTraits), typeof(ListingEmbedding), typeof(ListingWork) })
+        {
+            var key = _db.Model.FindEntityType(type)!.FindPrimaryKey().ShouldNotBeNull();
+            key.Properties.ShouldAllBe(property => property.ValueGenerated == ValueGenerated.Never, type.Name);
+        }
+
+        Entity<PhotoStep>().FindPrimaryKey()!.Properties.Single().ValueGenerated.ShouldBe(ValueGenerated.OnAdd);
+        Entity<DailyUsage>().FindPrimaryKey()!.Properties.Single().ValueGenerated.ShouldBe(ValueGenerated.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_TheEmbeddingIsANativeVector1536_TheLocationAGeography()
+    {
+        Entity<ListingEmbedding>().FindProperty(nameof(ListingEmbedding.Vector))!.GetColumnType().ShouldBe("vector(1536)");
+        Entity<AiListing>().FindProperty(nameof(AiListing.Location))!.GetColumnType().ShouldBe("geography");
+        Entity<AiListing>().FindProperty(nameof(AiListing.AuthorRef))!.GetColumnType().ShouldBe("binary(32)");
+        Entity<PhotoStep>().FindProperty(nameof(PhotoStep.ChainKey))!.GetColumnType().ShouldBe("binary(32)");
+        Entity<ListingTraits>().FindProperty(nameof(ListingTraits.TraitsHash))!.GetColumnType().ShouldBe("binary(32)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_EnumsAreTinyintWithCheckConstraints()
+    {
+        Entity<AiListing>().FindProperty(nameof(AiListing.Status))!.GetProviderClrType().ShouldBe(typeof(byte));
+        Entity<AiPhoto>().FindProperty(nameof(AiPhoto.State))!.GetProviderClrType().ShouldBe(typeof(byte));
+        Entity<PhotoStep>().FindProperty(nameof(PhotoStep.Outcome))!.GetProviderClrType().ShouldBe(typeof(byte));
+        var design = _db.GetService<IDesignTimeModel>().Model;
+        design.FindEntityType(typeof(AiListing))!.GetCheckConstraints().Select(constraint => constraint.Name).ShouldBe(
+            ["CK_Listings_AnalysisState", "CK_Listings_ListingType", "CK_Listings_Notice", "CK_Listings_Species", "CK_Listings_Status"], ignoreOrder: true);
+        design.FindEntityType(typeof(AiPhoto))!.GetCheckConstraints().ShouldNotBeEmpty();
+        design.FindEntityType(typeof(PhotoStep))!.GetCheckConstraints().ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_TheStepCacheKeyIsUnique_AndTheIndexesOfTheDesignExist()
+    {
+        Entity<PhotoStep>().GetIndexes().ShouldContain(index => index.GetDatabaseName() == "UX_PhotoSteps_PhotoId_ChainKey_PromptVersion_ModelId" && index.IsUnique);
+        Entity<PhotoStep>().GetIndexes().ShouldContain(index => index.GetDatabaseName() == "IX_PhotoSteps_CreatedAt");
+        Entity<AiListing>().GetIndexes().Single(index => index.GetDatabaseName() == "IX_Listings_Match").GetFilter().ShouldBe("[Status] = 1");
+        Entity<AiListing>().GetIndexes().Single(index => index.GetDatabaseName() == "IX_Listings_PurgeAfter").GetFilter().ShouldBe("[PurgeAfter] IS NOT NULL");
+        Entity<AiPhoto>().GetIndexes().Single(index => index.GetDatabaseName() == "IX_Photos_Deferred").GetFilter().ShouldBe("[State] IN (2, 3)");
+        Entity<AiPhoto>().GetIndexes().ShouldContain(index => index.GetDatabaseName() == "IX_Photos_ListingId_Position");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-5/S2")]
+    public void Model_DeletingAListingCascadesToEverythingInsideAi()
+    {
+        foreach (var type in new[] { typeof(AiPhoto), typeof(ListingTraits), typeof(ListingEmbedding), typeof(ListingWork), typeof(PhotoStep), typeof(ListingTraitColour) })
+        {
+            Entity<AiListing>().ShouldNotBeNull();
+            _db.Model.FindEntityType(type)!.GetForeignKeys().ShouldAllBe(key => key.DeleteBehavior == DeleteBehavior.Cascade, type.Name);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_HasNoShadowForeignKeys_AndThePhotosHaveOneRelationship()
+    {
+        _db.Model.GetEntityTypes().SelectMany(entity => entity.GetProperties()).ShouldNotContain(property => property.IsShadowProperty());
+        Entity<AiPhoto>().GetForeignKeys().Count(key => key.PrincipalEntityType.ClrType == typeof(AiListing)).ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Model_TheHistoryTableIsInTheAiSchema()
+    {
+        var sql = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IHistoryRepository>().GetCreateScript();
+
+        sql.ShouldContain("[ai].[__EFMigrationsHistory]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-7/S8")]
+    public void DesignTimeFactory_NeedsNoConfigurationNoKeyVaultAndNoNetwork()
+    {
+        _db.Database.GetConnectionString().ShouldNotBeNull().ShouldContain("(design-time)");
+        DesignTimeAiDbContextFactory.PlaceholderConnectionString.ShouldNotContain("Password", Case.Insensitive);
+        DesignTimeAiDbContextFactory.PlaceholderConnectionString.ShouldNotContain("User", Case.Insensitive);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-1/S1")]
+    public void Migrations_InitialAiSchemaExistsAndIsReversible()
+    {
+        var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().Migrations;
+
+        migrations.Keys.ShouldHaveSingleItem().ShouldEndWith("_InitialAiSchema");
+        var type = migrations.Values.Single();
+        type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void GeoPointConverter_RoundTripsLongitudeAsXAndLatitudeAsY()
+    {
+        var converter = new AiAnalysis.Infrastructure.Persistence.Configurations.GeoPointConverter();
+
+        var point = (NetTopologySuite.Geometries.Point)converter.ConvertToProvider(new GeoPoint(54.7, 25.3))!;
+
+        point.X.ShouldBe(25.3);
+        point.Y.ShouldBe(54.7);
+        point.SRID.ShouldBe(4326);
+        ((GeoPoint)converter.ConvertFromProvider(point)!).ShouldBe(new GeoPoint(54.7, 25.3));
+    }
+
+    [Fact]
+    public void EmbeddingConverter_RoundTripsTheVector()
+    {
+        var converter = new AiAnalysis.Infrastructure.Persistence.Configurations.EmbeddingConverter();
+        var vector = Enumerable.Range(0, 1536).Select(i => (float)i / 1536).ToArray();
+
+        var stored = converter.ConvertToProvider(vector).ShouldBeOfType<Microsoft.Data.SqlTypes.SqlVector<float>>();
+
+        stored.Length.ShouldBe(1536);
+        ((float[])converter.ConvertFromProvider(stored)!).ShouldBe(vector);
+    }
+}
