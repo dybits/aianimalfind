@@ -7,14 +7,12 @@ namespace Main.Infrastructure.Outbox;
 /// <summary>EF Core implementation of <see cref="IListingStateOutboxStore"/>. The SQL is verified by the manual session; the logic around it is unit-tested through the port.</summary>
 internal sealed class EfListingStateOutboxStore(MainDbContext db) : IListingStateOutboxStore
 {
-    private const int BatchSize = 200;
-
     public async Task<IReadOnlyList<PendingListingState>> GetPendingAsync(CancellationToken cancellationToken)
     {
         var rows = await db.OutboxMessages.AsNoTracking()
             .Where(message => message.DispatchedAt == null && message.Type == OutboxWriter.ListingStateChangedType)
             .OrderBy(message => message.OccurredAt)
-            .Take(BatchSize)
+            .Take(IListingStateOutboxStore.PageSize)
             .Select(message => new { message.Id, message.Payload, message.OccurredAt })
             .ToListAsync(cancellationToken);
 

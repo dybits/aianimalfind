@@ -6,6 +6,9 @@ namespace Main.Infrastructure.Outbox;
 /// <summary>The database side of the listing state dispatcher (the outbox rows and the current listing row).</summary>
 internal interface IListingStateOutboxStore
 {
+    /// <summary>The most rows <see cref="GetPendingAsync"/> returns; a full page means there may be more.</summary>
+    public const int PageSize = 200;
+
     /// <summary>The pending <c>ListingStateChangedV1</c> rows, oldest first (a bounded batch).</summary>
     Task<IReadOnlyList<PendingListingState>> GetPendingAsync(CancellationToken cancellationToken);
 

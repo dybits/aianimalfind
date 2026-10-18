@@ -39,32 +39,39 @@ internal sealed class ListingStatePublisher(
 
     private async Task<bool> TryPassAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyList<PendingListingState> pending;
-        try
+        while (true)
         {
-            pending = await store.GetPendingAsync(cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            OutboxLog.PassFailed(logger, null, exception.GetType().Name);
-            return false;
-        }
-
-        var allDelivered = true;
-        foreach (var group in pending.GroupBy(row => row.ListingId))
-        {
+            IReadOnlyList<PendingListingState> pending;
             try
             {
-                await PublishListingAsync(group.Key, [.. group], cancellationToken);
+                pending = await store.GetPendingAsync(cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                OutboxLog.PassFailed(logger, group.Key, exception.GetType().Name);
-                allDelivered = false;
+                OutboxLog.PassFailed(logger, null, exception.GetType().Name);
+                return false;
+            }
+
+            var allDelivered = true;
+            foreach (var group in pending.GroupBy(row => row.ListingId))
+            {
+                try
+                {
+                    await PublishListingAsync(group.Key, [.. group], cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    OutboxLog.PassFailed(logger, group.Key, exception.GetType().Name);
+                    allDelivered = false;
+                }
+            }
+
+            // A full page may have left more rows behind: read again until a page is not full (a failure ends the pass, the retries repeat it).
+            if (!allDelivered || pending.Count < IListingStateOutboxStore.PageSize)
+            {
+                return allDelivered;
             }
         }
-
-        return allDelivered;
     }
 
     private async Task PublishListingAsync(Guid listingId, List<PendingListingState> rows, CancellationToken cancellationToken)
@@ -83,7 +90,6 @@ internal sealed class ListingStatePublisher(
         // A listing that does not exist (cannot happen: deletes are soft) has nothing to tell; its rows are closed so they do not wait for ever.
         await store.MarkDispatchedAsync([.. rows.Select(row => row.OutboxId)], now, cancellationToken);
     }
-
 }
 
 internal static partial class OutboxLog

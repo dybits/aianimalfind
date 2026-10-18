@@ -98,6 +98,27 @@ public sealed class ListingStatePublisherTests
 
     [Fact]
     [Trait("AC", "FEAT-007/US-5/S1")]
+    public async Task Publish_AFullPage_IsFollowedByTheNextPageUntilNothingIsLeft()
+    {
+        var listing = Stored();
+        var page = Enumerable.Range(0, IListingStateOutboxStore.PageSize)
+            .Select(_ => new PendingListingState(Guid.NewGuid(), listing.Id, null, ListingBuilder.Now))
+            .ToList();
+        var reads = 0;
+        _store.Setup(s => s.GetPendingAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++reads == 1 ? page : [new PendingListingState(Guid.NewGuid(), listing.Id, null, ListingBuilder.Now)]);
+        _store.Setup(s => s.GetListingAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(listing);
+        _store.Setup(s => s.MarkDispatchedAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        WithWriter();
+
+        (await Publisher().PublishPendingAsync(Ct)).ShouldBeTrue();
+
+        reads.ShouldBe(2);
+        _store.Verify(s => s.MarkDispatchedAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-5/S1")]
     public async Task Publish_NothingPending_TouchesNeitherTheRowNorTheBlob()
     {
         _store.Setup(s => s.GetPendingAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);

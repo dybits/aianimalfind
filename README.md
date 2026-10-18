@@ -608,6 +608,7 @@ dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https
 | Main URL | `https://localhost:7301` (`http://localhost:5301` only redirects to https); readiness at `/health`, liveness at `/alive` |
 | Settings (none is a secret) | `ConnectionStrings:MainDb` (Entra auth, no password), `Storage:BlobEndpoint`, `Storage:PhotosContainer`, `Jwt:Issuer`, `Jwt:Audience`, `AuthApi:BaseUrl`, `Listings:*` (limits), `RateLimiting:*`, `ForwardedHeaders:*`, `Database:ApplyMigrationsOnStartup`. The non-secret development values are in `appsettings.Development.json`; outside Development there are no defaults and a missing or invalid value stops the start with one line that names the key |
 | Web side | `MainApi:BaseUrl` (`https://localhost:7301/` in Web's `appsettings.Development.json`); missing or not https stops Web with one line naming the key. `MainApi:Timeout` (10 s) and `MainApi:UploadTimeout` (90 s) are optional |
+| Listing state sweep | Every start of Main reads the outbox once and delivers rows that are still pending (listing state documents for the AI service). That is one read of the Main database, so a paused serverless database wakes up once per start |
 | Credentials | A config value that carries a password, key or token is refused at start (the connection string must use `Authentication=Active Directory ...`; the storage endpoint must be a plain https address) |
 
 ### Migrations (shell only)
