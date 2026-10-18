@@ -31,7 +31,7 @@ internal static class UnsafeText
                 return true;
             }
 
-            if (category == UnicodeCategory.Control && !(allowLineBreaks && rune.Value is '\n' or '\r' or '\t'))
+            if (category == UnicodeCategory.Control && !(allowLineBreaks && rune.Value is '\n' or '\r'))
             {
                 return true;
             }

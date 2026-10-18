@@ -37,7 +37,7 @@ public sealed class FreeTextQaTests
     [Trait("AC", "FEAT-006/US-2/S3")]
     public void EveryCcCharacterExceptCrLf_IsRejectedInDescription(int codePoint)
     {
-        var allowed = codePoint is 0x0A or 0x0D or 0x09; // tab: see QA-D1
+        var allowed = codePoint is 0x0A or 0x0D;
         FreeText.HasUnsafeCharacters("a" + char.ConvertFromUtf32(codePoint) + "b", true).ShouldBe(!allowed);
     }
 
@@ -88,8 +88,7 @@ public sealed class FreeTextQaTests
         FreeText.HasUnsafeCharacters("family 👨‍👩‍👧", false).ShouldBeTrue();
     }
 
-    // DEFECT QA-D1: story says tab is rejected in description too; FreeText allows it (pattern 'allowLineBreaks && x is \n or \r or \t').
-    [Fact(Skip = "QA-D1: tab is accepted in description, story US-2/S3 says it must be rejected")]
+    [Fact]
     [Trait("AC", "FEAT-006/US-2/S3")]
     public void Description_TabIsRejected()
     {

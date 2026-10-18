@@ -10,7 +10,7 @@ public static class FreeText
     /// <summary>
     /// True when the text has a control character (category Cc), a format character (Cf: bidi overrides and isolates, zero-width
     /// characters and joiners, byte order mark, tag characters outside the BMP) or a lone surrogate. The text is scanned by code point.
-    /// Plain spaces are fine; newlines, carriage returns and tabs only when <paramref name="allowLineBreaks"/> is set.
+    /// Plain spaces are fine; newlines and carriage returns (no tabs) only when <paramref name="allowLineBreaks"/> is set.
     /// </summary>
     public static bool HasUnsafeCharacters(string text, bool allowLineBreaks)
     {
@@ -30,7 +30,7 @@ public static class FreeText
                 return true;
             }
 
-            if (category == UnicodeCategory.Control && !(allowLineBreaks && rune.Value is '\n' or '\r' or '\t'))
+            if (category == UnicodeCategory.Control && !(allowLineBreaks && rune.Value is '\n' or '\r'))
             {
                 return true;
             }

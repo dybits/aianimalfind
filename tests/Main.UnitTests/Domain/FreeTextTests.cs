@@ -10,7 +10,7 @@ public sealed class FreeTextTests
 {
     [Theory]
     [InlineData("plain text with spaces", false)]
-    [InlineData("two\nlines\r\n\ttabbed", false)]
+    [InlineData("two\nlines\r\n", false)]
     [InlineData("bell\a", true)]
     [InlineData("nul\0", true)]
     [InlineData("rtl ‮ override", true)]
@@ -58,7 +58,7 @@ public sealed class FreeTextTests
     [InlineData("zero​width", false, true)]
     [InlineData("bell\u0007", false, true)]
     [InlineData("tab\there", false, true)]
-    [InlineData("tab\there", true, false)]
+    [InlineData("tab\there", true, true)]
     [InlineData("next\u0085line", true, true)]
     [InlineData("tag \U000E0041", false, true)]
     [InlineData("tag \U000E0041", true, true)]
