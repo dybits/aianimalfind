@@ -89,7 +89,14 @@ internal sealed class ListingInputValidator(TimeProvider time)
         ValidateDate(errors, input.OccurredOn);
 
         var area = input.AreaText?.Trim() ?? string.Empty;
-        Require(errors, "areaText", area.Length is >= 3 and <= 100 && area.Any(char.IsLetterOrDigit), UiText.AreaInvalid);
+        if (UnsafeText.HasUnsafeCharacters(input.AreaText, allowLineBreaks: false))
+        {
+            errors["areaText"] = [UiText.AreaUnsafe];
+        }
+        else
+        {
+            Require(errors, "areaText", area.Length is >= 3 and <= 100 && area.Any(char.IsLetterOrDigit), UiText.AreaInvalid);
+        }
 
         Require(errors, "latitude", IsCoordinate(input.Latitude, 90), UiText.LatitudeInvalid);
         Require(errors, "longitude", IsCoordinate(input.Longitude, 180), UiText.LongitudeInvalid);
@@ -99,13 +106,20 @@ internal sealed class ListingInputValidator(TimeProvider time)
             int.TryParse(input.RadiusMetres?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var radius) && radius is >= 50 and <= 10_000,
             UiText.RadiusInvalid);
 
-        Require(errors, "description", (input.Description?.Trim().Length ?? 0) <= 2000, UiText.DescriptionTooLong);
-        Require(errors, "breed", (input.Breed?.Trim().Length ?? 0) <= 60, UiText.BreedTooLong);
-        Require(errors, "colour", (input.Colour?.Trim().Length ?? 0) <= 100, UiText.ColourTooLong);
+        RequireText(errors, "description", input.Description, allowLineBreaks: true, 2000, UiText.DescriptionTooLong, UiText.DescriptionUnsafe);
+        RequireText(errors, "breed", input.Breed, allowLineBreaks: false, 60, UiText.BreedTooLong, UiText.BreedUnsafe);
+        RequireText(errors, "colour", input.Colour, allowLineBreaks: false, 100, UiText.ColourTooLong, UiText.ColourUnsafe);
         Require(errors, "chipNumber", IsChipNumber(input.ChipNumber), UiText.ChipInvalid);
         Require(errors, "size", string.IsNullOrWhiteSpace(input.Size) || _sizes.Contains(input.Size.Trim(), StringComparer.Ordinal), UiText.SizeInvalid);
         Require(errors, "collar", string.IsNullOrWhiteSpace(input.Collar) || _collars.Contains(input.Collar.Trim(), StringComparer.Ordinal), UiText.CollarInvalid);
-        Require(errors, "phone", !input.ShowPhone || IsPhone(input.Phone), UiText.PhoneInvalid);
+        if (input.ShowPhone && UnsafeText.HasUnsafeCharacters(input.Phone, allowLineBreaks: false))
+        {
+            errors["phone"] = [UiText.PhoneUnsafe];
+        }
+        else
+        {
+            Require(errors, "phone", !input.ShowPhone || IsPhone(input.Phone), UiText.PhoneInvalid);
+        }
     }
 
     /// <summary>7 to 15 digits with an optional leading + (the same rule as Main).</summary>
@@ -177,6 +191,18 @@ internal sealed class ListingInputValidator(TimeProvider time)
                 messages.Add(lengths.Count > 1 ? UiText.PhotoNumber(index + 1, text) : text);
             }
         }
+    }
+
+    /// <summary>The raw value is checked for unsafe characters first (before trimming), then the length of the trimmed value.</summary>
+    private static void RequireText(Dictionary<string, string[]> errors, string field, string? value, bool allowLineBreaks, int maxLength, string tooLong, string unsafeMessage)
+    {
+        if (UnsafeText.HasUnsafeCharacters(value, allowLineBreaks))
+        {
+            errors[field] = [unsafeMessage];
+            return;
+        }
+
+        Require(errors, field, (value?.Trim().Length ?? 0) <= maxLength, tooLong);
     }
 
     private static void Require(Dictionary<string, string[]> errors, string field, bool valid, string message)

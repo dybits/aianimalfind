@@ -251,4 +251,64 @@ public sealed class ListingInputValidatorTests
         ListingInputValidator.MaxPhotos.ShouldBe(5);
         ListingInputValidator.MaxPhotoBytes.ShouldBe(5 * 1024 * 1024);
     }
+
+    [Theory]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    [InlineData("areaText", "Vilnius ‮ Antakalnis", "Area contains characters that are not allowed.")]
+    [InlineData("description", "hello ​ world", "Description contains characters that are not allowed.")]
+    [InlineData("description", "\u0085leading", "Description contains characters that are not allowed.")]
+    [InlineData("description", "tag \U000E0041", "Description contains characters that are not allowed.")]
+    [InlineData("breed", "Mix\u0007", "Breed contains characters that are not allowed.")]
+    [InlineData("colour", "Grey\nBlack", "Colour contains characters that are not allowed.")]
+    [InlineData("phone", "+3706‮0000000", "Phone number contains characters that are not allowed.")]
+    public void Validate_UnsafeCharacters_GetTheFieldMessage(string field, string value, string message)
+    {
+        var input = Valid();
+        input.ShowPhone = true;
+        input.Phone = "+37060000000";
+        switch (field)
+        {
+            case "areaText":
+                input.AreaText = value;
+                break;
+            case "description":
+                input.Description = value;
+                break;
+            case "breed":
+                input.Breed = value;
+                break;
+            case "colour":
+                input.Colour = value;
+                break;
+            default:
+                input.Phone = value;
+                break;
+        }
+
+        Check(input, 2_000_000).Fields[field].ShouldBe([message]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-2/S3")]
+    public void Validate_EmojiAndDescriptionLineBreaks_AreAccepted()
+    {
+        var input = Valid();
+        input.AreaText = "Kočka - \U0001F431";
+        input.Description = "line one\r\nline two";
+
+        Check(input, 2_000_000).Any.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-2/S2")]
+    public void Validate_LoneSurrogate_IsRefusedButAPairIsNot()
+    {
+        var broken = Valid();
+        broken.Description = "lone " + '\uD800' + " surrogate";
+        var paired = Valid();
+        paired.Description = "cat 🐱";
+
+        Check(broken, 2_000_000).Fields["description"].ShouldBe(["Description contains characters that are not allowed."]);
+        Check(paired, 2_000_000).Any.ShouldBeFalse();
+    }
 }
