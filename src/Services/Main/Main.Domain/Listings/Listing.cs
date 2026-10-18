@@ -307,11 +307,8 @@ public sealed class Listing
         else
         {
             Status = ListingStatus.Closed;
-            if (StatusBeforeRemoval != ListingStatus.Closed)
-            {
-                CloseReason = null;
-                ClosedAt = now;
-            }
+            // A Closed listing (or a legacy row that may have been) keeps its close reason and time; otherwise the close time is now.
+            ClosedAt ??= now;
         }
 
         StatusBeforeRemoval = null;

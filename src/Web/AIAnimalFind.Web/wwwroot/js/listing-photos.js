@@ -21,7 +21,7 @@ function clearPreviews(list) {
 
 function showPreviews(list, files, altText, captionText, optimised) {
   clearPreviews(list);
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     const item = document.createElement('li');
     const image = document.createElement('img');
     image.src = URL.createObjectURL(file);
@@ -29,6 +29,13 @@ function showPreviews(list, files, altText, captionText, optimised) {
     image.width = 96;
     image.height = 96;
     item.append(image);
+    if (optimised[index] && captionText) {
+      const caption = document.createElement('span');
+      caption.className = 'hint';
+      caption.textContent = captionText;
+      item.append(caption);
+    }
+
     list.append(item);
   }
 }
@@ -50,6 +57,7 @@ async function compress(file, maxBytes, maxSide) {
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const longSide = Math.max(bitmap.width, bitmap.height);
+    // The guard runs after the decode: it limits the canvas work, not the decode peak (the server caps decoding too).
     if (bitmap.width * bitmap.height > maxPixels) {
       return null;
     }
@@ -121,6 +129,7 @@ function initPhotoInputs() {
 
     input.addEventListener('change', async () => {
       const mine = ++run;
+      busy = false;
       const files = [...input.files];
       const optimised = files.map(() => false);
       say(output, '');

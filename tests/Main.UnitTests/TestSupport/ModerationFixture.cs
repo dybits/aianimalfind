@@ -147,6 +147,18 @@ internal sealed class ModerationFixture : IDisposable
         return this;
     }
 
+    /// <summary>Makes the unit of work run the operation twice, as after a lost commit answer: the second run finds the first run's audit entry.</summary>
+    public void UnitTestRunTwice() =>
+        UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                await operation(token);
+                if (await operation(token))
+                {
+                    Commits++;
+                }
+            });
+
     /// <summary>The read ports that rebuild the staff view after a successful action.</summary>
     public ModerationFixture WithStaffView(Listing listing, IReadOnlyList<StaffReportRow>? reports = null, IReadOnlyList<AuditRow>? audit = null)
     {

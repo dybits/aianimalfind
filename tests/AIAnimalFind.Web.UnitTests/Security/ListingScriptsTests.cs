@@ -118,6 +118,17 @@ public sealed partial class ListingScriptsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-006/US-3/S1")]
+    public void Photos_OptimisedPhotosGetTheCaption_AndEachSelectionResetsTheBusyFlag()
+    {
+        var code = Read("listing-photos.js");
+
+        code.ShouldContain("if (optimised[index] && captionText)");
+        code.ShouldContain("caption.textContent = captionText");
+        Regex.IsMatch(code, @"const mine = \+\+run;\s+busy = false;").ShouldBeTrue();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-006/US-3/S3")]
     public void Photos_WhileBusyTheFormCannotBeSent_BeforeTheSubmitOnceGuardRuns()
     {

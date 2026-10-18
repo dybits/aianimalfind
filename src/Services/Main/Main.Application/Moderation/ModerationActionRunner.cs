@@ -161,19 +161,16 @@ public sealed class ModerationActionRunner(
             return denied ?? OperationResult<StaffListingView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
-        var capApplied = outcome?.ActiveLimitApplied ?? false;
-        Record(plan.Kind, command, resolved, outcome?.Result, capApplied);
         var view = await StaffListingLoader.LoadAsync(listingQueries, moderationQueries, command.ListingId, cancellationToken);
 
         // The notice is for this response only and is not stored: the audit row carries the facts. After a retry that found its own
-        // earlier entry (outcome unknown), the newest entry says what happened.
-        if (plan.Kind != ModerationActionKind.Restored || !view.IsSuccess)
-        {
-            return view;
-        }
+        // earlier entry (outcome unknown), the newest entry of the loaded view says what happened.
+        var newest = view.IsSuccess && view.Value.Audit.Count > 0 ? view.Value.Audit[0] : null;
+        var resultingStatus = outcome?.Result ?? newest?.ResultingStatus;
+        var capApplied = outcome?.ActiveLimitApplied ?? (plan.Kind == ModerationActionKind.Restored && newest is { ActiveLimitApplied: true });
+        Record(plan.Kind, command, resolved, resultingStatus, capApplied);
 
-        var notice = outcome?.ActiveLimitApplied ?? (view.Value.Audit.Count > 0 && view.Value.Audit[0].ActiveLimitApplied);
-        return notice
+        return plan.Kind == ModerationActionKind.Restored && capApplied && view.IsSuccess
             ? OperationResult<StaffListingView>.Ok(view.Value with { ActionNotice = StaffListingView.RestoredAsClosedActiveLimit })
             : view;
     }

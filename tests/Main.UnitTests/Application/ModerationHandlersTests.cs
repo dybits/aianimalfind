@@ -396,6 +396,25 @@ public sealed class ModerationHandlersTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-006/US-1/S3")]
+    public async Task Restore_RetryThatFindsItsOwnEntry_StillReturnsTheNoticeAndLogsTheStoredOutcome()
+    {
+        var listing = ModerationFixture.StoredListing(ListingStatus.Removed);
+        var stored = new AuditRow(ModerationActionKind.Restored, "Fine", ModerationFixture.ModeratorEmail, ListingBuilder.Now, ListingStatus.Closed, true);
+        _fixture.WithStored(listing).WithStaffView(listing, null, [stored]);
+        _fixture.ActiveCount = 20;
+        _fixture.UnitTestRunTwice();
+
+        var result = await _fixture.Restore().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.ActionNotice.ShouldBe(StaffListingView.RestoredAsClosedActiveLimit);
+        var log = _fixture.Logger.Collector.GetSnapshot().Single(record => record.Id.Id == 8502);
+        log.Message.ShouldContain("Closed");
+        log.Message.ShouldNotContain("unknown");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S3")]
     public async Task Restore_TheQuotaLockTimesOut_Is409TryAgainAndNothingIsWritten()
     {
         var listing = ModerationFixture.StoredListing(ListingStatus.Removed);

@@ -189,6 +189,23 @@ public sealed class ModerationDomainTests
         listing.ClosedAt.ShouldBe(restoredAt);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-006/US-1/S4")]
+    public void Restore_ALegacyAuthorClosedListing_KeepsItsCloseReasonAndTime()
+    {
+        var closedAt = ListingBuilder.Now.AddHours(1);
+        var listing = ActiveListing();
+        listing.Close(CloseReason.Reunited, closedAt);
+        listing.Remove("Spam", _later);
+        typeof(Listing).GetProperty(nameof(Listing.StatusBeforeRemoval))!.SetValue(listing, null);
+
+        listing.Restore(_later.AddHours(1), activeLimitReached: false);
+
+        listing.Status.ShouldBe(ListingStatus.Closed);
+        listing.CloseReason.ShouldBe(CloseReason.Reunited);
+        listing.ClosedAt.ShouldBe(closedAt);
+    }
+
     [Theory]
     [Trait("AC", "FEAT-005/US-7/S2")]
     [InlineData(ListingStatus.Active)]
