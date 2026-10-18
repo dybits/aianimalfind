@@ -11,7 +11,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 public sealed class KeyVaultSetupTests
 {
     private const string VaultUri = "https://kv-aianimalfind-dev-sdc.vault.azure.net/";
-    private const string Secret = "sk-ant-super-secret-value";
+    private const string Secret = "test-secret-value-not-a-real-key";
 
     private static readonly DateTimeOffset _now = new(2026, 10, 20, 10, 0, 0, TimeSpan.Zero);
 
