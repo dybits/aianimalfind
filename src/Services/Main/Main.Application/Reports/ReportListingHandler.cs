@@ -79,27 +79,39 @@ public sealed class ReportListingHandler(
                 return OperationResult<bool>.Forbidden(ResultCodes.OwnListing);
             }
 
-            if (await reports.ExistsAsync(command.ListingId, command.UserId, cancellationToken))
-            {
-                return OperationResult<bool>.Conflict(ResultCodes.AlreadyReported);
-            }
-
-            var activity = await reports.GetActivityAsync(command.UserId, now - _window, cancellationToken);
-            if (activity.Count >= options.Value.ReportsPerHour)
-            {
-                var retryAfter = (activity.Oldest ?? now) + _window - now;
-                return OperationResult<bool>.TooManyRequests(ResultCodes.ReportLimit, retryAfter > TimeSpan.Zero ? retryAfter : TimeSpan.FromSeconds(1));
-            }
-
             var reportId = ids.NewId();
             var attempts = 0;
+            OperationResult<bool>? denied = null;
             await unitOfWork.RunAsync(
                 async token =>
                 {
                     attempts++;
-                    if (attempts > 1 && await reports.ExistsAsync(command.ListingId, command.UserId, token))
+                    denied = null;
+
+                    // The per-user lock serialises this user's writes: the rate cap below cannot be passed by a burst of parallel
+                    // requests, and the author upsert cannot race another first write of the same user.
+                    if (!await unitOfWork.AcquireUserQuotaLockAsync(command.UserId, token))
                     {
-                        // A retry after a lost commit answer: the report is already stored, which is what was asked for.
+                        denied = OperationResult<bool>.Conflict(ResultCodes.TryAgain);
+                        return false;
+                    }
+
+                    if (await reports.ExistsAsync(command.ListingId, command.UserId, token))
+                    {
+                        // On a retry after a lost commit answer the report is already stored, which is what was asked for.
+                        if (attempts == 1)
+                        {
+                            denied = OperationResult<bool>.Conflict(ResultCodes.AlreadyReported);
+                        }
+
+                        return false;
+                    }
+
+                    var activity = await reports.GetActivityAsync(command.UserId, now - _window, token);
+                    if (activity.Count >= options.Value.ReportsPerHour)
+                    {
+                        var retryAfter = (activity.Oldest ?? now) + _window - now;
+                        denied = OperationResult<bool>.TooManyRequests(ResultCodes.ReportLimit, retryAfter > TimeSpan.Zero ? retryAfter : TimeSpan.FromSeconds(1));
                         return false;
                     }
 
@@ -109,6 +121,11 @@ public sealed class ReportListingHandler(
                     return true;
                 },
                 cancellationToken);
+
+            if (denied is not null)
+            {
+                return denied;
+            }
         }
         catch (DomainException exception)
         {
@@ -116,7 +133,10 @@ public sealed class ReportListingHandler(
         }
         catch (UniqueConstraintViolationException)
         {
-            return OperationResult<bool>.Conflict(ResultCodes.AlreadyReported);
+            // Under the lock only the report index can refuse the row, but do not name it from the exception alone: look.
+            return await ReportExistsAsync(command, cancellationToken)
+                ? OperationResult<bool>.Conflict(ResultCodes.AlreadyReported)
+                : OperationResult<bool>.Conflict(ResultCodes.TryAgain);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -127,5 +147,17 @@ public sealed class ReportListingHandler(
         metrics.ReportFiled();
         MainLog.ListingReported(logger, command.ListingId, command.UserId, command.Reason);
         return OperationResult<bool>.Created(true);
+    }
+
+    private async Task<bool> ReportExistsAsync(ReportListingCommand command, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await reports.ExistsAsync(command.ListingId, command.UserId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return false;
+        }
     }
 }

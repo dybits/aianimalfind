@@ -207,4 +207,50 @@ public sealed class StaffViewerTests
         result.Status.ShouldBe(ResultStatus.NotFound);
         _store.VerifyNoOtherCalls();
     }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/US-5/S5")]
+    [InlineData(ListingStatus.Active, false, 0)]
+    [InlineData(ListingStatus.Closed, false, 1)]
+    [InlineData(ListingStatus.Removed, false, 1)]
+    [InlineData(ListingStatus.Removed, true, 0)]
+    [InlineData(ListingStatus.Active, true, 0)]
+    public async Task GetPhoto_TheStaffRoleIsAskedLazily_OnlyForAClosedOrRemovedListingOfSomeoneElse(ListingStatus status, bool viewerIsAuthor, int expectedAsks)
+    {
+        SetupAccess(status);
+        _store.Setup(s => s.OpenReadAsync(ListingBuilder.ListingId, RowBuilder.Photo, PhotoSize.Full, It.IsAny<CancellationToken>())).ReturnsAsync(Download());
+        var asks = 0;
+
+        await using var content = (await new GetPhotoHandler(_queries.Object, _store.Object).HandleAsync(
+            ListingBuilder.ListingId,
+            RowBuilder.Photo,
+            PhotoSize.Full,
+            viewerIsAuthor ? ListingBuilder.AuthorId : _staff,
+            _ =>
+            {
+                asks++;
+                return Task.FromResult(true);
+            },
+            Ct)).Value;
+
+        asks.ShouldBe(expectedAsks);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S5")]
+    public async Task GetPhoto_AnAnonymousVisitorOrADeletedListing_NeverAsksTheStaffRole()
+    {
+        SetupAccess(ListingStatus.Removed);
+        var asks = 0;
+        Task<bool> Ask(CancellationToken _)
+        {
+            asks++;
+            return Task.FromResult(true);
+        }
+
+        (await new GetPhotoHandler(_queries.Object, _store.Object)
+            .HandleAsync(ListingBuilder.ListingId, RowBuilder.Photo, PhotoSize.Full, viewerId: null, Ask, Ct)).Status.ShouldBe(ResultStatus.NotFound);
+
+        asks.ShouldBe(0);
+    }
 }

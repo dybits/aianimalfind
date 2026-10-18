@@ -59,8 +59,14 @@ public sealed class ReportListingHandlerTests : IDisposable
         _reports.Setup(r => r.GetActivityAsync(_reporter, ListingBuilder.Now.AddHours(-1), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(recent, oldest));
     }
 
-    private void SetupTransaction(Exception? saveFailure = null)
+    private void SetupTransaction(Exception? saveFailure = null, bool lockGranted = true)
     {
+        _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                _journal.Add("lock");
+                return Task.FromResult(lockGranted);
+            });
         _ids.Setup(i => i.NewId()).Returns(_reportId);
         _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
             .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
@@ -108,7 +114,7 @@ public sealed class ReportListingHandlerTests : IDisposable
         report.Reason.ShouldBe(ReportReason.SpamOrScam);
         report.Comment.ShouldBe("The photo is offensive");
         report.IsOpen.ShouldBeTrue();
-        _journal.ShouldBe(["author", "add", "save"], "the reporter's author row is written with the report");
+        _journal.ShouldBe(["lock", "author", "add", "save"], "the per-user lock comes first, then the author row is written with the report");
         _commits.ShouldBe(1);
     }
 
@@ -148,12 +154,14 @@ public sealed class ReportListingHandlerTests : IDisposable
     {
         SetupListing(RowBuilder.Public());
         SetupChecks(alreadyReported: true);
+        SetupTransaction();
 
         var result = await Handler().HandleAsync(Command(), Ct);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Code.ShouldBe(ResultCodes.AlreadyReported);
-        _unitOfWork.VerifyNoOtherCalls();
+        _journal.ShouldBe(["lock"]);
+        _commits.ShouldBe(0);
         _reports.Verify(r => r.Add(It.IsAny<ListingReport>()), Times.Never);
     }
 
@@ -162,7 +170,10 @@ public sealed class ReportListingHandlerTests : IDisposable
     public async Task Report_WhenTheUniqueIndexRefusesTheRow_Is409AlreadyReported()
     {
         SetupListing(RowBuilder.Public());
-        SetupChecks();
+        _reports.SetupSequence(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false)
+            .ReturnsAsync(true);
+        _reports.Setup(r => r.GetActivityAsync(_reporter, ListingBuilder.Now.AddHours(-1), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(0, null));
         SetupTransaction(saveFailure: new UniqueConstraintViolationException());
 
         var result = await Handler().HandleAsync(Command(), Ct);
@@ -170,6 +181,36 @@ public sealed class ReportListingHandlerTests : IDisposable
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Code.ShouldBe(ResultCodes.AlreadyReported);
         _commits.ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-6/S2")]
+    public async Task Report_WhenAUniqueIndexRefusesButNoReportExists_IsATryAgainNotAnAlreadyReported()
+    {
+        // For example an Authors primary-key clash on a first write: the wrong message must not be shown.
+        SetupListing(RowBuilder.Public());
+        SetupChecks();
+        SetupTransaction(saveFailure: new UniqueConstraintViolationException());
+
+        var result = await Handler().HandleAsync(Command(), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(ResultCodes.TryAgain);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-6/S4")]
+    public async Task Report_WhenTheUserLockIsNotGranted_IsATryAgainAndNothingIsRead()
+    {
+        SetupListing(RowBuilder.Public());
+        SetupTransaction(lockGranted: false);
+
+        var result = await Handler().HandleAsync(Command(), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(ResultCodes.TryAgain);
+        _journal.ShouldBe(["lock"]);
+        _reports.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -239,13 +280,15 @@ public sealed class ReportListingHandlerTests : IDisposable
     {
         SetupListing(RowBuilder.Public());
         SetupChecks(recent: 10, oldest: ListingBuilder.Now.AddMinutes(-40));
+        SetupTransaction();
 
         var result = await Handler().HandleAsync(Command(), Ct);
 
         result.Status.ShouldBe(ResultStatus.TooManyRequests);
         result.Code.ShouldBe(ResultCodes.ReportLimit);
         result.RetryAfter.ShouldBe(TimeSpan.FromMinutes(20));
-        _unitOfWork.VerifyNoOtherCalls();
+        _journal.ShouldBe(["lock"], "the cap is counted under the user lock, and nothing is written");
+        _commits.ShouldBe(0);
     }
 
     [Fact]
@@ -254,6 +297,7 @@ public sealed class ReportListingHandlerTests : IDisposable
     {
         SetupListing(RowBuilder.Public());
         SetupChecks(recent: 3, oldest: ListingBuilder.Now.AddMinutes(-5));
+        SetupTransaction();
 
         (await Handler(perHour: 3).HandleAsync(Command(), Ct)).Status.ShouldBe(ResultStatus.TooManyRequests);
     }

@@ -47,7 +47,7 @@ public sealed class DismissReportsHandler(ModerationActionRunner runner)
     private static readonly ModerationActionRunner.Plan _plan = new(
         ModerationActionKind.ReportsDismissed,
         ReportResolution.Dismissed,
-        Apply: null,
+        Apply: (listing, _, now) => listing.Touch(now),
         (_, openReports) => openReports == 0,
         RequiresOpenReports: true);
 

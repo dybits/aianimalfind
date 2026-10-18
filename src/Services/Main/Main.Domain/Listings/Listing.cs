@@ -271,6 +271,12 @@ public sealed class Listing
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Marks the listing as touched without changing its content, so the row version moves: a moderator action that leaves the listing
+    /// as it is (dismissing reports) still conflicts with another action on the same listing. The time always moves forward.
+    /// </summary>
+    public void Touch(DateTimeOffset now) => UpdatedAt = now > UpdatedAt ? now : UpdatedAt.AddTicks(1);
+
     /// <summary>A moderator restores a Removed listing: it is Active again (also when it was Closed before), with no removal and no close reason.</summary>
     /// <exception cref="DomainException">The listing is not Removed (<see cref="DomainErrorCodes.ListingNotRemoved"/>).</exception>
     public void Restore(DateTimeOffset now)

@@ -289,13 +289,13 @@ public sealed class ReportsAndModerationPersistenceTests : IDisposable
     [Trait("AC", "FEAT-005/US-7/S1")]
     public void AuditWriter_HasNoMemberThatUpdatesOrDeletesAnEntry()
     {
-        // R-6: the audit trail is append-only by code. The writer's public surface is Add and nothing else.
+        // R-6: the audit trail is append-only by code. The writer's public surface is Add and a read-only existence check.
         var members = typeof(EfModerationAuditWriter).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(method => method.Name)
             .ToList();
 
-        members.ShouldBe(["Add"]);
-        typeof(IModerationAuditWriter).GetMethods().Select(method => method.Name).ShouldBe(["Add"]);
+        members.ShouldBe(["Add", "ExistsAsync"]);
+        typeof(IModerationAuditWriter).GetMethods().Select(method => method.Name).ShouldBe(["Add", "ExistsAsync"]);
     }
 
     [Fact]

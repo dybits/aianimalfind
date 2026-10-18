@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Domain.Moderation;
+using Microsoft.EntityFrameworkCore;
 
 namespace Main.Infrastructure.Persistence;
 
@@ -14,4 +15,7 @@ internal sealed class EfModerationAuditWriter(MainDbContext db) : IModerationAud
         ArgumentNullException.ThrowIfNull(action);
         db.ModerationActions.Add(action);
     }
+
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
+        db.ModerationActions.AsNoTracking().AnyAsync(action => action.Id == id, cancellationToken);
 }

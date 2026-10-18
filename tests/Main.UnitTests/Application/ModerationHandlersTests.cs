@@ -234,6 +234,68 @@ public sealed class ModerationHandlersTests : IDisposable
         _fixture.Journal.ShouldBe(["save"]);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S1")]
+    public async Task Remove_RetryFindsTheListingRemovedByAnotherModerator_Is409AndWritesNoAuditEntry()
+    {
+        var first = ModerationFixture.StoredListing();
+        var removedByOther = ModerationFixture.StoredListing(ListingStatus.Removed);
+        _fixture.WithStored(first, [ModerationFixture.OpenReport()]).WithStaffView(first);
+        _fixture.Listings.SetupSequence(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(first).ReturnsAsync(removedByOther);
+        _fixture.Audit.Setup(a => a.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _fixture.UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => Task.FromException(new TimeoutException("the commit answer was lost")));
+        var attempt = 0;
+        _fixture.UnitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) =>
+            {
+                try
+                {
+                    await operation(token);
+                }
+                catch (TimeoutException)
+                {
+                    attempt++;
+                }
+
+                await operation(token);
+            });
+
+        var result = await _fixture.Remove().HandleAsync(ModerationFixture.Command(), Ct);
+
+        attempt.ShouldBe(1);
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(DomainErrorCodes.ListingModified);
+        _fixture.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S3")]
+    public async Task Dismiss_TouchesTheListingSoItsRowVersionMoves()
+    {
+        var listing = ModerationFixture.StoredListing();
+        var before = listing.UpdatedAt;
+        _fixture.WithStored(listing, [ModerationFixture.OpenReport()]).WithStaffView(listing);
+
+        (await _fixture.Dismiss().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct)).Status.ShouldBe(ResultStatus.Ok);
+
+        listing.UpdatedAt.ShouldBeGreaterThan(before);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S3")]
+    public async Task Dismiss_WhenAnotherModeratorChangedTheListingFirst_Is409AndNothingIsCommitted()
+    {
+        var listing = ModerationFixture.StoredListing();
+        _fixture.WithStored(listing, [ModerationFixture.OpenReport()], saveFailure: new ListingConcurrencyException());
+
+        var result = await _fixture.Dismiss().HandleAsync(ModerationFixture.Command("Reviewed, content is fine"), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(DomainErrorCodes.ListingModified);
+        _fixture.Commits.ShouldBe(0);
+    }
+
     // ---- restore ----
 
     [Fact]
@@ -297,7 +359,7 @@ public sealed class ModerationHandlersTests : IDisposable
 
         result.Status.ShouldBe(ResultStatus.Ok);
         listing.Status.ShouldBe(ListingStatus.Active);
-        listing.UpdatedAt.ShouldBe(ListingBuilder.Now, "the listing itself is unchanged");
+        listing.UpdatedAt.ShouldBe(ListingBuilder.Now.AddTicks(1), "only the row version moves (the listing is touched); its content is unchanged");
         reports.ShouldAllBe(report => report.Resolution == ReportResolution.Dismissed);
         _fixture.AuditEntries.ShouldHaveSingleItem().Action.ShouldBe(ModerationActionKind.ReportsDismissed);
         _fixture.Journal.ShouldBe(["save"]);

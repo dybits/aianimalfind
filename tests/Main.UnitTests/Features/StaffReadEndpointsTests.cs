@@ -170,4 +170,34 @@ public sealed class StaffReadEndpointsTests
         result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(404);
         _store.VerifyNoOtherCalls();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S5")]
+    public async Task GetPhoto_AnActiveListingPhotoForAModeratorToken_NeverAsksAuth()
+    {
+        // _staff is Strict and has no setup: any Auth call would throw.
+        _queries.Setup(q => q.GetPhotoAccessAsync(ListingBuilder.ListingId, RowBuilder.Photo, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PhotoAccessRow(ListingBuilder.AuthorId, ListingStatus.Active, false));
+        _store.Setup(s => s.OpenReadAsync(ListingBuilder.ListingId, RowBuilder.Photo, PhotoSize.Full, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoredPhoto(new MemoryStream([1, 2]), 2));
+
+        var (result, http) = await GetPhoto(Token("Moderator"));
+
+        result.ShouldBeOfType<FileStreamHttpResult>();
+        http.Response.Headers.CacheControl.ToString().ShouldBe("private, max-age=300");
+        _staff.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-5/S5")]
+    public async Task GetPhoto_ARemovedListingPhotoForATokenWithoutAStaffRole_NeverAsksAuth()
+    {
+        _queries.Setup(q => q.GetPhotoAccessAsync(ListingBuilder.ListingId, RowBuilder.Photo, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PhotoAccessRow(ListingBuilder.AuthorId, ListingStatus.Removed, false));
+
+        var (result, _) = await GetPhoto(Token("User"));
+
+        result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(404);
+        _staff.VerifyNoOtherCalls();
+    }
 }

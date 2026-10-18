@@ -56,8 +56,14 @@ internal static class GetListingPhotoEndpoint
             return MainProblems.Validation(new Dictionary<string, string[]> { ["size"] = ["size.invalid"] });
         }
 
-        var isStaff = await StaffRoles.IsCurrentStaffAsync(principal, staffRole, cancellationToken);
-        var result = await handler.HandleAsync(id, photoId, photoSize, CurrentUser.IdOrNull(principal), isStaff, cancellationToken);
+        // Auth is asked only when the answer matters (a Closed or Removed listing of someone else): Active photos never call it.
+        var result = await handler.HandleAsync(
+            id,
+            photoId,
+            photoSize,
+            CurrentUser.IdOrNull(principal),
+            token => StaffRoles.IsCurrentStaffAsync(principal, staffRole, token),
+            cancellationToken);
         if (!result.IsSuccess)
         {
             return MainProblems.FromFailure(result);

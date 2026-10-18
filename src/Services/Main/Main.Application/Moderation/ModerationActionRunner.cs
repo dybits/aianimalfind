@@ -32,7 +32,7 @@ public sealed class ModerationActionRunner(
     /// <param name="Kind">The audit action.</param>
     /// <param name="Resolution">How the open reports end.</param>
     /// <param name="Apply">The change to the listing (may throw <see cref="DomainException"/>); <see langword="null"/> when the listing stays as it is.</param>
-    /// <param name="IsDone">True when a retried attempt finds the change already stored (a lost commit answer): then nothing is written again.</param>
+    /// <param name="IsDone">True when a retried attempt finds the listing already in the wanted state without an audit entry of this request: another moderator acted, so the answer is 409.</param>
     /// <param name="RequiresOpenReports">The action needs at least one open report (dismiss).</param>
     public sealed record Plan(
         ModerationActionKind Kind,
@@ -54,6 +54,7 @@ public sealed class ModerationActionRunner(
 
         var reason = ModerationReason.Normalize(command.Reason);
         var now = time.GetUtcNow();
+        var auditId = ids.NewId();
         var attempts = 0;
         var resolved = 0;
         var done = false;
@@ -76,11 +77,21 @@ public sealed class ModerationActionRunner(
                         return false;
                     }
 
+                    if (attempts > 1)
+                    {
+                        // A retry: did the earlier attempt's own audit entry make it? Only then is the action ours and already stored.
+                        if (await audit.ExistsAsync(auditId, token))
+                        {
+                            done = true;
+                            return false;
+                        }
+                    }
+
                     var open = await reports.GetOpenAsync(command.ListingId, token);
                     if (attempts > 1 && plan.IsDone(listing, open.Count))
                     {
-                        // A retry after a lost commit answer: the action is already stored, which is what was asked for.
-                        done = true;
+                        // The state is as asked for, but not by this request (no audit entry of ours): another moderator acted first.
+                        denied = OperationResult<StaffListingView>.Conflict(DomainErrorCodes.ListingModified);
                         return false;
                     }
 
@@ -96,7 +107,7 @@ public sealed class ModerationActionRunner(
                         report.Resolve(plan.Resolution, now);
                     }
 
-                    audit.Add(ModerationAction.Create(ids.NewId(), listing.Id, command.ActorId, command.ActorEmail, plan.Kind, reason, now));
+                    audit.Add(ModerationAction.Create(auditId, listing.Id, command.ActorId, command.ActorEmail, plan.Kind, reason, now));
                     await unitOfWork.SaveChangesAsync(token);
                     resolved = open.Count;
                     done = true;

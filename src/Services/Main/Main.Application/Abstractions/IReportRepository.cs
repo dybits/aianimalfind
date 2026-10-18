@@ -28,6 +28,9 @@ public interface IModerationAuditWriter
 {
     /// <summary>Starts tracking a new audit entry; it is written with the unit of work's save.</summary>
     void Add(ModerationAction action);
+
+    /// <summary>True when the audit entry with this id is stored (a retry after an unclear commit asks whether its own entry made it).</summary>
+    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
 }
 
 /// <summary>A save violated a unique index (for example a second report of the same listing by the same user). Carries no database message.</summary>

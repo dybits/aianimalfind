@@ -48,7 +48,7 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
         _reports.Object,
         Mock.Of<IAuthorDirectory>(MockBehavior.Strict),
         _unitOfWork.Object,
-        Mock.Of<ISequentialIdGenerator>(MockBehavior.Strict),
+        Mock.Of<ISequentialIdGenerator>(),
         new FakeTimeProvider(ListingBuilder.Now),
         Options.Create(new ListingsOptions()),
         new Main.Application.Observability.MainMetrics(_meters),
@@ -126,6 +126,9 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
     {
         _listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) => await operation(token));
 
         var problem = (await Report(Reporter())).ShouldBeOfType<ProblemHttpResult>();
 
@@ -141,6 +144,9 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _reports.Setup(r => r.GetActivityAsync(_reporter, ListingBuilder.Now.AddHours(-1), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReporterActivity(10, ListingBuilder.Now.AddMinutes(-30)));
+        _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>(async (operation, token) => await operation(token));
 
         var result = (await Report(Reporter())).ShouldBeOfType<ProblemWithRetryAfter>();
 
@@ -156,6 +162,7 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
         _listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _reports.Setup(r => r.GetActivityAsync(_reporter, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(0, null));
+        _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var ids = new Mock<ISequentialIdGenerator>();
         ids.Setup(i => i.NewId()).Returns(Guid.NewGuid());
         _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))

@@ -110,6 +110,7 @@ internal sealed class ModerationFixture : IDisposable
         Listings.Setup(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(stored);
         Reports.Setup(r => r.GetOpenAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(openReports ?? []);
         Audit.Setup(a => a.Add(It.IsAny<ModerationAction>())).Callback<ModerationAction>(AuditEntries.Add);
+        Audit.Setup(a => a.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => AuditEntries.Count > 0);
         Ids.Setup(i => i.NewId()).Returns(() => Guid.NewGuid());
         return this;
     }
