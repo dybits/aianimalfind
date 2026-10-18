@@ -58,9 +58,11 @@ internal sealed record ReasonCountResponse(ReportReason Reason, int Count);
 
 /// <summary>A listing as staff see it: the staff shape of the detail, every report and the audit trail. Personal data (emails): staff only.</summary>
 /// <param name="Listing">The staff shape of the listing (exact location, chip number, removal, the author's email).</param>
-/// <param name="Reports">Every report of the listing, newest first, with the reporter's email.</param>
-/// <param name="Audit">The audit trail of the listing, newest first.</param>
-internal sealed record StaffListingResponse(ListingDetailsResponse Listing, IReadOnlyList<StaffReportResponse> Reports, IReadOnlyList<AuditEntryResponse> Audit)
+/// <param name="Reports">The newest 50 reports of the listing, newest first, with the reporter's email.</param>
+/// <param name="Audit">The newest 50 audit entries of the listing, newest first.</param>
+/// <param name="TotalReports">The number of reports in all.</param>
+/// <param name="TotalAudit">The number of audit entries in all.</param>
+internal sealed record StaffListingResponse(ListingDetailsResponse Listing, IReadOnlyList<StaffReportResponse> Reports, IReadOnlyList<AuditEntryResponse> Audit, int TotalReports, int TotalAudit)
 {
     public static StaffListingResponse From(StaffListingView view)
     {
@@ -70,7 +72,9 @@ internal sealed record StaffListingResponse(ListingDetailsResponse Listing, IRea
             ListingResponseMapper.ToResponse(view.Listing),
             [.. view.Reports.Select(report => new StaffReportResponse(
                 report.Id, report.Reason, report.Comment, report.ReporterEmail, report.CreatedAt, report.ResolvedAt, report.Resolution))],
-            [.. view.Audit.Select(entry => new AuditEntryResponse(entry.Action, entry.Reason, entry.ActorEmail, entry.OccurredAt))]);
+            [.. view.Audit.Select(entry => new AuditEntryResponse(entry.Action, entry.Reason, entry.ActorEmail, entry.OccurredAt))],
+            view.ReportsInAll,
+            view.AuditInAll);
     }
 }
 

@@ -4,8 +4,20 @@ using Main.Application.Results;
 
 namespace Main.Application.Moderation;
 
-/// <summary>A listing as staff see it: the staff shape of the detail, every report (with the reporter's email) and the audit trail.</summary>
-public sealed record StaffListingView(ListingDetailsView Listing, IReadOnlyList<StaffReportRow> Reports, IReadOnlyList<AuditRow> Audit);
+/// <summary>A listing as staff see it: the staff shape of the detail, the newest reports (with the reporter's email) and audit entries, with the totals.</summary>
+public sealed record StaffListingView(
+    ListingDetailsView Listing,
+    IReadOnlyList<StaffReportRow> Reports,
+    IReadOnlyList<AuditRow> Audit,
+    int TotalReports = -1,
+    int TotalAudit = -1)
+{
+    /// <summary>The number of reports in all (the list carries the newest <see cref="StaffListLimits.Max"/>).</summary>
+    public int ReportsInAll => TotalReports < 0 ? Reports.Count : TotalReports;
+
+    /// <summary>The number of audit entries in all.</summary>
+    public int AuditInAll => TotalAudit < 0 ? Audit.Count : TotalAudit;
+}
 
 /// <summary>Builds a <see cref="StaffListingView"/> from the read ports (shared by the staff detail and the three actions).</summary>
 internal static class StaffListingLoader
@@ -33,6 +45,15 @@ internal static class StaffListingLoader
         var reports = await moderation.GetReportsAsync(listingId, cancellationToken);
         var audit = await moderation.GetAuditAsync(listingId, cancellationToken);
 
-        return OperationResult<StaffListingView>.Ok(new StaffListingView(ListingViews.ForStaff(row, details, email), reports, audit));
+        var totalReports = reports.Count;
+        var totalAudit = audit.Count;
+        if (reports.Count >= StaffListLimits.Max || audit.Count >= StaffListLimits.Max)
+        {
+            var totals = await moderation.GetTotalsAsync(listingId, cancellationToken);
+            totalReports = Math.Max(totals.Reports, reports.Count);
+            totalAudit = Math.Max(totals.Audit, audit.Count);
+        }
+
+        return OperationResult<StaffListingView>.Ok(new StaffListingView(ListingViews.ForStaff(row, details, email), reports, audit, totalReports, totalAudit));
     }
 }

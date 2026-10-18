@@ -27,5 +27,9 @@ public sealed class ModerationReasonValidator : AbstractValidator<ModerationComm
             .Must(reason => reason is null || reason.Trim().Length <= ModerationReason.MaxLength)
             .OverridePropertyName("reason")
             .WithMessage(DomainErrorCodes.ReasonTooLong);
+        RuleFor(command => command.Reason)
+            .Must(reason => reason is null || !FreeText.HasUnsafeCharacters(reason, allowLineBreaks: false))
+            .OverridePropertyName("reason")
+            .WithMessage(DomainErrorCodes.ReasonInvalid);
     }
 }

@@ -16,8 +16,13 @@ public static class ModerationReason
             throw new DomainException("reason", DomainErrorCodes.ReasonRequired);
         }
 
-        return trimmed.Length <= MaxLength
-            ? trimmed
-            : throw new DomainException("reason", DomainErrorCodes.ReasonTooLong);
+        if (trimmed.Length > MaxLength)
+        {
+            throw new DomainException("reason", DomainErrorCodes.ReasonTooLong);
+        }
+
+        return FreeText.HasUnsafeCharacters(trimmed, allowLineBreaks: false)
+            ? throw new DomainException("reason", DomainErrorCodes.ReasonInvalid)
+            : trimmed;
     }
 }

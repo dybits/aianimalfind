@@ -41,10 +41,15 @@ internal sealed class EfModerationQueries(MainDbContext db) : IModerationQueries
     }
 
     public async Task<IReadOnlyList<StaffReportRow>> GetReportsAsync(Guid listingId, CancellationToken cancellationToken) =>
-        await ReportRows(listingId).ToListAsync(cancellationToken);
+        await ReportRows(listingId).Take(StaffListLimits.Max).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<AuditRow>> GetAuditAsync(Guid listingId, CancellationToken cancellationToken) =>
-        await AuditRows(listingId).ToListAsync(cancellationToken);
+        await AuditRows(listingId).Take(StaffListLimits.Max).ToListAsync(cancellationToken);
+
+    public async Task<StaffListTotals> GetTotalsAsync(Guid listingId, CancellationToken cancellationToken) =>
+        new(
+            await db.ListingReports.AsNoTracking().CountAsync(report => report.ListingId == listingId, cancellationToken),
+            await db.ModerationActions.AsNoTracking().CountAsync(action => action.ListingId == listingId, cancellationToken));
 
     /// <summary>The listings (not deleted) that have at least one unresolved report.</summary>
     internal IQueryable<Listing> ReportedListings() =>

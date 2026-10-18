@@ -78,8 +78,9 @@ internal sealed class StaffUnavailableResultHandler(ILogger<StaffUnavailableResu
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(authorizeResult);
 
-        if (!authorizeResult.Forbidden)
+        if (!authorizeResult.Forbidden || !policy.Requirements.OfType<CurrentStaffRoleRequirement>().Any())
         {
+            // Every other denial (and every success or challenge) is the framework's default, not a moderation denial.
             await _default.HandleAsync(next, context, policy, authorizeResult);
             return;
         }

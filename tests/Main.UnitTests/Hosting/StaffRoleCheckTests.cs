@@ -512,6 +512,9 @@ public sealed class StaffRoleCheckTests
         return http;
     }
 
+    private static AuthorizationPolicy StaffPolicy() =>
+        new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new CurrentStaffRoleRequirement()).Build();
+
     private static AuthorizationPolicy AnyPolicy() => new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
 
     [Fact]
@@ -521,7 +524,7 @@ public sealed class StaffRoleCheckTests
         var (handler, _) = CreateResultHandler();
         var http = ContextFor(Principal("Moderator"), StaffRoleCheck.Unavailable);
 
-        await handler.HandleAsync(_ => Task.CompletedTask, http, AnyPolicy(), PolicyAuthorizationResult.Forbid());
+        await handler.HandleAsync(_ => Task.CompletedTask, http, StaffPolicy(), PolicyAuthorizationResult.Forbid());
 
         http.Response.StatusCode.ShouldBe(503);
         http.Response.Headers.RetryAfter.ToString().ShouldBe("30");
@@ -538,7 +541,7 @@ public sealed class StaffRoleCheckTests
         var (handler, logger) = CreateResultHandler();
         var http = ContextFor(Principal("User"), remembered: null);
 
-        await handler.HandleAsync(_ => Task.CompletedTask, http, AnyPolicy(), PolicyAuthorizationResult.Forbid());
+        await handler.HandleAsync(_ => Task.CompletedTask, http, StaffPolicy(), PolicyAuthorizationResult.Forbid());
 
         http.Response.StatusCode.ShouldBe(403);
         http.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
@@ -557,9 +560,28 @@ public sealed class StaffRoleCheckTests
         var (handler, _) = CreateResultHandler();
         var http = ContextFor(Principal("Moderator"), StaffRoleCheck.NotStaff);
 
-        await handler.HandleAsync(_ => Task.CompletedTask, http, AnyPolicy(), PolicyAuthorizationResult.Forbid());
+        await handler.HandleAsync(_ => Task.CompletedTask, http, StaffPolicy(), PolicyAuthorizationResult.Forbid());
 
         http.Response.StatusCode.ShouldBe(403);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Logs")]
+    public async Task ResultHandler_ADenialOfAnotherPolicy_IsNotLoggedAsAModerationDenial()
+    {
+        var (handler, logger) = CreateResultHandler();
+        var http = ContextFor(Principal("User"), remembered: null);
+
+        try
+        {
+            await handler.HandleAsync(_ => Task.CompletedTask, http, AnyPolicy(), PolicyAuthorizationResult.Forbid());
+        }
+        catch (InvalidOperationException)
+        {
+            // The framework default needs a real authentication scheme; it was reached, which is what this test shows.
+        }
+
+        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Id.Id == 8504);
     }
 
     [Fact]

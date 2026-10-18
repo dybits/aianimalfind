@@ -32,6 +32,10 @@ public sealed class ReportListingValidator : AbstractValidator<ReportListingComm
             .Must(comment => comment is null || comment.Trim().Length <= ListingReport.MaxCommentLength)
             .OverridePropertyName("comment")
             .WithMessage(DomainErrorCodes.CommentTooLong);
+        RuleFor(command => command.Comment)
+            .Must(comment => comment is null || !FreeText.HasUnsafeCharacters(comment, allowLineBreaks: true))
+            .OverridePropertyName("comment")
+            .WithMessage(DomainErrorCodes.CommentInvalid);
     }
 }
 

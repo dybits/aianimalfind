@@ -429,6 +429,37 @@ public sealed class ModerationHandlersTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/US-7/S6")]
+    public async Task StaffListing_WhenAListReachesTheCap_CarriesTheTotalsOfAll()
+    {
+        var listing = ModerationFixture.StoredListing();
+        var reports = Enumerable.Range(0, StaffListLimits.Max)
+            .Select(i => new StaffReportRow(Guid.NewGuid(), ReportReason.Other, null, null, ListingBuilder.Now.AddMinutes(-i), null, null))
+            .ToList();
+        _fixture.WithStaffView(listing, reports);
+        _fixture.ModerationQueries.Setup(q => q.GetTotalsAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(new StaffListTotals(180, 3));
+
+        var result = await new GetStaffListingHandler(_fixture.ListingQueries.Object, _fixture.ModerationQueries.Object).HandleAsync(listing.Id, Ct);
+
+        result.Value.Reports.Count.ShouldBe(50);
+        result.Value.ReportsInAll.ShouldBe(180);
+        result.Value.AuditInAll.ShouldBe(3);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S6")]
+    public async Task StaffListing_BelowTheCap_NeverAsksForTotals()
+    {
+        var listing = ModerationFixture.StoredListing();
+        _fixture.WithStaffView(listing, [ModerationFixture.OpenReport() is var r ? new StaffReportRow(r.Id, r.Reason, null, null, r.CreatedAt, null, null) : null!]);
+
+        var result = await new GetStaffListingHandler(_fixture.ListingQueries.Object, _fixture.ModerationQueries.Object).HandleAsync(listing.Id, Ct);
+
+        result.Value.ReportsInAll.ShouldBe(1);
+        _fixture.ModerationQueries.Verify(q => q.GetTotalsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/US-7/S6")]
     public async Task StaffListing_UnknownDeletedOrWithoutAuthorRow_Is404()
     {
         var handler = new GetStaffListingHandler(_fixture.ListingQueries.Object, _fixture.ModerationQueries.Object);

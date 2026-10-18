@@ -12,12 +12,25 @@ public interface IModerationQueries
     /// </summary>
     Task<ModerationQueuePage> GetQueueAsync(int page, int pageSize, CancellationToken cancellationToken);
 
-    /// <summary>Every report of the listing, newest first, with the reporter's email (staff only).</summary>
+    /// <summary>The newest reports of the listing (at most <see cref="StaffListLimits.Max"/>), newest first, with the reporter's email (staff only).</summary>
     Task<IReadOnlyList<StaffReportRow>> GetReportsAsync(Guid listingId, CancellationToken cancellationToken);
 
-    /// <summary>The audit trail of the listing, newest first.</summary>
+    /// <summary>The newest audit entries of the listing (at most <see cref="StaffListLimits.Max"/>), newest first.</summary>
     Task<IReadOnlyList<AuditRow>> GetAuditAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>How many reports and audit entries the listing has in all (asked only when a list reached <see cref="StaffListLimits.Max"/>).</summary>
+    Task<StaffListTotals> GetTotalsAsync(Guid listingId, CancellationToken cancellationToken);
 }
+
+/// <summary>The most items of the report list and of the audit list that one staff view carries (SEC-F5D-02).</summary>
+public static class StaffListLimits
+{
+    /// <summary>The newest 50 of each list.</summary>
+    public const int Max = 50;
+}
+
+/// <summary>The full number of reports and audit entries of a listing.</summary>
+public sealed record StaffListTotals(int Reports, int Audit);
 
 /// <summary>How many open reports gave one reason.</summary>
 public sealed record ReasonCount(ReportReason Reason, int Count);

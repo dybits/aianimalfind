@@ -23,6 +23,7 @@ public static class DomainErrorCodes
     public const string ShowEmailNoEmail = "showEmail.no-email";
     public const string VersionInvalid = "version.invalid";
     public const string RemovePhotoIdsInvalid = "removePhotoIds.invalid";
+    public const string CommentInvalid = "comment.invalid";
     public const string ReasonInvalid = "reason.invalid";
     public const string ReasonRequired = "reason.required";
     public const string ReasonTooLong = "reason.too-long";

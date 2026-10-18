@@ -62,6 +62,10 @@ public sealed class ListingReport
         {
             throw new DomainException("comment", DomainErrorCodes.CommentTooLong);
         }
+        else if (FreeText.HasUnsafeCharacters(trimmed, allowLineBreaks: true))
+        {
+            throw new DomainException("comment", DomainErrorCodes.CommentInvalid);
+        }
 
         return new ListingReport(id, listingId, reporterId, reason, trimmed, now);
     }
