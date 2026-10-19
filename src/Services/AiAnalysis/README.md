@@ -25,7 +25,8 @@ Names are the app settings that Bicep owns (INFRA-004); do not rename them. Loca
 | `KeyVault__Uri` | the only thing needed to reach the vault (`https://kv-aianimalfind-dev-sdc.vault.azure.net/`) |
 | `ConnectionStrings__AiDb` | Azure SQL connection string **without credentials** (`Authentication=Active Directory Managed Identity` in Azure, `Active Directory Default` locally); start-up fails when it carries `Password` or `User ID` |
 | `StateStorage__blobServiceUri` | the documents storage account; also the identity-based connection of the blob trigger (`StateStorage__credential=managedidentity` in Azure) |
-| `AzureWebJobsStorage__accountName` | the function's own storage account (host, `ai-control`, `eventgrid-deadletter`) |
+| `AzureWebJobsStorage__accountName` | the function's own storage account (host, `ai-control`) |
+| `DeadLetterStorage__blobServiceUri`, `DeadLetterStorage__containerName` (default `eventgrid-deadletter`) | the dedicated dead-letter account of the Event Grid subscription (INFRA-005); the daily run lists, replays and removes the dead letters there |
 | `AzureOpenAI__Endpoint`, `AzureOpenAI__EmbeddingDeployment` | the embedding deployment; Entra only, no key |
 | `Ai__Enabled` (optional, default `true`) | the kill switch; `false` = no model call, photos stay pending (takes effect on restart) |
 | `Ai__DailyClaudeCallCap` (200), `Ai__PerUserCallsPer24Hours` (25), `Ai__MaxCyclesPerListingPerDay` (10) | usage caps (US-7) |

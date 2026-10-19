@@ -24,10 +24,7 @@ public sealed class StateStorageOptions
     public string ResultsContainer { get; set; } = "ai-results";
 }
 
-/// <summary>
-/// The function's own storage account (the host account, <c>AzureWebJobsStorage__accountName</c>): the maintenance marker and the Event Grid
-/// dead letters live there, apart from the photos account.
-/// </summary>
+/// <summary>The function's own storage account (the host account, <c>AzureWebJobsStorage__accountName</c>): the maintenance marker lives there.</summary>
 public sealed class FunctionStorageOptions
 {
     public const string SectionName = "AzureWebJobsStorage";
@@ -37,9 +34,21 @@ public sealed class FunctionStorageOptions
 
     /// <summary>The container with the marker blob.</summary>
     public string ControlContainer { get; set; } = "ai-control";
+}
+
+/// <summary>
+/// The dedicated dead-letter storage account of the Event Grid subscription (INFRA-005; app settings <c>DeadLetterStorage__blobServiceUri</c> and
+/// <c>DeadLetterStorage__containerName</c>). Contains no secret: the service signs in with Microsoft Entra.
+/// </summary>
+public sealed class DeadLetterStorageOptions
+{
+    public const string SectionName = "DeadLetterStorage";
+
+    /// <summary>The blob service endpoint (<c>https://&lt;account&gt;.blob.core.windows.net/</c>).</summary>
+    public string? BlobServiceUri { get; set; }
 
     /// <summary>The container Event Grid dead-letters undelivered events into.</summary>
-    public string DeadLetterContainer { get; set; } = "eventgrid-deadletter";
+    public string ContainerName { get; set; } = "eventgrid-deadletter";
 }
 
 /// <summary>Validates <see cref="StateStorageOptions"/>. Messages name only the configuration key.</summary>
@@ -79,7 +88,7 @@ public sealed partial class StateStorageOptionsValidator : IValidateOptions<Stat
         }
     }
 
-    private static bool IsValidEndpoint(string value) =>
+    internal static bool IsValidEndpoint(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttps
         && uri.Host.EndsWith(BlobHostSuffix, StringComparison.OrdinalIgnoreCase)
@@ -114,9 +123,33 @@ public sealed partial class FunctionStorageOptionsValidator : IValidateOptions<F
             failures.Add("AzureWebJobsStorage:ControlContainer must be a valid container name.");
         }
 
-        if (string.IsNullOrWhiteSpace(options.DeadLetterContainer) || !ContainerName().IsMatch(options.DeadLetterContainer))
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+}
+
+/// <summary>Validates <see cref="DeadLetterStorageOptions"/>. Messages name only the configuration key.</summary>
+public sealed partial class DeadLetterStorageOptionsValidator : IValidateOptions<DeadLetterStorageOptions>
+{
+    [GeneratedRegex("^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,62}$")]
+    private static partial Regex ContainerNamePattern();
+
+    public ValidateOptionsResult Validate(string? name, DeadLetterStorageOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var failures = new List<string>();
+        if (string.IsNullOrWhiteSpace(options.BlobServiceUri))
         {
-            failures.Add("AzureWebJobsStorage:DeadLetterContainer must be a valid container name.");
+            failures.Add("DeadLetterStorage:blobServiceUri is required.");
+        }
+        else if (!StateStorageOptionsValidator.IsValidEndpoint(options.BlobServiceUri))
+        {
+            failures.Add("DeadLetterStorage:blobServiceUri must be an https URL of a storage account blob endpoint (*.blob.core.windows.net) with the path '/' and without credentials, query or fragment.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.ContainerName) || !ContainerNamePattern().IsMatch(options.ContainerName))
+        {
+            failures.Add("DeadLetterStorage:containerName must be a valid container name (3 to 63 lowercase letters, digits and hyphens).");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

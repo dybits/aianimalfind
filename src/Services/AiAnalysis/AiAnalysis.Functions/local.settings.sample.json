@@ -6,6 +6,8 @@
     "AzureWebJobsStorage__accountName": "stfnaianimalfinddevsdc",
     "StateStorage__blobServiceUri": "https://staianimalfinddevsdc.blob.core.windows.net/",
     "StateStorage__queueServiceUri": "https://staianimalfinddevsdc.queue.core.windows.net/",
+    "DeadLetterStorage__blobServiceUri": "https://stdlaianimalfinddevsdc.blob.core.windows.net/",
+    "DeadLetterStorage__containerName": "eventgrid-deadletter",
     "KeyVault__Uri": "https://kv-aianimalfind-dev-sdc.vault.azure.net/",
     "ConnectionStrings__AiDb": "Server=tcp:sql-aianimalfind-dev-sdc.database.windows.net,1433;Database=ai;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60",
     "AzureOpenAI__Endpoint": "https://oai-aianimalfind-dev-sdc.openai.azure.com/",

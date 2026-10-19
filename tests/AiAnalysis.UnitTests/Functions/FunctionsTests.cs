@@ -87,6 +87,8 @@ public sealed class FunctionsTests
         var values = document.RootElement.GetProperty("Values").EnumerateObject().ToDictionary(property => property.Name, property => property.Value.GetString());
 
         values.Keys.ShouldContain("StateStorage__blobServiceUri");
+        values.Keys.ShouldContain("DeadLetterStorage__blobServiceUri");
+        values.Keys.ShouldContain("DeadLetterStorage__containerName");
         values.Keys.ShouldContain("KeyVault__Uri");
         values.Keys.ShouldContain("ConnectionStrings__AiDb");
         values.Keys.ShouldContain("AzureOpenAI__Endpoint");

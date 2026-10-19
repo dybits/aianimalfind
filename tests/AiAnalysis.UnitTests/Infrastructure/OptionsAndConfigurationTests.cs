@@ -100,6 +100,32 @@ public sealed class OptionsAndConfigurationTests
         new FunctionStorageOptionsValidator().Validate(null, new FunctionStorageOptions { AccountName = account }).Succeeded.ShouldBe(valid);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-007/US-5/S6")]
+    public void DeadLetterStorage_TheInfra005Contract_IsAccepted()
+    {
+        new DeadLetterStorageOptionsValidator().Validate(null, new DeadLetterStorageOptions { BlobServiceUri = "https://stdlaianimalfinddevsdc.blob.core.windows.net/" }).Succeeded.ShouldBeTrue();
+        new DeadLetterStorageOptions().ContainerName.ShouldBe("eventgrid-deadletter");
+    }
+
+    [Theory]
+    [InlineData(null, "eventgrid-deadletter")]
+    [InlineData("http://a.blob.core.windows.net/", "eventgrid-deadletter")]
+    [InlineData("https://evil.example.com/", "eventgrid-deadletter")]
+    [InlineData("https://a.blob.core.windows.net/?sv=1&sig=secret", "eventgrid-deadletter")]
+    [InlineData("https://a.blob.core.windows.net/", "../x")]
+    [InlineData("https://a.blob.core.windows.net/", "")]
+    [Trait("AC", "FEAT-007/US-5/S6")]
+    public void DeadLetterStorage_BadValues_FailNamingOnlyTheKey(string? uri, string container)
+    {
+        var result = new DeadLetterStorageOptionsValidator().Validate(null, new DeadLetterStorageOptions { BlobServiceUri = uri, ContainerName = container });
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("DeadLetterStorage:");
+        result.FailureMessage.ShouldNotContain("secret");
+        result.FailureMessage.ShouldNotContain("evil");
+    }
+
     // ---- Azure OpenAI ----
 
     [Fact]
@@ -151,6 +177,7 @@ public sealed class OptionsAndConfigurationTests
     {
         ["StateStorage:blobServiceUri"] = "https://staianimalfinddevsdc.blob.core.windows.net/",
         ["AzureWebJobsStorage:accountName"] = "stfnaianimalfinddevsdc",
+        ["DeadLetterStorage:blobServiceUri"] = "https://stdlaianimalfinddevsdc.blob.core.windows.net/",
         ["ConnectionStrings:AiDb"] = GoodConnection,
         ["AzureOpenAI:Endpoint"] = "https://oai-aianimalfind-dev-sdc.openai.azure.com/",
         ["AzureOpenAI:EmbeddingDeployment"] = "text-embedding-3-small",
@@ -175,6 +202,7 @@ public sealed class OptionsAndConfigurationTests
     [Theory]
     [InlineData("StateStorage:blobServiceUri")]
     [InlineData("AzureWebJobsStorage:accountName")]
+    [InlineData("DeadLetterStorage:blobServiceUri")]
     [InlineData("ConnectionStrings:AiDb")]
     [InlineData("AzureOpenAI:Endpoint")]
     [InlineData("AzureOpenAI:EmbeddingDeployment")]
@@ -189,6 +217,7 @@ public sealed class OptionsAndConfigurationTests
         {
             provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.ToString();
             provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.ToString();
+            provider.GetRequiredService<IOptions<DeadLetterStorageOptions>>().Value.ToString();
             provider.GetRequiredService<IOptions<AiDatabaseOptions>>().Value.ToString();
             provider.GetRequiredService<IOptions<AzureOpenAiOptions>>().Value.ToString();
         });

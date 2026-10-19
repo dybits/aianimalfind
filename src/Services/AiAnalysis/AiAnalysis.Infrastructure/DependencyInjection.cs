@@ -49,6 +49,9 @@ public static class DependencyInjection
         services.AddOptions<FunctionStorageOptions>().Bind(configuration.GetSection(FunctionStorageOptions.SectionName)).ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<FunctionStorageOptions>, FunctionStorageOptionsValidator>());
 
+        services.AddOptions<DeadLetterStorageOptions>().Bind(configuration.GetSection(DeadLetterStorageOptions.SectionName)).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DeadLetterStorageOptions>, DeadLetterStorageOptionsValidator>());
+
         services.AddOptions<AiDatabaseOptions>()
             .Configure(options => options.ConnectionString = configuration.GetConnectionString(AiDatabaseOptions.ConnectionStringName))
             .ValidateOnStart();
@@ -72,7 +75,8 @@ public static class DependencyInjection
         services.AddSingleton<IMaintenanceMarker>(provider => new BlobMaintenanceMarker(
             ServiceClient(provider, FunctionStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.ControlContainer)));
         services.AddSingleton<IDeadLetterReader>(provider => new BlobDeadLetterReader(
-            ServiceClient(provider, FunctionStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.DeadLetterContainer)));
+            ServiceClient(provider, new Uri(provider.GetRequiredService<IOptions<DeadLetterStorageOptions>>().Value.BlobServiceUri!, UriKind.Absolute))
+                .GetBlobContainerClient(provider.GetRequiredService<IOptions<DeadLetterStorageOptions>>().Value.ContainerName)));
 
         services.AddSingleton<IClaudeCaller, AnthropicCaller>();
         services.AddSingleton<ITraitExtractor>(provider => new ClaudeTraitExtractor(
