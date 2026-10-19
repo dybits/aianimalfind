@@ -100,11 +100,12 @@ internal interface IClaudeCaller
 /// <summary>A failed provider call, reduced to what the retry policy needs. Carries no response body or message.</summary>
 internal sealed class ClaudeCallException : Exception
 {
-    public ClaudeCallException(int? statusCode, TimeSpan? retryAfter)
+    public ClaudeCallException(int? statusCode, TimeSpan? retryAfter, ProviderErrorInfo? error = null)
         : base("The model call failed.")
     {
         StatusCode = statusCode;
         RetryAfter = retryAfter;
+        Error = error;
     }
 
     public ClaudeCallException()
@@ -127,6 +128,54 @@ internal sealed class ClaudeCallException : Exception
 
     /// <summary>The wait the provider asked for (<c>retry-after</c>).</summary>
     public TimeSpan? RetryAfter { get; }
+
+    /// <summary>The provider's error type, message and request id (no personal data), when the error body could be read.</summary>
+    public ProviderErrorInfo? Error { get; }
+}
+
+/// <summary>The diagnostic part of an Anthropic error body: <c>error.type</c>, <c>error.message</c> and the top-level <c>request_id</c>. Never the request.</summary>
+internal sealed record ProviderErrorInfo(string Type, string Message, string RequestId)
+{
+    private const int MaxLength = 500;
+
+    /// <summary>Reads an error body (<c>{"type":"error","error":{"type":...,"message":...},"request_id":...}</c>); returns <see langword="null"/> when it is not that shape.</summary>
+    public static ProviderErrorInfo? Parse(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            return new ProviderErrorInfo(
+                Clean(error, "type"),
+                Clean(error, "message"),
+                Clean(root, "request_id"));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string Clean(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return "unknown";
+        }
+
+        var text = new string([.. (value.GetString() ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character)]).Trim();
+        return text.Length == 0 ? "unknown" : text.Length <= MaxLength ? text : text[..MaxLength];
+    }
 }
 
 /// <summary>
@@ -204,6 +253,11 @@ internal sealed class ClaudeTraitExtractor(
 
                 if (!IsRetryable(exception.StatusCode))
                 {
+                    if (exception.StatusCode is { } rejected)
+                    {
+                        AiLog.ProviderRejected(logger, rejected, exception.Error?.Type ?? "unknown", exception.Error?.RequestId ?? "unknown", exception.Error?.Message ?? "unknown");
+                    }
+
                     return ExtractionResult.Failed(ExtractionStatus.PermanentFailure, attempts);
                 }
 

@@ -64,6 +64,9 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9130, Level = LogLevel.Warning, Message = "Model call failed with {Reason}; retry {Attempt} in {DelayMs} ms.")]
     public static partial void ProviderRetry(ILogger logger, string reason, int attempt, long delayMs);
 
+    [LoggerMessage(EventId = 9132, Level = LogLevel.Warning, Message = "The model API rejected the request with HTTP {StatusCode} (error type {ErrorType}, request id {RequestId}): {ErrorMessage}")]
+    public static partial void ProviderRejected(ILogger logger, int statusCode, string errorType, string requestId, string errorMessage);
+
     [LoggerMessage(EventId = 9131, Level = LogLevel.Warning, Message = "The model declined to analyse a photo (category {Category}).")]
     public static partial void ModelDeclined(ILogger logger, string category);
 
