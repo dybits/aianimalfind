@@ -54,6 +54,9 @@ param deployOpenAi bool = true
 @description('Name of the Key Vault secret holding the Claude API key. Created by the CLI placeholder step (never in Bicep).')
 param anthropicSecretName string = 'Anthropic--ApiKey'
 
+@description('Deploy the Event Grid subscription to the Blob trigger webhook (INFRA-005). Needs published function code (webhook validation) — false for a fresh environment until the first publish.')
+param deployAiEventSubscription bool = false
+
 // ---- Monitoring / cost ----
 @description('Email address that receives alert and budget notifications.')
 param alertEmail string
@@ -291,6 +294,22 @@ module aiAnthropicSecretReader 'modules/keyVaultSecretReader.bicep' = {
     principalId: aiFunction.outputs.principalId
     principalResourceId: aiFunctionResourceId
     purpose: 'AiAnalysis Function MI reads the Claude API key only (INFRA-004, secret scope).'
+  }
+}
+
+// ================= AiAnalysis — INFRA-005 (= INFRA-004 phase 2, FEAT-007) =================
+// listing-state/*.json BlobCreated -> ListingStateTrigger (Blob trigger, Event Grid source). Only Main's identity
+// (today the developer, Main runs locally) can write to listing-state; the Function MI has Reader there.
+module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if (deployAiEventSubscription) {
+  name: 'evgs-listingstate-${env}-${regionShort}'
+  scope: rg
+  params: {
+    systemTopicName: aiSystemTopic.outputs.topicName
+    subscriptionName: 'evgs-aianimalfind-listingstate-${env}-${regionShort}'
+    functionAppName: aiFunction.outputs.siteName
+    functionName: 'ListingStateTrigger'
+    containerName: aiDocuments.outputs.listingStateContainerName
+    deadLetterAccountName: aiHostStorage.outputs.accountName
   }
 }
 
