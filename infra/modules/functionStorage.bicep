@@ -1,6 +1,6 @@
 // Host storage account of the AiAnalysis Function App (Flex Consumption) — INFRA-004 (FEAT-007, ADR-0016).
 // Kept apart from the photos account so the host's broad data roles (Blob Data Owner, Queue Data Contributor) never
-// touch listing photos. Holds: host locks/keys (azure-webjobs-*), deployment package, marker blob, Event Grid dead-letter.
+// touch listing photos. Holds: host locks/keys (azure-webjobs-*), deployment package, marker blob.
 // Cost: Standard_LRS Hot, no base fee — tiny blobs + host operations, cents per month.
 // Access is Entra-only (shared key disabled); Flex uses identity-based AzureWebJobsStorage and deployment storage.
 // Network: public endpoint, all networks (no VNet/private endpoint — cost policy); protection = Entra ID + RBAC.
@@ -17,7 +17,7 @@ param accountName string
 param containerNames array = [
   'deploymentpackage'
   'ai-control'
-  'eventgrid-deadletter'
+  // 'eventgrid-deadletter' removed in INFRA-006 (dead-letters live in stdlaianimalfinddevsdc since INFRA-005 rev 2)
 ]
 
 @description('Object id of the developer Entra user (local `func start` uses this account as AzureWebJobsStorage).')

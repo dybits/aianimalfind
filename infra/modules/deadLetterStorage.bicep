@@ -19,7 +19,7 @@ param containerName string = 'eventgrid-deadletter'
 @description('Existing Event Grid system topic whose system-assigned identity dead-letters into this account.')
 param systemTopicName string
 
-@description('Principal id of the AiAnalysis Function MI (reads dead-lettered events in the daily replay).')
+@description('Principal id of the AiAnalysis Function MI (reads and deletes dead-lettered events in the daily replay).')
 param functionPrincipalId string
 
 @description('Resource id of the Function App (deterministic role assignment names).')
@@ -114,14 +114,17 @@ resource topicWriter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource functionReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(account.id, functionResourceId, blobDataReaderRoleId)
-  scope: account
+// INFRA-006 (human choice 1a): the daily replay deletes each replayed dead-letter blob -> Contributor, but only on the
+// dead-letter CONTAINER (Event Grid needs account scope for its own identity; the Function does not).
+// The former account-scope Reader (INFRA-005) is removed by the CLI step in INFRA-006 (incremental deploys never delete).
+resource functionContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(container.id, functionResourceId, blobDataContributorRoleId)
+  scope: container
   properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataReaderRoleId)
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRoleId)
     principalId: functionPrincipalId
     principalType: 'ServicePrincipal'
-    description: 'AiAnalysis daily run reads dead-lettered events for replay (INFRA-005 rev 2). Read only.'
+    description: 'AiAnalysis daily run reads and deletes replayed dead-letter blobs (INFRA-006). Container scope.'
   }
 }
 

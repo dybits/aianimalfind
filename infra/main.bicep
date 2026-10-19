@@ -285,7 +285,6 @@ module aiSystemTopic 'modules/eventGridSystemTopic.bicep' = {
     location: location
     topicName: aiSystemTopicName
     sourceStorageAccountName: storage.outputs.accountName
-    deadLetterAccountName: aiHostStorage.outputs.accountName
     tags: union(tagsInfra004, { component: 'ai-eventgrid' })
   }
 }
