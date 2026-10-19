@@ -84,6 +84,7 @@ var tagsInfra001 = union(baseTags, { changeRequest: 'INFRA-001' })
 var tagsInfra002 = union(baseTags, { changeRequest: 'INFRA-002' })
 var tagsInfra003 = union(baseTags, { changeRequest: 'INFRA-003' })
 var tagsInfra004 = union(baseTags, { changeRequest: 'INFRA-004' })
+var tagsInfra005 = union(baseTags, { changeRequest: 'INFRA-005' })
 
 // One free-offer serverless database per service (max 10 free DBs per subscription). Each gets its own
 // free-amount alert; tags of a DB and its alert are pinned to the change request that created them.
@@ -114,6 +115,7 @@ var photosStorageName = 'staianimalfind${env}${regionShort}'
 var aiFunctionName = 'func-aianimalfind-${env}-${regionShort}'
 var aiPlanName = 'asp-aianimalfind-ai-${env}-${regionShort}'
 var aiHostStorageName = 'stfnaianimalfind${env}${regionShort}'
+var aiDeadLetterStorageName = 'stdlaianimalfind${env}${regionShort}' // INFRA-005 rev 2: dead-letter-only account
 var aiAppInsightsName = 'appi-aianimalfind-${env}-${regionShort}'
 var aiOpenAiName = 'oai-aianimalfind-${env}-${regionShort}'
 var aiSystemTopicName = 'evgt-aianimalfind-st-${env}-${regionShort}'
@@ -241,6 +243,9 @@ module aiFunction 'modules/functionApp.bicep' = {
       ConnectionStrings__AiDb: 'Server=tcp:${sql.outputs.serverFqdn},1433;Database=ai;Authentication=Active Directory Managed Identity;Encrypt=Strict;Connect Timeout=60'
       AzureOpenAI__Endpoint: deployOpenAi ? 'https://${aiOpenAiName}.openai.azure.com/' : ''
       AzureOpenAI__EmbeddingDeployment: deployOpenAi ? 'text-embedding-3-small' : ''
+      // INFRA-005 rev 2: daily replay reads dead-lettered Event Grid events (application code, ADR-0008 credential chain)
+      DeadLetterStorage__blobServiceUri: 'https://${aiDeadLetterStorageName}.blob.${environment().suffixes.storage}/'
+      DeadLetterStorage__containerName: 'eventgrid-deadletter'
     }
     tags: union(tagsInfra004, { component: 'ai-function' })
   }
@@ -300,6 +305,20 @@ module aiAnthropicSecretReader 'modules/keyVaultSecretReader.bicep' = {
 // ================= AiAnalysis — INFRA-005 (= INFRA-004 phase 2, FEAT-007) =================
 // listing-state/*.json BlobCreated -> ListingStateTrigger (Blob trigger, Event Grid source). Only Main's identity
 // (today the developer, Main runs locally) can write to listing-state; the Function MI has Reader there.
+module aiDeadLetterStorage 'modules/deadLetterStorage.bicep' = {
+  name: 'stdl-${env}-${regionShort}'
+  scope: rg
+  params: {
+    location: location
+    accountName: aiDeadLetterStorageName
+    systemTopicName: aiSystemTopic.outputs.topicName
+    functionPrincipalId: aiFunction.outputs.principalId
+    functionResourceId: aiFunctionResourceId
+    developerPrincipalId: aiDeveloperObjectId
+    tags: union(tagsInfra005, { component: 'ai-deadletter-storage' })
+  }
+}
+
 module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if (deployAiEventSubscription) {
   name: 'evgs-listingstate-${env}-${regionShort}'
   scope: rg
@@ -309,7 +328,8 @@ module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if
     functionAppName: aiFunction.outputs.siteName
     functionName: 'ListingStateTrigger'
     containerName: aiDocuments.outputs.listingStateContainerName
-    deadLetterAccountName: aiHostStorage.outputs.accountName
+    deadLetterAccountName: aiDeadLetterStorage.outputs.accountName // rev 2 (rev 1 failed: account-scope role required)
+    deadLetterContainerName: aiDeadLetterStorage.outputs.containerName
   }
 }
 

@@ -2,7 +2,8 @@
 // INFRA-005 (= INFRA-004 phase 2, FEAT-007, ADR-0016). Requires the function code to be published (webhook validation).
 // Webhook auth: the Functions host system key `blobs_extension` is read with listKeys() INSIDE this module and only
 // placed into the write-only `endpointUrl` (ARM never returns it; not a parameter, not an output, never printed).
-// Dead-letter: topic system-assigned MI -> host storage container `eventgrid-deadletter` (role from INFRA-004).
+// Dead-letter: topic system-assigned MI -> dedicated account `stdl…/eventgrid-deadletter` (account-scope role,
+// INFRA-005 rev 2 — Event Grid validates the role at storage-account scope).
 // Cost: $0 — first 100,000 Event Grid operations/month free (then $0.06 per 100,000).
 
 @description('Existing Event Grid system topic (source = photos/documents storage account).')
