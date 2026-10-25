@@ -157,6 +157,29 @@ internal static class UiText
     public const string PlaceSearchUnsafe = "Remove hidden or control characters from the search.";
     public const string PlaceSearchAttribution = "Search by OpenStreetMap Nominatim, (c) OpenStreetMap contributors";
 
+    // The location picker (FEAT-008, US-1 and US-2).
+    public const string PickerLegend = "Where was the pet lost or found?";
+    public const string PickerHint = "Click the map, search for an address or place, or enter the coordinates. The exact point is shown only to you.";
+    public const string PickerMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Search, or type the coordinates.";
+    public const string PickerMapName = "Map: choose the place";
+    public const string PickerMapInstruction = "Use the coordinates fields as an alternative to dragging the pin.";
+    public const string PickerMarkerLabel = "Selected place";
+    public const string PickerMapPrivacy = "The map is loaded from OpenStreetMap, which sees your IP address.";
+    public const string PickerAttribution = "(c) OpenStreetMap contributors";
+    public const string PickerSearchLabel = "Search address or place";
+    public const string PickerSearchHint = "Type a street or place, not personal details.";
+    public const string PickerSearchButton = "Search";
+    public const string PickerChooseLegend = "Choose a place";
+    public const string PickerChooseText = "Choose a place from the list.";
+    public const string PickerChosenText = "Place chosen. Check the pin and the area name.";
+    public const string PickerUseButton = "Use this place";
+    public const string PickerPhotosAgain = "Photos you chose before the search are not kept. Choose them again before you publish.";
+    public const string PickerLocationButton = "Use my current location";
+    public const string PickerLocationWait = "Finding your location...";
+    public const string PickerLocationDone = "Location filled in. Check the pin and set the radius.";
+    public const string PickerLocationApproximate = "Location is approximate. Please check the pin.";
+    public const string PickerLocationDenied = "We could not get your location. Click the map or search an address.";
+
     /// <summary>The field error for a refused search text.</summary>
     internal static string PlaceQueryProblem(AIAnimalFind.Web.Places.PlaceQueryProblem problem) => problem switch
     {

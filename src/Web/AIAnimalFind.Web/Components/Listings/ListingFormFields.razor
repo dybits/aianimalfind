@@ -39,15 +39,16 @@ else
     <FieldMessage Id="occurredOn-error" Message="@Errors.First("occurredOn")" />
 </div>
 
+<LocationPicker Input="Input" Errors="Errors" FocusField="@FocusField" Suggestions="Suggestions" PlaceMessage="@PlaceMessage" />
+
 <div class="field">
-    <label for="areaText">Area</label>
+    <label for="areaText">Area name</label>
     <input type="text" id="areaText" name="Input.AreaText" value="@Input.AreaText" maxlength="100" autocomplete="off"
            aria-describedby="@Describes("areaText", "areaText-hint")" aria-invalid="@Invalid("areaText")" autofocus="@Focus("areaText")" />
     <p class="hint" id="areaText-hint">For example: Vilnius, Antakalnis. 3 to 100 characters.</p>
     <FieldMessage Id="areaText-error" Message="@Errors.First("areaText")" />
 </div>
 
-<LocationFields Input="Input" Errors="Errors" FocusField="@FocusField" />
 
 <div class="field">
     <label for="description">Description (optional)</label>
@@ -126,6 +127,14 @@ else
 
     [Parameter]
     public ListingFormErrors Errors { get; set; } = ListingFormErrors.None;
+
+    /// <summary>The places an address search without JavaScript found (shown inside the picker).</summary>
+    [Parameter]
+    public IReadOnlyList<AIAnimalFind.Web.Places.PlaceSuggestion> Suggestions { get; set; } = [];
+
+    /// <summary>The result text of an address search made by a form post.</summary>
+    [Parameter]
+    public string? PlaceMessage { get; set; }
 
     /// <summary>The field that receives focus (the first one with an error).</summary>
     [Parameter]

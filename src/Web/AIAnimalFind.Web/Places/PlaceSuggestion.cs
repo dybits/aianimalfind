@@ -9,7 +9,7 @@ namespace AIAnimalFind.Web.Places;
 /// <param name="ShortName">A short place name that already follows the area-name rules (3 to 100 characters), or empty when none can be made.</param>
 /// <param name="Latitude">Degrees north, rounded to 5 decimals.</param>
 /// <param name="Longitude">Degrees east, rounded to 5 decimals.</param>
-internal sealed record PlaceSuggestion(string Label, string ShortName, double Latitude, double Longitude);
+public sealed record PlaceSuggestion(string Label, string ShortName, double Latitude, double Longitude);
 
 /// <summary>How a call to the geocoder ended.</summary>
 internal enum ProviderOutcomeKind

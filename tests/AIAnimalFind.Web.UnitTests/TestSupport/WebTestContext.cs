@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Hosting;
+using AIAnimalFind.Web.Places;
 using Bunit;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
@@ -29,7 +30,17 @@ public abstract class WebTestContext : BunitContext
     {
         Services.AddSingleton<AntiforgeryStateProvider, FakeAntiforgeryStateProvider>();
         SetGoogle(enabled: false);
+        SetMap(enabled: true);
+        SetGeocoding(enabled: true);
     }
+
+    /// <summary>Switches the map of the location picker on or off (on is the default, as in the base settings).</summary>
+    protected void SetMap(bool enabled, string? tileUrlTemplate = null) =>
+        Services.AddSingleton<IOptions<MapOptions>>(Options.Create(new MapOptions { Enabled = enabled, TileUrlTemplate = tileUrlTemplate ?? MapOptions.OpenStreetMapTiles }));
+
+    /// <summary>Switches the address search on or off (the base settings have it off; the tests default to on so the picker shows its search box).</summary>
+    protected void SetGeocoding(bool enabled) =>
+        Services.AddSingleton<IOptions<GeocodingOptions>>(Options.Create(new GeocodingOptions { Enabled = enabled, Contact = enabled ? "mailto:project@example.org" : null }));
 
     /// <summary>Switches Google sign-in on or off for the components rendered afterwards (off is the default, as in the base settings).</summary>
     protected void SetGoogle(bool enabled, string? clientId = null) =>

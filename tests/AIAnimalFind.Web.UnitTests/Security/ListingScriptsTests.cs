@@ -218,7 +218,7 @@ public sealed partial class ListingScriptsTests
     [Fact]
     public void Location_TheButtonStaysHiddenUntilTheScriptShowsIt()
     {
-        var markup = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Listings", "LocationFields.razor"));
+        var markup = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Listings", "LocationPicker.razor"));
 
         Regex.IsMatch(markup, @"<button[^>]*\bhidden\b[^>]*data-location-button", RegexOptions.Singleline).ShouldBeTrue();
         Read("location-picker.js").ShouldContain("button.hidden = false");
@@ -317,13 +317,13 @@ public sealed partial class ListingScriptsTests
 
     [Fact]
     [Trait("AC", "FEAT-005/US-4/S2")]
-    public void Location_SearchPageAsksForThreeDecimals_TheListingFormKeepsTheSixDefault()
+    public void Location_SearchPageAsksForThreeDecimals_TheListingFormAsksForFive()
     {
         var search = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Pages", "Listings", "SearchListings.razor"));
-        var form = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Listings", "LocationFields.razor"));
+        var form = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Listings", "LocationPicker.razor"));
 
         search.ShouldContain("data-decimals=\"3\"");
-        form.ShouldNotContain("data-decimals");
+        form.ShouldContain("data-decimals=\"5\"");
         Read("location-picker.js").ShouldContain("parsed <= 6 ? parsed : 6");
     }
 }
