@@ -3,16 +3,23 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Main
+@using AIAnimalFind.Web.Places
+@using Microsoft.Extensions.Options
 @attribute [AllowAnonymous]
-@* Public on purpose (BR-1): anyone may browse and search the Active listings. A plain GET form, so it works without JavaScript; the
-   "Use my current location" button is added by script. Only values that were read and checked here are sent to Main. *@
+@* Public on purpose (BR-1): anyone may browse and search the Active listings, with the map, the pin and the coordinates. A plain GET form, so it
+   works without JavaScript; the map and the "Use my current location" button are added by script. Only values that were read and checked here
+   are sent to Main. The address search (a POST form, so the address never reaches the URL or the history) is for signed-in people only:
+   an anonymous visitor sees "Sign in to search by address" instead of the box. *@
 @inject IMainApiClient MainApi
+@inject IPlaceSearchService PlaceSearch
+@inject IOptions<MapOptions> MapSettings
+@inject IOptions<GeocodingOptions> GeocodingSettings
 
 <PageTitle>@UiText.BrowseTitle</PageTitle>
 
 <h1>@UiText.BrowseTitle</h1>
 
-<form method="get" action="/listings" class="search-form">
+<form method="get" action="/listings" class="search-form" id="search-form">
     <details open="@(_request.HasFilters || _errors.Any)">
         <summary>Filters</summary>
 
@@ -59,39 +66,6 @@
             <FieldMessage Id="q-error" Message="@_errors.First("q")" />
         </div>
 
-        <fieldset class="field-group">
-            <legend>Near a point</legend>
-            <p class="hint">Enter the point and a radius, or use your current location.</p>
-            <p>
-                <button type="button" class="button secondary" hidden data-location-button
-                        data-latitude-input="lat" data-longitude-input="lon" data-decimals="3" data-status="location-status"
-                        data-wait-text="@UiText.SearchLocationWait" data-done-text="@UiText.SearchLocationDone"
-                        data-denied-text="@UiText.SearchLocationDenied">Use my current location</button>
-            </p>
-            <p id="location-status" class="hint" role="status" aria-live="polite"></p>
-
-            <div class="field">
-                <label for="lat">Latitude</label>
-                <input type="text" id="lat" name="lat" value="@NumberText(_request.Latitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
-                       aria-describedby="@Describes("lat")" aria-invalid="@Invalid("lat")" />
-                <FieldMessage Id="lat-error" Message="@_errors.First("lat")" />
-            </div>
-
-            <div class="field">
-                <label for="lon">Longitude</label>
-                <input type="text" id="lon" name="lon" value="@NumberText(_request.Longitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
-                       aria-describedby="@Describes("lon")" aria-invalid="@Invalid("lon")" />
-                <FieldMessage Id="lon-error" Message="@_errors.First("lon")" />
-            </div>
-
-            <div class="field">
-                <label for="radiusKm">Radius in km</label>
-                <input type="number" id="radiusKm" name="radiusKm" value="@NumberText(_request.RadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
-                       aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
-                <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
-            </div>
-        </fieldset>
-
         <div class="field">
             <label for="sort">Sort</label>
             <select id="sort" name="sort" disabled="@(!_request.HasOrigin)" aria-describedby="@Describes("sort", "sort-hint")" aria-invalid="@Invalid("sort")">
@@ -108,6 +82,94 @@
         </p>
     </details>
 </form>
+
+<details class="search-place" open="@PlaceOpen" data-search-place>
+    <summary>@UiText.SearchNearPlace</summary>
+
+    <div data-location-picker data-mode="search" data-decimals="3" data-radius-unit="km"
+         data-latitude-input="lat" data-longitude-input="lon" data-radius-input="radiusKm"
+         data-map-enabled="@(MapOn ? "true" : "false")" data-tile-url="@(MapOn ? MapSettings.Value.TileUrlTemplate : null)"
+         data-center-lat="@Invariant(MapSettings.Value.DefaultCenter.Latitude)" data-center-lon="@Invariant(MapSettings.Value.DefaultCenter.Longitude)"
+         data-zoom="@MapSettings.Value.DefaultZoom.ToString(CultureInfo.InvariantCulture)" data-icon-path="/lib/leaflet/images/"
+         data-marker-label="@UiText.PickerMarkerLabel"
+         data-search-url="@(CanSearchAddress ? PlaceSearchEndpoint.Route : null)"
+         data-wait-text="@UiText.PickerLocationWait" data-choose-text="@UiText.PickerChooseText" data-chosen-text="@UiText.SearchLocationDone"
+         data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
+         data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
+
+        <p class="hint" id="location-hint">@UiText.SearchNearHint</p>
+
+        <p class="hint" data-map-fallback>@UiText.PickerMapNeedsJavaScript</p>
+        @if (MapOn)
+        {
+            <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
+        }
+        <p class="hint" id="map-instruction">@UiText.PickerMapInstruction</p>
+        @if (MapOn)
+        {
+            <p class="hint" data-map-attribution-line><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
+            <p class="hint">@UiText.PickerMapPrivacy</p>
+        }
+
+        @if (AddressSearchOn)
+        {
+            @if (CanSearchAddress)
+            {
+                <EditForm Model="PlaceForm" FormName="place-search" OnSubmit="HandlePlaceSearchAsync" method="post" novalidate>
+                    <div class="place-search">
+                        <div class="field">
+                            <label for="placeQuery">@UiText.PickerSearchLabel</label>
+                            <input type="search" id="placeQuery" name="PlaceFormPosted.PlaceQuery" value="@PlaceForm.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
+                                   aria-describedby="@(_placeError is null ? "placeQuery-hint" : "placeQuery-error placeQuery-hint")" aria-invalid="@(_placeError is null ? null : "true")" />
+                        </div>
+                        <button type="submit" class="button secondary" data-place-search>@UiText.PickerSearchButton</button>
+                    </div>
+                    <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
+                    <FieldMessage Id="placeQuery-error" Message="@_placeError" />
+                    <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@_placeMessage</p>
+                    <ul class="suggestions" data-place-results hidden></ul>
+                </EditForm>
+                <PlaceSuggestions Items="_suggestions" AsLinks="true" LinkFor="@(item => _request.PlaceLink(item.Latitude, item.Longitude))" />
+            }
+            else
+            {
+                <p data-address-sign-in>@UiText.SearchAddressSignIn. <a href="@SignInUrl">Sign in</a></p>
+            }
+        }
+
+        <p>
+            <button type="button" class="button secondary" hidden data-location-button
+                    data-latitude-input="lat" data-longitude-input="lon" data-decimals="3" data-status="location-status"
+                    data-wait-text="@UiText.SearchLocationWait" data-done-text="@UiText.SearchLocationDone"
+                    data-approximate-text="@UiText.PickerLocationApproximate" data-denied-text="@UiText.SearchLocationDenied">@UiText.PickerLocationButton</button>
+        </p>
+        <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+
+        @* The three fields belong to the filter form above (form="search-form"): a normal GET, so the point and the radius are in the address. *@
+        <div class="field">
+            <label for="lat">Latitude</label>
+            <input type="text" id="lat" name="lat" form="search-form" value="@NumberText(_request.Latitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
+                   aria-describedby="@Describes("lat")" aria-invalid="@Invalid("lat")" />
+            <FieldMessage Id="lat-error" Message="@_errors.First("lat")" />
+        </div>
+
+        <div class="field">
+            <label for="lon">Longitude</label>
+            <input type="text" id="lon" name="lon" form="search-form" value="@NumberText(_request.Longitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
+                   aria-describedby="@Describes("lon")" aria-invalid="@Invalid("lon")" />
+            <FieldMessage Id="lon-error" Message="@_errors.First("lon")" />
+        </div>
+
+        <div class="field">
+            <label for="radiusKm">Radius in km</label>
+            <input type="number" id="radiusKm" name="radiusKm" form="search-form" value="@NumberText(_request.RadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
+                   aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
+            <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
+        </div>
+
+        <p><button type="submit" form="search-form" class="button">@UiText.SearchNearButton</button></p>
+    </div>
+</details>
 
 @foreach (var message in _errors.Summary)
 {
@@ -161,9 +223,18 @@
     private SearchListingsRequest _request = new();
     private ListingFormErrors _errors = ListingFormErrors.None;
     private ListingPageWire? _page;
+    private IReadOnlyList<PlaceSuggestion> _suggestions = [];
+    private string? _placeMessage;
+    private string? _placeError;
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
+
+    /// <summary>The address typed into the "place-search" form. It arrives in the body of a POST and is never copied into an address of this site.</summary>
+    [SupplyParameterFromForm(FormName = "place-search")]
+    private AddressSearchInput? PlaceFormPosted { get; set; }
+
+    private AddressSearchInput PlaceForm => PlaceFormPosted ??= new();
 
     [SupplyParameterFromQuery(Name = "type")]
     private string? TypeText { get; set; }
@@ -195,6 +266,22 @@
     [SupplyParameterFromQuery(Name = "page")]
     private string? PageText { get; set; }
 
+    private bool MapOn => MapSettings.Value.Enabled;
+
+    private bool AddressSearchOn => GeocodingSettings.Value.Enabled;
+
+    private bool SignedIn => HttpContext?.User.Identity?.IsAuthenticated == true;
+
+    private bool CanSearchAddress => AddressSearchOn && SignedIn;
+
+    /// <summary>The point control starts open when a point is set, something is wrong with it, or the address search has just answered.</summary>
+    private bool PlaceOpen => _request.Latitude is not null || _request.Longitude is not null || _request.RadiusKm is not null
+        || _errors.First("lat") is not null || _errors.First("lon") is not null || _errors.First("radiusKm") is not null
+        || _suggestions.Count > 0 || _placeMessage is not null || _placeError is not null;
+
+    /// <summary>"Sign in" brings the person back to this very search (the filters, the point), never to the address they typed.</summary>
+    private string SignInUrl => "/login?returnUrl=" + Uri.EscapeDataString("/listings?" + _request.ToQueryString(_request.Page));
+
     private string EffectiveSort => _request.Sort ?? (_request.HasOrigin ? "distance" : "newest");
 
     protected override async Task OnInitializedAsync()
@@ -224,6 +311,23 @@
             429 => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status503ServiceUnavailable,
         });
+    }
+
+    /// <summary>
+    /// The address search without JavaScript: the suggestions come back as links, each one a ready search address (current filters, point at
+    /// 3 decimals, radius). A post from someone who is not signed in is ignored (the page shows the sign-in text): no geocoder call, no gate turn.
+    /// </summary>
+    private async Task HandlePlaceSearchAsync()
+    {
+        if (!CanSearchAddress || HttpContext is null)
+        {
+            return;
+        }
+
+        var outcome = await PlaceFormActions.SearchAddressAsync(PlaceForm.PlaceQuery, PlaceSearch, HttpContext, HttpContext.RequestAborted);
+        _suggestions = outcome.Suggestions;
+        _placeMessage = outcome.Message;
+        _placeError = outcome.Errors?.First("placeQuery");
     }
 
     private void SetStatus(int status)
@@ -324,6 +428,14 @@
     private static string? DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string? NumberText(double? value) => value?.ToString("R", CultureInfo.InvariantCulture);
+
+    private static string Invariant(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+
+    /// <summary>The form model of the "place-search" form.</summary>
+    private sealed class AddressSearchInput
+    {
+        public string? PlaceQuery { get; set; }
+    }
 
     private string? Invalid(string field) => _errors.First(field) is null ? null : "true";
 
