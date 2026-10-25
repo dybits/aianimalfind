@@ -498,18 +498,17 @@ public sealed class PlaceSearchServiceTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-008/US-1/S8")]
-    public void CallerKey_IsTheSubjectOfASignedInPersonOtherwiseTheConnectionAddress_NeverAForwardedHeader()
+    public void CallerKey_IsTheSubjectOfTheSignedInPersonOnly_NeverAnAddressOrAForwardedHeader()
     {
         var anonymous = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         anonymous.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
         anonymous.Request.Headers["X-Forwarded-For"] = "198.51.100.1";
-        PlaceCaller.KeyOf(anonymous).ShouldBe("ip:203.0.113.9");
+        Should.Throw<InvalidOperationException>(() => PlaceCaller.KeyOf(anonymous));
 
         var signedIn = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = SessionTicketFactory.CreatePrincipal(new AuthMe(Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), "anna.k@example.com", ["User"]), "sid-test-0123456789ab") };
         signedIn.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
         PlaceCaller.KeyOf(signedIn).ShouldBe("sub:3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10");
 
-        var unknown = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-        PlaceCaller.KeyOf(unknown).ShouldBe("ip:unknown");
+        Should.Throw<InvalidOperationException>(() => PlaceCaller.KeyOf(new Microsoft.AspNetCore.Http.DefaultHttpContext()));
     }
 }

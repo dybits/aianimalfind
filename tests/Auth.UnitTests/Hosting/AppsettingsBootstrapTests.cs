@@ -57,7 +57,12 @@ public sealed class AppsettingsBootstrapTests
         {
             // One address is committed on purpose: the project's public contact in Web's `Geocoding:Contact` (FEAT-008, Gate 2 decision of the
             // human). The Nominatim usage policy wants an identifying contact in the User-Agent; it is not a bootstrap or account address.
-            var text = File.ReadAllText(path).Replace(ApprovedGeocodingContact, string.Empty, StringComparison.Ordinal);
+            var isWebDevelopment = path.EndsWith(Path.Combine("Web", "AIAnimalFind.Web", "appsettings.Development.json"), StringComparison.OrdinalIgnoreCase);
+            var text = File.ReadAllText(path);
+            if (isWebDevelopment)
+            {
+                text = text.Replace(ApprovedGeocodingContact, string.Empty, StringComparison.Ordinal);
+            }
             Regex.IsMatch(text, @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").ShouldBeFalse(Path.GetFileName(path));
         }
     }

@@ -12,7 +12,8 @@ namespace AIAnimalFind.Web.Places;
 /// <c>POST /places/search</c>, the BFF endpoint behind the address search of the location picker (ADR-0019, design section 3.2). The page
 /// script posts <c>{ "query": "..." }</c> as JSON; Web answers with up to five places. UI-internal, not a public API: it is not in OpenAPI.
 /// <para>
-/// The endpoint is anonymous because the public search page uses it (a visitor may search from a picked place); it is read-only and
+/// The endpoint requires a signed-in session: its only callers are the publish and edit forms (SEC-F8A-01). An anonymous call gets a
+/// plain 401 from the cookie scheme before the handler runs, so it never reaches the gate, the cache or Nominatim. It is read-only and
 /// changes no state, so there is no antiforgery token. A cross-site request is refused by <c>application/json</c> only (a cross-site
 /// browser request needs a preflight that Web never grants, there is no CORS) and by a same-origin <c>Sec-Fetch-Site</c> / <c>Origin</c>
 /// check. The body is at most 1 KB. The query is personal data: it is never logged, echoed or put in a URL, and no answer carries
@@ -37,7 +38,7 @@ internal static class PlaceSearchEndpoint
 
         endpoints.MapPost(Route, HandleAsync)
             .WithName("PlaceSearch")
-            .AllowAnonymous() // The public search page uses it; read-only, no state; JSON-only and same-origin checks are in the handler.
+            .RequireAuthorization() // Signed-in people only (publish and edit are sign-in only; no anonymous consumer yet, SEC-F8A-01); JSON-only and same-origin checks are in the handler.
             .ExcludeFromDescription();
 
         return endpoints;
@@ -47,6 +48,12 @@ internal static class PlaceSearchEndpoint
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(search);
+
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            // Defence in depth: the authorization middleware already answers 401 before this point.
+            return Json(StatusCodes.Status401Unauthorized, PlaceSearchResponse.Error(UiText.BadRequest));
+        }
 
         if (!search.Enabled)
         {

@@ -93,6 +93,14 @@ internal sealed class SessionCookieEvents(
         ArgumentNullException.ThrowIfNull(context);
 
         var request = context.Request;
+
+        // The JSON endpoint of the address search has no page to go to: an anonymous script call gets a plain 401 (no redirect, no body).
+        if (request.Path.Equals(Places.PlaceSearchEndpoint.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+
         var target = ReturnUrlPolicy.Resolve($"{request.PathBase}{request.Path}{request.QueryString}");
         var url = $"{LoginPath}?returnUrl={Uri.EscapeDataString(target)}";
         if (context.HttpContext.Items.ContainsKey(SessionCookie.SessionEndedItemKey))

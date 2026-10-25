@@ -26,6 +26,7 @@ public sealed class PlaceSearchEndpointTests
         _http.Request.Host = new HostString("localhost", 7201);
         _http.Request.ContentType = "application/json";
         _http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+        _http.User = SessionTicketFactory.CreatePrincipal(new AuthMe(Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), "anna.k@example.com", ["User"]), "sid-test-0123456789ab");
         _search.SetupGet(s => s.Enabled).Returns(true);
     }
 
@@ -87,23 +88,25 @@ public sealed class PlaceSearchEndpointTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-008/US-3/S2")]
-    public async Task HandleAsync_AnAnonymousVisitor_IsServed_PartitionedByTheConnectionAddress()
+    [Trait("AC", "FEAT-008/US-1/S9")]
+    public async Task HandleAsync_AnAnonymousCaller_Is401_AndNeverReachesTheService()
     {
+        _http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
         SetBody(Body());
-        Returns(PlaceSearchResult.Found([_item]));
 
-        var (status, _, _) = await RunAsync();
+        var (status, json, raw) = await RunAsync();
 
-        status.ShouldBe(200);
-        _search.Verify(s => s.SearchAsync("Gedimino pr 1 Vilnius", "ip:203.0.113.9", It.IsAny<CancellationToken>()), Times.Once);
+        status.ShouldBe(401);
+        json.EnumerateObject().Select(p => p.Name).ShouldBe(["message"]);
+        raw.ShouldNotContain("Gedimino");
+        _search.Verify(s => s.Enabled, Times.Never);
+        VerifyNoSearch();
     }
 
     [Fact]
     [Trait("AC", "FEAT-008/US-1/S8")]
     public async Task HandleAsync_ASignedInPerson_IsPartitionedBySubject_AndAForwardedHeaderIsIgnored()
     {
-        _http.User = SessionTicketFactory.CreatePrincipal(new AuthMe(Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), "anna.k@example.com", ["User"]), "sid-test-0123456789ab");
         _http.Request.Headers["X-Forwarded-For"] = "198.51.100.1";
         SetBody(Body());
         Returns(PlaceSearchResult.Found([]));
@@ -186,6 +189,7 @@ public sealed class PlaceSearchEndpointTests
 
         var chunked = new DefaultHttpContext();
         chunked.Request.ContentType = "application/json";
+        chunked.User = _http.User;
         chunked.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(Body(new string('a', 2000))));
         var result = await PlaceSearchEndpoint.HandleAsync(chunked, _search.Object);
         chunked.Response.Body = new MemoryStream();
@@ -281,7 +285,7 @@ public sealed class PlaceSearchEndpointTests
     [Fact]
     [Trait("AC", "FEAT-008/US-3/S2")]
     [Trait("AC", "FEAT-008/US-1/S9")]
-    public async Task MapPlaceSearch_IsAnAnonymousPostOnlyRouteHiddenFromOpenApi()
+    public async Task MapPlaceSearch_RequiresASignedInUser_IsPostOnlyAndHiddenFromOpenApi()
     {
         await using var app = WebApplication.CreateBuilder().Build();
 
@@ -290,19 +294,20 @@ public sealed class PlaceSearchEndpointTests
         var endpoint = ((IEndpointRouteBuilder)app).DataSources.SelectMany(d => d.Endpoints).OfType<RouteEndpoint>().ShouldHaveSingleItem();
         endpoint.RoutePattern.RawText.ShouldBe("/places/search");
         endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.ShouldBe(["POST"]);
-        endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldNotBeNull();
-        endpoint.Metadata.GetMetadata<IAuthorizeData>().ShouldBeNull();
+        endpoint.Metadata.GetMetadata<IAuthorizeData>().ShouldNotBeNull();
+        endpoint.Metadata.GetMetadata<IAllowAnonymous>().ShouldBeNull();
         endpoint.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>()!.ExcludeFromDescription.ShouldBeTrue();
         Should.Throw<ArgumentNullException>(() => PlaceSearchEndpoint.MapPlaceSearch(null!));
     }
 
     [Fact]
     [Trait("AC", "FEAT-008/NFR-Security")]
-    public void Source_TheEndpointHasAReasonCommentForAllowAnonymous_AndNeverLogsTheQuery()
+    public void Source_TheEndpointHasAReasonCommentForRequireAuthorization_AndNeverLogsTheQuery()
     {
         var code = File.ReadAllText(Path.Combine(TestSupport.SourceTree.WebProject, "Places", "PlaceSearchEndpoint.cs"));
 
-        code.ShouldContain(".AllowAnonymous() //");
+        code.ShouldContain(".RequireAuthorization() //");
+        code.ShouldNotContain("AllowAnonymous()");
         code.ShouldNotContain("ILogger");
         code.ShouldNotContain("Log.");
     }

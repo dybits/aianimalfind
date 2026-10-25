@@ -37,6 +37,7 @@ public sealed class PlaceActionTests : WebTestContext
         _http.Request.ContentType = "application/x-www-form-urlencoded";
         _http.Request.Form = new FormCollection([]);
         _http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+        _http.User = SessionTicketFactory.CreatePrincipal(new AuthMe(Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), "anna.k@example.com", ["User"]), "sid-test-0123456789ab");
     }
 
     private IRenderedComponent<NewListing> RenderNew()
@@ -100,7 +101,7 @@ public sealed class PlaceActionTests : WebTestContext
         cut.Find("#description").TextContent.ShouldBe("Keep this description");
         cut.Find("#breed").GetAttribute("value").ShouldBe("Beagle");
         cut.Markup.ShouldContain("Choose them again before you publish.");
-        PlaceSearchMock.Verify(s => s.SearchAsync("Gedimino pr 1", "ip:203.0.113.9", It.IsAny<CancellationToken>()), Times.Once);
+        PlaceSearchMock.Verify(s => s.SearchAsync("Gedimino pr 1", "sub:3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10", It.IsAny<CancellationToken>()), Times.Once);
         VerifyMainNeverCalled();
     }
 

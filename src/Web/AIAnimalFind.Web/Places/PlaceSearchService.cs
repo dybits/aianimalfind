@@ -371,7 +371,7 @@ internal sealed class PlaceCache(TimeProvider time, int maxEntries, Action<int>?
     private sealed record Entry(IReadOnlyList<PlaceSuggestion> Items, DateTimeOffset ExpiresAt, DateTimeOffset StoredAt);
 }
 
-/// <summary>Builds the rate-limit partition key of a request: the signed-in person, otherwise the connection address (never a forwarded header).</summary>
+/// <summary>Builds the rate-limit partition key of a request: the signed-in person's <c>sub</c> only (the callers are signed in; SEC-F8A-01).</summary>
 internal static class PlaceCaller
 {
     public static string KeyOf(HttpContext context)
@@ -379,11 +379,11 @@ internal static class PlaceCaller
         ArgumentNullException.ThrowIfNull(context);
 
         var subject = context.User.FindFirst(SessionCookie.SubjectClaim)?.Value;
-        if (context.User.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(subject))
+        if (context.User.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(subject))
         {
-            return "sub:" + subject;
+            throw new InvalidOperationException("The address search needs a signed-in person.");
         }
 
-        return "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        return "sub:" + subject;
     }
 }
