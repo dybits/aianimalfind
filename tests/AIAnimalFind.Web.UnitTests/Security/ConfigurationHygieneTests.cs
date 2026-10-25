@@ -169,7 +169,13 @@ public sealed partial class ConfigurationHygieneTests
 
         var scripts = Regex.Matches(app, "<script[^>]*>", RegexOptions.IgnoreCase).Select(m => m.Value).ToList();
         scripts.ShouldNotBeEmpty();
-        scripts.ShouldAllBe(tag => tag.Contains("type=\"module\"", StringComparison.Ordinal) && tag.Contains("src=\"/@Assets[\"js/", StringComparison.Ordinal));
+
+        // Exactly one other script is allowed: the vendored Leaflet (ADR-0019), a deferred classic script from this site's lib folder,
+        // loaded on the map pages only. Every other script is a module from the js folder.
+        const string leaflet = "<script defer src=\"/@Assets[\"lib/leaflet/leaflet.js\"]\">";
+        scripts.Where(tag => tag == leaflet).Count().ShouldBe(1);
+        scripts.Where(tag => tag != leaflet)
+            .ShouldAllBe(tag => tag.Contains("type=\"module\"", StringComparison.Ordinal) && tag.Contains("src=\"/@Assets[\"js/", StringComparison.Ordinal));
         app.ShouldNotContain("<base", Case.Insensitive);
         Regex.Matches(app, "(href|src)=\"([^\"]*)\"").Select(m => m.Groups[2].Value).Where(v => v.Contains("Assets", StringComparison.Ordinal)).ShouldAllBe(v => v.StartsWith('/'));
         app.ShouldContain("lang=\"en\"");

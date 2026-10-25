@@ -4,12 +4,29 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="/@Assets["css/site.css"]" />
+    @if (LoadMap)
+    {
+        <link rel="stylesheet" href="/@Assets["lib/leaflet/leaflet.css"]" />
+    }
     <HeadOutlet />
 </head>
 <body>
     <Routes />
+    @if (LoadMap)
+    {
+        @* Classic deferred script before the modules: deferred and module scripts run in document order, so window.L exists when location-picker.js starts. *@
+        <script defer src="/@Assets["lib/leaflet/leaflet.js"]"></script>
+    }
     <script type="module" src="/@Assets["js/forms.js"]"></script>
-    <script type="module" src="/@Assets["js/listing-location.js"]"></script>
+    <script type="module" src="/@Assets["js/location-picker.js"]"></script>
     <script type="module" src="/@Assets["js/listing-photos.js"]"></script>
 </body>
 </html>
+
+@code {
+    /// <summary>The vendored Leaflet (ADR-0019) is loaded on the pages that show the map only, so no other page pays for it.</summary>
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private bool LoadMap => HttpContext is not null && AIAnimalFind.Web.Hosting.ListingPaths.UsesMap(HttpContext.Request.Path);
+}
