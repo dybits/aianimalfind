@@ -40,26 +40,14 @@ public sealed class MapHeadersTests
     [InlineData("/listings/new")]
     [InlineData("/LISTINGS/NEW")]
     [InlineData(EditPath)]
+    [InlineData("/listings")]
+    [InlineData("/LISTINGS")]
     public async Task PickerPages_GetTheTileOriginInImgSrcAndTheOriginOnlyReferrerPolicy(string path)
     {
         var headers = await HeadersAsync(path);
 
         Directives(headers.ContentSecurityPolicy.ToString())["img-src"].ShouldBe(["'self'", "data:", "blob:", Osm]);
         headers["Referrer-Policy"].ToString().ShouldBe("strict-origin-when-cross-origin");
-        headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
-    }
-
-    [Theory]
-    [Trait("AC", "FEAT-008/NFR-Policy")]
-    [InlineData("/listings")]
-    [InlineData("/LISTINGS")]
-    public async Task TheSearchPage_HasNoMapYet_SoNoTileOriginAndNoReferrerRelaxation(string path)
-    {
-        var headers = await HeadersAsync(path);
-
-        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
-        headers.ContentSecurityPolicy.ToString().ShouldNotContain("openstreetmap");
-        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
         headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
     }
 
@@ -158,12 +146,15 @@ public sealed class MapHeadersTests
 
     [Fact]
     [Trait("AC", "FEAT-008/NFR-Policy")]
-    public void UsesMap_IsThePublishAndEditPagesOnly()
+    public void UsesMap_IsThePublishEditAndSearchPagesOnly()
     {
         ListingPaths.UsesMap("/listings/new").ShouldBeTrue();
         ListingPaths.UsesMap("/LISTINGS/New").ShouldBeTrue();
         ListingPaths.UsesMap(EditPath).ShouldBeTrue();
-        ListingPaths.UsesMap("/listings").ShouldBeFalse();
+        ListingPaths.UsesMap("/listings").ShouldBeTrue();
+        ListingPaths.UsesMap("/LISTINGS").ShouldBeTrue();
+        ListingPaths.UsesMap("/listings/").ShouldBeFalse();
+        ListingPaths.UsesMap("/listings/search").ShouldBeFalse();
         ListingPaths.UsesMap("/listings/new/").ShouldBeFalse();
         ListingPaths.UsesMap(EditPath + "/").ShouldBeFalse();
         ListingPaths.UsesMap("/listings/not-a-guid/edit").ShouldBeFalse();

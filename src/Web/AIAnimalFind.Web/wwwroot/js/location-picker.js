@@ -247,6 +247,13 @@ function initPicker(root) {
   }
 
   initAddressSearch(root, controller, latitude);
+
+  // The search page keeps the picker in a <details>: a map that was started while closed has no size, so it is measured again on open.
+  root.closest('details')?.addEventListener('toggle', (event) => {
+    if (event.target.open) {
+      controller.invalidate?.();
+    }
+  });
 }
 
 function createMap(root, mapElement, leaflet, parts) {
@@ -315,11 +322,24 @@ function createMap(root, mapElement, leaflet, parts) {
       });
     }
 
+    updateCircle();
     if (recentre) {
-      map.setView(point, Math.max(map.getZoom(), pointZoom));
+      fit(point);
+    }
+  }
+
+  // Shows the whole radius circle when there is one (never closer than the street level), otherwise the point.
+  function fit(point) {
+    if (!mapElement.clientWidth) {
+      // Inside a closed <details> the map has no size yet; it is fitted when the details open.
+      return;
     }
 
-    updateCircle();
+    if (circle) {
+      map.fitBounds(circle.getBounds(), { maxZoom: pointZoom });
+    } else {
+      map.setView(point, Math.max(map.getZoom(), pointZoom));
+    }
   }
 
   parts.setFromMap = (lat, lon) => {
@@ -345,10 +365,19 @@ function createMap(root, mapElement, leaflet, parts) {
   radius?.addEventListener('input', updateCircle);
 
   if (start) {
-    show(start[0], start[1], false);
+    show(start[0], start[1], root.dataset.mode === 'search');
   }
 
-  return { show, invalidate: () => map.invalidateSize() };
+  return {
+    show,
+    invalidate: () => {
+      map.invalidateSize();
+      const point = readPoint();
+      if (point) {
+        fit(point);
+      }
+    },
+  };
 }
 
 // The attribution is the link that is already in the page (so no HTML is built from text): it is cloned into a Leaflet control.

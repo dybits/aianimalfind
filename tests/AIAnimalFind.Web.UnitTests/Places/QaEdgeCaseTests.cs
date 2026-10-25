@@ -449,7 +449,6 @@ public sealed class QaEdgeCaseTests : IDisposable
     [InlineData("/")]
     [InlineData("/login")]
     [InlineData("/register")]
-    [InlineData("/listings")]
     [InlineData("/listings/")]
     [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10")]
     [InlineData("/listings/mine")]
@@ -463,7 +462,7 @@ public sealed class QaEdgeCaseTests : IDisposable
     [InlineData("/places/search")]
     [InlineData("/admin")]
     [InlineData("/lib/leaflet/leaflet.js")]
-    public async Task TheTileOrigin_IsNeverGrantedOutsideThePublishAndEditPages(string path)
+    public async Task TheTileOrigin_IsNeverGrantedOutsideThePublishEditAndSearchPages(string path)
     {
         var headers = await HeadersAsync(path);
 
