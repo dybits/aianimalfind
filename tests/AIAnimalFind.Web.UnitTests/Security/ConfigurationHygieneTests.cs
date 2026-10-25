@@ -26,7 +26,16 @@ public sealed partial class ConfigurationHygieneTests
         "Session:RefreshFailureBackoff",
         "Authentication:Google:Enabled",
         "Authentication:Google:ClientId",
+        "Map:Enabled",
+        "Map:TileUrlTemplate",
+        "Map:DefaultCenter:Latitude",
+        "Map:DefaultCenter:Longitude",
+        "Map:DefaultZoom",
+        "Geocoding:",
     ];
+
+    /// <summary>The project owner's public contact, committed on purpose as <c>Geocoding:Contact</c> (human decision, FEAT-008 Gate 2): the Nominatim policy wants an identifying contact in the User-Agent.</summary>
+    private const string ProjectContactEmail = "20220547@student.ehu.lt";
 
     private static readonly string[] _forbiddenKeyWords = ["KeyVault", "ConnectionStrings", "Secret", "Password", "Token", "ApiKey", "PrivateKey", "Certificate"];
 
@@ -174,6 +183,7 @@ public sealed partial class ConfigurationHygieneTests
         var offenders = SourceTree.ShippedFiles()
             .SelectMany(file => EmailAddress().Matches(File.ReadAllText(file)).Select(m => (File: Path.GetRelativePath(SourceTree.WebProject, file), m.Value)))
             .Where(hit => !hit.Value.EndsWith("@example.com", StringComparison.OrdinalIgnoreCase) && !hit.Value.EndsWith("@example.org", StringComparison.OrdinalIgnoreCase))
+            .Where(hit => !(hit.File == "appsettings.Development.json" && hit.Value == ProjectContactEmail))
             .ToList();
 
         offenders.ShouldBeEmpty();

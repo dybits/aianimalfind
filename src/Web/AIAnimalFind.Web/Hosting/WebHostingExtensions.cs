@@ -1,6 +1,7 @@
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Components;
 using AIAnimalFind.Web.Main;
+using AIAnimalFind.Web.Places;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -58,6 +59,16 @@ internal static class WebHostingExtensions
             .Bind(configuration.GetSection(GoogleOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<GoogleOptions>, GoogleOptionsValidator>();
+
+        services.AddOptions<MapOptions>()
+            .Bind(configuration.GetSection(MapOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<MapOptions>, MapOptionsValidator>();
+
+        services.AddOptions<GeocodingOptions>()
+            .Bind(configuration.GetSection(GeocodingOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<GeocodingOptions>, GeocodingOptionsValidator>();
 
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
@@ -132,6 +143,8 @@ internal static class WebHostingExtensions
         _ = services.GetRequiredService<IOptions<MainApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<MapOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<GeocodingOptions>>().Value;
     }
 
     public static WebApplication UseWeb(this WebApplication app)

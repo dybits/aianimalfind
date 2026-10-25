@@ -49,6 +49,16 @@ public sealed partial class AcceptanceTraceabilityTests
         [8] = 4,
     };
 
+    // FEAT-008: scenarios per story of 01-story.md (US-1 11, US-2 5, US-3 6, US-4 12, US-5 8).
+    private static readonly Dictionary<int, int> _feature008ScenarioCounts = new()
+    {
+        [1] = 11,
+        [2] = 5,
+        [3] = 6,
+        [4] = 12,
+        [5] = 8,
+    };
+
     private static readonly string[] _feature005RequiredHere =
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4", "FEAT-005/US-1/S5", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
@@ -94,11 +104,20 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-004/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex ScenarioTag();
 
+    [GeneratedRegex(@"^FEAT-008/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature008ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-005/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature005ScenarioTag();
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-008/", StringComparison.Ordinal))
+        {
+            ValidateTag(tag, Feature008ScenarioTag(), @"^FEAT-008/(BR-\d+|NFR-[A-Za-z]+)$", _feature008ScenarioCounts);
+            return;
+        }
+
         if (tag.StartsWith("FEAT-006/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(@"^FEAT-006/US-[1-3]/S\d+$", "FEAT-006 tags are FEAT-006/US-n/Sk");
