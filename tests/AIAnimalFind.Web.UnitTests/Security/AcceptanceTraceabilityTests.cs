@@ -59,6 +59,14 @@ public sealed partial class AcceptanceTraceabilityTests
         [5] = 8,
     };
 
+    // The scenarios whose Web part exists in PR 1 of FEAT-008 (the picker on publish and edit): all of US-1 and US-2. US-3 (search page),
+    // US-4 (Found rework) and US-5 (private contacts) arrive with their PRs.
+    private static readonly string[] _feature008RequiredHere =
+    [
+        .. Enumerable.Range(1, 11).Select(number => $"FEAT-008/US-1/S{number}"),
+        .. Enumerable.Range(1, 5).Select(number => $"FEAT-008/US-2/S{number}"),
+    ];
+
     private static readonly string[] _feature005RequiredHere =
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4", "FEAT-005/US-1/S5", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
@@ -174,6 +182,35 @@ public sealed partial class AcceptanceTraceabilityTests
 
         required.Count.ShouldBe(58);
         required.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Traceability")]
+    public void Feature008Scenarios_ThisPrMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature008RequiredHere.Length.ShouldBe(16);
+        _feature008RequiredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Traceability")]
+    public void Feature008StoryCounts_AreTheFortyTwoScenariosOfTheStories()
+    {
+        _feature008ScenarioCounts.Values.Sum().ShouldBe(42);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-008/NFR-Traceability")]
+    [InlineData("FEAT-008/US-1/S12")]
+    [InlineData("FEAT-008/US-2/S6")]
+    [InlineData("FEAT-008/US-6/S1")]
+    [InlineData("FEAT-008/US-1/S0")]
+    [InlineData("FEAT-008/X")]
+    public void Feature008Validation_RejectsOutOfRangeTags(string tag)
+    {
+        Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
     }
 
     [Fact]

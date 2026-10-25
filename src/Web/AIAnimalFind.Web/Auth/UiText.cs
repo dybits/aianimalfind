@@ -79,8 +79,8 @@ internal static class UiText
     public const string DateInFuture = "The date must not be in the future.";
     public const string DateTooOld = "The date must not be older than one year.";
     public const string AreaInvalid = "Enter the area, 3 to 100 characters.";
-    public const string LatitudeInvalid = "Enter the latitude as a number from -90 to 90 with at most 6 decimals, or use your current location.";
-    public const string LongitudeInvalid = "Enter the longitude as a number from -180 to 180 with at most 6 decimals, or use your current location.";
+    public const string LatitudeInvalid = "Choose a place on the map or enter valid coordinates";
+    public const string LongitudeInvalid = "Choose a place on the map or enter valid coordinates";
     public const string RadiusInvalid = "Enter a radius from 50 m to 10 000 m.";
     public const string AreaUnsafe = "Area contains characters that are not allowed.";
     public const string DescriptionUnsafe = "Description contains characters that are not allowed.";
