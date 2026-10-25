@@ -317,6 +317,7 @@ public sealed class MarkupHygieneTests : WebTestContext
             Path.Combine("Components", "Listings", "ListingFormFields.razor"),
             Path.Combine("Components", "Pages", "Listings", "NewListing.razor"),
             Path.Combine("Components", "Pages", "Listings", "EditListing.razor"),
+            Path.Combine("Components", "Pages", "Listings", "SearchListings.razor"),
             Path.Combine("Components", "App.razor"),
         };
 
@@ -324,7 +325,8 @@ public sealed class MarkupHygieneTests : WebTestContext
             .SelectMany(file => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(SourceTree.WebProject, file)), @"https?://[^\s""'<>]+").Select(m => m.Value))
             .ToList();
 
-        hosts.ShouldBe(["https://www.openstreetmap.org/copyright"]);
+        hosts.Distinct().ShouldBe(["https://www.openstreetmap.org/copyright"]);
+        hosts.Count.ShouldBe(2);
         File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor")).ShouldNotContain("cdn", Case.Insensitive);
     }
 

@@ -353,6 +353,8 @@ public sealed partial class ListingScriptsTests
         code.ShouldContain("controller.invalidate?.()");
         code.ShouldContain("map.invalidateSize()");
         code.ShouldContain("map.fitBounds(circle.getBounds()");
+        code.ShouldContain("controller.show(Number(latitude.value), Number(longitude.value), recentre)");
+        code.ShouldContain("show(Number(latitude.value), Number(longitude.value), false)");
     }
 
     [Fact]

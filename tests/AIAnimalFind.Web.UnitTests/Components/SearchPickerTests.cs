@@ -155,6 +155,10 @@ public sealed class SearchPickerTests : WebTestContext
         cut.Find("[data-location-picker]").GetAttribute("data-search-url").ShouldBe("/places/search");
         cut.FindAll("[data-address-sign-in]").ShouldBeEmpty();
         cut.Find("label[for='placeQuery']").TextContent.ShouldBe("Search address or place");
+        cut.Find("[data-place-search]").TextContent.ShouldBe("Find address");
+        cut.Find("[data-map-fallback]").TextContent.ShouldContain("Find address");
+        cut.Find("fieldset legend").TextContent.ShouldBe("Search point");
+        cut.Find("fieldset").QuerySelectorAll("input#lat, input#lon, input#radiusKm").Length.ShouldBe(3);
     }
 
     [Fact]
@@ -293,7 +297,8 @@ public sealed class SearchPickerTests : WebTestContext
         var cut = Render();
 
         cut.FindAll("[data-map]").ShouldBeEmpty();
-        cut.Find("[data-map-fallback]").TextContent.ShouldBe(UiText.PickerMapNeedsJavaScript);
+        cut.Find("[data-map-fallback]").TextContent.ShouldBe(UiText.SearchMapNeedsJavaScriptAnonymous);
+        cut.Find("[data-map-fallback]").TextContent.ShouldNotContain("address", Case.Insensitive);
         cut.Find("[data-location-picker]").GetAttribute("data-map-enabled").ShouldBe("false");
         cut.FindAll("input#lat, input#lon, input#radiusKm").Count.ShouldBe(3);
     }

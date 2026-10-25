@@ -166,6 +166,10 @@ internal static class UiText
     // The location picker (FEAT-008, US-1 and US-2).
     public const string PickerLegend = "Where was the pet lost or found?";
     public const string PickerHint = "Click the map, search for an address or place, or enter the coordinates. The exact point is shown only to you.";
+    public const string SearchAddressButton = "Find address";
+    public const string SearchMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Find address, or type the coordinates and the radius.";
+    public const string SearchMapNeedsJavaScriptAnonymous = "The map needs JavaScript. Type the coordinates and the radius.";
+    public const string SearchPointLegend = "Search point";
     public const string PickerMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Search, or type the coordinates.";
     public const string PickerMapName = "Map: choose the place";
     public const string PickerMapInstruction = "Use the coordinates fields as an alternative to dragging the pin.";

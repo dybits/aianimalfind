@@ -97,9 +97,9 @@
          data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
          data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
 
-        <p class="hint" id="location-hint">@UiText.SearchNearHint</p>
+        <p class="hint">@UiText.SearchNearHint</p>
 
-        <p class="hint" data-map-fallback>@UiText.PickerMapNeedsJavaScript</p>
+        <p class="hint" data-map-fallback>@(CanSearchAddress ? UiText.SearchMapNeedsJavaScript : UiText.SearchMapNeedsJavaScriptAnonymous)</p>
         @if (MapOn)
         {
             <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
@@ -122,7 +122,7 @@
                             <input type="search" id="placeQuery" name="PlaceFormPosted.PlaceQuery" value="@PlaceForm.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
                                    aria-describedby="@(_placeError is null ? "placeQuery-hint" : "placeQuery-error placeQuery-hint")" aria-invalid="@(_placeError is null ? null : "true")" />
                         </div>
-                        <button type="submit" class="button secondary" data-place-search>@UiText.PickerSearchButton</button>
+                        <button type="submit" class="button secondary" data-place-search>@UiText.SearchAddressButton</button>
                     </div>
                     <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
                     <FieldMessage Id="placeQuery-error" Message="@_placeError" />
@@ -146,6 +146,8 @@
         <p id="location-status" class="hint" role="status" aria-live="polite"></p>
 
         @* The three fields belong to the filter form above (form="search-form"): a normal GET, so the point and the radius are in the address. *@
+        <fieldset class="field-group">
+        <legend>@UiText.SearchPointLegend</legend>
         <div class="field">
             <label for="lat">Latitude</label>
             <input type="text" id="lat" name="lat" form="search-form" value="@NumberText(_request.Latitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
@@ -166,6 +168,7 @@
                    aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
             <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
         </div>
+        </fieldset>
 
         <p><button type="submit" form="search-form" class="button">@UiText.SearchNearButton</button></p>
     </div>

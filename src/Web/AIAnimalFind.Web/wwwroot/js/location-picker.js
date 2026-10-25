@@ -228,7 +228,8 @@ function initPicker(root) {
     setPoint(lat, lon, recentre) {
       latitude.value = lat.toFixed(decimals);
       longitude.value = lon.toFixed(decimals);
-      controller.show(lat, lon, recentre);
+      // The pin sits where the fields say (rounded), the same point the circle is drawn around.
+      controller.show(Number(latitude.value), Number(longitude.value), recentre);
     },
     show() {
     },
@@ -345,7 +346,7 @@ function createMap(root, mapElement, leaflet, parts) {
   parts.setFromMap = (lat, lon) => {
     latitude.value = lat.toFixed(parts.decimals);
     longitude.value = lon.toFixed(parts.decimals);
-    show(lat, lon, false);
+    show(Number(latitude.value), Number(longitude.value), false);
   };
 
   map.on('click', (event) => {
