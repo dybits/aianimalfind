@@ -8,6 +8,8 @@ namespace Auth.UnitTests.Hosting;
 /// </summary>
 public sealed class AppsettingsBootstrapTests
 {
+    private const string ApprovedGeocodingContact = "\"Contact\": \"mailto:20220547@student.ehu.lt\"";
+
     private static DirectoryInfo Repository()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -53,7 +55,10 @@ public sealed class AppsettingsBootstrapTests
         // The Google client id is the only identifier-like value; an address with an @ must not appear in a configuration file.
         foreach (var path in ConfigurationFiles())
         {
-            Regex.IsMatch(File.ReadAllText(path), @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").ShouldBeFalse(Path.GetFileName(path));
+            // One address is committed on purpose: the project's public contact in Web's `Geocoding:Contact` (FEAT-008, Gate 2 decision of the
+            // human). The Nominatim usage policy wants an identifying contact in the User-Agent; it is not a bootstrap or account address.
+            var text = File.ReadAllText(path).Replace(ApprovedGeocodingContact, string.Empty, StringComparison.Ordinal);
+            Regex.IsMatch(text, @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").ShouldBeFalse(Path.GetFileName(path));
         }
     }
 
