@@ -1,3 +1,4 @@
+using AIAnimalFind.Web.Places;
 using Microsoft.Extensions.Options;
 
 namespace AIAnimalFind.Web.Hosting;
@@ -6,10 +7,13 @@ namespace AIAnimalFind.Web.Hosting;
 /// Adds the security headers of design section 7.3 to every response. They are applied when the response starts, so they are also
 /// on the answers of the exception handler, the status code pages, redirects and static assets.
 /// </summary>
-internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvironment environment, IOptions<GoogleOptions> google)
+internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvironment environment, IOptions<GoogleOptions> google, IOptions<MapOptions>? map = null)
 {
     internal const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
     internal const string PermissionsPolicy = "camera=(), microphone=(), geolocation=()";
+
+    /// <summary>The origin the map tiles come from, or null when the map is switched off (then the pages with the map keep the plain Location profile).</summary>
+    private readonly string? _tileOrigin = TileOriginOf(map?.Value ?? new MapOptions());
 
     public Task InvokeAsync(HttpContext context)
     {
@@ -19,15 +23,15 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
         var googleEnabled = google.Value.Enabled;
         context.Response.OnStarting(static state =>
         {
-            var (httpContext, hsts, googleOn) = ((HttpContext, bool, bool))state;
-            Apply(httpContext, hsts, googleOn);
+            var (httpContext, hsts, googleOn, tileOrigin) = ((HttpContext, bool, bool, string?))state;
+            Apply(httpContext, hsts, googleOn, tileOrigin);
             return Task.CompletedTask;
-        }, (context, sendHsts, googleEnabled));
+        }, (context, sendHsts, googleEnabled, _tileOrigin));
 
         return next(context);
     }
 
-    private static void Apply(HttpContext context, bool sendHsts, bool googleEnabled)
+    private static void Apply(HttpContext context, bool sendHsts, bool googleEnabled, string? tileOrigin)
     {
         var headers = context.Response.Headers;
         headers.XContentTypeOptions = "nosniff";
@@ -45,9 +49,11 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
         else if (ListingPaths.UsesLocationProfile(context.Request.Path))
         {
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            headers["Referrer-Policy"] = "same-origin";
+
+            // The map tiles come from another origin, whose usage policy wants a Referer: the site origin only (ADR-0019).
+            headers["Referrer-Policy"] = tileOrigin is null ? "same-origin" : CspProfiles.LocationReferrerPolicy;
             headers["Permissions-Policy"] = CspProfiles.LocationPermissionsPolicy;
-            headers.ContentSecurityPolicy = CspProfiles.Location;
+            headers.ContentSecurityPolicy = CspProfiles.LocationWithTiles(tileOrigin);
         }
         else
         {
@@ -62,4 +68,6 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
             headers.StrictTransportSecurity = StrictTransportSecurity;
         }
     }
+
+    private static string? TileOriginOf(MapOptions settings) => settings.Enabled ? MapOptions.TileOrigin(settings.TileUrlTemplate) : null;
 }
