@@ -132,7 +132,7 @@ public sealed class SearchPickerQaTests : WebTestContext
     [InlineData("NaN")]
     [InlineData("Infinity")]
     [InlineData("1,5")]
-    public void ARadiusThatCannotBeRead_IsRefusedAtTheField_AndMainIsNotAsked(string radius)
+    public void ARadiusThatCannotBeRead_IsRefusedAtTheField_AndMainIsNeverAskedWithAGuess(string radius)
     {
         var cut = Render("?lat=54.7&lon=25.3&radiusKm=" + Uri.EscapeDataString(radius));
 
@@ -140,21 +140,59 @@ public sealed class SearchPickerQaTests : WebTestContext
         cut.Find("#radiusKm").GetAttribute("aria-invalid").ShouldBe("true");
         cut.Find("details[data-search-place]").HasAttribute("open").ShouldBeTrue();
         _http.Response.StatusCode.ShouldBe(400);
-        _main.Verify(m => m.SearchListingsAsync(It.IsAny<SearchListingsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        // Never a search with the unreadable radius; only the list without the point is asked for (the previous results stay).
+        _main.Verify(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => r.HasOrigin || r.RadiusKm != null), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     [Trait("AC", "FEAT-008/US-3/S4")]
-    public void APointWithoutARadius_IsSentAsItIs_AndMainsMessageIsShown_NoDefaultIsFilledIn()
+    public void APointWithoutARadius_GetsTheTenKilometreDefault_InTheFieldAndInTheRequest()
     {
-        _main.Setup(m => m.SearchListingsAsync(It.IsAny<SearchListingsRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MainResult<ListingPageWire>.Failed(new MainFailure(400, null, new Dictionary<string, string[]> { ["lat"] = ["origin.incomplete"] }, null, "t", null)));
-
         var cut = Render("?lat=54.7&lon=25.3");
 
-        cut.Find("#radiusKm").GetAttribute("value").ShouldBeNull();
-        _main.Verify(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => r.Latitude == 54.7 && r.RadiusKm == null), It.IsAny<CancellationToken>()), Times.Once);
-        cut.Find("#lat-error").TextContent.ShouldContain("Enter the latitude, the longitude and the radius together, or leave all three empty.");
+        cut.Find("#radiusKm").GetAttribute("value").ShouldBe("10");
+        _main.Verify(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => r.Latitude == 54.7 && r.Longitude == 25.3 && r.RadiusKm == 10), It.IsAny<CancellationToken>()), Times.Once);
+        cut.FindAll("#lat-error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-3/S4")]
+    public void TheDefaultRadiusAlone_IsNotASearchOrigin_AndOpensNothing()
+    {
+        var cut = Render("?radiusKm=10");
+
+        cut.Find("#radiusKm").GetAttribute("value").ShouldBe("10");
+        _main.Verify(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => r.RadiusKm == null && r.Latitude == null), It.IsAny<CancellationToken>()), Times.Once);
+        cut.Find("details[data-search-place]").HasAttribute("open").ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-3/S4")]
+    public void NoPoint_TheRadiusFieldStillShowsTheDefault_SoNoJavaScriptIsNeeded()
+    {
+        Render().Find("#radiusKm").GetAttribute("value").ShouldBe("10");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-3/S4")]
+    public void AnInvalidRadius_KeepsThePreviousResultsOfTheSameFilters_NextToTheMessage()
+    {
+        _main.Setup(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => r.HasOrigin), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingPageWire>.Failed(new MainFailure(400, null, new Dictionary<string, string[]> { ["radiusKm"] = ["radiusKm.out-of-range"] }, null, "t", null)));
+        _main.Setup(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => !r.HasOrigin), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingPageWire>.Success(new ListingPageWire
+            {
+                Items = [new ListingSummaryWire { Id = Guid.NewGuid(), Title = "Lost cat - Antakalnis", Type = "Lost", Species = "Cat", AreaText = "Vilnius", OccurredOn = new DateOnly(2026, 10, 14), CreatedAt = DateTimeOffset.UnixEpoch }],
+                Page = 1,
+                PageSize = 20,
+                Total = 1,
+            }));
+
+        var cut = Render("?species=Cat&lat=54&lon=25&radiusKm=500");
+
+        cut.Find("#radiusKm-error").TextContent.ShouldContain("Enter a radius between 1 and 100 km.");
+        cut.FindAll("li.listing-card").Count.ShouldBe(1);
+        _main.Verify(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => !r.HasOrigin && r.Species == "Cat" && r.Sort == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -344,10 +382,10 @@ public sealed class SearchPickerQaTests : WebTestContext
         var buttons = cut.FindAll("button[type=submit]").Select(b => b.TextContent.Trim()).ToArray();
         buttons.Count(t => t == "Find address").ShouldBe(1);
 
-        // Both "Search" buttons (filters and "near a place") submit the same GET form; only the address button posts.
-        var searchButtons = cut.FindAll("button[type=submit]").Where(b => b.TextContent.Trim() == "Search").ToArray();
-        searchButtons.Length.ShouldBe(2);
-        searchButtons.ShouldAllBe(b => b.GetAttribute("form") == "search-form" || b.Closest("form#search-form") != null);
+        // The filters button and the picker button submit the same GET form under different names; only the address button posts.
+        buttons.Count(t => t == "Search").ShouldBe(1);
+        buttons.Count(t => t == "Search near this place").ShouldBe(1);
+        buttons.Distinct().Count().ShouldBe(buttons.Length);
         cut.Find("button[data-place-search]").Closest("form")!.GetAttribute("method")!.ToLowerInvariant().ShouldBe("post");
         cut.Find("[data-map-fallback]").TextContent.ShouldContain("press Find address");
     }

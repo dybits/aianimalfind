@@ -148,7 +148,7 @@ internal static class UiText
     public const string SearchLocationDone = "Location filled in. Set the radius and search.";
     public const string SearchNearPlace = "Search near a place";
     public const string SearchNearHint = "Click the map, search for an address or place, or enter the coordinates and a radius. The point goes into the address of this page so you can share it; it is not saved anywhere else.";
-    public const string SearchNearButton = "Search";
+    public const string SearchNearButton = "Search near this place";
     public const string SearchAddressSignIn = "Sign in to search by address";
     public const string SearchPlaceChooseLegend = "Choose a place to search from";
     public const string SearchLocationDenied = "The location could not be found. Enter the latitude and longitude yourself.";

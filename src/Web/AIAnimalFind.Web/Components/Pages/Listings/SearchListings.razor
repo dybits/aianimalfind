@@ -164,7 +164,7 @@
 
         <div class="field">
             <label for="radiusKm">Radius in km</label>
-            <input type="number" id="radiusKm" name="radiusKm" form="search-form" value="@NumberText(_request.RadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
+            <input type="number" id="radiusKm" name="radiusKm" form="search-form" value="@NumberText(_request.RadiusKm ?? SearchListingsRequest.DefaultPlaceRadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
                    aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
             <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
         </div>
@@ -198,7 +198,7 @@
         @if ((_page.Items ?? []).Count == 0)
         {
             <p data-no-more>@UiText.NoMoreResults</p>
-            <p><a href="/listings?@_request.ToQueryString(1)" rel="first">First page</a></p>
+            <p><a href="/listings?@ListRequest.ToQueryString(1)" rel="first">First page</a></p>
         }
 
         <ul class="listing-list">
@@ -209,14 +209,14 @@
         </ul>
 
         <nav aria-label="Pages">
-            @if (_request.Page > 1 && (_page.Items ?? []).Count > 0)
+            @if (ListRequest.Page > 1 && (_page.Items ?? []).Count > 0)
             {
-                <a href="/listings?@_request.ToQueryString(_request.Page - 1)" rel="prev">Previous page</a>
+                <a href="/listings?@ListRequest.ToQueryString(ListRequest.Page - 1)" rel="prev">Previous page</a>
             }
 
-            @if (_request.Page < SearchListingsRequest.MaxPage && _request.Page * _request.PageSize < _page.Total)
+            @if (ListRequest.Page < SearchListingsRequest.MaxPage && ListRequest.Page * ListRequest.PageSize < _page.Total)
             {
-                <a href="/listings?@_request.ToQueryString(_request.Page + 1)" rel="next">Next page</a>
+                <a href="/listings?@ListRequest.ToQueryString(ListRequest.Page + 1)" rel="next">Next page</a>
             }
         </nav>
     }
@@ -226,6 +226,7 @@
     private SearchListingsRequest _request = new();
     private ListingFormErrors _errors = ListingFormErrors.None;
     private ListingPageWire? _page;
+    private SearchListingsRequest? _listRequest;
     private IReadOnlyList<PlaceSuggestion> _suggestions = [];
     private string? _placeMessage;
     private string? _placeError;
@@ -269,6 +270,8 @@
     [SupplyParameterFromQuery(Name = "page")]
     private string? PageText { get; set; }
 
+    private SearchListingsRequest ListRequest => _listRequest ?? _request;
+
     private bool MapOn => MapSettings.Value.Enabled;
 
     private bool AddressSearchOn => GeocodingSettings.Value.Enabled;
@@ -297,6 +300,11 @@
             // Something in the address could not be read: say what, and do not search with a guess.
             _errors = new ListingFormErrors(problems, []);
             SetStatus(StatusCodes.Status400BadRequest);
+            if (problems.Keys.All(IsOriginField))
+            {
+                await ShowPreviousResultsAsync();
+            }
+
             return;
         }
 
@@ -308,12 +316,34 @@
         }
 
         _errors = MainProblemMapper.MapSearch(result.Failure);
+        if (result.Failure.StatusCode == 400 && _request.HasOrigin)
+        {
+            await ShowPreviousResultsAsync();
+        }
+
         SetStatus(result.Failure.StatusCode switch
         {
             400 => StatusCodes.Status400BadRequest,
             429 => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status503ServiceUnavailable,
         });
+    }
+
+    private static bool IsOriginField(string field) => field is "lat" or "lon" or "radiusKm";
+
+    /// <summary>
+    /// A wrong point or radius keeps the list of the same filters without the point on the page, next to the message (story: "the previous
+    /// results stay"). If that search fails too, the message alone is shown.
+    /// </summary>
+    private async Task ShowPreviousResultsAsync()
+    {
+        var without = _request with { Latitude = null, Longitude = null, RadiusKm = null, Sort = string.Equals(_request.Sort, "distance", StringComparison.Ordinal) ? null : _request.Sort };
+        var result = await MainApi.SearchListingsAsync(without, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            _page = result.Value;
+            _listRequest = without;
+        }
     }
 
     /// <summary>
@@ -398,6 +428,17 @@
         var latitude = Number(LatText, "lat");
         var longitude = Number(LonText, "lon");
         var radius = Number(RadiusText, "radiusKm");
+
+        // The radius defaults to 10 km: a point without one gets it (so "pick a point, press Search" always works, with or without JavaScript),
+        // and the pre-filled default alone, without a point, is not a search origin.
+        if (latitude is null && longitude is null && radius == SearchListingsRequest.DefaultPlaceRadiusKm)
+        {
+            radius = null;
+        }
+        else if (latitude is not null && longitude is not null && radius is null && !problems.ContainsKey("radiusKm"))
+        {
+            radius = SearchListingsRequest.DefaultPlaceRadiusKm;
+        }
 
         var page = 1;
         if (!string.IsNullOrWhiteSpace(PageText))
