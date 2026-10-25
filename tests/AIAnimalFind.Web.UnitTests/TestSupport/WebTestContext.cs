@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Moq;
 
 namespace AIAnimalFind.Web.UnitTests.TestSupport;
 
@@ -32,7 +33,15 @@ public abstract class WebTestContext : BunitContext
         SetGoogle(enabled: false);
         SetMap(enabled: true);
         SetGeocoding(enabled: true);
+
+        // The address search of the pages that have the picker: enabled, finds nothing unless a test says otherwise. No network, no Nominatim.
+        PlaceSearchMock.SetupGet(s => s.Enabled).Returns(true);
+        PlaceSearchMock.Setup(s => s.SearchAsync(It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(PlaceSearchResult.Found([]));
+        Services.AddSingleton(PlaceSearchMock.Object);
     }
+
+    /// <summary>The address search that the pages with the picker call (a Moq mock; nothing touches Nominatim).</summary>
+    internal Mock<IPlaceSearchService> PlaceSearchMock { get; } = new();
 
     /// <summary>Switches the map of the location picker on or off (on is the default, as in the base settings).</summary>
     protected void SetMap(bool enabled, string? tileUrlTemplate = null) =>
