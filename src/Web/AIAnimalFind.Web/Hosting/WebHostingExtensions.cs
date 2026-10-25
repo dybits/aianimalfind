@@ -80,6 +80,7 @@ internal static class WebHostingExtensions
         services.AddAuthApiClient();
         services.AddMainApiClient();
         services.AddSessionAuthentication();
+        services.AddPlaceSearch();
 
         return services;
     }

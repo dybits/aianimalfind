@@ -21,7 +21,7 @@ public sealed class NominatimPlaceSearchProviderTests
     private static (NominatimPlaceSearchProvider Provider, StubHttpMessageHandler Handler) Create(HttpStatusCode status, string? json = null) =>
         Create((_, _) => Task.FromResult(StubHttpMessageHandler.Reply(status, json)));
 
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _budget = TimeSpan.FromSeconds(5);
 
     [Fact]
     [Trait("AC", "FEAT-008/US-1/S1")]
@@ -29,7 +29,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, handler) = Create(HttpStatusCode.OK, "[]");
 
-        await provider.SearchAsync("Gedimino pr 1 & Vilnius=#?", Budget, CancellationToken.None);
+        await provider.SearchAsync("Gedimino pr 1 & Vilnius=#?", _budget, CancellationToken.None);
 
         var request = handler.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
@@ -44,7 +44,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, handler) = Create(HttpStatusCode.OK, "[]");
 
-        await provider.SearchAsync("Vilnius", Budget, CancellationToken.None);
+        await provider.SearchAsync("Vilnius", _budget, CancellationToken.None);
 
         var headers = handler.Requests.Single().Headers;
         headers["User-Agent"].ShouldMatch(@"^AIAnimalFind/[0-9A-Za-z.\-]+[ ,]\(\+mailto:project@example\.org\)$");
@@ -83,7 +83,7 @@ public sealed class NominatimPlaceSearchProviderTests
             """;
         var (provider, _) = Create(HttpStatusCode.OK, json);
 
-        var result = await provider.SearchAsync("gedimino", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("gedimino", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Found);
         result.Items.Count.ShouldBe(5);
@@ -98,7 +98,7 @@ public sealed class NominatimPlaceSearchProviderTests
         var json = """[{"lat":"54.123455","lon":"-25.123455","display_name":"Somewhere nice","name":"Somewhere nice"}]""";
         var (provider, _) = Create(HttpStatusCode.OK, json);
 
-        var item = (await provider.SearchAsync("x y z", Budget, CancellationToken.None)).Items.Single();
+        var item = (await provider.SearchAsync("x y z", _budget, CancellationToken.None)).Items.Single();
 
         item.Latitude.ShouldBe(54.12346);
         item.Longitude.ShouldBe(-25.12346);
@@ -112,7 +112,7 @@ public sealed class NominatimPlaceSearchProviderTests
         var json = System.Text.Json.JsonSerializer.Serialize(new[] { new { lat = "54.1", lon = "25.1", display_name = hostile + ", Vilnius", name = hostile } });
         var (provider, _) = Create(HttpStatusCode.OK, json);
 
-        var item = (await provider.SearchAsync("shelter", Budget, CancellationToken.None)).Items.Single();
+        var item = (await provider.SearchAsync("shelter", _budget, CancellationToken.None)).Items.Single();
 
         item.ShortName.Length.ShouldBeLessThanOrEqualTo(100);
         item.ShortName.ShouldStartWith("Shelter name line xxx");
@@ -139,7 +139,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, _) = Create(HttpStatusCode.OK, json);
 
-        var result = await provider.SearchAsync("zzz", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("zzz", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Found);
         result.Items.ShouldBeEmpty();
@@ -151,7 +151,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, _) = Create(HttpStatusCode.OK, "[]");
 
-        var result = await provider.SearchAsync("zzzzqqq nowhere", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("zzzzqqq nowhere", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Found);
         result.Items.ShouldBeEmpty();
@@ -168,7 +168,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, _) = Create(status, "[]");
 
-        var result = await provider.SearchAsync("x y z", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Unavailable);
         result.Reason.ShouldBe(reason);
@@ -183,7 +183,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, _) = Create(status, "{}");
 
-        var result = await provider.SearchAsync("x y z", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Refused);
         result.StatusCode.ShouldBe((int)status);
@@ -200,7 +200,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, _) = Create(HttpStatusCode.OK, body);
 
-        var result = await provider.SearchAsync("x y z", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Unavailable);
         result.Reason.ShouldBe("unreadable");
@@ -213,7 +213,7 @@ public sealed class NominatimPlaceSearchProviderTests
         var padding = new string(' ', NominatimPlaceSearchProvider.MaxResponseBytes + 10);
         var (provider, _) = Create(HttpStatusCode.OK, "[]" + padding);
 
-        var result = await provider.SearchAsync("x y z", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Unavailable);
         result.Reason.ShouldBe("oversize");
@@ -228,7 +228,7 @@ public sealed class NominatimPlaceSearchProviderTests
             Content = new StreamContent(new EndlessStream()),
         }));
 
-        var result = await provider.SearchAsync("x y z", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
 
         result.Reason.ShouldBe("oversize");
     }
@@ -255,7 +255,7 @@ public sealed class NominatimPlaceSearchProviderTests
     {
         var (provider, _) = Create((_, _) => throw new HttpRequestException("boom with secret details"));
 
-        var result = await provider.SearchAsync("x y z", Budget, CancellationToken.None);
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
 
         result.Kind.ShouldBe(ProviderOutcomeKind.Unavailable);
         result.Reason.ShouldBe("network");
@@ -273,7 +273,7 @@ public sealed class NominatimPlaceSearchProviderTests
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        await Should.ThrowAsync<OperationCanceledException>(() => provider.SearchAsync("x y z", Budget, cts.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => provider.SearchAsync("x y z", _budget, cts.Token));
     }
 
     [Fact]
