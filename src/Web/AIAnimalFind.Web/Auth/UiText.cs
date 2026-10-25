@@ -154,6 +154,7 @@ internal static class UiText
     public const string PlaceSearchThrottled = "Too many searches. Wait a minute.";
     public const string PlaceSearchTooShort = "Type at least 3 characters.";
     public const string PlaceSearchTooLong = "Use at most 100 characters.";
+    public const string PlaceSearchSignIn = "Sign in to search for an address.";
     public const string PlaceSearchUnsafe = "Remove hidden or control characters from the search.";
     public const string PlaceSearchAttribution = "Search by OpenStreetMap Nominatim, (c) OpenStreetMap contributors";
 

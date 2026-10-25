@@ -1,6 +1,7 @@
 using AIAnimalFind.Web.Auth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
@@ -20,6 +21,8 @@ public sealed class PlaceSearchChallengeTests
             new FakeTimeProvider(),
             new FakeLogger<SessionCookieEvents>());
         var http = new DefaultHttpContext();
+        http.Features.Set<IStatusCodePagesFeature>(new StatusCodePagesFeature());
+        http.Response.Body = new MemoryStream();
         http.Request.Path = path;
         var context = new RedirectContext<CookieAuthenticationOptions>(
             http,
@@ -42,6 +45,13 @@ public sealed class PlaceSearchChallengeTests
 
         http.Response.StatusCode.ShouldBe(401);
         http.Response.Headers.Location.ToString().ShouldBeEmpty();
+        http.Response.ContentType.ShouldStartWith("application/json");
+        http.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
+        http.Features.Get<IStatusCodePagesFeature>()!.Enabled.ShouldBeFalse("status pages must not re-run the POST as the not-found page");
+        http.Response.Body.Position = 0;
+        var raw = await new StreamReader(http.Response.Body).ReadToEndAsync(TestContext.Current.CancellationToken);
+        raw.ShouldBe("{\"message\":\"Sign in to search for an address.\"}");
+        http.Response.ContentLength.ShouldBe(raw.Length);
     }
 
     [Theory]

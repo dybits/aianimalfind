@@ -52,7 +52,7 @@ internal static class PlaceSearchEndpoint
         if (context.User.Identity?.IsAuthenticated != true)
         {
             // Defence in depth: the authorization middleware already answers 401 before this point.
-            return Json(StatusCodes.Status401Unauthorized, PlaceSearchResponse.Error(UiText.BadRequest));
+            return Json(StatusCodes.Status401Unauthorized, PlaceSearchResponse.Error(UiText.PlaceSearchSignIn));
         }
 
         if (!search.Enabled)
