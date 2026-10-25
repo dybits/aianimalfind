@@ -59,12 +59,13 @@ public sealed partial class AcceptanceTraceabilityTests
         [5] = 8,
     };
 
-    // The scenarios whose Web part exists in PR 1 of FEAT-008 (the picker on publish and edit): all of US-1 and US-2. US-3 (search page),
-    // US-4 (Found rework) and US-5 (private contacts) arrive with their PRs.
+    // The scenarios whose Web part exists after PR 2 of FEAT-008 (the picker on publish and edit, and on the search page): all of US-1, US-2
+    // and US-3. US-4 (Found rework) and US-5 (private contacts) arrive with their PRs.
     private static readonly string[] _feature008RequiredHere =
     [
         .. Enumerable.Range(1, 11).Select(number => $"FEAT-008/US-1/S{number}"),
         .. Enumerable.Range(1, 5).Select(number => $"FEAT-008/US-2/S{number}"),
+        .. Enumerable.Range(1, 6).Select(number => $"FEAT-008/US-3/S{number}"),
     ];
 
     private static readonly string[] _feature005RequiredHere =
@@ -190,7 +191,7 @@ public sealed partial class AcceptanceTraceabilityTests
     {
         var tags = AllTags().ToHashSet();
 
-        _feature008RequiredHere.Length.ShouldBe(16);
+        _feature008RequiredHere.Length.ShouldBe(22);
         _feature008RequiredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
