@@ -148,6 +148,23 @@ internal static class UiText
     public const string SearchLocationDone = "Location filled in. Set the radius and search.";
     public const string SearchLocationDenied = "The location could not be found. Enter the latitude and longitude yourself.";
 
+    // Address search and the location picker (FEAT-008, US-1 and US-2).
+    public const string PlaceSearchNoResults = "No places found. Click the map or try a different spelling.";
+    public const string PlaceSearchUnavailable = "Address search is temporarily unavailable. Click the map instead.";
+    public const string PlaceSearchThrottled = "Too many searches. Wait a minute.";
+    public const string PlaceSearchTooShort = "Type at least 3 characters.";
+    public const string PlaceSearchTooLong = "Use at most 100 characters.";
+    public const string PlaceSearchUnsafe = "Remove hidden or control characters from the search.";
+    public const string PlaceSearchAttribution = "Search by OpenStreetMap Nominatim, (c) OpenStreetMap contributors";
+
+    /// <summary>The field error for a refused search text.</summary>
+    internal static string PlaceQueryProblem(AIAnimalFind.Web.Places.PlaceQueryProblem problem) => problem switch
+    {
+        AIAnimalFind.Web.Places.PlaceQueryProblem.TooShort => PlaceSearchTooShort,
+        AIAnimalFind.Web.Places.PlaceQueryProblem.TooLong => PlaceSearchTooLong,
+        _ => PlaceSearchUnsafe,
+    };
+
     /// <summary>The distance on a card ("About 2.1 km away"): one decimal, from the approximate public point.</summary>
     public static string ApproxDistance(double km) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"About {km:0.0} km away");
