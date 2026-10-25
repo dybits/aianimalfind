@@ -282,4 +282,76 @@ public sealed class MarkupHygieneTests : WebTestContext
         contact.Markup.ShouldNotContain("<script>");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Security")]
+    public void PickerComponents_InTheirStates_AreClean()
+    {
+        var hostile = "\"><script>alert(1)</script>";
+        AIAnimalFind.Web.Places.PlaceSuggestion[] items = [new(hostile, hostile, 54.1, 25.1)];
+        var errors = new AIAnimalFind.Web.Main.ListingFormErrors(
+            new Dictionary<string, string[]> { ["latitude"] = [hostile], ["placeQuery"] = [hostile] },
+            []);
+
+        foreach (var (map, search) in new[] { (true, true), (true, false), (false, true), (false, false) })
+        {
+            using var context = new PickerContext(map, search);
+            AssertClean(context.Render<AIAnimalFind.Web.Components.Listings.LocationPicker>(p => p
+                .Add(x => x.Input, new AIAnimalFind.Web.Main.ListingFormInput { PlaceQuery = hostile, Latitude = hostile })
+                .Add(x => x.Errors, errors)
+                .Add(x => x.Suggestions, items)
+                .Add(x => x.PlaceMessage, hostile)), $"picker map={map} search={search}");
+        }
+
+        AssertClean(Render<AIAnimalFind.Web.Components.Listings.PlaceSuggestions>(p => p.Add(x => x.Items, items)), "suggestions radios");
+        AssertClean(Render<AIAnimalFind.Web.Components.Listings.PlaceSuggestions>(p => p.Add(x => x.Items, items).Add(x => x.AsLinks, true).Add(x => x.LinkFor, _ => "/listings?lat=54.100")), "suggestions links");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Policy")]
+    public void PickerPagesAndComponents_NameNoThirdPartyHost_ExceptTheCopyrightLink()
+    {
+        var files = new[]
+        {
+            Path.Combine("Components", "Listings", "LocationPicker.razor"),
+            Path.Combine("Components", "Listings", "PlaceSuggestions.razor"),
+            Path.Combine("Components", "Listings", "ListingFormFields.razor"),
+            Path.Combine("Components", "Pages", "Listings", "NewListing.razor"),
+            Path.Combine("Components", "Pages", "Listings", "EditListing.razor"),
+            Path.Combine("Components", "App.razor"),
+        };
+
+        var hosts = files
+            .SelectMany(file => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(SourceTree.WebProject, file)), @"https?://[^\s""'<>]+").Select(m => m.Value))
+            .ToList();
+
+        hosts.ShouldBe(["https://www.openstreetmap.org/copyright"]);
+        File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor")).ShouldNotContain("cdn", Case.Insensitive);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Policy")]
+    public void TheAppShell_LoadsLeafletOnTheMapPagesOnly_AndBeforeTheModules()
+    {
+        var app = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor")).ReplaceLineEndings("\n");
+
+        var leaflet = app.IndexOf("lib/leaflet/leaflet.js", StringComparison.Ordinal);
+        var css = app.IndexOf("lib/leaflet/leaflet.css", StringComparison.Ordinal);
+        var firstModule = app.IndexOf("type=\"module\"", StringComparison.Ordinal);
+        leaflet.ShouldBeGreaterThan(0);
+        leaflet.ShouldBeLessThan(firstModule);
+        css.ShouldBeGreaterThan(0);
+        app.LastIndexOf("@if (LoadMap)", leaflet, StringComparison.Ordinal).ShouldBeGreaterThan(app.IndexOf("<Routes />", StringComparison.Ordinal));
+        app.LastIndexOf("@if (LoadMap)", css, StringComparison.Ordinal).ShouldBeGreaterThan(0);
+        app.ShouldContain("ListingPaths.UsesMap(HttpContext.Request.Path)");
+    }
+
+    /// <summary>A bUnit context with the map and the address search switched as asked, for the picker states.</summary>
+    private sealed class PickerContext : WebTestContext
+    {
+        public PickerContext(bool map, bool search)
+        {
+            SetMap(map);
+            SetGeocoding(search);
+        }
+    }
 }

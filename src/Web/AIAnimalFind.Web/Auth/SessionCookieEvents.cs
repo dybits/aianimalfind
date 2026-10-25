@@ -88,11 +88,27 @@ internal sealed class SessionCookieEvents(
         }
     }
 
-    public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)
+    public override async Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         var request = context.Request;
+
+        // The JSON endpoint of the address search has no page to go to: an anonymous script call gets a 401 with a small JSON body (no
+        // redirect). The body and the disabled status-page feature keep UseStatusCodePagesWithReExecute from re-running the POST as the
+        // not-found page (which would fail antiforgery and answer a 400 HTML page).
+        if (request.Path.Equals(Places.PlaceSearchEndpoint.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            context.HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>()?.Enabled = false;
+            var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { message = UiText.PlaceSearchSignIn });
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.ContentType = "application/json; charset=utf-8";
+            context.Response.ContentLength = bytes.Length;
+            await context.Response.Body.WriteAsync(bytes, context.HttpContext.RequestAborted);
+            return;
+        }
+
         var target = ReturnUrlPolicy.Resolve($"{request.PathBase}{request.Path}{request.QueryString}");
         var url = $"{LoginPath}?returnUrl={Uri.EscapeDataString(target)}";
         if (context.HttpContext.Items.ContainsKey(SessionCookie.SessionEndedItemKey))
@@ -101,7 +117,6 @@ internal sealed class SessionCookieEvents(
         }
 
         context.Response.Redirect(url);
-        return Task.CompletedTask;
     }
 
     public override Task RedirectToAccessDenied(RedirectContext<CookieAuthenticationOptions> context)

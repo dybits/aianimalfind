@@ -49,6 +49,24 @@ public sealed partial class AcceptanceTraceabilityTests
         [8] = 4,
     };
 
+    // FEAT-008: scenarios per story of 01-story.md (US-1 11, US-2 5, US-3 6, US-4 12, US-5 8).
+    private static readonly Dictionary<int, int> _feature008ScenarioCounts = new()
+    {
+        [1] = 11,
+        [2] = 5,
+        [3] = 6,
+        [4] = 12,
+        [5] = 8,
+    };
+
+    // The scenarios whose Web part exists in PR 1 of FEAT-008 (the picker on publish and edit): all of US-1 and US-2. US-3 (search page),
+    // US-4 (Found rework) and US-5 (private contacts) arrive with their PRs.
+    private static readonly string[] _feature008RequiredHere =
+    [
+        .. Enumerable.Range(1, 11).Select(number => $"FEAT-008/US-1/S{number}"),
+        .. Enumerable.Range(1, 5).Select(number => $"FEAT-008/US-2/S{number}"),
+    ];
+
     private static readonly string[] _feature005RequiredHere =
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4", "FEAT-005/US-1/S5", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
@@ -94,11 +112,20 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-004/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex ScenarioTag();
 
+    [GeneratedRegex(@"^FEAT-008/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature008ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-005/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature005ScenarioTag();
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-008/", StringComparison.Ordinal))
+        {
+            ValidateTag(tag, Feature008ScenarioTag(), @"^FEAT-008/(BR-\d+|NFR-[A-Za-z]+)$", _feature008ScenarioCounts);
+            return;
+        }
+
         if (tag.StartsWith("FEAT-006/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(@"^FEAT-006/US-[1-3]/S\d+$", "FEAT-006 tags are FEAT-006/US-n/Sk");
@@ -155,6 +182,35 @@ public sealed partial class AcceptanceTraceabilityTests
 
         required.Count.ShouldBe(58);
         required.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Traceability")]
+    public void Feature008Scenarios_ThisPrMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature008RequiredHere.Length.ShouldBe(16);
+        _feature008RequiredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/NFR-Traceability")]
+    public void Feature008StoryCounts_AreTheFortyTwoScenariosOfTheStories()
+    {
+        _feature008ScenarioCounts.Values.Sum().ShouldBe(42);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-008/NFR-Traceability")]
+    [InlineData("FEAT-008/US-1/S12")]
+    [InlineData("FEAT-008/US-2/S6")]
+    [InlineData("FEAT-008/US-6/S1")]
+    [InlineData("FEAT-008/US-1/S0")]
+    [InlineData("FEAT-008/X")]
+    public void Feature008Validation_RejectsOutOfRangeTags(string tag)
+    {
+        Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
     }
 
     [Fact]

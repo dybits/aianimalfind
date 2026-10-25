@@ -79,8 +79,8 @@ internal static class UiText
     public const string DateInFuture = "The date must not be in the future.";
     public const string DateTooOld = "The date must not be older than one year.";
     public const string AreaInvalid = "Enter the area, 3 to 100 characters.";
-    public const string LatitudeInvalid = "Enter the latitude as a number from -90 to 90 with at most 6 decimals, or use your current location.";
-    public const string LongitudeInvalid = "Enter the longitude as a number from -180 to 180 with at most 6 decimals, or use your current location.";
+    public const string LatitudeInvalid = "Choose a place on the map or enter valid coordinates";
+    public const string LongitudeInvalid = "Choose a place on the map or enter valid coordinates";
     public const string RadiusInvalid = "Enter a radius from 50 m to 10 000 m.";
     public const string AreaUnsafe = "Area contains characters that are not allowed.";
     public const string DescriptionUnsafe = "Description contains characters that are not allowed.";
@@ -147,6 +147,47 @@ internal static class UiText
     public const string SearchLocationWait = "Finding your location...";
     public const string SearchLocationDone = "Location filled in. Set the radius and search.";
     public const string SearchLocationDenied = "The location could not be found. Enter the latitude and longitude yourself.";
+
+    // Address search and the location picker (FEAT-008, US-1 and US-2).
+    public const string PlaceSearchNoResults = "No places found. Click the map or try a different spelling.";
+    public const string PlaceSearchUnavailable = "Address search is temporarily unavailable. Click the map instead.";
+    public const string PlaceSearchThrottled = "Too many searches. Wait a minute.";
+    public const string PlaceSearchTooShort = "Type at least 3 characters.";
+    public const string PlaceSearchTooLong = "Use at most 100 characters.";
+    public const string PlaceSearchSignIn = "Sign in to search for an address.";
+    public const string PlaceSearchUnsafe = "Remove hidden or control characters from the search.";
+    public const string PlaceSearchAttribution = "Search by OpenStreetMap Nominatim, (c) OpenStreetMap contributors";
+
+    // The location picker (FEAT-008, US-1 and US-2).
+    public const string PickerLegend = "Where was the pet lost or found?";
+    public const string PickerHint = "Click the map, search for an address or place, or enter the coordinates. The exact point is shown only to you.";
+    public const string PickerMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Search, or type the coordinates.";
+    public const string PickerMapName = "Map: choose the place";
+    public const string PickerMapInstruction = "Use the coordinates fields as an alternative to dragging the pin.";
+    public const string PickerMarkerLabel = "Selected place";
+    public const string PickerMapPrivacy = "The map is loaded from OpenStreetMap, which sees your IP address.";
+    public const string PickerAttribution = "(c) OpenStreetMap contributors";
+    public const string PickerSearchLabel = "Search address or place";
+    public const string PickerSearchHint = "Type a street or place, not personal details.";
+    public const string PickerSearchButton = "Search";
+    public const string PickerChooseLegend = "Choose a place";
+    public const string PickerChooseText = "Choose a place from the list.";
+    public const string PickerChosenText = "Place chosen. Check the pin and the area name.";
+    public const string PickerUseButton = "Use this place";
+    public const string PickerPhotosAgain = "Photos you chose before the search are not kept. Choose them again before you publish.";
+    public const string PickerLocationButton = "Use my current location";
+    public const string PickerLocationWait = "Finding your location...";
+    public const string PickerLocationDone = "Location filled in. Check the pin and set the radius.";
+    public const string PickerLocationApproximate = "Location is approximate. Please check the pin.";
+    public const string PickerLocationDenied = "We could not get your location. Click the map or search an address.";
+
+    /// <summary>The field error for a refused search text.</summary>
+    internal static string PlaceQueryProblem(AIAnimalFind.Web.Places.PlaceQueryProblem problem) => problem switch
+    {
+        AIAnimalFind.Web.Places.PlaceQueryProblem.TooShort => PlaceSearchTooShort,
+        AIAnimalFind.Web.Places.PlaceQueryProblem.TooLong => PlaceSearchTooLong,
+        _ => PlaceSearchUnsafe,
+    };
 
     /// <summary>The distance on a card ("About 2.1 km away"): one decimal, from the approximate public point.</summary>
     public static string ApproxDistance(double km) =>

@@ -214,4 +214,16 @@ public sealed class WebHostingTests
         google.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>().ShouldBeNull();
         google.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IExcludeFromDescriptionMetadata>()!.ExcludeFromDescription.ShouldBeTrue();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-3/S2")]
+    public async Task UseWeb_MapsThePlaceSearchEndpointForSignedInPeopleOnly_AlsoWhenGeocodingIsOff()
+    {
+        var endpoints = await MappedEndpointsAsync(("Geocoding:Enabled", "false"));
+
+        var search = endpoints.Single(e => e.RoutePattern.RawText == "/places/search");
+        search.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()!.HttpMethods.ShouldBe(["POST"]);
+        search.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>().ShouldNotBeNull();
+        search.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>().ShouldBeNull();
+    }
 }

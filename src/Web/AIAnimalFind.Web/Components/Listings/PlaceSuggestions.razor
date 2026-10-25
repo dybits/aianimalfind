@@ -1,0 +1,64 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Places
+
+@* The suggestions of an address search made without JavaScript (ADR-0019). On the listing forms they are radio buttons and a "Use this place"
+   button; on the search page they are links (ready search addresses). All text comes from the geocoder: Razor encodes it. *@
+
+@if (Items.Count > 0)
+{
+    @if (AsLinks)
+    {
+        <nav class="field-group" aria-labelledby="place-suggestions-title">
+            <p id="place-suggestions-title"><strong>@UiText.PickerChooseLegend</strong></p>
+            <ul class="suggestions">
+                @foreach (var item in Items)
+                {
+                    <li><a class="suggestion" href="@LinkFor?.Invoke(item)">@item.Label</a></li>
+                }
+            </ul>
+            <p class="hint">@UiText.PlaceSearchAttribution</p>
+        </nav>
+    }
+    else
+    {
+        <fieldset class="field-group">
+            <legend>@UiText.PickerChooseLegend</legend>
+            <ul class="suggestions">
+                @for (var index = 0; index < Items.Count; index++)
+                {
+                    var item = Items[index];
+                    <li>
+                        <label class="suggestion-choice">
+                            <input type="radio" name="Input.PlaceChoice" value="@ValueOf(item)" checked="@(index == 0)" />
+                            <span>@item.Label</span>
+                        </label>
+                    </li>
+                }
+            </ul>
+            <p>
+                <button type="submit" class="button secondary" name="Input.PlaceAction" value="use"
+                        formenctype="application/x-www-form-urlencoded" formnovalidate>@UiText.PickerUseButton</button>
+            </p>
+            <p class="hint">@UiText.PlaceSearchAttribution</p>
+        </fieldset>
+    }
+}
+
+@code {
+    /// <summary>The places the geocoder found (at most five).</summary>
+    [Parameter]
+    public IReadOnlyList<PlaceSuggestion> Items { get; set; } = [];
+
+    /// <summary>Render links (the search page) instead of radio buttons (the listing forms).</summary>
+    [Parameter]
+    public bool AsLinks { get; set; }
+
+    /// <summary>The address of the link for a suggestion; only used with <see cref="AsLinks"/>.</summary>
+    [Parameter]
+    public Func<PlaceSuggestion, string>? LinkFor { get; set; }
+
+    /// <summary>The radio value: <c>latitude;longitude;shortName</c>, coordinates with 5 decimals and a dot.</summary>
+    internal static string ValueOf(PlaceSuggestion item) =>
+        string.Create(CultureInfo.InvariantCulture, $"{item.Latitude:0.#####};{item.Longitude:0.#####};{item.ShortName}");
+}

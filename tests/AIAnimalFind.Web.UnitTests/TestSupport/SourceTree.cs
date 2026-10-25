@@ -8,7 +8,7 @@ internal static class SourceTree
     /// <summary>The Web project directory, found by walking up from the test output to the solution file.</summary>
     public static string WebProject { get; } = Locate();
 
-    /// <summary>Every shipped text file of the Web project (code, markup, scripts, styles, settings), without build output and lock files.</summary>
+    /// <summary>Every shipped text file of the Web project (code, markup, scripts, styles, settings), without build output, lock files and the vendored <c>wwwroot/lib</c>.</summary>
     public static IReadOnlyList<string> ShippedFiles() =>
         Directory.EnumerateFiles(WebProject, "*", SearchOption.AllDirectories)
             .Where(path => !IsExcluded(path))
@@ -19,7 +19,11 @@ internal static class SourceTree
     private static bool IsExcluded(string path)
     {
         var relative = Path.GetRelativePath(WebProject, path);
-        return relative.Split(Path.DirectorySeparatorChar).Any(segment => _excludedDirectories.Contains(segment, StringComparer.OrdinalIgnoreCase));
+        var segments = relative.Split(Path.DirectorySeparatorChar);
+
+        // wwwroot/lib holds vendored third-party files (Leaflet): their integrity is checked by hash, not by the hygiene greps of our own code.
+        var vendored = segments.Length > 2 && segments[0].Equals("wwwroot", StringComparison.OrdinalIgnoreCase) && segments[1].Equals("lib", StringComparison.OrdinalIgnoreCase);
+        return vendored || segments.Any(segment => _excludedDirectories.Contains(segment, StringComparer.OrdinalIgnoreCase));
     }
 
     private static string Locate()

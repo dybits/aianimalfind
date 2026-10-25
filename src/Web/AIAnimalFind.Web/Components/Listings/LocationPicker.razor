@@ -1,0 +1,135 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@using AIAnimalFind.Web.Places
+@using Microsoft.Extensions.Options
+@inject IOptions<MapOptions> MapSettings
+@inject IOptions<GeocodingOptions> GeocodingSettings
+
+@* The place picker of the listing form (ADR-0019): static markup first. The latitude and longitude fields are the source of truth and
+   are always there; location-picker.js adds the map, the pin, the address search and the position button on top, and nothing
+   throws when it does not run. Hooks for the script are data- attributes (the content security policy allows no inline script or style). *@
+
+<fieldset class="field-group" data-location-picker data-mode="listing" data-decimals="5" data-radius-unit="metres"
+          data-latitude-input="latitude" data-longitude-input="longitude" data-radius-input="radiusMetres" data-area-input="areaText"
+          data-map-enabled="@(MapOn ? "true" : "false")" data-tile-url="@(MapOn ? MapSettings.Value.TileUrlTemplate : null)"
+          data-center-lat="@Invariant(MapSettings.Value.DefaultCenter.Latitude)" data-center-lon="@Invariant(MapSettings.Value.DefaultCenter.Longitude)"
+          data-zoom="@MapSettings.Value.DefaultZoom.ToString(CultureInfo.InvariantCulture)" data-icon-path="/lib/leaflet/images/"
+          data-marker-label="@UiText.PickerMarkerLabel"
+          data-search-url="@(SearchOn ? PlaceSearchEndpoint.Route : null)"
+          data-wait-text="@UiText.PickerLocationWait" data-choose-text="@UiText.PickerChooseText" data-chosen-text="@UiText.PickerChosenText"
+          data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
+          data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
+    <legend>@UiText.PickerLegend</legend>
+
+    <p class="hint" id="location-hint">@UiText.PickerHint</p>
+
+    <p class="hint" data-map-fallback>@UiText.PickerMapNeedsJavaScript</p>
+    @if (MapOn)
+    {
+        <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
+    }
+    <p class="hint" id="map-instruction">@UiText.PickerMapInstruction</p>
+    @if (MapOn)
+    {
+        <p class="hint" data-map-attribution-line><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
+        <p class="hint">@UiText.PickerMapPrivacy</p>
+    }
+
+    @if (SearchOn)
+    {
+        <div class="place-search">
+            <div class="field">
+                <label for="placeQuery">@UiText.PickerSearchLabel</label>
+                <input type="search" id="placeQuery" name="Input.PlaceQuery" value="@Input.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
+                       aria-describedby="@Describes("placeQuery", "placeQuery-hint")" aria-invalid="@Invalid("placeQuery")" autofocus="@Focus("placeQuery")" />
+            </div>
+            <button type="submit" class="button secondary" name="Input.PlaceAction" value="search"
+                    formenctype="application/x-www-form-urlencoded" formnovalidate data-place-search>@UiText.PickerSearchButton</button>
+        </div>
+        <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
+        <FieldMessage Id="placeQuery-error" Message="@Errors.First("placeQuery")" />
+        <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@PlaceMessage</p>
+        <ul class="suggestions" data-place-results hidden></ul>
+        <PlaceSuggestions Items="Suggestions" />
+        @if (Suggestions.Count > 0 || PlaceMessage is not null || !string.IsNullOrEmpty(Input.PlaceQuery))
+        {
+            <p class="hint">@UiText.PickerPhotosAgain</p>
+        }
+    }
+
+    <p>
+        <button type="button" class="button secondary" hidden data-location-button
+                data-latitude-input="latitude" data-longitude-input="longitude" data-decimals="5" data-status="location-status"
+                data-wait-text="@UiText.PickerLocationWait" data-done-text="@UiText.PickerLocationDone"
+                data-approximate-text="@UiText.PickerLocationApproximate" data-denied-text="@UiText.PickerLocationDenied">@UiText.PickerLocationButton</button>
+    </p>
+    <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+
+    <div class="field">
+        <label for="latitude">Latitude</label>
+        <input type="text" id="latitude" name="Input.Latitude" value="@Input.Latitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+               aria-describedby="@Describes("latitude")" aria-invalid="@Invalid("latitude")" autofocus="@Focus("latitude")" />
+        <FieldMessage Id="latitude-error" Message="@Errors.First("latitude")" />
+    </div>
+
+    <div class="field">
+        <label for="longitude">Longitude</label>
+        <input type="text" id="longitude" name="Input.Longitude" value="@Input.Longitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+               aria-describedby="@Describes("longitude")" aria-invalid="@Invalid("longitude")" autofocus="@Focus("longitude")" />
+        <FieldMessage Id="longitude-error" Message="@Errors.First("longitude")" />
+    </div>
+
+    <div class="field">
+        <label for="radiusMetres">Radius in metres</label>
+        <input type="number" id="radiusMetres" name="Input.RadiusMetres" value="@Input.RadiusMetres" min="50" max="10000" step="1" inputmode="numeric" autocomplete="off"
+               aria-describedby="@Describes("radiusMetres", "radius-hint")" aria-invalid="@Invalid("radiusMetres")" autofocus="@Focus("radiusMetres")" />
+        <p class="hint" id="radius-hint">From 50 m to 10 000 m: how far from the point the pet may have been.</p>
+        <FieldMessage Id="radiusMetres-error" Message="@Errors.First("radiusMetres")" />
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired]
+    public ListingFormInput Input { get; set; } = new();
+
+    [Parameter]
+    public ListingFormErrors Errors { get; set; } = ListingFormErrors.None;
+
+    [Parameter]
+    public string? FocusField { get; set; }
+
+    /// <summary>The places an address search without JavaScript found (radio buttons, then "Use this place").</summary>
+    [Parameter]
+    public IReadOnlyList<PlaceSuggestion> Suggestions { get; set; } = [];
+
+    /// <summary>The result text of an address search made by a form post ("No places found...", "Too many searches...").</summary>
+    [Parameter]
+    public string? PlaceMessage { get; set; }
+
+    private bool MapOn => MapSettings.Value.Enabled;
+
+    private bool SearchOn => GeocodingSettings.Value.Enabled;
+
+    private static string Invariant(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+
+    private bool Focus(string field) => string.Equals(FocusField, field, StringComparison.Ordinal);
+
+    private string? Invalid(string field) => Errors.First(field) is null ? null : "true";
+
+    private string? Describes(string field, string? hint = null)
+    {
+        var ids = new List<string>(2);
+        if (Errors.First(field) is not null)
+        {
+            ids.Add(field + "-error");
+        }
+
+        if (hint is not null)
+        {
+            ids.Add(hint);
+        }
+
+        return ids.Count == 0 ? null : string.Join(' ', ids);
+    }
+}

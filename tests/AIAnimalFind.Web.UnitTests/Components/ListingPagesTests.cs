@@ -420,7 +420,7 @@ public sealed class ListingPagesTests : WebTestContext
         cut.Find("#occurredOn").HasAttribute("data-default-today").ShouldBeTrue();
         cut.Find("#radiusMetres").GetAttribute("value").ShouldBe("500");
         cut.Find("input[type=file]").HasAttribute("multiple").ShouldBeTrue();
-        cut.Find("button[type=submit]").TextContent.ShouldBe("Publish listing");
+        cut.Find("button[type=submit]:not([name])").TextContent.ShouldBe("Publish listing");
     }
 
     [Theory]

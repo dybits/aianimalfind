@@ -1,6 +1,7 @@
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Components;
 using AIAnimalFind.Web.Main;
+using AIAnimalFind.Web.Places;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -59,6 +60,16 @@ internal static class WebHostingExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<GoogleOptions>, GoogleOptionsValidator>();
 
+        services.AddOptions<MapOptions>()
+            .Bind(configuration.GetSection(MapOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<MapOptions>, MapOptionsValidator>();
+
+        services.AddOptions<GeocodingOptions>()
+            .Bind(configuration.GetSection(GeocodingOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<GeocodingOptions>, GeocodingOptionsValidator>();
+
         services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
 
         services.AddOptions<MainApiOptions>()
@@ -69,6 +80,7 @@ internal static class WebHostingExtensions
         services.AddAuthApiClient();
         services.AddMainApiClient();
         services.AddSessionAuthentication();
+        services.AddPlaceSearch();
 
         return services;
     }
@@ -132,6 +144,8 @@ internal static class WebHostingExtensions
         _ = services.GetRequiredService<IOptions<MainApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<MapOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<GeocodingOptions>>().Value;
     }
 
     public static WebApplication UseWeb(this WebApplication app)
@@ -161,6 +175,7 @@ internal static class WebHostingExtensions
         app.MapRazorComponents<App>();
         app.MapSignOut();
         app.MapListingPhotoProxy();
+        app.MapPlaceSearch();
 
         // The Google sign-in endpoint exists only when Google sign-in is switched on (it is also off in every environment without the setting).
         if (app.Services.GetRequiredService<IOptions<GoogleOptions>>().Value.Enabled)

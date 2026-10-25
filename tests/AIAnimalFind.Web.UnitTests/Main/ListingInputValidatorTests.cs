@@ -233,7 +233,7 @@ public sealed class ListingInputValidatorTests
 
         var errors = Check(input);
 
-        errors.Fields.Values.SelectMany(m => m).ShouldAllBe(message => message.EndsWith('.') || message.StartsWith("Add at least", StringComparison.Ordinal));
+        errors.Fields.Values.SelectMany(m => m).ShouldAllBe(message => message.EndsWith('.') || message.StartsWith("Add at least", StringComparison.Ordinal) || message == UiText.LatitudeInvalid);
     }
 
     [Fact]

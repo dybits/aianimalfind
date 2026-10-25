@@ -44,6 +44,9 @@ internal static partial class ListingPaths
     /// <summary>True when the request path gets the Location profile.</summary>
     public static bool UsesLocationProfile(PathString path) => path.HasValue && (LocationPaths.Contains(path.Value!) || IsEditPath(path.Value!));
 
+    /// <summary>True when the page shows the map picker and so loads Leaflet: the publish page and the edit page (the search page joins in a later PR).</summary>
+    public static bool UsesMap(PathString path) => path.HasValue && (string.Equals(path.Value, NewListing, StringComparison.OrdinalIgnoreCase) || IsEditPath(path.Value!));
+
     private static bool IsEditPath(string path)
     {
         try

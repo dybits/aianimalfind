@@ -2,9 +2,11 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Main
+@using AIAnimalFind.Web.Places
 @attribute [Authorize]
 @* Protected: the endpoint authorization sends an anonymous visitor to /login (with the way back) before anything is rendered or read. *@
 @inject IMainApiClient MainApi
+@inject IPlaceSearchService PlaceSearch
 @inject ListingInputValidator Validator
 @inject MainResultNavigation Navigation
 @inject RedirectManager Redirect
@@ -15,9 +17,12 @@
 <h1>@Heading</h1>
 
 <EditForm Model="_input" FormName="new-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+    @* First submit button = the one Enter uses in any field (with or without JavaScript): it publishes, never searches. *@
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Publish listing</button>
+
     <ErrorSummary Id="listing-errors" Messages="_summary" />
 
-    <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" />
+    <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />
 
     <PhotoPicker Errors="_errors" Required="_input.IsFound" FocusField="@_focus" />
 
@@ -27,7 +32,7 @@
 @code {
     private static readonly string[] _fieldOrder =
     [
-        "type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size",
+        "type", "species", "occurredOn", "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "description", "breed", "colour", "size",
         "chipNumber", "collar", "sightingOnly", "photos",
     ];
 
@@ -35,6 +40,8 @@
     private ListingFormErrors _errors = ListingFormErrors.None;
     private IReadOnlyList<string> _summary = [];
     private string? _focus;
+    private IReadOnlyList<PlaceSuggestion> _suggestions = [];
+    private string? _placeMessage;
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -74,6 +81,14 @@
             return;
         }
 
+        // The "Search" and "Use this place" buttons (no JavaScript): the page is shown again with every value kept; no photo is read or checked.
+        var place = await PlaceFormActions.RunAsync(_input, PlaceSearch, HttpContext, HttpContext.RequestAborted);
+        if (place.Handled)
+        {
+            ShowPlace(place);
+            return;
+        }
+
         var photos = ChosenPhotos(HttpContext);
 
         var checkedInput = Validator.Validate(_input, [.. photos.Select(photo => photo.Length)]);
@@ -103,6 +118,16 @@
         [.. http.Request.Form.Files
             .Where(file => string.Equals(file.Name, "photos", StringComparison.Ordinal) && (file.Length > 0 || !string.IsNullOrEmpty(file.FileName)))
             .Select(file => new PhotoFile(file.OpenReadStream, file.Length))];
+
+    private void ShowPlace(PlaceActionOutcome place)
+    {
+        _suggestions = place.Suggestions;
+        _placeMessage = place.Message;
+        if (place.Errors is not null)
+        {
+            Show(place.Errors);
+        }
+    }
 
     private void Show(ListingFormErrors errors)
     {

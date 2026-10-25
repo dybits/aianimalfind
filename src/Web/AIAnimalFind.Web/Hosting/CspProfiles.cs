@@ -39,7 +39,8 @@ internal static class CspProfiles
 
     /// <summary>
     /// The Location profile of the listing form (ADR-0014): the default profile plus <c>blob:</c> images, so the photos a person has just
-    /// chosen can be previewed locally. Still no inline script, no <c>eval</c>, no other origin.
+    /// chosen can be previewed locally. Still no inline script, no <c>eval</c>, no other origin. The pages with the map add the tile origin
+    /// (<see cref="LocationWithTiles"/>, ADR-0019).
     /// </summary>
     public const string Location =
         "default-src 'self'; " +
@@ -53,6 +54,21 @@ internal static class CspProfiles
         "base-uri 'none'; " +
         "form-action 'self'; " +
         "frame-ancestors 'none'";
+
+    /// <summary>
+    /// The Location profile for the pages with the map (ADR-0019): <see cref="Location"/> plus the one origin the map tiles come from in
+    /// <c>img-src</c>. Nothing else changes: no new <c>script-src</c>, <c>style-src</c> or <c>connect-src</c> origin. Without a tile origin
+    /// (the map is switched off) it is exactly <see cref="Location"/>.
+    /// </summary>
+    /// <param name="tileOrigin">The scheme and host of the tile server, from <c>MapOptions.TileOrigin</c>; already validated as https.</param>
+    public static string LocationWithTiles(string? tileOrigin) =>
+        string.IsNullOrEmpty(tileOrigin) ? Location : Location.Replace("img-src 'self' data: blob:;", $"img-src 'self' data: blob: {tileOrigin};", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The Referrer-Policy of the pages with the map (ADR-0019): the tile policy requires a Referer, and this sends the site origin only,
+    /// never a path with a listing id, to another site.
+    /// </summary>
+    public const string LocationReferrerPolicy = "strict-origin-when-cross-origin";
 
     /// <summary>
     /// The Permissions-Policy of the Location profile: this origin may ask for the position (the "use my current location" button).

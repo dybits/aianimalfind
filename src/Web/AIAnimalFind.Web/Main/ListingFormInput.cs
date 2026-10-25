@@ -50,6 +50,17 @@ public sealed class ListingFormInput
     /// <summary>The phone number to share; only sent while <see cref="ShowPhone"/> is set. Personal data: never logged.</summary>
     public string? Phone { get; set; }
 
+    /// <summary>
+    /// The address search without JavaScript (ADR-0019): <c>search</c> or <c>use</c>, set by the button that was pressed. Never sent to Main.
+    /// </summary>
+    public string? PlaceAction { get; set; }
+
+    /// <summary>The text of the address search box. Personal data: never logged, never sent to Main.</summary>
+    public string? PlaceQuery { get; set; }
+
+    /// <summary>The suggestion chosen without JavaScript, as <c>latitude;longitude;shortName</c>. Never sent to Main.</summary>
+    public string? PlaceChoice { get; set; }
+
     /// <summary>The row version the edit form was loaded with (base64), round-tripped as a hidden field.</summary>
     public string? Version { get; set; }
 

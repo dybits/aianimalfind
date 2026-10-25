@@ -185,7 +185,7 @@ public sealed class UploadGateAndLocationProfileTests
         var close = await HeadersAsync(EditPath.Replace("/edit", "/close", StringComparison.Ordinal));
         var trailing = await HeadersAsync(EditPath + "/");
 
-        edit.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        edit.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.LocationWithTiles(OsmOrigin));
         edit["Permissions-Policy"].ToString().ShouldBe(CspProfiles.LocationPermissionsPolicy);
         close.ContentSecurityPolicy.ToString().ShouldNotContain("blob:");
         trailing.ContentSecurityPolicy.ToString().ShouldNotContain("blob:");
@@ -197,6 +197,8 @@ public sealed class UploadGateAndLocationProfileTests
     {
         await Should.ThrowAsync<ArgumentNullException>(() => new UploadBodySizeMiddleware(_ => Task.CompletedTask).InvokeAsync(null!));
     }
+
+    private const string OsmOrigin = "https://tile.openstreetmap.org";
 
     private static async Task<IHeaderDictionary> HeadersAsync(string path, bool google = false)
     {
@@ -218,12 +220,13 @@ public sealed class UploadGateAndLocationProfileTests
     {
         var headers = await HeadersAsync("/listings/new");
 
-        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.LocationWithTiles(OsmOrigin));
+        headers.ContentSecurityPolicy.ToString().ShouldContain("img-src 'self' data: blob: https://tile.openstreetmap.org;");
         CspProfiles.Location.ShouldContain("img-src 'self' data: blob:");
         CspProfiles.Location.ShouldNotContain("unsafe");
         CspProfiles.Location.ShouldContain("script-src 'self';");
         headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
-        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
+        headers["Referrer-Policy"].ToString().ShouldBe("strict-origin-when-cross-origin");
         headers["Cross-Origin-Opener-Policy"].ToString().ShouldBe("same-origin");
     }
 
@@ -273,6 +276,7 @@ public sealed class UploadGateAndLocationProfileTests
         var headers = await HeadersAsync(path);
 
         headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
         headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
     }
 

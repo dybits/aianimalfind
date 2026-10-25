@@ -110,7 +110,7 @@ public sealed class ManagePagesTests : WebTestContext
         cut.Find("#phone").GetAttribute("value").ShouldBe("+37060000000");
         cut.Find("#chipNumber").GetAttribute("value").ShouldBe("985112345678901");
         cut.Find("form").GetAttribute("enctype").ShouldBe("multipart/form-data");
-        cut.Find("button[type=submit]").TextContent.ShouldBe("Save changes");
+        cut.Find("button[type=submit]:not([name])").TextContent.ShouldBe("Save changes");
     }
 
     [Fact]
