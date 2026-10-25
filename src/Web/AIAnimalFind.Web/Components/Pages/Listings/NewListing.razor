@@ -17,6 +17,9 @@
 <h1>@Heading</h1>
 
 <EditForm Model="_input" FormName="new-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+    @* First submit button = the one Enter uses in any field (with or without JavaScript): it publishes, never searches. *@
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Publish listing</button>
+
     <ErrorSummary Id="listing-errors" Messages="_summary" />
 
     <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />

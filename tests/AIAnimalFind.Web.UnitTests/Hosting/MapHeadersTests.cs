@@ -49,6 +49,20 @@ public sealed class MapHeadersTests
         headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-008/NFR-Policy")]
+    [InlineData("/listings")]
+    [InlineData("/LISTINGS")]
+    public async Task TheSearchPage_HasNoMapYet_SoNoTileOriginAndNoReferrerRelaxation(string path)
+    {
+        var headers = await HeadersAsync(path);
+
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        headers.ContentSecurityPolicy.ToString().ShouldNotContain("openstreetmap");
+        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
+        headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-008/NFR-Policy")]
     public async Task PickerPages_ChangeNothingButImgSrc_NoNewScriptStyleOrConnectOrigin()

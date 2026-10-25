@@ -404,6 +404,27 @@ public sealed class PlaceSearchServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/NFR-Policy")]
+    public async Task Search_TwoIdenticalQueriesWaitingForTheGate_CostOneUpstreamCall()
+    {
+        var held = await _gate.EnterAsync(TimeSpan.FromSeconds(2), CancellationToken.None);
+        var service = Service();
+        var first = service.SearchAsync("same place", "sub:a", CancellationToken.None);
+        var second = service.SearchAsync("same place", "sub:b", CancellationToken.None);
+        for (var i = 0; i < 25; i++)
+        {
+            await Task.Yield();
+        }
+
+        held!.Dispose();
+        (await first).Status.ShouldBe(PlaceSearchStatus.Found);
+        (await second).Items.ShouldBe([_vilnius]);
+
+        ProviderWasCalled(Times.Once());
+        Outcomes().OrderBy(o => o).ShouldBe(["cache-hit", "upstream-ok"]);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/US-1/S5")]
     public async Task Search_WhenTheVisitorLeaves_TheCancellationPropagates()
     {

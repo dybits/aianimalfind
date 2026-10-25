@@ -83,7 +83,7 @@ function initLocationButtons() {
 }
 
 // The address search of one picker: explicit button or Enter, suggestions as buttons, the chosen one moves the pin and the fields.
-function initAddressSearch(root, controller) {
+function initAddressSearch(root, controller, latitude) {
   const searchUrl = root.dataset.searchUrl;
   const query = root.querySelector('[data-place-query]');
   const button = root.querySelector('[data-place-search]');
@@ -111,11 +111,16 @@ function initAddressSearch(root, controller) {
     }
 
     results.replaceChildren();
+    results.hidden = true;
     say(root.dataset.chosenText);
+
+    // The focused suggestion is gone: put the focus on the latitude field so the person keeps their place in the form.
+    latitude.focus();
   };
 
   const render = (body) => {
     results.replaceChildren();
+    results.hidden = true;
     if (body.items.length === 0) {
       say(root.dataset.noResultsText);
       return;
@@ -143,6 +148,7 @@ function initAddressSearch(root, controller) {
       results.append(note);
     }
 
+    results.hidden = false;
     say(root.dataset.chooseText);
   };
 
@@ -180,10 +186,12 @@ function initAddressSearch(root, controller) {
         render(body);
       } else {
         results.replaceChildren();
+        results.hidden = true;
         say(typeof body?.message === 'string' ? body.message : root.dataset.unavailableText);
       }
     } catch {
       results.replaceChildren();
+      results.hidden = true;
       say(root.dataset.unavailableText);
     } finally {
       busy = false;
@@ -238,7 +246,7 @@ function initPicker(root) {
     }
   }
 
-  initAddressSearch(root, controller);
+  initAddressSearch(root, controller, latitude);
 }
 
 function createMap(root, mapElement, leaflet, parts) {

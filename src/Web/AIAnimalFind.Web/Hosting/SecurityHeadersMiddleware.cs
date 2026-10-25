@@ -51,9 +51,11 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
 
             // The map tiles come from another origin, whose usage policy wants a Referer: the site origin only (ADR-0019).
-            headers["Referrer-Policy"] = tileOrigin is null ? "same-origin" : CspProfiles.LocationReferrerPolicy;
+            // Only the pages that render the map get this; the search page joins in PR 2.
+            var mapOrigin = ListingPaths.UsesMap(context.Request.Path) ? tileOrigin : null;
+            headers["Referrer-Policy"] = mapOrigin is null ? "same-origin" : CspProfiles.LocationReferrerPolicy;
             headers["Permissions-Policy"] = CspProfiles.LocationPermissionsPolicy;
-            headers.ContentSecurityPolicy = CspProfiles.LocationWithTiles(tileOrigin);
+            headers.ContentSecurityPolicy = CspProfiles.LocationWithTiles(mapOrigin);
         }
         else
         {

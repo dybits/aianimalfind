@@ -84,8 +84,9 @@ internal sealed class NominatimPlaceSearchProvider(HttpClient client) : IPlaceSe
         {
             return ProviderResult.Unavailable("timeout");
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException or ObjectDisposedException)
         {
+            // Includes a connection dropped while the body is read: the service never throws for a geocoder failure.
             return ProviderResult.Unavailable("network");
         }
     }

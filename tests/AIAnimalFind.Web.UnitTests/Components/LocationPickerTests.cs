@@ -153,6 +153,13 @@ public sealed class LocationPickerTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/US-1/S11")]
+    public void Render_TheResultsListIsHiddenUntilTheScriptFillsIt()
+    {
+        Render().Find("ul[data-place-results]").HasAttribute("hidden").ShouldBeTrue();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/US-1/S1")]
     public void Render_AddressSearchSwitchedOff_HasNoSearchBoxAndNoSearchAddress()
     {

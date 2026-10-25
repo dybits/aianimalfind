@@ -251,6 +251,18 @@ public sealed class NominatimPlaceSearchProviderTests
 
     [Fact]
     [Trait("AC", "FEAT-008/US-1/S5")]
+    public async Task Search_ABodyCutOffWhileReading_IsUnavailable_NotAnException()
+    {
+        var (provider, _) = Create((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BrokenStream()) }));
+
+        var result = await provider.SearchAsync("x y z", _budget, CancellationToken.None);
+
+        result.Kind.ShouldBe(ProviderOutcomeKind.Unavailable);
+        result.Reason.ShouldBe("network");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-1/S5")]
     public async Task Search_ANetworkError_IsUnavailable()
     {
         var (provider, _) = Create((_, _) => throw new HttpRequestException("boom with secret details"));
@@ -285,6 +297,37 @@ public sealed class NominatimPlaceSearchProviderTests
         hosting.ShouldContain("UseCookies = false");
         hosting.ShouldContain("AllowAutoRedirect = false");
         hosting.ShouldNotContain("ClientIpForwardingHandler");
+    }
+
+    private sealed class BrokenStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("connection reset");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("connection reset");
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class EndlessStream : Stream

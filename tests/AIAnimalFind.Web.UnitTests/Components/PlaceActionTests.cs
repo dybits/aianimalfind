@@ -273,6 +273,32 @@ public sealed class PlaceActionTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/US-1/S10")]
+    public void New_TheFirstSubmitButton_IsTheHiddenPublishButton_SoEnterNeverSearches()
+    {
+        var cut = RenderNew();
+
+        var first = cut.Find("form").QuerySelector("button[type=submit]")!;
+        first.TextContent.ShouldBe("Publish listing");
+        first.HasAttribute("name").ShouldBeFalse();
+        first.GetAttribute("tabindex").ShouldBe("-1");
+        first.GetAttribute("aria-hidden").ShouldBe("true");
+        first.ClassList.ShouldContain("visually-hidden");
+        cut.Find("button[data-place-search]").GetAttribute("name").ShouldBe("Input.PlaceAction");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-1/S10")]
+    public void Edit_TheFirstSubmitButton_IsTheHiddenSaveButton_SoEnterNeverSearches()
+    {
+        var first = RenderEdit().Find("form").QuerySelector("button[type=submit]")!;
+
+        first.TextContent.ShouldBe("Save changes");
+        first.HasAttribute("name").ShouldBeFalse();
+        first.GetAttribute("aria-hidden").ShouldBe("true");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/US-1/S9")]
     public void Pages_AreForSignedInPeopleOnly()
     {

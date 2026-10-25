@@ -128,6 +128,19 @@ public sealed partial class ListingScriptsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/US-1/S11")]
+    public void Picker_AfterAChoice_TheFocusMovesToTheLatitudeField_AndTheEmptyListIsHidden()
+    {
+        var code = Read("location-picker.js");
+
+        var choose = code[code.IndexOf("const choose =", StringComparison.Ordinal)..code.IndexOf("const render =", StringComparison.Ordinal)];
+        choose.ShouldContain("results.replaceChildren();");
+        choose.ShouldContain("results.hidden = true;");
+        choose.IndexOf("latitude.focus();", StringComparison.Ordinal).ShouldBeGreaterThan(choose.IndexOf("results.replaceChildren();", StringComparison.Ordinal));
+        code.ShouldContain("results.hidden = false;");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/NFR-Policy")]
     public void Picker_SearchesOnlyOnAnExplicitClickOrEnter_NeverWhileTyping()
     {

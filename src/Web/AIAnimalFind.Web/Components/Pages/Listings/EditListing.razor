@@ -39,6 +39,9 @@ else if (_listing is not null)
     <h1>Edit listing</h1>
 
     <EditForm Model="_input" FormName="edit-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+        @* First submit button = the one Enter uses in any field (with or without JavaScript): it saves, never searches. *@
+        <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Save changes</button>
+
         <ErrorSummary Id="listing-errors" Messages="_summary" />
 
         <input type="hidden" name="Input.Version" value="@_input.Version" />

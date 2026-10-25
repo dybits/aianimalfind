@@ -197,6 +197,13 @@ internal sealed class PlaceSearchService : IPlaceSearchService
             return PlaceSearchResult.Unavailable();
         }
 
+        // Another caller with the same text may have filled the cache while this one waited for its turn.
+        if (_cache.TryGet(key, out var filled))
+        {
+            _metrics.Count("cache-hit");
+            return PlaceSearchResult.Found(filled);
+        }
+
         // The waiting counts against the budget; a call that waited long still gets a fair chance, but never more than the whole budget.
         var floor = settings.Timeout < MaxGateWait ? settings.Timeout : MaxGateWait;
         var remaining = settings.Timeout - _time.GetElapsedTime(started);

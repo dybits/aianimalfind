@@ -275,7 +275,8 @@ public sealed class UploadGateAndLocationProfileTests
     {
         var headers = await HeadersAsync(path);
 
-        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.LocationWithTiles(OsmOrigin));
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
+        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
         headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
     }
 

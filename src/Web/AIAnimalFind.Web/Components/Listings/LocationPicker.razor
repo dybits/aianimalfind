@@ -50,7 +50,7 @@
         <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
         <FieldMessage Id="placeQuery-error" Message="@Errors.First("placeQuery")" />
         <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@PlaceMessage</p>
-        <ul class="suggestions" data-place-results></ul>
+        <ul class="suggestions" data-place-results hidden></ul>
         <PlaceSuggestions Items="Suggestions" />
         @if (Suggestions.Count > 0 || PlaceMessage is not null || !string.IsNullOrEmpty(Input.PlaceQuery))
         {
