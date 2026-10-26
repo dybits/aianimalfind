@@ -159,7 +159,7 @@ public sealed class Listing
 
     /// <summary>
     /// Replaces the editable fields (type and species stay), removes and adds photos, recomputes the title and the public location,
-    /// and sets the contact consent: a phone number is kept only while it is shared. Only an Active listing can be edited. The kept
+    /// and sets where the animal is now. Only an Active listing can be edited. The kept
     /// photos keep their order and close the gaps (positions 0 to 4; they only ever move down, which the unique position index allows
     /// when the updates are ordered); new photos follow the last one.
     /// </summary>
@@ -259,7 +259,7 @@ public sealed class Listing
 
     /// <summary>
     /// A moderator removes an Active or Closed listing with a reason (US-7). The listing leaves every public view; its author still sees
-    /// it with the reason. The contact consent and the close reason are kept for a restore.
+    /// it with the reason. The close reason is kept for a restore.
     /// </summary>
     /// <exception cref="DomainException">The reason is empty or too long, or the listing is Removed or deleted (<see cref="DomainErrorCodes.ListingNotRemovable"/>).</exception>
     public void Remove(string? reason, DateTimeOffset now)
