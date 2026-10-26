@@ -21,19 +21,31 @@ internal sealed class MainResultNavigation(RedirectManager redirect)
     /// <param name="http">The current request.</param>
     /// <param name="failure">The failure of a Main call.</param>
     /// <param name="returnTo">The in-app page to come back to after signing in (checked by <see cref="ReturnUrlPolicy"/>).</param>
-    public async Task<bool> TryHandleAsync(HttpContext http, MainFailure failure, string returnTo)
+    public Task<bool> TryHandleAsync(HttpContext http, MainFailure failure, string returnTo)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return TryHandleAsync(http, failure.StatusCode, failure.Code, returnTo);
+    }
+
+    /// <summary>
+    /// The same rule for any service (Main, Auth): 401 is a session end, 403 without a stable code is a missing permission.
+    /// </summary>
+    /// <param name="http">The current request.</param>
+    /// <param name="statusCode">The HTTP status of the failure, or <see langword="null"/> when there was no answer.</param>
+    /// <param name="code">The stable problem code, or <see langword="null"/>.</param>
+    /// <param name="returnTo">The in-app page to come back to after signing in (checked by <see cref="ReturnUrlPolicy"/>).</param>
+    public async Task<bool> TryHandleAsync(HttpContext http, int? statusCode, string? code, string returnTo)
     {
         ArgumentNullException.ThrowIfNull(http);
-        ArgumentNullException.ThrowIfNull(failure);
 
-        if (failure.IsSessionEnded)
+        if (statusCode == StatusCodes.Status401Unauthorized)
         {
             await http.SignOutAsync(SessionCookie.Scheme);
             redirect.RedirectTo($"{LoginPath}?returnUrl={Uri.EscapeDataString(ReturnUrlPolicy.Resolve(returnTo))}&reason={SessionCookie.SessionEndedReason}");
             return true;
         }
 
-        if (failure.IsForbidden)
+        if (statusCode == StatusCodes.Status403Forbidden && code is null)
         {
             redirect.RedirectTo(AccessDeniedPath);
             return true;

@@ -121,6 +121,16 @@ public sealed partial class AcceptanceTraceabilityTests
             .Select(trait => trait.Value),
     ];
 
+    // FEAT-009: US-1 13 scenarios, US-2 3 scenarios (01-story.md).
+    private static readonly Dictionary<int, int> _feature009ScenarioCounts = new()
+    {
+        [1] = 13,
+        [2] = 3,
+    };
+
+    [GeneratedRegex(@"^FEAT-009/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature009ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-004/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex ScenarioTag();
 
@@ -132,6 +142,12 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-009/", StringComparison.Ordinal))
+        {
+            ValidateTag(tag, Feature009ScenarioTag(), @"^FEAT-009/(BR-\d+|NFR-[A-Za-z]+)$", _feature009ScenarioCounts);
+            return;
+        }
+
         if (tag.StartsWith("FEAT-008/", StringComparison.Ordinal))
         {
             ValidateTag(tag, Feature008ScenarioTag(), @"^FEAT-008/(BR-\d+|NFR-[A-Za-z]+)$", _feature008ScenarioCounts);

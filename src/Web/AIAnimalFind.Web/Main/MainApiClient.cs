@@ -40,16 +40,13 @@ internal sealed partial class MainApiClient(
     internal const string DismissOperation = "dismiss-reports";
 
     /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
-    internal const string ProblemTypePrefix = "https://aianimalfind.dev/problems/";
+    internal const string ProblemTypePrefix = ProblemCodes.Prefix;
 
     private const int MaxFieldErrors = 20;
     private const int MaxTraceIdLength = 64;
     private const string PhotosField = "photos";
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
-
-    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
-    private static partial Regex StableCode();
 
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9]*(\[\d{1,2}\])?$")]
     private static partial Regex FieldName();
@@ -401,16 +398,7 @@ internal sealed partial class MainApiClient(
     }
 
     /// <summary>The stable code in a problem type of Main, or <see langword="null"/> for anything else (an RFC link, a foreign type).</summary>
-    internal static string? CodeOf(string? type)
-    {
-        if (type is null || !type.StartsWith(ProblemTypePrefix, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var code = type[ProblemTypePrefix.Length..];
-        return code.Length <= 64 && StableCode().IsMatch(code) ? code : null;
-    }
+    internal static string? CodeOf(string? type) => ProblemCodes.CodeOf(type);
 
     /// <summary>Keeps a trace id only when it is short and made of identifier characters, so it is safe to log.</summary>
     private static string? SafeTraceId(string? value) =>
