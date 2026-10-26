@@ -41,7 +41,7 @@ namespace Main.Infrastructure.Persistence.Migrations
                 name: "CK_Listings_WhereNowConsistency",
                 schema: "main",
                 table: "Listings",
-                sql: "([WhereNow] IS NULL AND [WhereNowName] IS NULL AND ([Type] = 1 OR [SightingOnly] = 1)) OR ([Type] = 2 AND [SightingOnly] = 0 AND (([WhereNow] = 1 AND [WhereNowName] IS NULL) OR ([WhereNow] IN (2, 3) AND LEN([WhereNowName]) BETWEEN 2 AND 100)))");
+                sql: "([WhereNow] IS NULL AND [WhereNowName] IS NULL AND ([Type] = 1 OR [SightingOnly] = 1)) OR ([Type] = 2 AND [SightingOnly] = 0 AND (([WhereNow] = 1 AND [WhereNowName] IS NULL) OR ([WhereNow] IN (2, 3) AND [WhereNowName] IS NOT NULL AND LEN([WhereNowName]) BETWEEN 2 AND 100)))");
         }
 
         /// <inheritdoc />

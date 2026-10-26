@@ -228,6 +228,24 @@ public sealed class WhereNowEndpointTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/US-4/S9")]
+    public async Task Put_LostListingWithAOneCharacterName_Is400NotAllowedNotLength()
+    {
+        var stored = ManageListingFixture.StoredListing(ListingType.Lost, photos: 1);
+        _manage.WithRow(stored).WithTransaction(stored);
+
+        var result = await PutAsync(stored, fields =>
+        {
+            fields["whereNow"] = "Shelter";
+            fields["whereNowName"] = "a";
+        });
+
+        var errors = result.ShouldBeOfType<ValidationProblem>().ProblemDetails.Errors;
+        errors["whereNow"].ShouldBe(["whereNow.not-allowed"]);
+        errors.ContainsKey("whereNowName").ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/US-4/S8")]
     public async Task Put_FoundNotSightingWithoutWhereNow_Is400Required()
     {

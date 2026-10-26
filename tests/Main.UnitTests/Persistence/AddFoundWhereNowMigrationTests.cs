@@ -67,7 +67,17 @@ public sealed class AddFoundWhereNowMigrationTests
         checks["CK_Listings_WhereNowConsistency"].ShouldBe(
             "([WhereNow] IS NULL AND [WhereNowName] IS NULL AND ([Type] = 1 OR [SightingOnly] = 1)) OR " +
             "([Type] = 2 AND [SightingOnly] = 0 AND (([WhereNow] = 1 AND [WhereNowName] IS NULL) OR " +
-            "([WhereNow] IN (2, 3) AND LEN([WhereNowName]) BETWEEN 2 AND 100)))");
+            "([WhereNow] IN (2, 3) AND [WhereNowName] IS NOT NULL AND LEN([WhereNowName]) BETWEEN 2 AND 100)))");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-4/S12")]
+    public void Up_ConsistencyConstraint_RefusesAShelterOrClinicWithANullName()
+    {
+        // LEN(NULL) is UNKNOWN, which a CHECK accepts: the NOT NULL test must sit next to it.
+        var sql = _migration.UpOperations.OfType<AddCheckConstraintOperation>().Single(check => check.Name == "CK_Listings_WhereNowConsistency").Sql;
+
+        sql.ShouldContain("([WhereNow] IN (2, 3) AND [WhereNowName] IS NOT NULL AND LEN([WhereNowName]) BETWEEN 2 AND 100)");
     }
 
     [Fact]

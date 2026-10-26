@@ -100,14 +100,11 @@ public sealed class WhereNowValidatorTests
         EditErrors(ManageListingFixture.Edit(sightingOnly: true)).ShouldBeEmpty();
     }
 
-    [Theory]
+    [Fact]
     [Trait("AC", "FEAT-008/US-4/S3")]
-    [InlineData(null, DomainErrorCodes.WhereNowNameRequired)]
-    [InlineData("a", DomainErrorCodes.WhereNowNameLength)]
-    [InlineData("a​b", DomainErrorCodes.WhereNowNameUnsafe)]
-    public void Edit_ClinicName_Codes(string? name, string code)
+    public void Edit_NameRules_AreLeftToTheAggregate_SoALostListingGetsNotAllowedFirst()
     {
-        EditErrors(ManageListingFixture.Edit(whereNow: WhereNowKind.VetClinic, whereNowName: name))["whereNowName"].ShouldBe([code]);
+        EditErrors(ManageListingFixture.Edit(whereNow: WhereNowKind.VetClinic, whereNowName: "a")).ShouldBeEmpty();
     }
 
     [Fact]
