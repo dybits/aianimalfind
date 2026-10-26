@@ -21,6 +21,7 @@ public sealed class ListingInputValidatorTests
         Latitude = "54.7234",
         Longitude = "25.3321",
         RadiusMetres = "500",
+        WhereNow = type == "Found" ? "WithFinder" : null,
     };
 
     private static ListingFormErrors Check(ListingFormInput input, params long[] photos) => Validator().Validate(input, photos);

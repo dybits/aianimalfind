@@ -22,7 +22,8 @@ internal static class CreateListingEndpoint
         "(Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), " +
         "latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed " +
         "(60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23), collar (Yes, No, Unknown) and " +
-        "sightingOnly (true for a Found listing where the animal was only seen), plus up to 5 files in the field photos (JPEG, PNG or " +
+        "sightingOnly (true for a Found listing where the animal was only seen), whereNow (WithFinder, Shelter or VetClinic; required for a Found " +
+        "listing that is not a sighting, refused for Lost and for a sighting) and whereNowName (the public shelter or clinic name), plus up to 5 files in the field photos (JPEG, PNG or " +
         "WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its " +
         "content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones " +
         "count) and have 20 Active listings. Contact details are opt-in: showEmail shares the account email and showPhone with phone shares a phone number, " +

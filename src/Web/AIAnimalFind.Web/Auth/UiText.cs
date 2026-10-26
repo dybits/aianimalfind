@@ -94,6 +94,29 @@ internal static class UiText
     public const string SizeInvalid = "Choose one of the listed sizes.";
     public const string CollarInvalid = "Choose one of the listed answers.";
     public const string SightingOnlyInvalid = "Only a found pet can be marked as only seen.";
+
+    // Found: where the animal is now, and the sighting label (US-4).
+    public const string SightingLabel = "Sighting - not in custody";
+    public const string SightingCheckbox = "I only saw the animal, it is not in my custody";
+    public const string WhereNowLegend = "Where is the animal now?";
+    public const string WhereNowWithFinder = "With me";
+    public const string WhereNowShelter = "At a shelter";
+    public const string WhereNowVetClinic = "At a vet clinic";
+    public const string WhereNowNameLabel = "Name of the shelter or clinic";
+    public const string WhereNowNameHint = "Name of the shelter or clinic - not your address";
+    public const string WhereNowQuestion = "Where is the animal now";
+    public const string WhereNowPublicWithFinder = "With the finder";
+    public const string WhereNowPublicShelter = "At a shelter";
+    public const string WhereNowPublicVetClinic = "At a vet clinic";
+    public const string WhereNowRequired = "Choose where the animal is now";
+    public const string WhereNowNotAllowed = "Only a found animal in your care can have a place.";
+    public const string ShelterNameRequired = "Enter the name of the shelter";
+    public const string ClinicNameRequired = "Enter the name of the clinic";
+    public const string WhereNowNameRequired = "Enter the name of the shelter or clinic";
+    public const string WhereNowNameLength = "The name must be 2 to 100 characters.";
+    public const string WhereNowNameUnsafe = "The name contains characters that are not allowed.";
+    public const string AddAPhotoNotice = "Add a photo";
+    public const string AddAPhotoNoticeDetail = "This found listing has no photo. Add at least 1 photo of the animal before you save other changes.";
     public const string FieldInvalid = "Check this value.";
 
     // Photos (US-1 outline and US-8/S2).

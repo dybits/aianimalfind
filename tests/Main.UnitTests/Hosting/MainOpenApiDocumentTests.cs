@@ -152,6 +152,26 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/US-4/S2")]
+    public void WhereNow_IsDocumentedInTheFormTheExamplesAndTheResponses()
+    {
+        var properties = Operation("/api/listings", "post")["requestBody"]!["content"]!["multipart/form-data"]!["schema"]!["properties"]!;
+        properties["whereNow"]!["enum"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(["WithFinder", "Shelter", "VetClinic"]);
+        properties["whereNowName"]!["minLength"]!.GetValue<int>().ShouldBe(2);
+        properties["whereNowName"]!["maxLength"]!.GetValue<int>().ShouldBe(100);
+        Operation("/api/listings", "post")["requestBody"]!["content"]!["multipart/form-data"]!["examples"]!["FoundCat"]!["value"]!["whereNow"].ShouldNotBeNull();
+        Operation("/api/listings", "post")["description"]!.GetValue<string>().ShouldContain("whereNow");
+
+        var publicView = Operation("/api/listings/{id}", "get")["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["PublicView"]!["value"]!;
+        publicView["whereNow"]!["kind"]!.GetValue<string>().ShouldBe("Shelter");
+        publicView["whereNow"]!["name"]!.GetValue<string>().ShouldBe("Vilnius city shelter");
+
+        var mine = Operation("/api/my/listings", "get")["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["Page"]!["value"]!["items"]![0]!;
+        mine["whereNowKind"]!.GetValue<string>().ShouldBe("Shelter");
+        mine["sightingOnly"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void PublicExample_HasNoAuthorOnlyMember()
     {
@@ -297,7 +317,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         schema["required"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(
             ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres"], ignoreOrder: true);
         schema["properties"]!.AsObject().Select(pair => pair.Key).ShouldBe(
-            ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "sightingOnly", "showEmail", "showPhone", "phone", "photos"],
+            ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "showEmail", "showPhone", "phone", "photos"],
             ignoreOrder: true);
         schema["properties"]!["photos"]!["type"]!.GetValue<string>().ShouldBe("array");
         schema["properties"]!["photos"]!["maxItems"]!.GetValue<int>().ShouldBe(5);

@@ -56,7 +56,9 @@ public sealed record PublicListingRow(
     bool PhoneShared,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<PhotoRef> Photos);
+    IReadOnlyList<PhotoRef> Photos,
+    WhereNowKind? WhereNow = null,
+    string? WhereNowName = null);
 
 /// <summary>The extra columns of the author's own view.</summary>
 public sealed record AuthorOnlyRow(
@@ -101,7 +103,9 @@ public sealed record MyListingRow(
     CloseReason? CloseReason,
     Guid? ThumbnailPhotoId,
     DateTimeOffset CreatedAt,
-    string? RemovalReason = null);
+    string? RemovalReason = null,
+    bool SightingOnly = false,
+    WhereNowKind? WhereNowKind = null);
 
 /// <summary>A page of <see cref="MyListingRow"/> and the total number of the author's listings.</summary>
 public sealed record MyListingsPage(IReadOnlyList<MyListingRow> Items, int Total);

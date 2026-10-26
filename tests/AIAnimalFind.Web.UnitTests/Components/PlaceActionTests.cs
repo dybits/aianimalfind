@@ -91,8 +91,8 @@ public sealed class PlaceActionTests : WebTestContext
 
         await PressAsync(cut, "search", "Gedimino pr 1");
 
-        cut.FindAll("input[type=radio]").Count.ShouldBe(1);
-        cut.Find("input[type=radio]").GetAttribute("value").ShouldBe("54.68569;25.28628;Gedimino prospektas");
+        cut.FindAll("input[type=radio][name='Input.PlaceChoice']").Count.ShouldBe(1);
+        cut.Find("input[type=radio][name='Input.PlaceChoice']").GetAttribute("value").ShouldBe("54.68569;25.28628;Gedimino prospektas");
         cut.Find("#place-status").TextContent.ShouldBe("Choose a place from the list.");
         cut.Find("#placeQuery").GetAttribute("value").ShouldBe("Gedimino pr 1");
         cut.Find("#latitude").GetAttribute("value").ShouldBe("54.7234");
@@ -116,7 +116,7 @@ public sealed class PlaceActionTests : WebTestContext
         await PressAsync(cut, "search", "zzzzqqq nowhere");
 
         cut.Find("#place-status").TextContent.ShouldBe("No places found. Click the map or try a different spelling.");
-        cut.FindAll("input[type=radio]").ShouldBeEmpty();
+        cut.FindAll("input[type=radio][name='Input.PlaceChoice']").ShouldBeEmpty();
         cut.Find("#latitude").GetAttribute("value").ShouldBe("54.7234");
         VerifyMainNeverCalled();
     }
@@ -359,7 +359,7 @@ public sealed class PlaceActionTests : WebTestContext
 
         await cut.Find("form").SubmitAsync();
 
-        cut.FindAll("input[type=radio]").Count.ShouldBe(1);
+        cut.FindAll("input[type=radio][name='Input.PlaceChoice']").Count.ShouldBe(1);
         cut.Find("#latitude").GetAttribute("value").ShouldBe("54.723412");
         cut.Find("input[name='Input.Version']").GetAttribute("value").ShouldBe("AAAAAAAAB9E=");
         VerifyMainNeverCalled();

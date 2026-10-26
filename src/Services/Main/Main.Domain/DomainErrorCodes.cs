@@ -33,6 +33,12 @@ public static class DomainErrorCodes
     public const string BreedUnsafe = "breed.unsafe-characters";
     public const string ColourUnsafe = "colour.unsafe-characters";
     public const string PhoneUnsafe = "phone.unsafe-characters";
+    public const string WhereNowRequired = "whereNow.required";
+    public const string WhereNowInvalid = "whereNow.invalid";
+    public const string WhereNowNotAllowed = "whereNow.not-allowed";
+    public const string WhereNowNameRequired = "whereNowName.required";
+    public const string WhereNowNameLength = "whereNowName.length";
+    public const string WhereNowNameUnsafe = "whereNowName.unsafe-characters";
 
     // State conflicts (HTTP 409): the listing is not in a state that allows the change.
     public const string ListingNotEditable = "listing-not-editable";

@@ -28,6 +28,7 @@ internal sealed class ListingInputValidator(TimeProvider time)
     private static readonly string[] _species = ["Dog", "Cat", "Bird", "Other"];
     private static readonly string[] _sizes = ["Small", "Medium", "Large"];
     private static readonly string[] _collars = ["Yes", "No", "Unknown"];
+    private static readonly string[] _whereNowKinds = [ListingFormInput.WhereNowWithFinder, ListingFormInput.WhereNowShelter, ListingFormInput.WhereNowVetClinic];
 
     /// <param name="input">The form as submitted.</param>
     /// <param name="photoLengths">The sizes of the chosen files, in order.</param>
@@ -41,6 +42,7 @@ internal sealed class ListingInputValidator(TimeProvider time)
         Require(errors, "type", _types.Contains(input.Type?.Trim(), StringComparer.Ordinal), UiText.TypeRequired);
         Require(errors, "species", _species.Contains(input.Species?.Trim(), StringComparer.Ordinal), UiText.SpeciesRequired);
         ValidateCommon(errors, input);
+        ValidateWhereNow(errors, input, input.IsFound);
         ValidatePhotos(errors, input.IsFound, photoLengths);
 
         return errors.Count == 0 ? ListingFormErrors.None : new ListingFormErrors(errors, []);
@@ -62,6 +64,7 @@ internal sealed class ListingInputValidator(TimeProvider time)
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         ValidateCommon(errors, input);
+        ValidateWhereNow(errors, input, isFound);
         Require(errors, "version", !string.IsNullOrWhiteSpace(input.Version), UiText.ChangedElsewhere);
 
         var remaining = existingPhotos - removedPhotos + newPhotoLengths.Count;
@@ -119,6 +122,46 @@ internal sealed class ListingInputValidator(TimeProvider time)
         else
         {
             Require(errors, "phone", !input.ShowPhone || IsPhone(input.Phone), UiText.PhoneInvalid);
+        }
+    }
+
+    /// <summary>
+    /// Where the found animal is now (US-4): asked only for a Found listing that is not a sighting. A shelter or a clinic needs a public
+    /// name of 2 to 100 characters without control or format characters; "with me" needs no name (one typed is not sent).
+    /// </summary>
+    private static void ValidateWhereNow(Dictionary<string, string[]> errors, ListingFormInput input, bool isFound)
+    {
+        if (!isFound || input.SightingOnly)
+        {
+            return;
+        }
+
+        var kind = input.WhereNow?.Trim();
+        if (!_whereNowKinds.Contains(kind, StringComparer.Ordinal))
+        {
+            errors["whereNow"] = [UiText.WhereNowRequired];
+            return;
+        }
+
+        if (kind == ListingFormInput.WhereNowWithFinder)
+        {
+            return;
+        }
+
+        if (UnsafeText.HasUnsafeCharacters(input.WhereNowName, allowLineBreaks: false))
+        {
+            errors["whereNowName"] = [UiText.WhereNowNameUnsafe];
+            return;
+        }
+
+        var name = input.WhereNowName?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+        {
+            errors["whereNowName"] = [kind == ListingFormInput.WhereNowShelter ? UiText.ShelterNameRequired : UiText.ClinicNameRequired];
+        }
+        else if (name.Length is < 2 or > 100)
+        {
+            errors["whereNowName"] = [UiText.WhereNowNameLength];
         }
     }
 

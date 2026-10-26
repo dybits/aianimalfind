@@ -105,12 +105,34 @@ else
 @* The contact consent (US-2): off by default, shown only to signed-in users. *@
 <ContactFields Input="Input" Errors="Errors" FocusField="@FocusField" />
 
-<div class="field field-check">
-    <input type="checkbox" id="sightingOnly" name="Input.SightingOnly" value="true" checked="@Input.SightingOnly"
-           aria-describedby="@Describes("sightingOnly", "sightingOnly-hint")" aria-invalid="@Invalid("sightingOnly")" />
-    <label for="sightingOnly">I only saw the animal and did not take it</label>
-    <p class="hint" id="sightingOnly-hint">Only for a found pet.</p>
-    <FieldMessage Id="sightingOnly-error" Message="@Errors.First("sightingOnly")" />
+@* Found only (US-4): the sighting question and, unless it is a sighting, where the animal is now. Both are hidden for a Lost listing;
+   the script keeps them in step with the type and the checkbox, and the server rules do not depend on it. *@
+<div data-found-only hidden="@HideFoundBlock">
+    <div class="field field-check">
+        <input type="checkbox" id="sightingOnly" name="Input.SightingOnly" value="true" checked="@Input.SightingOnly"
+               aria-describedby="@Describes("sightingOnly", "sightingOnly-hint")" aria-invalid="@Invalid("sightingOnly")" />
+        <label for="sightingOnly">@UiText.SightingCheckbox</label>
+        <p class="hint" id="sightingOnly-hint">Only for a found pet. A photo of the animal is still needed.</p>
+        <FieldMessage Id="sightingOnly-error" Message="@Errors.First("sightingOnly")" />
+    </div>
+
+    <div data-where-now hidden="@HideWhereNow">
+        <fieldset class="field-group" aria-describedby="@Describes("whereNow")">
+            <legend>@UiText.WhereNowLegend</legend>
+            <label><input type="radio" name="Input.WhereNow" value="@ListingFormInput.WhereNowWithFinder" checked="@(Input.WhereNow == ListingFormInput.WhereNowWithFinder)" /> @UiText.WhereNowWithFinder</label>
+            <label><input type="radio" name="Input.WhereNow" value="@ListingFormInput.WhereNowShelter" checked="@(Input.WhereNow == ListingFormInput.WhereNowShelter)" /> @UiText.WhereNowShelter</label>
+            <label><input type="radio" name="Input.WhereNow" value="@ListingFormInput.WhereNowVetClinic" checked="@(Input.WhereNow == ListingFormInput.WhereNowVetClinic)" /> @UiText.WhereNowVetClinic</label>
+            <FieldMessage Id="whereNow-error" Message="@Errors.First("whereNow")" />
+        </fieldset>
+
+        <div class="field">
+            <label for="whereNowName">@UiText.WhereNowNameLabel</label>
+            <input type="text" id="whereNowName" name="Input.WhereNowName" value="@Input.WhereNowName" maxlength="100" autocomplete="off"
+                   aria-describedby="@Describes("whereNowName", "whereNowName-hint")" aria-invalid="@Invalid("whereNowName")" autofocus="@Focus("whereNowName")" />
+            <p class="hint" id="whereNowName-hint">@UiText.WhereNowNameHint</p>
+            <FieldMessage Id="whereNowName-error" Message="@Errors.First("whereNowName")" />
+        </div>
+    </div>
 </div>
 
 @code {
@@ -139,6 +161,11 @@ else
     /// <summary>The field that receives focus (the first one with an error).</summary>
     [Parameter]
     public string? FocusField { get; set; }
+
+    /// <summary>A Lost listing has neither the sighting question nor where-now. A form without a chosen type shows them (the script hides them for Lost).</summary>
+    private bool HideFoundBlock => string.Equals(Input.Type, ListingFormInput.TypeLost, StringComparison.Ordinal);
+
+    private bool HideWhereNow => Input.SightingOnly;
 
     private bool Focus(string field) => string.Equals(FocusField, field, StringComparison.Ordinal);
 

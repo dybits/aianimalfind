@@ -22,7 +22,7 @@ public sealed class QaPr2EdgeCaseTests
     private static NewListingPhoto NewPhoto(int n) => new(new Guid($"99999999-0000-0000-0000-{n:D12}"), 800, 600, 100_000, 10_000);
 
     private static ListingEdit Edit(IReadOnlyCollection<Guid>? remove = null, IReadOnlyList<NewListingPhoto>? added = null, bool showEmail = false, string? phone = null) =>
-        new(new DateOnly(2026, 10, 13), "Vilnius, Zverynas", GeoPoint.Create(54.7234, 25.3321), 800, "t", null, null, null, null, CollarInfo.Unknown, false, showEmail, phone, remove ?? [], added ?? []);
+        new(new DateOnly(2026, 10, 13), "Vilnius, Zverynas", GeoPoint.Create(54.7234, 25.3321), 800, "t", null, null, null, null, CollarInfo.Unknown, false, showEmail, phone, remove ?? [], added ?? [], WhereNowKind.WithFinder);
 
     private static void PositionsShouldBeContiguous(Listing listing) =>
         listing.Photos.Select(p => p.Position).Order().ShouldBe(Enumerable.Range(0, listing.Photos.Count));

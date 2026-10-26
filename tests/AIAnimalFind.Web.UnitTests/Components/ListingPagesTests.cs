@@ -244,7 +244,8 @@ public sealed class ListingPagesTests : WebTestContext
 
         var cut = RenderDetails();
 
-        cut.Markup.ShouldContain("The animal was only seen, not taken.");
+        cut.Find("[data-sighting-label]").TextContent.ShouldBe("Sighting - not in custody");
+        cut.Markup.ShouldNotContain("Where is the animal now");
         cut.Markup.ShouldContain("Collar");
     }
 
@@ -388,6 +389,7 @@ public sealed class ListingPagesTests : WebTestContext
         input.Latitude = "54.7234";
         input.Longitude = "25.3321";
         input.RadiusMetres = "500";
+        input.WhereNow = type == "Found" ? "WithFinder" : null;
     }
 
     private static DefaultHttpContext WithPhotos(DefaultHttpContext http, params int[] lengths)

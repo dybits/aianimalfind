@@ -108,6 +108,7 @@ public sealed class ManageLogicTests
         Longitude = "25.3321",
         RadiusMetres = "500",
         Version = "AAAAAAAAB9E=",
+        WhereNow = "WithFinder",
     };
 
     private static ListingInputValidator Validator() => new(_time);

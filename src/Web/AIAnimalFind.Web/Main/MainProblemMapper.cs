@@ -65,6 +65,12 @@ internal static partial class MainProblemMapper
         ["collar.invalid"] = UiText.CollarInvalid,
         ["sightingOnly.not-found"] = UiText.SightingOnlyInvalid,
         ["sightingOnly.invalid"] = UiText.SightingOnlyInvalid,
+        ["whereNow.required"] = UiText.WhereNowRequired,
+        ["whereNow.invalid"] = UiText.WhereNowRequired,
+        ["whereNow.not-allowed"] = UiText.WhereNowNotAllowed,
+        ["whereNowName.required"] = UiText.WhereNowNameRequired,
+        ["whereNowName.length"] = UiText.WhereNowNameLength,
+        ["whereNowName.unsafe-characters"] = UiText.WhereNowNameUnsafe,
         ["photos.found-needs-one"] = UiText.PhotoNeededForFound,
         ["photos.too-many"] = UiText.PhotosTooMany,
         ["photo.too-large"] = UiText.PhotoTooLarge,
@@ -82,7 +88,7 @@ internal static partial class MainProblemMapper
     private static readonly FrozenSet<string> _formFields = new[]
     {
         "type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size",
-        "chipNumber", "collar", "sightingOnly", "photos", "phone", "showEmail", "showPhone", "version", "removePhotoIds",
+        "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "photos", "phone", "showEmail", "showPhone", "version", "removePhotoIds",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     [GeneratedRegex(@"^photos\[(?<index>\d{1,2})\]$")]

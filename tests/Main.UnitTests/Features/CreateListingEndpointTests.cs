@@ -77,7 +77,7 @@ public sealed class CreateListingEndpointTests : IDisposable
     {
         _fixture.WithQuota().WithIds(0).WithTransaction();
 
-        var result = await PostAsync(fields => fields["type"] = "Lost", photos: 0);
+        var result = await PostAsync(fields => { fields["type"] = "Lost"; fields.Remove("whereNow"); }, photos: 0);
 
         result.ShouldBeOfType<Created<ListingDetailsResponse>>().Value!.Photos.ShouldBeEmpty();
     }

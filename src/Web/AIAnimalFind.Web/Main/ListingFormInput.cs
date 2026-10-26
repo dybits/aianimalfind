@@ -11,6 +11,9 @@ public sealed class ListingFormInput
     public const string TypeFound = "Found";
     public const string DefaultRadius = "500";
     public const string DefaultCollar = "Unknown";
+    public const string WhereNowWithFinder = "WithFinder";
+    public const string WhereNowShelter = "Shelter";
+    public const string WhereNowVetClinic = "VetClinic";
 
     public string? Type { get; set; }
 
@@ -41,6 +44,12 @@ public sealed class ListingFormInput
 
     public bool SightingOnly { get; set; }
 
+    /// <summary>Found, not a sighting: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c> (US-4).</summary>
+    public string? WhereNow { get; set; }
+
+    /// <summary>The public name of the shelter or clinic (Shelter and VetClinic only). Not the finder's address.</summary>
+    public string? WhereNowName { get; set; }
+
     /// <summary>Share the account email with signed-in users (US-2). Off by default.</summary>
     public bool ShowEmail { get; set; }
 
@@ -67,7 +76,7 @@ public sealed class ListingFormInput
     public bool IsFound => string.Equals(Type, TypeFound, StringComparison.Ordinal);
 
     /// <summary>
-    /// The multipart text fields Main reads, by their exact names. Empty values are left out; "sighting only" is sent only for a Found
+    /// The multipart text fields Main reads, by their exact names. Empty values are left out; the sighting flag is sent only for a Found
     /// listing (the checkbox does not exist for a Lost one).
     /// </summary>
     public IReadOnlyDictionary<string, string> ToFields()
@@ -91,6 +100,8 @@ public sealed class ListingFormInput
             fields["sightingOnly"] = "true";
         }
 
+        AddWhereNow(fields, IsFound);
+
         if (ShowEmail)
         {
             fields["showEmail"] = "true";
@@ -107,7 +118,7 @@ public sealed class ListingFormInput
 
     /// <summary>
     /// The fields of an edit: those of <see cref="ToFields"/> without type and species (a listing keeps both) and with the row version.
-    /// "Sighting only" follows the type of the stored listing, which the caller passes in <paramref name="isFound"/>.
+    /// The sighting flag follows the type of the stored listing, which the caller passes in <paramref name="isFound"/>.
     /// </summary>
     public IReadOnlyDictionary<string, string> ToEditFields(bool isFound)
     {
@@ -115,13 +126,34 @@ public sealed class ListingFormInput
         fields.Remove("type");
         fields.Remove("species");
         fields.Remove("sightingOnly");
+        fields.Remove("whereNow");
+        fields.Remove("whereNowName");
         Add(fields, "version", Version);
+        AddWhereNow(fields, isFound);
         if (isFound && SightingOnly)
         {
             fields["sightingOnly"] = "true";
         }
 
         return fields;
+    }
+
+    /// <summary>
+    /// Where-now is sent only for a Found listing that is not a sighting; a Lost listing and a sighting never carry it (Main refuses it).
+    /// The name goes with a shelter or a clinic only.
+    /// </summary>
+    private void AddWhereNow(Dictionary<string, string> fields, bool isFound)
+    {
+        if (!isFound || SightingOnly)
+        {
+            return;
+        }
+
+        Add(fields, "whereNow", WhereNow);
+        if (WhereNow is WhereNowShelter or WhereNowVetClinic)
+        {
+            Add(fields, "whereNowName", WhereNowName);
+        }
     }
 
     private static void Add(Dictionary<string, string> fields, string name, string? value)

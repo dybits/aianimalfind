@@ -42,6 +42,11 @@ else if (_listing is not null)
         @* First submit button = the one Enter uses in any field (with or without JavaScript): it saves, never searches. *@
         <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Save changes</button>
 
+        @if (_listing.Type == ListingFormInput.TypeFound && _photos.Count == 0)
+        {
+            <p class="notice" role="status" data-add-photo-notice><strong>@UiText.AddAPhotoNotice</strong> - @UiText.AddAPhotoNoticeDetail</p>
+        }
+
         <ErrorSummary Id="listing-errors" Messages="_summary" />
 
         <input type="hidden" name="Input.Version" value="@_input.Version" />
@@ -94,7 +99,7 @@ else if (_listing is not null)
     private static readonly string[] _fieldOrder =
     [
         "occurredOn", "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "description", "breed", "colour", "size",
-        "chipNumber", "collar", "showEmail", "showPhone", "phone", "sightingOnly", "photos",
+        "chipNumber", "collar", "showEmail", "showPhone", "phone", "sightingOnly", "whereNow", "whereNowName", "photos",
     ];
 
     private ListingDetailsWire? _listing;
@@ -182,6 +187,8 @@ else if (_listing is not null)
         ChipNumber = listing.ChipNumber,
         Collar = listing.Collar ?? ListingFormInput.DefaultCollar,
         SightingOnly = listing.SightingOnly,
+        WhereNow = listing.WhereNow?.Kind,
+        WhereNowName = listing.WhereNow?.Name,
         ShowEmail = listing.ContactSettings?.ShowEmail ?? false,
         ShowPhone = listing.ContactSettings?.ShowPhone ?? false,
         Phone = listing.ContactSettings?.Phone,

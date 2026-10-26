@@ -60,6 +60,7 @@ public sealed class ManagePagesTests : WebTestContext
         HasChip = true,
         ChipNumber = author ? "985112345678901" : null,
         Photos = [new PhotoWire(_photoA, 0), new PhotoWire(_photoB, 1)],
+        WhereNow = type == "Found" ? new WhereNowWire("WithFinder", null) : null,
         ContactShared = new ContactSharedWire(shareEmail, phone is not null),
         Viewer = new ViewerWire(author, false),
         ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198, 600) : null,

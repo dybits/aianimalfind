@@ -38,6 +38,7 @@ internal static class ListingResponseMapper
             view.Collar,
             view.HasChip,
             view.SightingOnly,
+            view.WhereNow is { } kind ? new WhereNowResponse(kind, view.WhereNowName) : null,
             [.. view.Photos.Select(photo => new PhotoResponse(photo.Id, photo.Position))],
             new ContactSharedResponse(view.EmailShared, view.PhoneShared),
             view.CreatedAt,

@@ -22,6 +22,8 @@ namespace Main.Domain.Listings;
 /// <param name="Photos">The processed photos in gallery order.</param>
 /// <param name="ShowEmail">The author shares the account email with signed-in users.</param>
 /// <param name="ContactPhone">The phone number the author shares with signed-in users, or <see langword="null"/>.</param>
+/// <param name="WhereNow">Found (not a sighting) only: where the animal is now.</param>
+/// <param name="WhereNowName">The public name of the shelter or clinic (kinds Shelter and VetClinic only).</param>
 public sealed record NewListing(
     Guid Id,
     Guid AuthorId,
@@ -40,4 +42,6 @@ public sealed record NewListing(
     bool SightingOnly,
     IReadOnlyList<NewListingPhoto> Photos,
     bool ShowEmail = false,
-    string? ContactPhone = null);
+    string? ContactPhone = null,
+    WhereNowKind? WhereNow = null,
+    string? WhereNowName = null);

@@ -318,6 +318,20 @@ public sealed partial class ListingScriptsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-008/US-4/S4")]
+    [Trait("AC", "FEAT-008/US-4/S9")]
+    public void Location_FoundOnlyQuestions_FollowTheTypeAndTheSightingCheckbox_AndTouchNothingElse()
+    {
+        var code = Read("location-picker.js");
+
+        code.ShouldContain("[data-found-only]");
+        code.ShouldContain("[data-where-now]");
+        code.ShouldContain("foundBlock.hidden = type.value === 'Lost'");
+        code.ShouldContain("whereNow.hidden = sighting.checked");
+        code.ShouldContain("addEventListener('change', update)");
+    }
+
+    [Fact]
     public void Scripts_AreLoadedAsSameOriginModules()
     {
         var app = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor"));

@@ -110,7 +110,9 @@ internal sealed class ManageListingFixture : IDisposable
         listing.ContactPhone is not null,
         listing.CreatedAt,
         listing.UpdatedAt,
-        [.. listing.Photos.Select(photo => new PhotoRef(photo.Id, photo.Position))]);
+        [.. listing.Photos.Select(photo => new PhotoRef(photo.Id, photo.Position))],
+        listing.WhereNow,
+        listing.WhereNowName);
 
     /// <summary>The cheap pre-check read of the edit use case.</summary>
     public ManageListingFixture WithRow(Listing listing)
@@ -220,7 +222,10 @@ internal sealed class ManageListingFixture : IDisposable
         bool showPhone = false,
         string? phone = null,
         byte[]? version = null,
-        string? description = "Updated text") =>
+        string? description = "Updated text",
+        WhereNowKind? whereNow = WhereNowKind.WithFinder,
+        string? whereNowName = null,
+        bool sightingOnly = false) =>
         new(
             userId ?? ListingBuilder.AuthorId,
             "anna@example.com",
@@ -237,10 +242,12 @@ internal sealed class ManageListingFixture : IDisposable
             AnimalSize.Small,
             null,
             CollarInfo.Unknown,
-            false,
+            sightingOnly,
             showEmail,
             showPhone,
             phone,
             remove ?? [],
-            [.. Enumerable.Range(0, newPhotos).Select(_ => Upload())]);
+            [.. Enumerable.Range(0, newPhotos).Select(_ => Upload())],
+            sightingOnly ? null : whereNow,
+            whereNowName);
 }

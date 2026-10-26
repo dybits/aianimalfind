@@ -18,6 +18,10 @@
         <a href="/listings/@Item.Id.ToString("D")">@Item.Title</a>
         <span class="badge badge-type-@(Item.Type?.ToLowerInvariant())">@Item.Type</span>
         <span class="badge">@Item.Species</span>
+        @if (Item.SightingOnly)
+        {
+            <span class="badge" data-sighting-label>@UiText.SightingLabel</span>
+        }
         <p class="hint">@Item.AreaText, @Item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</p>
         @if (Item.ApproxDistanceKm is { } km)
         {

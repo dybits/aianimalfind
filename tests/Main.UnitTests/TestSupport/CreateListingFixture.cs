@@ -218,7 +218,9 @@ internal sealed class CreateListingFixture : IDisposable
         int photos = 2,
         string email = "anna@example.com",
         bool sightingOnly = false,
-        DateOnly? occurredOn = null) =>
+        DateOnly? occurredOn = null,
+        WhereNowKind? whereNow = null,
+        string? whereNowName = null) =>
         new(
             ListingBuilder.AuthorId,
             email,
@@ -236,5 +238,7 @@ internal sealed class CreateListingFixture : IDisposable
             null,
             CollarInfo.Unknown,
             sightingOnly,
-            [.. Enumerable.Range(0, photos).Select(_ => Upload())]);
+            [.. Enumerable.Range(0, photos).Select(_ => Upload())],
+            WhereNow: whereNow ?? (type == ListingType.Found && !sightingOnly ? WhereNowKind.WithFinder : null),
+            WhereNowName: whereNowName);
 }
