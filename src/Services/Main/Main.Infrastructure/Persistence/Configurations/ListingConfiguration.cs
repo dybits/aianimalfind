@@ -21,6 +21,15 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
     /// <summary>The spatial index on the public point; created by raw SQL in the migration because EF Core cannot create spatial indexes.</summary>
     internal const string PublicLocationSpatialIndex = "SIX_Listings_PublicLocation";
 
+    /// <summary>
+    /// Where-now only on a Found listing that is not a sighting; a name only with Shelter or VetClinic (2 to 100 characters), never with
+    /// WithFinder; Lost listings and sightings carry neither (US-4, ADR design section 5).
+    /// </summary>
+    internal const string WhereNowConsistency =
+        "([WhereNow] IS NULL AND [WhereNowName] IS NULL AND ([Type] = 1 OR [SightingOnly] = 1)) OR " +
+        "([Type] = 2 AND [SightingOnly] = 0 AND (([WhereNow] = 1 AND [WhereNowName] IS NULL) OR " +
+        "([WhereNow] IN (2, 3) AND LEN([WhereNowName]) BETWEEN 2 AND 100)))";
+
     public void Configure(EntityTypeBuilder<Listing> builder)
     {
         builder.ToTable(
@@ -36,6 +45,8 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
                 table.HasCheckConstraint("CK_Listings_StatusBeforeRemoval", "[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
                 table.HasCheckConstraint("CK_Listings_RadiusMetres", "[RadiusMetres] BETWEEN 50 AND 10000");
                 table.HasCheckConstraint("CK_Listings_SightingOnly", "[SightingOnly] = 0 OR [Type] = 2");
+                table.HasCheckConstraint("CK_Listings_WhereNow", "[WhereNow] IS NULL OR [WhereNow] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_Listings_WhereNowConsistency", WhereNowConsistency);
                 table.HasCheckConstraint("CK_Listings_ContactPhone", "[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
             });
 
@@ -64,6 +75,8 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         builder.Property(listing => listing.Collar).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(listing => listing.ChipNumber).HasMaxLength(ChipNumber.MaxLength);
         builder.Property(listing => listing.SightingOnly);
+        builder.Property(listing => listing.WhereNow).HasConversion<byte?>().HasColumnType("tinyint");
+        builder.Property(listing => listing.WhereNowName).HasMaxLength(WhereNow.MaxNameLength);
 
         builder.Property(listing => listing.ShowEmail);
         builder.Property(listing => listing.ContactPhone).HasMaxLength(16).IsUnicode(false);

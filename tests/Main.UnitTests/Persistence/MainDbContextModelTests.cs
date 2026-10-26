@@ -98,6 +98,7 @@ public sealed class MainDbContextModelTests : IDisposable
             [
                 "CK_Listings_Type", "CK_Listings_Species", "CK_Listings_Status", "CK_Listings_Size", "CK_Listings_Collar",
                 "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly", "CK_Listings_ContactPhone",
+                "CK_Listings_WhereNow", "CK_Listings_WhereNowConsistency",
             ],
             ignoreOrder: true);
         checks["CK_Listings_RadiusMetres"].ShouldBe("[RadiusMetres] BETWEEN 50 AND 10000");

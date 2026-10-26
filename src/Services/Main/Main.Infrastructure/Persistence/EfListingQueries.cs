@@ -66,7 +66,9 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.ContactPhone != null,
                 listing.CreatedAt,
                 listing.UpdatedAt,
-                listing.Photos.OrderBy(photo => photo.Position).Select(photo => new PhotoRef(photo.Id, photo.Position)).ToList()));
+                listing.Photos.OrderBy(photo => photo.Position).Select(photo => new PhotoRef(photo.Id, photo.Position)).ToList(),
+                listing.WhereNow,
+                listing.WhereNowName));
 
     /// <summary>The author-only columns of one listing of the given author.</summary>
     internal IQueryable<AuthorOnlyRow> AuthorOnlyRowOf(Guid id, Guid authorId) =>
@@ -134,5 +136,7 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.CloseReason,
                 listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
                 listing.CreatedAt,
-                listing.RemovalReason));
+                listing.RemovalReason,
+                listing.SightingOnly,
+                listing.WhereNow));
 }

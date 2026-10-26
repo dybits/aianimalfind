@@ -154,6 +154,13 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<byte?>("WhereNow")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("WhereNowName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("Id");
 
                     b.HasIndex(new[] { "AuthorId", "CreatedAt" }, "IX_Listings_AuthorId_CreatedAt");
@@ -190,6 +197,10 @@ namespace Main.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Listings_StatusBeforeRemoval", "[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_Listings_Type", "[Type] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Listings_WhereNow", "[WhereNow] IS NULL OR [WhereNow] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_Listings_WhereNowConsistency", "([WhereNow] IS NULL AND [WhereNowName] IS NULL AND ([Type] = 1 OR [SightingOnly] = 1)) OR ([Type] = 2 AND [SightingOnly] = 0 AND (([WhereNow] = 1 AND [WhereNowName] IS NULL) OR ([WhereNow] IN (2, 3) AND LEN([WhereNowName]) BETWEEN 2 AND 100)))");
                         });
                 });
 
