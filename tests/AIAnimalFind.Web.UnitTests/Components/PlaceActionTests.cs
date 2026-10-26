@@ -322,11 +322,9 @@ public sealed class PlaceActionTests : WebTestContext
         Description = "Friendly dog",
         Collar = "Yes",
         Photos = [],
-        ContactShared = new ContactSharedWire(false, false),
         Viewer = new ViewerWire(true, false),
         ExactLocation = new ExactLocationWire(54.723412, 25.332198, 600),
         Version = "AAAAAAAAB9E=",
-        ContactSettings = new ContactSettingsWire(false, false, null),
     };
 
     private IRenderedComponent<EditListing> RenderEdit()

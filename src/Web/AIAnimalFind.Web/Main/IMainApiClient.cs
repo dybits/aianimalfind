@@ -39,9 +39,6 @@ internal interface IMainApiClient
     /// <summary><c>DELETE /api/listings/{id}</c>; success is 204 (the value carries nothing).</summary>
     Task<MainResult<bool>> DeleteListingAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary><c>GET /api/listings/{id}/contact</c>; needs a signed-in person. Call it only when the listing shares a contact detail.</summary>
-    Task<MainResult<ContactWire>> GetContactAsync(Guid id, CancellationToken cancellationToken);
-
     /// <summary><c>GET /api/listings/{id}</c>; the Bearer token (if any) only lets Main recognise the author.</summary>
     Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken);
 

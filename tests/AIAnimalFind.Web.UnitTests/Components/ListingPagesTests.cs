@@ -52,7 +52,6 @@ public sealed class ListingPagesTests : WebTestContext
         Description = "Friendly <b>cat</b>",
         HasChip = true,
         Photos = [new PhotoWire(_photoB, 1), new PhotoWire(_photoA, 0)],
-        ContactShared = new ContactSharedWire(false, false),
         Viewer = new ViewerWire(author, false),
         ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198) : null,
         ChipNumber = author ? "985112345678901" : null,

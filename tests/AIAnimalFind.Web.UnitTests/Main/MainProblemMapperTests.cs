@@ -192,7 +192,6 @@ public sealed class MainProblemMapperTests
     [InlineData("description", "description.unsafe-characters", "Description contains characters that are not allowed.")]
     [InlineData("breed", "breed.unsafe-characters", "Breed contains characters that are not allowed.")]
     [InlineData("colour", "colour.unsafe-characters", "Colour contains characters that are not allowed.")]
-    [InlineData("phone", "phone.unsafe-characters", "Phone number contains characters that are not allowed.")]
     public void MapCreateAndEdit_UnsafeCharacterCodes_AreTheFieldMessages(string field, string code, string text)
     {
         var failure = Failure(400, errors: new() { [field] = [code] });

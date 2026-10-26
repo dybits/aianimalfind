@@ -228,7 +228,7 @@ public sealed class MarkupHygieneTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-004/US-8/S4")]
-    public async Task ManagePagesAndTheContactBlock_WithHostileText_AreClean()
+    public async Task ManagePages_WithHostileText_AreClean()
     {
         var main = new Mock<AIAnimalFind.Web.Main.IMainApiClient>();
         var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
@@ -258,8 +258,6 @@ public sealed class MarkupHygieneTests : WebTestContext
             ChipNumber = "A1",
             ExactLocation = new AIAnimalFind.Web.Main.ExactLocationWire(54.1, 25.1, 500),
             Version = "AAAAAAAAB9E=",
-            ContactShared = new AIAnimalFind.Web.Main.ContactSharedWire(true, true),
-            ContactSettings = new AIAnimalFind.Web.Main.ContactSettingsWire(true, true, hostile),
         };
         main.Setup(m => m.GetListingAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.ListingDetailsWire>.Success(listing));
 
@@ -270,16 +268,33 @@ public sealed class MarkupHygieneTests : WebTestContext
         AssertClean(edit, "edit listing with errors");
         AssertClean(Render<AIAnimalFind.Web.Components.Pages.Listings.CloseListing>(p => p.Add(c => c.Id, id).AddCascadingValue(_http)), "close listing");
         AssertClean(Render<AIAnimalFind.Web.Components.Pages.Listings.DeleteListing>(p => p.Add(c => c.Id, id).AddCascadingValue(_http)), "delete listing");
+    }
 
-        main.Setup(m => m.GetContactAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(
-            AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.ContactWire>.Success(new AIAnimalFind.Web.Main.ContactWire(hostile, hostile)));
-        var contact = Render<AIAnimalFind.Web.Components.Listings.ContactBlock>(p => p
-            .Add(c => c.ListingId, id)
-            .Add(c => c.Shared, new AIAnimalFind.Web.Main.ContactSharedWire(true, true))
-            .AddCascadingValue(State(User()))
-            .AddCascadingValue(_http));
-        AssertClean(contact, "contact block");
-        contact.Markup.ShouldNotContain("<script>");
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    public void ListingMarkup_HasNoMailtoOrTelLink_AndOnlyTheStaffPagesShowAnAccountEmailAsText()
+    {
+        var listingMarkup = SourceTree.ShippedFiles()
+            .Where(file => file.EndsWith(".razor", StringComparison.Ordinal))
+            .Where(file => file.Contains(Path.Combine("Components", "Listings"), StringComparison.Ordinal)
+                           || file.Contains(Path.Combine("Components", "Pages", "Listings"), StringComparison.Ordinal)
+                           || file.Contains(Path.Combine("Components", "Pages", "Admin"), StringComparison.Ordinal))
+            .ToDictionary(file => Path.GetRelativePath(SourceTree.WebProject, file), File.ReadAllText);
+
+        listingMarkup.ShouldNotBeEmpty();
+        foreach (var (file, text) in listingMarkup)
+        {
+            text.ShouldNotContain("mailto:", Case.Insensitive, file);
+            text.ShouldNotContain("tel:", Case.Insensitive, file);
+            text.ShouldNotContain("type=\"tel\"", Case.Insensitive, file);
+            text.ShouldNotContain("ShowEmail", Case.Sensitive, file);
+            text.ShouldNotContain("ShowPhone", Case.Sensitive, file);
+        }
+
+        listingMarkup.Where(pair => pair.Value.Contains("AuthorEmail", StringComparison.Ordinal)).Select(pair => Path.GetFileName(pair.Key))
+            .ShouldBe(["ListingDetails.razor", "StaffListing.razor"], ignoreOrder: true);
+        File.Exists(Path.Combine(SourceTree.WebProject, "Components", "Listings", "ContactBlock.razor")).ShouldBeFalse();
+        File.Exists(Path.Combine(SourceTree.WebProject, "Components", "Listings", "ContactFields.razor")).ShouldBeFalse();
     }
 
     [Fact]

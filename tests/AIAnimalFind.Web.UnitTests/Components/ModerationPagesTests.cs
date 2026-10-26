@@ -56,7 +56,6 @@ public sealed class ModerationPagesTests : WebTestContext
         Description = "Friendly cat",
         HasChip = true,
         Photos = [new PhotoWire(_photoA, 0)],
-        ContactShared = new ContactSharedWire(false, false),
         Viewer = new ViewerWire(author, staff),
         ExactLocation = author || staff ? new ExactLocationWire(54.723412, 25.332198, 500) : null,
         ChipNumber = author || staff ? "985112345678901" : null,
@@ -311,6 +310,7 @@ public sealed class ModerationPagesTests : WebTestContext
         RenderDetails(User(roles: "Moderator")).FindAll("[data-report-link]").ShouldBeEmpty();
     }
 
+    [Trait("AC", "FEAT-008/US-5/S5")]
     [Fact]
     [Trait("AC", "FEAT-005/US-5/S5")]
     public void Details_Staff_SeesARemovedListingWithTheReasonTheExactLocationAndTheAuthorEmail()
@@ -473,6 +473,7 @@ public sealed class ModerationPagesTests : WebTestContext
         cut.FindAll("a").Any(a => a.TextContent == "Next page").ShouldBe(next);
     }
 
+    [Trait("AC", "FEAT-008/US-5/S6")]
     [Fact]
     [Trait("AC", "FEAT-005/US-7/S7")]
     public void Queue_Main403_GoesToTheAccessDeniedPage_AndShowsNoReportData()
@@ -534,6 +535,7 @@ public sealed class ModerationPagesTests : WebTestContext
         Uri.ShouldContain("/login?returnUrl=");
     }
 
+    [Trait("AC", "FEAT-008/US-5/S6")]
     [Fact]
     [Trait("AC", "FEAT-005/US-7/S7")]
     [Trait("AC", "FEAT-005/US-7/S8")]

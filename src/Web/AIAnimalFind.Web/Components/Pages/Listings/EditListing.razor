@@ -99,7 +99,7 @@ else if (_listing is not null)
     private static readonly string[] _fieldOrder =
     [
         "occurredOn", "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "description", "breed", "colour", "size",
-        "chipNumber", "collar", "showEmail", "showPhone", "phone", "sightingOnly", "whereNow", "whereNowName", "photos",
+        "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "photos",
     ];
 
     private ListingDetailsWire? _listing;
@@ -189,9 +189,6 @@ else if (_listing is not null)
         SightingOnly = listing.SightingOnly,
         WhereNow = listing.WhereNow?.Kind,
         WhereNowName = listing.WhereNow?.Name,
-        ShowEmail = listing.ContactSettings?.ShowEmail ?? false,
-        ShowPhone = listing.ContactSettings?.ShowPhone ?? false,
-        Phone = listing.ContactSettings?.Phone,
         Version = listing.Version,
     };
 
