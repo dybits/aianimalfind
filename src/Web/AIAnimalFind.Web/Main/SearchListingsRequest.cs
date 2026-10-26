@@ -53,6 +53,29 @@ internal sealed record SearchListingsRequest(
     public bool HasFilters => Type is not null || Species is not null || From is not null || To is not null || Text is not null
         || Latitude is not null || Longitude is not null || RadiusKm is not null || Sort is not null;
 
+    /// <summary>The radius a place link uses when the search has none yet (the default of Main, in km).</summary>
+    public const double DefaultPlaceRadiusKm = 10;
+
+    /// <summary>
+    /// The address of this search started from a place (a suggestion of the address search without JavaScript): the current filters kept, the
+    /// point rounded to 3 decimals (about 100 m, as the search has always had it), the current radius or 10 km, sorted by distance, first page.
+    /// Built from typed values only: the address the person typed is never part of it.
+    /// </summary>
+    public string PlaceLink(double latitude, double longitude)
+    {
+        var moved = this with
+        {
+            Latitude = Round3(latitude),
+            Longitude = Round3(longitude),
+            RadiusKm = RadiusKm ?? DefaultPlaceRadiusKm,
+            Sort = "distance",
+            Page = 1,
+        };
+        return "/listings?" + moved.ToQueryString(1);
+    }
+
+    private static double Round3(double value) => Math.Round(value, 3, MidpointRounding.AwayFromZero) + 0.0;
+
     /// <summary>The query string (without the leading <c>?</c>): present values only, invariant formatting, every value escaped.</summary>
     public string ToQueryString() => ToQueryString(Page, includePageSize: true);
 

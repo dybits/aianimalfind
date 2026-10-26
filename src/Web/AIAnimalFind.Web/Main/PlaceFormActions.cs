@@ -43,9 +43,19 @@ internal static class PlaceFormActions
             : UseChoice(input);
     }
 
-    private static async Task<PlaceActionOutcome> SearchAsync(ListingFormInput input, IPlaceSearchService search, HttpContext http, CancellationToken cancellationToken)
+    private static Task<PlaceActionOutcome> SearchAsync(ListingFormInput input, IPlaceSearchService search, HttpContext http, CancellationToken cancellationToken) =>
+        SearchAddressAsync(input.PlaceQuery, search, http, cancellationToken);
+
+    /// <summary>
+    /// One address search for a form post: the same service, limits and cache as the JSON endpoint. Used by the listing forms and by the search
+    /// page ("place-search" form). The caller must be signed in (the key is the account id); the pages check that first.
+    /// </summary>
+    public static async Task<PlaceActionOutcome> SearchAddressAsync(string? query, IPlaceSearchService search, HttpContext http, CancellationToken cancellationToken)
     {
-        var result = await search.SearchAsync(input.PlaceQuery, PlaceCaller.KeyOf(http), cancellationToken);
+        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(http);
+
+        var result = await search.SearchAsync(query, PlaceCaller.KeyOf(http), cancellationToken);
 
         return result.Status switch
         {

@@ -275,8 +275,9 @@ public sealed class UploadGateAndLocationProfileTests
     {
         var headers = await HeadersAsync(path);
 
-        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Location);
-        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
+        // The search page renders the map (FEAT-008 US-3): the Location profile plus the tile origin, and the origin-only referrer policy.
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.LocationWithTiles("https://tile.openstreetmap.org"));
+        headers["Referrer-Policy"].ToString().ShouldBe("strict-origin-when-cross-origin");
         headers["Permissions-Policy"].ToString().ShouldBe("camera=(), microphone=(), geolocation=(self)");
     }
 

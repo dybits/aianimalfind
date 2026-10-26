@@ -6,7 +6,7 @@ namespace AIAnimalFind.Web.Hosting;
 /// The paths of the listing pages that need something more than the default: the upload gate (a large multipart body) and the Location
 /// profile (geolocation and image previews). Exact paths only, any letter case, no sub-path and no trailing slash, so a look-alike
 /// path never inherits the wider policy: <c>/listings/new</c> and <c>/listings/{guid}/edit</c> (the guid in its plain 8-4-4-4-12
-/// form). Later PRs add <c>/listings</c> (search) here.
+/// form). The search page <c>/listings</c> is one of them.
 /// </summary>
 internal static partial class ListingPaths
 {
@@ -44,8 +44,12 @@ internal static partial class ListingPaths
     /// <summary>True when the request path gets the Location profile.</summary>
     public static bool UsesLocationProfile(PathString path) => path.HasValue && (LocationPaths.Contains(path.Value!) || IsEditPath(path.Value!));
 
-    /// <summary>True when the page shows the map picker and so loads Leaflet: the publish page and the edit page (the search page joins in a later PR).</summary>
-    public static bool UsesMap(PathString path) => path.HasValue && (string.Equals(path.Value, NewListing, StringComparison.OrdinalIgnoreCase) || IsEditPath(path.Value!));
+    /// <summary>True when the page shows the map picker and so loads Leaflet and gets the tile origin and the referrer policy: the publish page, the edit page and the search page.</summary>
+    public static bool UsesMap(PathString path) =>
+        path.HasValue
+        && (string.Equals(path.Value, NewListing, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path.Value, Search, StringComparison.OrdinalIgnoreCase)
+            || IsEditPath(path.Value!));
 
     private static bool IsEditPath(string path)
     {

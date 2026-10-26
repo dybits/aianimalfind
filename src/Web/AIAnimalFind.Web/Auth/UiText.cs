@@ -146,6 +146,11 @@ internal static class UiText
     public const string SearchPageInvalid = "That page does not exist.";
     public const string SearchLocationWait = "Finding your location...";
     public const string SearchLocationDone = "Location filled in. Set the radius and search.";
+    public const string SearchNearPlace = "Search near a place";
+    public const string SearchNearHint = "Click the map, search for an address or place, or enter the coordinates and a radius. The point goes into the address of this page so you can share it; it is not saved anywhere else.";
+    public const string SearchNearButton = "Search near this place";
+    public const string SearchAddressSignIn = "Sign in to search by address";
+    public const string SearchPlaceChooseLegend = "Choose a place to search from";
     public const string SearchLocationDenied = "The location could not be found. Enter the latitude and longitude yourself.";
 
     // Address search and the location picker (FEAT-008, US-1 and US-2).
@@ -161,6 +166,10 @@ internal static class UiText
     // The location picker (FEAT-008, US-1 and US-2).
     public const string PickerLegend = "Where was the pet lost or found?";
     public const string PickerHint = "Click the map, search for an address or place, or enter the coordinates. The exact point is shown only to you.";
+    public const string SearchAddressButton = "Find address";
+    public const string SearchMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Find address, or type the coordinates and the radius.";
+    public const string SearchMapNeedsJavaScriptAnonymous = "The map needs JavaScript. Type the coordinates and the radius.";
+    public const string SearchPointLegend = "Search point";
     public const string PickerMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Search, or type the coordinates.";
     public const string PickerMapName = "Map: choose the place";
     public const string PickerMapInstruction = "Use the coordinates fields as an alternative to dragging the pin.";

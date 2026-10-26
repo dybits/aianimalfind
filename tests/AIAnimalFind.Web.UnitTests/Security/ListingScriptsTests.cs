@@ -336,7 +336,37 @@ public sealed partial class ListingScriptsTests
         var form = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "Listings", "LocationPicker.razor"));
 
         search.ShouldContain("data-decimals=\"3\"");
+        search.ShouldContain("data-radius-unit=\"km\"");
+        search.ShouldContain("data-mode=\"search\"");
         form.ShouldContain("data-decimals=\"5\"");
         Read("location-picker.js").ShouldContain("parsed <= 6 ? parsed : 6");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-3/S1")]
+    public void Picker_SearchMode_DrawsTheCircleInKilometres_AndMeasuresTheMapAgainWhenTheDetailsOpen()
+    {
+        var code = Read("location-picker.js");
+
+        code.ShouldContain("root.dataset.radiusUnit === 'km' ? 1000 : 1");
+        code.ShouldContain("root.closest('details')?.addEventListener('toggle'");
+        code.ShouldContain("controller.invalidate?.()");
+        code.ShouldContain("map.invalidateSize()");
+        code.ShouldContain("map.fitBounds(circle.getBounds()");
+        code.ShouldContain("controller.show(Number(latitude.value), Number(longitude.value), recentre)");
+        code.ShouldContain("show(Number(latitude.value), Number(longitude.value), false)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-3/S3")]
+    public void Picker_NeverStoresThePoint_NoStorageNoCookie()
+    {
+        var code = Read("location-picker.js");
+
+        code.ShouldNotContain("localStorage");
+        code.ShouldNotContain("sessionStorage");
+        code.ShouldNotContain("document.cookie");
+        code.ShouldNotContain("history.pushState");
+        code.ShouldNotContain("history.replaceState");
     }
 }

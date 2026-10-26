@@ -67,7 +67,16 @@ public sealed class GeocodeGateTests : IDisposable
         second.IsCompleted.ShouldBeFalse();
 
         first!.Dispose();
-        _time.Advance(TimeSpan.FromSeconds(1));
+
+        // The waiter continues on another thread after the release: it either sees the 1 s spacing and starts its delay, or it has not run yet.
+        // Advancing until it finishes covers both orders without guessing how long the continuation takes (no real-time sleep).
+        for (var step = 0; step < 100 && !second.IsCompleted; step++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Yield();
+        }
+
+        second.IsCompleted.ShouldBeTrue();
         using var lease = await second;
         lease.ShouldNotBeNull();
     }

@@ -528,6 +528,15 @@ a:hover {
   margin-bottom: 0.75rem;
 }
 
+.search-place {
+  margin-bottom: 1rem;
+}
+
+.search-place > summary {
+  cursor: pointer;
+  margin-bottom: 0.75rem;
+}
+
 .listing-card .no-photo {
   flex: 0 0 96px;
   display: flex;

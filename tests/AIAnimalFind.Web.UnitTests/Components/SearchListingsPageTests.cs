@@ -224,7 +224,8 @@ public sealed class SearchListingsPageTests : WebTestContext
     {
         var cut = Render(query);
 
-        _main.Verify(m => m.SearchListingsAsync(It.IsAny<SearchListingsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        // Never a search with a guess; a bad point or radius only asks for the previous results (same filters, no point).
+        _main.Verify(m => m.SearchListingsAsync(It.Is<SearchListingsRequest>(r => (field != "lat" && field != "radiusKm") || r.HasOrigin), It.IsAny<CancellationToken>()), Times.Never);
         field.Length.ShouldBeGreaterThan(0);
         (cut.FindAll(".field-error").Count + cut.FindAll("[data-search-message]").Count).ShouldBeGreaterThan(0);
         _http.Response.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
