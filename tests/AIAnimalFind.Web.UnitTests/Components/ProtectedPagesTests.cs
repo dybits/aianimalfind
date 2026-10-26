@@ -44,12 +44,16 @@ public sealed class ProtectedPagesTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-004/US-6/S3")]
-    public void Admin_ShowsTheAdministrationHeadingAndText()
+    [Trait("AC", "FEAT-009/US-1/S1")]
+    public void Admin_ShowsTheAdministrationHeadingAndTheLinkToUsersAndRoles_NotTheComingSoonText()
     {
         var cut = Render<AdminIndex>();
 
         cut.FindAll("h1").Select(h => h.TextContent).ShouldBe(["Administration"]);
-        cut.Markup.ShouldContain("User and role management is coming soon.");
+        cut.Find("a[href='/admin/users']").TextContent.ShouldBe("Users and roles");
+        cut.Find("a[href='/admin/listings/reports']").TextContent.ShouldBe("Reported listings");
+        cut.Markup.ShouldNotContain("coming soon");
+        cut.Markup.ShouldNotContain("User and role management");
     }
 
     [Fact]
