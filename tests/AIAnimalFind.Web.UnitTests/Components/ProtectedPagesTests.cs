@@ -105,6 +105,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         ["/listings/{id:guid}/report"] = new(false, true, null),
         ["/admin/listings/reports"] = new(false, true, "Moderator"),
         ["/admin/listings/{id:guid}"] = new(false, true, "Moderator"),
+
+        // FEAT-009: role management (Admin only).
+        ["/admin/users"] = new(false, true, "Admin"),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -161,6 +164,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/listings/{id:guid}/report", false, true, true, true },
         { "/admin/listings/reports", false, false, true, true },
         { "/admin/listings/{id:guid}", false, false, true, true },
+        { "/admin/users", false, false, false, true },
     };
 
     [Theory]

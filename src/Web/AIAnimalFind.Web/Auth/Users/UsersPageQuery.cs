@@ -149,6 +149,9 @@ internal sealed record UsersPageQuery(string? Q, UsersQueryError Error, UsersRol
         return parts.Count == 0 ? string.Empty : "?" + string.Join('&', parts);
     }
 
+    /// <summary>The query string that clears the search text but keeps the role filter.</summary>
+    public string ClearSearch() => Role == UsersRoleFilter.All ? string.Empty : "?role=" + Role;
+
     private static UsersRoleFilter ParseRole(string? role) => role switch
     {
         _ when string.Equals(role, "Moderator", StringComparison.OrdinalIgnoreCase) => UsersRoleFilter.Moderator,

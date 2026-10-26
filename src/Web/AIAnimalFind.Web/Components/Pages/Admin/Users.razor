@@ -1,0 +1,352 @@
+@page "/admin/users"
+@using System.Globalization
+@using Microsoft.AspNetCore.Authentication
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Auth.Users
+@using AIAnimalFind.Web.Main
+@attribute [Authorize(Policy = SessionCookie.AdminPolicy)]
+@* Convenience only (BR-1): the policy checks the ticket role. Auth re-reads the caller's current roles on every call, so a demoted Admin with
+   an unexpired cookie gets 403 and is sent to /access-denied before any user data is shown. A role change is a POST with the antiforgery token
+   behind a GET confirm step; the page holds no rules - the texts come from RoleAdminMessages and the input rules from UsersPageQuery. *@
+@inject IAuthUsersClient UsersClient
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+<PageTitle>@UiText.UsersHeading</PageTitle>
+
+<h1>@UiText.UsersHeading</h1>
+
+<p><a href="/admin">Administration</a></p>
+
+@if (_message is not null)
+{
+    <p id="result" class="notice notice-@(_message.Kind.ToString().ToLowerInvariant())" role="@(_message.Kind == AdminMessageKind.Error ? "alert" : "status")" tabindex="-1" data-role-result data-kind="@_message.Kind.ToString().ToLowerInvariant()">@_message.Text</p>
+}
+
+<form method="get" action="@UsersPageQuery.Path" role="search" class="user-search">
+    <div class="field">
+        <label for="users-q">@UiText.UsersSearchLabel</label>
+        <input id="users-q" type="search" name="q" value="@_query.Q" autocomplete="off" aria-invalid="@(_query.Error != UsersQueryError.None ? "true" : null)" aria-describedby="@(_query.Error != UsersQueryError.None ? "users-q-error" : null)" />
+        @if (_query.Error != UsersQueryError.None)
+        {
+            <p id="users-q-error" class="field-error" role="alert" data-query-error>@(_query.Error == UsersQueryError.TooShort ? UiText.UsersQueryTooShort : UiText.UsersQueryTooLong)</p>
+        }
+    </div>
+    <div class="field">
+        <label for="users-role">@UiText.UsersRoleFilterLabel</label>
+        <select id="users-role" name="role">
+            <option value="All" selected="@(_query.Role == UsersRoleFilter.All)">All</option>
+            <option value="Moderator" selected="@(_query.Role == UsersRoleFilter.Moderator)">Moderator</option>
+            <option value="Admin" selected="@(_query.Role == UsersRoleFilter.Admin)">Admin</option>
+        </select>
+    </div>
+    <button type="submit" class="button">@UiText.UsersSearchButton</button>
+</form>
+
+@if (_list is not null)
+{
+    if (_users.Length == 0)
+    {
+        <p data-users-empty>@(_query.EmailPrefix is null ? UiText.UsersEmptyFiltered : UiText.UsersEmpty)</p>
+        @if (_query.EmailPrefix is not null)
+        {
+            <p><a href="@(UsersPageQuery.Path + _query.ClearSearch())" data-clear-search>@UiText.UsersClearSearch</a></p>
+        }
+    }
+    else
+    {
+        <p class="hint" data-users-total>@UiText.UsersTotal(_list.Total)</p>
+
+        <ul class="user-list" data-users>
+            @foreach (var user in _users)
+            {
+                var own = IsOwn(user);
+                <li class="user-card" data-user>
+                    <p class="user-email"><strong data-user-email>@user.Email</strong></p>
+                    <dl class="user-facts">
+                        <dt>Roles</dt>
+                        <dd data-user-roles>
+                            @foreach (var role in user.Roles ?? [])
+                            {
+                                <span class="badge @RoleBadge(role)">@role</span>@(" ")
+                            }
+                        </dd>
+                        <dt>Sign-in methods</dt>
+                        <dd data-user-methods>@string.Join(", ", user.SignInMethods ?? [])</dd>
+                        <dt>Email verified by Google</dt>
+                        <dd data-user-google>@(user.EmailProvenByGoogle ? "yes" : "no")</dd>
+                        <dt>Registered</dt>
+                        <dd>@user.CreatedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
+                    </dl>
+
+                    <div class="user-actions">
+                        @foreach (var role in _managedRoles)
+                        {
+                            if (Holds(user, role))
+                            {
+                                if (role == "Admin" && _adminCount == 1)
+                                {
+                                    <button type="button" class="button secondary" disabled aria-describedby="@LastAdminId(user)" data-revoke-disabled>@UiText.UsersActionLabel("revoke", role)</button>
+                                    <span id="@LastAdminId(user)" class="hint" data-last-admin>@UiText.UsersLastAdmin</span>
+                                }
+                                else
+                                {
+                                    <a class="button secondary" href="@ConfirmLink(RoleChange.Revoke, role, user)" aria-label="@UiText.UsersActionLabel("revoke", role) (@user.Email)" data-action="revoke-@role">@UiText.UsersActionLabel("revoke", role)</a>
+                                }
+                            }
+                            else if (user.EmailProvenByGoogle && !Implied(user, role))
+                            {
+                                <a class="button" href="@ConfirmLink(RoleChange.Grant, role, user)" aria-label="@UiText.UsersActionLabel("grant", role) (@user.Email)" data-action="grant-@role">@UiText.UsersActionLabel("grant", role)</a>
+                            }
+                        }
+                    </div>
+
+                    @if (!user.EmailProvenByGoogle && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
+                    {
+                        <p class="hint" data-not-eligible>@UiText.UsersNotEligible</p>
+                    }
+
+                    @if (_query.Confirm is { } confirm && confirm.UserId == user.Id)
+                    {
+                        <section id="confirm" class="confirm-panel" aria-labelledby="confirm-title" tabindex="-1" data-confirm>
+                            <h2 id="confirm-title">@UiText.UsersConfirmQuestion(confirm.Action, confirm.Role, user.Email ?? UiText.UsersTheUserLower)</h2>
+                            @if (own && confirm.Action == RoleChange.Revoke)
+                            {
+                                <p class="notice" role="note" data-own-warning>@(confirm.Role == "Admin" ? UiText.UsersOwnAdminWarning : UiText.UsersOwnModeratorWarning)</p>
+                            }
+
+                            <EditForm Model="_input" FormName="role-change" OnSubmit="ChangeAsync" method="post" action="@(UsersPageQuery.Path + _query.QueryString())" novalidate data-submit-once>
+                                <input type="hidden" name="ChangeInput.UserId" value="@confirm.UserId.ToString("D")" />
+                                <input type="hidden" name="ChangeInput.Action" value="@confirm.Action" />
+                                <input type="hidden" name="ChangeInput.Role" value="@confirm.Role" />
+                                <SubmitButton Label="@UiText.UsersActionLabel(confirm.Action, confirm.Role)" />
+                                <a class="button secondary" href="@(UsersPageQuery.Path + _query.QueryString())">@UiText.UsersConfirmCancel</a>
+                            </EditForm>
+                        </section>
+                    }
+                </li>
+            }
+        </ul>
+
+        <nav aria-label="Pages" class="pager">
+            @if (_query.Page > 1)
+            {
+                <a href="@(UsersPageQuery.Path + _query.QueryString(_query.Page - 1))" data-prev>@UiText.UsersPreviousPage</a>
+            }
+
+            @if (_query.Page * UsersPageQuery.PageSize < _list.Total)
+            {
+                <a href="@(UsersPageQuery.Path + _query.QueryString(_query.Page + 1))" data-next>@UiText.UsersNextPage</a>
+            }
+        </nav>
+    }
+}
+
+@code {
+    private static readonly string[] _managedRoles = ["Moderator", "Admin"];
+
+    private UsersPageQuery _query = UsersPageQuery.Parse(null, null, null, null);
+    private UserPageWire? _list;
+    private UserSummaryWire[] _users = [];
+    private AdminMessage? _message;
+    private int? _adminCount;
+    private RoleChangeInput _input = new();
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Q { get; set; }
+
+    [SupplyParameterFromQuery(Name = "role")]
+    private string? RoleParameter { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private string? PageParameter { get; set; }
+
+    [SupplyParameterFromQuery(Name = "confirm")]
+    private string? ConfirmParameter { get; set; }
+
+    [SupplyParameterFromForm(FormName = "role-change")]
+    private RoleChangeInput? ChangeInput { get; set; }
+
+    private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _query = UsersPageQuery.Parse(Q, RoleParameter, PageParameter, ConfirmParameter);
+
+        // A posted form reads the list after the change (in ChangeAsync); a plain GET reads it now.
+        var posted = ChangeInput is not null;
+        _input = ChangeInput ??= new RoleChangeInput();
+        if (!posted)
+        {
+            await LoadAsync();
+        }
+    }
+
+    /// <summary>Reads the list (and the number of Admins when a revoke-Admin button needs it). Returns false when the page redirected.</summary>
+    private async Task<bool> LoadAsync()
+    {
+        _list = null;
+        _users = [];
+        _adminCount = null;
+
+        if (_query.Error != UsersQueryError.None)
+        {
+                return true;
+        }
+
+        var result = await UsersClient.ListAsync(_query.EmailPrefix, _query.ApiRole, _query.Page, UsersPageQuery.PageSize, Aborted);
+        if (!result.IsSuccess)
+        {
+            return await FailAsync(result.Failure, RoleAdminOperation.List);
+        }
+
+        _list = result.Value;
+        _users = _list.Items ?? [];
+
+        if (_users.Any(user => Holds(user, "Admin")))
+        {
+            await ReadAdminCountAsync();
+        }
+
+        if (_query.Confirm is { } confirm && _users.All(user => user.Id != confirm.UserId) && _message is null)
+        {
+            _message = new AdminMessage(AdminMessageKind.Info, UiText.UsersNotInList, ReloadList: false);
+        }
+
+        return true;
+    }
+
+    private async Task ReadAdminCountAsync()
+    {
+        // The Admin filter without a search text already counts every Admin; otherwise ask once (page size 1).
+        if (_query.Role == UsersRoleFilter.Admin && _query.EmailPrefix is null)
+        {
+            _adminCount = _list!.Total;
+            return;
+        }
+
+        var count = await UsersClient.ListAsync(null, "Admin", 1, 1, Aborted);
+        if (count.IsSuccess)
+        {
+            _adminCount = count.Value.Total;
+        }
+
+        // A failed count never blocks the page: the button stays enabled and the server decides (409).
+    }
+
+    private async Task ChangeAsync()
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        _message = null;
+        var change = RoleChange.TryCreate(_input.UserId, _input.Action, _input.Role);
+        if (change is null)
+        {
+            _message = new AdminMessage(AdminMessageKind.Error, UiText.UsersRequestInvalid, ReloadList: false);
+            SetStatus(StatusCodes.Status400BadRequest);
+            await LoadAsync();
+            return;
+        }
+
+        var result = change.Action == RoleChange.Grant
+            ? await UsersClient.GrantAsync(change.UserId, change.Role, Aborted)
+            : await UsersClient.RevokeAsync(change.UserId, change.Role, Aborted);
+
+        if (!result.IsSuccess)
+        {
+            var operation = change.Action == RoleChange.Grant ? RoleAdminOperation.Grant : RoleAdminOperation.Revoke;
+            if (!await FailAsync(result.Failure, operation))
+            {
+                return;
+            }
+
+            if (_message?.ReloadList == true)
+            {
+                var keep = _message;
+                await LoadAsync();
+                _message = keep;
+            }
+
+            return;
+        }
+
+        if (change.Action == RoleChange.Revoke && IsCaller(change.UserId))
+        {
+            // Auth ended all the caller's refresh sessions: leave at once, without reading the list again.
+            await HttpContext.SignOutAsync(SessionCookie.Scheme);
+            Redirect.RedirectTo($"{MainResultNavigation.LoginPath}?reason={SessionCookie.SessionEndedReason}");
+            return;
+        }
+
+        if (!await LoadAsync())
+        {
+            return;
+        }
+
+        // The email comes from the list just read, never from the form.
+        var email = _users.FirstOrDefault(user => user.Id == change.UserId)?.Email;
+        _message = change.Action == RoleChange.Grant
+            ? RoleAdminMessages.GrantSucceeded(email, change.Role)
+            : RoleAdminMessages.RevokeSucceeded(email, change.Role);
+    }
+
+    /// <summary>Redirects for 401/403; otherwise sets the message and the response status. Returns false when the page redirected.</summary>
+    private async Task<bool> FailAsync(UsersFailure failure, RoleAdminOperation operation)
+    {
+        if (HttpContext is not null
+            && await Navigation.TryHandleAsync(HttpContext, failure.StatusCode, failure.Code, UsersPageQuery.Path + _query.QueryString()))
+        {
+            return false;
+        }
+
+        _message = RoleAdminMessages.Map(failure, operation)
+            ?? new AdminMessage(AdminMessageKind.Error, UiText.UsersUnavailable, ReloadList: false);
+        if (failure.StatusCode == StatusCodes.Status429TooManyRequests)
+        {
+            SetStatus(StatusCodes.Status429TooManyRequests);
+        }
+        else if (!_message.ReloadList)
+        {
+            SetStatus(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return true;
+    }
+
+    private bool IsCaller(Guid userId) =>
+        Guid.TryParse(HttpContext?.User.FindFirst(SessionCookie.SubjectClaim)?.Value, out var caller) && caller == userId;
+
+    private bool IsOwn(UserSummaryWire user) => IsCaller(user.Id);
+
+    private static bool Holds(UserSummaryWire user, string role) => (user.Roles ?? []).Contains(role, StringComparer.Ordinal);
+
+    /// <summary>Admin implies Moderator (D4): a user with Admin is never offered a Moderator grant.</summary>
+    private static bool Implied(UserSummaryWire user, string role) => role == "Moderator" && Holds(user, "Admin");
+
+    private string ConfirmLink(string action, string role, UserSummaryWire user) =>
+        UsersPageQuery.Path + _query.QueryString(confirm: new RoleChange(action, role, user.Id)) + "#confirm";
+
+    private static string LastAdminId(UserSummaryWire user) => string.Concat("last-admin-", user.Id.ToString("D"));
+
+    private static string RoleBadge(string? role) => role switch
+    {
+        "Admin" => "badge-role-admin",
+        "Moderator" => "badge-role-moderator",
+        "User" => "badge-role-user",
+        _ => "badge-role-other",
+    };
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+}
