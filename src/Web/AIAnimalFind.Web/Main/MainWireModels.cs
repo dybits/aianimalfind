@@ -35,6 +35,9 @@ internal sealed class ListingDetailsWire
 
     public bool SightingOnly { get; init; }
 
+    /// <summary>Found listings that are not a sighting: where the animal is now (absent for Lost and for a sighting).</summary>
+    public WhereNowWire? WhereNow { get; init; }
+
     public List<PhotoWire>? Photos { get; init; }
 
     public ContactSharedWire? ContactShared { get; init; }
@@ -76,6 +79,9 @@ internal sealed record ExactLocationWire(double Latitude, double Longitude, int 
 }
 
 internal sealed record PhotoWire(Guid Id, int Position);
+
+/// <summary>Where a found animal is now: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c>; the name is the public name of the shelter or clinic.</summary>
+public sealed record WhereNowWire(string? Kind, string? Name);
 
 public sealed record ContactSharedWire(bool Email, bool Phone);
 
@@ -128,6 +134,12 @@ internal sealed class MyListingWire
     public string? RemovalReason { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Found only: the finder saw the animal and it is not in custody (shown as "Sighting - not in custody").</summary>
+    public bool SightingOnly { get; init; }
+
+    /// <summary>Found listings that are not a sighting: WithFinder, Shelter or VetClinic.</summary>
+    public string? WhereNowKind { get; init; }
 }
 
 internal sealed class MainProblemWire

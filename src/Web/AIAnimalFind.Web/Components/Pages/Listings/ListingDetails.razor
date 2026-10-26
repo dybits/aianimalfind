@@ -125,8 +125,13 @@
 
         @if (_listing.SightingOnly)
         {
-            <dt>Note</dt>
-            <dd>The animal was only seen, not taken.</dd>
+            <dt>Sighting</dt>
+            <dd data-sighting-label>@UiText.SightingLabel</dd>
+        }
+        else if (_listing.WhereNow is { } whereNow)
+        {
+            <dt>@UiText.WhereNowQuestion</dt>
+            <dd data-where-now>@WhereNowText(whereNow)</dd>
         }
     </dl>
 
@@ -319,6 +324,16 @@ else
 
     /// <summary>An exact coordinate with up to six decimals (staff only; the public page rounds to the grid).</summary>
     private static string Exact(double value) => value.ToString("0.0#####", CultureInfo.InvariantCulture);
+
+    /// <summary>"With the finder" / "At a shelter: name" / "At a vet clinic: name". The finder's own name or address is never part of it.</summary>
+    private static string WhereNowText(WhereNowWire whereNow) => whereNow.Kind switch
+    {
+        ListingFormInput.WhereNowShelter => WithName(UiText.WhereNowPublicShelter, whereNow.Name),
+        ListingFormInput.WhereNowVetClinic => WithName(UiText.WhereNowPublicVetClinic, whereNow.Name),
+        _ => UiText.WhereNowPublicWithFinder,
+    };
+
+    private static string WithName(string prefix, string? name) => string.IsNullOrWhiteSpace(name) ? prefix : prefix + ": " + name;
 
     private static string Coordinate(double value) => value.ToString("0.0####", CultureInfo.InvariantCulture);
 
