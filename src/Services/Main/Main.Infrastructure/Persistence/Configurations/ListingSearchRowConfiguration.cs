@@ -9,7 +9,7 @@ namespace Main.Infrastructure.Persistence.Configurations;
 /// </summary>
 internal sealed class ListingSearchRowConfiguration : IEntityTypeConfiguration<ListingSearchRow>
 {
-    /// <summary>The fixed SQL of the view: public columns only (no exact location, chip number, contact or author).</summary>
+    /// <summary>The fixed SQL of the view: public columns only (no exact location, chip number or author).</summary>
     internal const string Sql =
         "SELECT [Id], [Type], [Species], [Status], [IsDeleted], [Title], [AreaText], [PublicLocation], [OccurredOn], " +
         "[Description], [Breed], [Colour], [SightingOnly], [CreatedAt] FROM [main].[Listings]";

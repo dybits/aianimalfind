@@ -79,11 +79,6 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("ContactPhone")
-                        .HasMaxLength(16)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(16)");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -118,9 +113,6 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("RemovedAt")
                         .HasColumnType("datetimeoffset");
-
-                    b.Property<bool>("ShowEmail")
-                        .HasColumnType("bit");
 
                     b.Property<bool>("SightingOnly")
                         .HasColumnType("bit");
@@ -181,8 +173,6 @@ namespace Main.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Listings_CloseReason", "[CloseReason] IS NULL OR [CloseReason] IN (1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Listings_Collar", "[Collar] IN (1, 2, 3)");
-
-                            t.HasCheckConstraint("CK_Listings_ContactPhone", "[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
 
                             t.HasCheckConstraint("CK_Listings_RadiusMetres", "[RadiusMetres] BETWEEN 50 AND 10000");
 

@@ -27,8 +27,6 @@ public sealed record ListingDetailsView(
     bool HasChip,
     bool SightingOnly,
     IReadOnlyList<PhotoRef> Photos,
-    bool EmailShared,
-    bool PhoneShared,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     bool IsAuthor,
@@ -48,10 +46,9 @@ public sealed record AuthorOnlyView(
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
     byte[] Version,
-    string? ContactPhone = null,
     int RadiusMetres = 0);
 
-/// <summary>What only staff see of a listing (never the version or the contact settings: those are the author's). The author's email is personal data: never logged.</summary>
+/// <summary>What only staff see of a listing (never the version: that is the author's). The author's email is personal data: never logged.</summary>
 public sealed record StaffOnlyView(
     double ExactLatitude,
     double ExactLongitude,
@@ -94,7 +91,6 @@ public static class ListingViews
                 authorOnly.RemovalReason,
                 authorOnly.RemovedAt,
                 authorOnly.Version,
-                authorOnly.ContactPhone,
                 authorOnly.RadiusMetres));
     }
 
@@ -144,8 +140,6 @@ public static class ListingViews
             listing.ChipNumber is not null,
             listing.SightingOnly,
             [.. listing.Photos.OrderBy(photo => photo.Position).Select(photo => new PhotoRef(photo.Id, photo.Position))],
-            listing.ShowEmail,
-            listing.ContactPhone is not null,
             listing.CreatedAt,
             listing.UpdatedAt,
             IsAuthor: true,
@@ -158,7 +152,6 @@ public static class ListingViews
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.ContactPhone,
                 listing.RadiusMetres),
             WhereNow: listing.WhereNow,
             WhereNowName: listing.WhereNowName);
@@ -183,8 +176,6 @@ public static class ListingViews
         row.HasChip,
         row.SightingOnly,
         row.Photos,
-        row.EmailShared,
-        row.PhoneShared,
         row.CreatedAt,
         row.UpdatedAt,
         isAuthor,

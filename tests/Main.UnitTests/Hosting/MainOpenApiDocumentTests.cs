@@ -20,7 +20,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     private static readonly string[] _apiPaths =
     [
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
-        "/api/listings/{id}/contact", "/api/listings/{id}/close", "/api/listings/{id}/reopen",
+        "/api/listings/{id}/close", "/api/listings/{id}/reopen",
         "/api/listings/{id}/reports", "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
     ];
@@ -60,7 +60,6 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/my/listings", "get" },
         { "/api/listings/{id}", "put" },
         { "/api/listings/{id}", "delete" },
-        { "/api/listings/{id}/contact", "get" },
         { "/api/listings/{id}/close", "post" },
         { "/api/listings/{id}/reopen", "post" },
         { "/api/listings/{id}/reports", "post" },
@@ -114,7 +113,6 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         Operation("/api/my/listings", "get")["operationId"]!.GetValue<string>().ShouldBe("GetMyListings");
         Operation("/api/listings/{id}", "put")["operationId"]!.GetValue<string>().ShouldBe("EditListing");
         Operation("/api/listings/{id}", "delete")["operationId"]!.GetValue<string>().ShouldBe("DeleteListing");
-        Operation("/api/listings/{id}/contact", "get")["operationId"]!.GetValue<string>().ShouldBe("GetListingContact");
         Operation("/api/listings/{id}/close", "post")["operationId"]!.GetValue<string>().ShouldBe("CloseListing");
         Operation("/api/listings/{id}/reopen", "post")["operationId"]!.GetValue<string>().ShouldBe("ReopenListing");
         Operation("/api/listings/{id}/reports", "post")["operationId"]!.GetValue<string>().ShouldBe("ReportListing");
@@ -134,8 +132,6 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings/{id}", "put", "200", "AuthorView")]
     [InlineData("/api/listings/{id}/close", "post", "200", "ClosedView")]
     [InlineData("/api/listings/{id}/reopen", "post", "200", "AuthorView")]
-    [InlineData("/api/listings/{id}/contact", "get", "200", "Shared")]
-    [InlineData("/api/listings/{id}/contact", "get", "200", "NothingShared")]
     [InlineData("/api/listings/{id}", "get", "200", "StaffView")]
     [InlineData("/api/listings/{id}/reports", "post", "201", "Reported")]
     [InlineData("/api/moderation/reports", "get", "200", "Page")]
@@ -247,7 +243,6 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         Conflicts(Operation("/api/listings/{id}/close", "post")).ShouldBe(["ListingNotActive", "ListingModified"], ignoreOrder: true);
         Conflicts(Operation("/api/listings/{id}/reopen", "post")).ShouldBe(["ActiveListingLimit", "TryAgain", "ListingNotClosed", "ListingModified"], ignoreOrder: true);
         Operation("/api/listings/{id}", "delete")["responses"]!["204"].ShouldNotBeNull();
-        Operation("/api/listings/{id}/contact", "get")["responses"]!.AsObject().Select(pair => pair.Key).ShouldBe(["200", "401", "404", "429", "503"], ignoreOrder: true);
     }
 
     [Fact]
@@ -276,7 +271,6 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/my/listings", "get", true)]
     [InlineData("/api/listings/{id}", "put", true)]
     [InlineData("/api/listings/{id}", "delete", true)]
-    [InlineData("/api/listings/{id}/contact", "get", true)]
     [InlineData("/api/listings/{id}/close", "post", true)]
     [InlineData("/api/listings/{id}/reopen", "post", true)]
     [InlineData("/api/listings/{id}", "get", false)]
@@ -317,7 +311,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         schema["required"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(
             ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres"], ignoreOrder: true);
         schema["properties"]!.AsObject().Select(pair => pair.Key).ShouldBe(
-            ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "showEmail", "showPhone", "phone", "photos"],
+            ["type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size", "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "photos"],
             ignoreOrder: true);
         schema["properties"]!["photos"]!["type"]!.GetValue<string>().ShouldBe("array");
         schema["properties"]!["photos"]!["maxItems"]!.GetValue<int>().ShouldBe(5);
@@ -333,7 +327,6 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings", "post", "503")]
     [InlineData("/api/listings/{id}", "put", "429")]
     [InlineData("/api/listings/{id}", "put", "503")]
-    [InlineData("/api/listings/{id}/contact", "get", "429")]
     [InlineData("/api/listings/{id}/close", "post", "429")]
     [InlineData("/api/listings/{id}", "get", "429")]
     [Trait("AC", "FEAT-005/US-8/S1")]
@@ -386,5 +379,69 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         public string ContentRootPath { get; set; } = string.Empty;
 
         public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S4")]
+    public void Document_HasFifteenOperations_AndNoContactOperation()
+    {
+        var operations = _document["paths"]!.AsObject()
+            .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
+            .ToList();
+
+        operations.Count.ShouldBe(15);
+        operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
+        operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    public void Schemas_HaveNoPhoneOrEmailProperty_ExceptTheStaffAccountEmails()
+    {
+        string[] allowed = ["authorEmail", "reporterEmail", "actorEmail"];
+        var names = new List<string>();
+        void Walk(JsonNode? node)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    if (obj["properties"] is JsonObject properties)
+                    {
+                        names.AddRange(properties.Select(pair => pair.Key));
+                    }
+
+                    foreach (var pair in obj)
+                    {
+                        Walk(pair.Value);
+                    }
+
+                    break;
+                case JsonArray array:
+                    foreach (var item in array)
+                    {
+                        Walk(item);
+                    }
+
+                    break;
+            }
+        }
+
+        Walk(_document["components"]);
+        Walk(_document["paths"]);
+
+        names.Where(name => name.Contains("phone", StringComparison.OrdinalIgnoreCase) || name.Contains("email", StringComparison.OrdinalIgnoreCase))
+            .Where(name => !allowed.Contains(name))
+            .ShouldBeEmpty();
+        names.ShouldNotContain("contactShared");
+        names.ShouldNotContain("contactSettings");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S3")]
+    public void Document_MentionsNoContactFormFieldsInTheRequestSchemas()
+    {
+        _document["components"]!.ToJsonString().ShouldNotContain("showPhone", Case.Insensitive);
+        _document["components"]!.ToJsonString().ShouldNotContain("showEmail", Case.Insensitive);
+        _document["paths"]!["/api/listings"]!["post"]!["requestBody"]!.ToJsonString().ShouldNotContain("phone", Case.Insensitive);
     }
 }

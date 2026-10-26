@@ -231,8 +231,6 @@ public sealed class CreateListingHandler(
         command.Collar,
         command.SightingOnly,
         [.. processed.Select((image, index) => new NewListingPhoto(photoIds[index], image.Width, image.Height, image.Full.Length, image.Thumb.Length))],
-        command.ShowEmail,
-        command.ShowPhone ? PhoneNumber.Normalize(command.Phone) : null,
         command.WhereNow,
         command.WhereNowName);
 

@@ -47,7 +47,6 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
                 table.HasCheckConstraint("CK_Listings_SightingOnly", "[SightingOnly] = 0 OR [Type] = 2");
                 table.HasCheckConstraint("CK_Listings_WhereNow", "[WhereNow] IS NULL OR [WhereNow] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_WhereNowConsistency", WhereNowConsistency);
-                table.HasCheckConstraint("CK_Listings_ContactPhone", "[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
             });
 
         builder.HasKey(listing => listing.Id);
@@ -77,9 +76,6 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         builder.Property(listing => listing.SightingOnly);
         builder.Property(listing => listing.WhereNow).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.WhereNowName).HasMaxLength(WhereNow.MaxNameLength);
-
-        builder.Property(listing => listing.ShowEmail);
-        builder.Property(listing => listing.ContactPhone).HasMaxLength(16).IsUnicode(false);
 
         builder.Property(listing => listing.CloseReason).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.ClosedAt);

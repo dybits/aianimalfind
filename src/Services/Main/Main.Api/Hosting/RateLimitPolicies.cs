@@ -15,9 +15,6 @@ internal static class RateLimitPolicies
     /// <summary>Create attempts with photos: per authenticated caller, a lower limit than <see cref="Write"/>.</summary>
     public const string Upload = "upload";
 
-    /// <summary>Contact details: per authenticated caller.</summary>
-    public const string Contact = "contact";
-
     /// <summary>Listing detail reads: per client IP.</summary>
     public const string Read = "read";
 
@@ -41,9 +38,6 @@ internal static class RateLimitPolicies
     public static RateLimitPartition<string> CreateWrite(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Write);
 
-    public static RateLimitPartition<string> CreateContact(HttpContext context, RateLimitingOptions options) =>
-        BySubject(context, options, options.Contact);
-
     public static RateLimitPartition<string> CreateModeration(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Moderation);
 
@@ -62,20 +56,6 @@ internal static class RateLimitPolicies
             : IpKeyPrefix + HttpContextClientIp.Get(context);
 
         return Window(key, rule);
-    }
-
-    /// <summary>
-    /// The second, chained limit of the contact endpoint: per client IP. Every other endpoint gets no limit from this partition.
-    /// </summary>
-    public static RateLimitPartition<string> CreateContactPerIp(HttpContext context, RateLimitingOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(options);
-
-        var policy = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
-        return policy == Contact
-            ? ByIp(context, options.ContactPerIp)
-            : RateLimitPartition.GetNoLimiter("none");
     }
 
     public static RateLimitPartition<string> CreateRead(HttpContext context, RateLimitingOptions options)
@@ -100,7 +80,6 @@ internal static class RateLimitPolicies
     {
         Write => options.Write,
         Upload => options.Upload,
-        Contact => options.Contact,
         Read => options.Read,
         Search => options.Search,
         Photos => options.Photos,

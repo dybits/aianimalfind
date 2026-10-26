@@ -92,9 +92,6 @@ public sealed class EditListingValidator : AbstractValidator<EditListingCommand>
         RuleFor(command => command).Custom((command, context) =>
             TextRules.Check(context, command.AreaText, command.Description, command.Breed, command.Colour));
 
-        RuleFor(command => command).Custom((command, context) =>
-            ContactRules.Check(context, command.ShowEmail, command.Email, command.ShowPhone, command.Phone));
-
         RuleFor(command => command.RemovePhotoIds)
             .Must(ids => ids.Count <= options.Value.MaxPhotos && ids.All(id => id != Guid.Empty))
             .OverridePropertyName("removePhotoIds")

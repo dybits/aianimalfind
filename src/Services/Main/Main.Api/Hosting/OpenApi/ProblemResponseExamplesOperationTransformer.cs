@@ -287,7 +287,6 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 {
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
                     ["description"] = new JsonArray("description.unsafe-characters"),
-                    ["phone"] = new JsonArray("phone.invalid"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
         ManageListingEndpoints.CloseName => (

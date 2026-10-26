@@ -15,7 +15,7 @@ internal static class GetListingEndpoint
 
     private const string Description =
         "Returns one listing. Anyone may read an Active listing, with the area text and an approximate location (a point rounded to " +
-        "about 300 m); the exact location, the chip number and the contact details are never part of the public shape. The author sees " +
+        "about 300 m); the exact location, and the chip number are never part of the public shape. The author sees " +
         "their own listing in any status except deleted, with the exact location, the chip number, the close or removal reason and the " +
         "row version. An optional bearer token is only used to recognise the author and staff: a Moderator or Admin (confirmed by Auth for this request) gets the staff shape with the exact location, the chip number, the removal reason and the author's email, in any status except deleted. A Closed listing opened by anyone else answers 410 " +
         "without any detail; an unknown, deleted or Removed listing answers one and the same 404, so the answer never says why.";

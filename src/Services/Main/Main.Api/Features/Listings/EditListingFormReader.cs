@@ -33,8 +33,6 @@ internal static class EditListingFormReader
         var collar = OptionalEnum<CollarInfo>(form, "collar", errors) ?? CollarInfo.Unknown;
         var sightingOnly = Flag(form, "sightingOnly", errors);
         var whereNow = OptionalEnum<WhereNowKind>(form, "whereNow", errors);
-        var showEmail = Flag(form, "showEmail", errors);
-        var showPhone = Flag(form, "showPhone", errors);
         var removeIds = RemovePhotoIds(form, errors);
 
         if (errors.Count > 0 || version is null || occurredOn is null || latitude is null || longitude is null || radius is null)
@@ -64,9 +62,6 @@ internal static class EditListingFormReader
             Text(form, "chipNumber"),
             collar,
             sightingOnly,
-            showEmail,
-            showPhone,
-            Text(form, "phone"),
             removeIds,
             photos,
             whereNow,

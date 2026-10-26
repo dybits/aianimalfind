@@ -16,9 +16,6 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
     public Task<AuthorOnlyRow?> GetAuthorOnlyAsync(Guid id, Guid authorId, CancellationToken cancellationToken) =>
         AuthorOnlyRowOf(id, authorId).FirstOrDefaultAsync(cancellationToken);
 
-    public Task<ContactRow?> GetContactAsync(Guid id, CancellationToken cancellationToken) =>
-        ContactRowOf(id).FirstOrDefaultAsync(cancellationToken);
-
     public Task<string?> GetAuthorEmailAsync(Guid authorId, CancellationToken cancellationToken) =>
         AuthorEmail(authorId).FirstOrDefaultAsync(cancellationToken);
 
@@ -62,8 +59,6 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.Collar,
                 listing.ChipNumber != null,
                 listing.SightingOnly,
-                listing.ShowEmail,
-                listing.ContactPhone != null,
                 listing.CreatedAt,
                 listing.UpdatedAt,
                 listing.Photos.OrderBy(photo => photo.Position).Select(photo => new PhotoRef(photo.Id, photo.Position)).ToList(),
@@ -84,24 +79,7 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.ContactPhone,
                 listing.RadiusMetres));
-
-    /// <summary>
-    /// The contact consent and the values behind it, with the author's account email (a join on the author snapshot). Only the contact
-    /// use case reads it.
-    /// </summary>
-    internal IQueryable<ContactRow> ContactRowOf(Guid id) =>
-        db.Listings
-            .AsNoTracking()
-            .Where(listing => listing.Id == id)
-            .Select(listing => new ContactRow(
-                listing.AuthorId,
-                listing.Status,
-                listing.IsDeleted,
-                listing.ShowEmail,
-                listing.ContactPhone,
-                db.Authors.Where(author => author.UserId == listing.AuthorId).Select(author => author.Email).FirstOrDefault()));
 
     /// <summary>The account email snapshot of an author (staff view only).</summary>
     internal IQueryable<string> AuthorEmail(Guid authorId) =>

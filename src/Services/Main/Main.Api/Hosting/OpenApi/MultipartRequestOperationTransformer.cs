@@ -44,7 +44,7 @@ internal sealed class MultipartRequestOperationTransformer : IOpenApiOperationTr
                     Examples = new Dictionary<string, IOpenApiExample>
                     {
                         [edit ? EditExampleName : ExampleName] = edit
-                            ? new OpenApiExample { Summary = "Change the description, share a phone number and remove one photo (new files are sent as parts named photos)", Value = EditExample() }
+                            ? new OpenApiExample { Summary = "Change the description, change where the animal is and remove one photo (new files are sent as parts named photos)", Value = EditExample() }
                             : new OpenApiExample { Summary = "A Found cat with two photos (the files are sent as parts named photos)", Value = Example() },
                     },
                 },
@@ -113,9 +113,6 @@ internal sealed class MultipartRequestOperationTransformer : IOpenApiOperationTr
                 MaxLength = 100,
                 Description = "The public name of the shelter or clinic, 2 to 100 characters; required for Shelter and VetClinic, dropped for WithFinder. Not the finder's address.",
             },
-            ["showEmail"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Description = "Show the account email to signed-in users (off by default). Withdrawing it on an edit removes it at once." },
-            ["showPhone"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Description = "Show the phone number to signed-in users (off by default); needs phone." },
-            ["phone"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 16, Description = "7 to 15 digits with an optional leading +. Stored only while showPhone is set." },
             ["photos"] = new OpenApiSchema
             {
                 Type = JsonSchemaType.Array,
@@ -144,8 +141,6 @@ internal sealed class MultipartRequestOperationTransformer : IOpenApiOperationTr
         ["description"] = "Friendly grey cat with a white paw, now at the vet.",
         ["whereNow"] = "VetClinic",
         ["whereNowName"] = "Antakalnis vet clinic",
-        ["showPhone"] = true,
-        ["phone"] = "+37060000000",
         ["removePhotoIds"] = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
     };
 

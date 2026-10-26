@@ -20,8 +20,6 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     internal const string AuthorExampleName = "AuthorView";
     internal const string ListExampleName = "Page";
     internal const string ClosedExampleName = "ClosedView";
-    internal const string ContactSharedExampleName = "Shared";
-    internal const string ContactNoneExampleName = "NothingShared";
     internal const string StaffExampleName = "StaffView";
     internal const string ReportedExampleName = "Reported";
     internal const string RestoredAsClosedExampleName = "RestoredAsClosed";
@@ -49,14 +47,6 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
 
             case ManageListingEndpoints.ReopenName:
                 AddExamples(operation, "200", (AuthorExampleName, "The listing as its author sees it after reopening", AuthorListing()));
-                break;
-
-            case GetContactEndpoint.Name:
-                AddExamples(
-                    operation,
-                    "200",
-                    (ContactSharedExampleName, "The author shares an email and a phone number", ContactShared()),
-                    (ContactNoneExampleName, "The author shares nothing: an empty object", new JsonObject()));
                 break;
 
             case GetListingEndpoint.Name:
@@ -138,7 +128,6 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         ["sightingOnly"] = false,
         ["whereNow"] = new JsonObject { ["kind"] = "Shelter", ["name"] = "Vilnius city shelter" },
         ["photos"] = new JsonArray(new JsonObject { ["id"] = PhotoId, ["position"] = 0 }),
-        ["contactShared"] = new JsonObject { ["email"] = false, ["phone"] = false },
         ["createdAt"] = "2026-10-14T12:00:00+00:00",
         ["updatedAt"] = "2026-10-14T12:00:00+00:00",
         ["viewer"] = new JsonObject { ["isAuthor"] = false, ["isStaff"] = false },
@@ -151,7 +140,6 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187, ["radiusMetres"] = 500 };
         listing["chipNumber"] = "<microchip number>";
         listing["version"] = "AAAAAAAAB9E=";
-        listing["contactSettings"] = new JsonObject { ["showEmail"] = false, ["showPhone"] = false };
         return listing;
     }
 
@@ -224,7 +212,6 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         return listing;
     }
 
-    private static JsonObject ContactShared() => new() { ["email"] = "author@example.com", ["phone"] = "+37060000000" };
 
     private static JsonObject SearchPage() => new()
     {

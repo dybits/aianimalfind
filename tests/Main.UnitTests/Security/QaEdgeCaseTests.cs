@@ -58,7 +58,7 @@ public sealed class QaEdgeCaseTests : IDisposable
     {
         var queries = new Mock<IListingQueries>(MockBehavior.Strict); // GetAuthorOnlyAsync is not set up: calling it fails the test
         queries.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RowBuilder.Public(status, deleted, emailShared: true, phoneShared: true));
+            .ReturnsAsync(RowBuilder.Public(status, deleted));
         var handler = new GetListingHandler(queries.Object);
 
         foreach (Guid? viewer in new Guid?[] { null, _stranger })

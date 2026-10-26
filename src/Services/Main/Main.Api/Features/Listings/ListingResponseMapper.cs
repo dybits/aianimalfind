@@ -40,7 +40,6 @@ internal static class ListingResponseMapper
             view.SightingOnly,
             view.WhereNow is { } kind ? new WhereNowResponse(kind, view.WhereNowName) : null,
             [.. view.Photos.Select(photo => new PhotoResponse(photo.Id, photo.Position))],
-            new ContactSharedResponse(view.EmailShared, view.PhoneShared),
             view.CreatedAt,
             view.UpdatedAt,
             new ViewerResponse(view.IsAuthor, view.IsStaff),
@@ -50,7 +49,6 @@ internal static class ListingResponseMapper
             author?.ClosedAt ?? staff?.ClosedAt,
             removalReason is { } reason ? new RemovalResponse(reason, removedAt) : null,
             author is null ? null : Convert.ToBase64String(author.Version),
-            author is null ? null : new ContactSettingsResponse(view.EmailShared, view.PhoneShared, author.ContactPhone),
             staff?.AuthorEmail);
     }
 }

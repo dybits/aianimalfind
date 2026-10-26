@@ -3,7 +3,6 @@ using Main.Api.Features.Listings;
 using Main.Api.Hosting;
 using Main.Application.Abstractions;
 using Main.Application.Listings.Close;
-using Main.Application.Listings.Contact;
 using Main.Application.Listings.Delete;
 using Main.Application.Listings.Reopen;
 using Main.Application.Results;
@@ -18,7 +17,7 @@ using Moq;
 
 namespace Main.UnitTests.Features;
 
-/// <summary>The edit, close, reopen, delete and contact endpoints called as methods: token to command, result to status and problem.</summary>
+/// <summary>The edit, close, reopen, and delete endpoints called as methods: token to command, result to status and problem.</summary>
 public sealed class ManageEndpointsTests : IDisposable
 {
     private static readonly ClaimsPrincipal _nobody = new(new ClaimsIdentity());
@@ -66,42 +65,27 @@ public sealed class ManageEndpointsTests : IDisposable
         body.Description.ShouldBe("Updated text");
         body.Photos.Count.ShouldBe(2);
         body.Version.ShouldNotBeNull();
-        body.ContactSettings.ShouldBe(new ContactSettingsResponse(false, false, null));
         _fixture.OutboxRows.Select(row => row.PhotoId).ShouldBe([_new1]);
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public async Task Put_SharingEmailAndPhone_ReturnsTheContactSettingsToTheAuthorOnly()
+    [Trait("AC", "FEAT-008/US-5/S3")]
+    public async Task Put_OldContactFields_AreIgnored_AndTheResponseCarriesNoContactMember()
     {
         var stored = ManageListingFixture.StoredListing(photos: 1);
         _fixture.WithRow(stored).WithTransaction(stored);
         var fields = EditFields();
         fields["showEmail"] = "true";
         fields["showPhone"] = "on";
-        fields["phone"] = "+37060000000";
+        fields["phone"] = "not a phone at all";
 
         var result = await Put(await MultipartRequest.BuildAsync(fields));
 
         var body = result.ShouldBeOfType<Ok<ListingDetailsResponse>>().Value.ShouldNotBeNull();
-        body.ContactSettings.ShouldBe(new ContactSettingsResponse(true, true, "+37060000000"));
-        body.ContactShared.ShouldBe(new ContactSharedResponse(true, true));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S4")]
-    public async Task Put_SharingAnInvalidPhone_Is400WithThePhoneCode()
-    {
-        var fields = EditFields();
-        fields["showPhone"] = "true";
-        fields["phone"] = "abc";
-
-        var result = await Put(await MultipartRequest.BuildAsync(fields));
-
-        var problem = result.ShouldBeOfType<ValidationProblem>();
-        problem.StatusCode.ShouldBe(400);
-        var errors = problem.ProblemDetails.Errors;
-        errors["phone"].ShouldBe([DomainErrorCodes.PhoneInvalid]);
+        var json = System.Text.Json.JsonSerializer.Serialize(body, _web);
+        json.ShouldNotContain("contact", Case.Insensitive);
+        json.ShouldNotContain("phone", Case.Insensitive);
+        json.ShouldNotContain("showEmail", Case.Insensitive);
     }
 
     [Fact]
@@ -159,7 +143,6 @@ public sealed class ManageEndpointsTests : IDisposable
     [InlineData("latitude", "north")]
     [InlineData("radiusMetres", "x")]
     [InlineData("size", "Huge")]
-    [InlineData("showEmail", "maybe")]
     public async Task Put_UnparsableField_Is400AndTheValueIsNeverEchoed(string field, string value)
     {
         var fields = EditFields();
@@ -276,64 +259,5 @@ public sealed class ManageEndpointsTests : IDisposable
     public void ParseReason_AcceptsTheNamesOnly(string text, CloseReason expected)
     {
         ManageListingEndpoints.ParseReason(text).ShouldBe(expected);
-    }
-
-    // ---- contact ----
-
-    private async Task<IResult> Contact(ContactRow? row, ClaimsPrincipal principal)
-    {
-        _fixture.Queries.Setup(q => q.GetContactAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(row);
-        return await GetContactEndpoint.HandleAsync(
-            ListingBuilder.ListingId, principal, new GetContactHandler(_fixture.Queries.Object), TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    public async Task Contact_SignedInUser_GetsTheSharedValues()
-    {
-        var row = new ContactRow(ListingBuilder.AuthorId, ListingStatus.Active, false, true, "+37060000000", "author@example.com");
-
-        var result = await Contact(row, MultipartRequest.Principal(Guid.Parse("99999999-9999-9999-9999-999999999999")));
-
-        result.ShouldBeOfType<Ok<ContactResponse>>().Value.ShouldBe(new ContactResponse("author@example.com", "+37060000000"));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public async Task Contact_NothingShared_SerialisesToAnEmptyObject()
-    {
-        var row = new ContactRow(ListingBuilder.AuthorId, ListingStatus.Active, false, false, null, "author@example.com");
-
-        var result = await Contact(row, MultipartRequest.Principal(Guid.NewGuid()));
-
-        System.Text.Json.JsonSerializer.Serialize(result.ShouldBeOfType<Ok<ContactResponse>>().Value, _web)
-            .ShouldBe("{}");
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    public async Task Contact_Visitor_Is401AndNothingIsRead()
-    {
-        var result = await GetContactEndpoint.HandleAsync(
-            ListingBuilder.ListingId, _nobody, new GetContactHandler(_fixture.Queries.Object), TestContext.Current.CancellationToken);
-
-        result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(401);
-        _fixture.Queries.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S6")]
-    public async Task Contact_ClosedListingForAStranger_Is404()
-    {
-        var row = new ContactRow(ListingBuilder.AuthorId, ListingStatus.Closed, false, true, null, "author@example.com");
-
-        (await Contact(row, MultipartRequest.Principal(Guid.NewGuid()))).ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(404);
-    }
-
-    [Fact]
-    public void ContactResponse_NeverPrintsItsValues()
-    {
-        new ContactResponse("a@example.com", "+37060000000").ToString().ShouldBe("[redacted]");
-        new ContactSettingsResponse(true, true, "+37060000000").ToString().ShouldBe("[redacted]");
     }
 }

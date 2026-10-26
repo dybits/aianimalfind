@@ -13,8 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Main.UnitTests.Security;
 
 /// <summary>
-/// US-2: the contact values exist only in the contact response and in the author's own listing; the public JSON, the list rows and
-/// the public query never carry them.
+/// US-5 (private contacts): no response shape and no query carries a phone number or a show-email flag; the account email appears only
+/// as the staff <c>authorEmail</c>.
 /// </summary>
 public sealed class ContactPrivacyTests : IDisposable
 {
@@ -24,89 +24,77 @@ public sealed class ContactPrivacyTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private static AuthorOnlyRow AuthorWithPhone() =>
-        RowBuilder.AuthorOnly() with { ContactPhone = "+37060000000" };
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S7")]
-    public void AuthorJson_CarriesTheContactSettingsIncludingThePhone_ButNeverTheAccountEmail()
+    private static void ShouldCarryNoContact(string json)
     {
-        var json = JsonSerializer.Serialize(
-            ListingResponseMapper.ToResponse(ListingViews.ForAuthor(RowBuilder.Public(emailShared: true, phoneShared: true), AuthorWithPhone())),
-            JsonForTests.Options);
-
-        var settings = JsonNode.Parse(json)!["contactSettings"]!.AsObject();
-        settings["showEmail"]!.GetValue<bool>().ShouldBeTrue();
-        settings["showPhone"]!.GetValue<bool>().ShouldBeTrue();
-        settings["phone"]!.GetValue<string>().ShouldBe("+37060000000");
-        json.ShouldNotContain("@");
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public void AuthorJson_WithoutSharing_HasNoPhoneMember()
-    {
-        var json = JsonSerializer.Serialize(
-            ListingResponseMapper.ToResponse(ListingViews.ForAuthor(RowBuilder.Public(), RowBuilder.AuthorOnly())),
-            JsonForTests.Options);
-
-        var settings = JsonNode.Parse(json)!["contactSettings"]!.AsObject();
-        settings.Select(pair => pair.Key).ShouldBe(["showEmail", "showPhone"]);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S7")]
-    public void PublicJsonOfAListingThatSharesContact_StillHasOnlyTheFlags()
-    {
-        var json = JsonSerializer.Serialize(
-            ListingResponseMapper.ToResponse(ListingViews.ForPublic(RowBuilder.Public(emailShared: true, phoneShared: true))),
-            JsonForTests.Options);
-
-        JsonNode.Parse(json)!.AsObject().ContainsKey("contactSettings").ShouldBeFalse();
+        json.ShouldNotContain("contact", Case.Insensitive);
+        json.ShouldNotContain("phone", Case.Insensitive);
+        json.ShouldNotContain("showEmail", Case.Insensitive);
         json.ShouldNotContain("+370");
         json.ShouldNotContain("@");
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S7")]
-    public void CreatedListingView_ForTheAuthor_ShowsThePhoneToTheAuthorOnly()
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    public void AuthorJson_HasNoContactMember()
     {
-        var listing = Listing.Create(ListingBuilder.New() with { ShowEmail = true, ContactPhone = "+37060000000" }, ListingBuilder.Now);
-
-        var author = ListingViews.ForAuthor(listing);
-        var response = ListingResponseMapper.ToResponse(author);
-
-        response.ContactSettings.ShouldBe(new ContactSettingsResponse(true, true, "+37060000000"));
-        response.ContactShared.ShouldBe(new ContactSharedResponse(true, true));
+        ShouldCarryNoContact(JsonSerializer.Serialize(
+            ListingResponseMapper.ToResponse(ListingViews.ForAuthor(RowBuilder.Public(), RowBuilder.AuthorOnly())),
+            JsonForTests.Options));
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S7")]
-    public void ContactQuery_ReadsTheConsentAndTheAuthorEmailOfOneListing()
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    public void PublicJson_HasNoContactMember()
     {
-        var sql = new EfListingQueries(_db).ContactRowOf(_listing).ToQueryString();
-
-        sql.ShouldContain("WHERE [l].[Id] = @id");
-        sql.ShouldContain("[l].[ShowEmail]");
-        sql.ShouldContain("[l].[ContactPhone]");
-        sql.ShouldContain("[main].[Authors]");
-        sql.ShouldContain("[a].[Email]");
-        sql.ShouldNotContain("[l].[Location]");
-        sql.ShouldNotContain("[l].[ChipNumber]");
+        ShouldCarryNoContact(JsonSerializer.Serialize(
+            ListingResponseMapper.ToResponse(ListingViews.ForPublic(RowBuilder.Public())),
+            JsonForTests.Options));
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S7")]
-    public void AuthorOnlyQuery_ReadsThePhoneOfTheAuthorsOwnListing()
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    public void CreatedListingView_ForTheAuthor_HasNoContactMember()
     {
-        var sql = new EfListingQueries(_db).AuthorOnlyRowOf(_listing, Guid.Parse("11111111-1111-1111-1111-111111111111")).ToQueryString();
+        var listing = Listing.Create(ListingBuilder.New(), ListingBuilder.Now);
 
-        sql.ShouldContain("[l].[ContactPhone]");
-        sql.ShouldContain("[l].[AuthorId] = @authorId");
+        ShouldCarryNoContact(JsonSerializer.Serialize(ListingResponseMapper.ToResponse(ListingViews.ForAuthor(listing)), JsonForTests.Options));
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S7")]
+    [Trait("AC", "FEAT-008/US-5/S5")]
+    public void StaffJson_KeepsOnlyTheAccountEmail_AsAuthorEmail()
+    {
+        var view = ListingViews.ForStaff(RowBuilder.Public(), RowBuilder.AuthorOnly(), "author@example.com");
+
+        var json = JsonSerializer.Serialize(ListingResponseMapper.ToResponse(view), JsonForTests.Options);
+
+        JsonNode.Parse(json)!["authorEmail"]!.GetValue<string>().ShouldBe("author@example.com");
+        json.ShouldNotContain("contact", Case.Insensitive);
+        json.ShouldNotContain("phone", Case.Insensitive);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    public void Queries_NeverSelectTheDroppedColumns()
+    {
+        var queries = new EfListingQueries(_db);
+        var author = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var statements = new[]
+        {
+            queries.PublicRow(_listing).ToQueryString(),
+            queries.AuthorOnlyRowOf(_listing, author).ToQueryString(),
+            queries.MyListingsRows(author, 1, 20).ToQueryString(),
+        };
+
+        foreach (var sql in statements)
+        {
+            sql.ShouldNotContain("ContactPhone");
+            sql.ShouldNotContain("ShowEmail");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S1")]
     public void ListRows_NeverSelectEmailOrPhone()
     {
         var sql = new EfListingQueries(_db).MyListingsRows(Guid.Parse("11111111-1111-1111-1111-111111111111"), 1, 20).ToQueryString();

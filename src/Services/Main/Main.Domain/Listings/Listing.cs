@@ -76,10 +76,6 @@ public sealed class Listing
     /// <summary>The public name of the shelter or clinic; only with <see cref="WhereNowKind.Shelter"/> or <see cref="WhereNowKind.VetClinic"/>.</summary>
     public string? WhereNowName { get; private set; }
 
-    public bool ShowEmail { get; private set; }
-
-    public string? ContactPhone { get; private set; }
-
     public CloseReason? CloseReason { get; private set; }
 
     public DateTimeOffset? ClosedAt { get; private set; }
@@ -149,8 +145,6 @@ public sealed class Listing
             SightingOnly = data.SightingOnly,
             WhereNow = whereNow.Kind,
             WhereNowName = whereNow.Name,
-            ShowEmail = data.ShowEmail,
-            ContactPhone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone),
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -185,7 +179,6 @@ public sealed class Listing
         var description = data.Description?.Trim() ?? string.Empty;
         var breed = NullIfEmpty(data.Breed);
         var colour = NullIfEmpty(data.Colour);
-        var phone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone);
 
         RequireSafeText(data.Description, data.Breed, data.Colour);
         Require(description.Length <= MaxDescriptionLength, "description", DomainErrorCodes.DescriptionTooLong);
@@ -221,7 +214,6 @@ public sealed class Listing
         SightingOnly = data.SightingOnly;
         WhereNow = whereNow.Kind;
         WhereNowName = whereNow.Name;
-        SetContact(data.ShowEmail, phone);
 
         _photos.RemoveAll(photo => removeIds.Contains(photo.Id));
         var kept = _photos.OrderBy(photo => photo.Position).ToList();
@@ -238,13 +230,6 @@ public sealed class Listing
 
         UpdatedAt = now;
         return removeIds;
-    }
-
-    /// <summary>Sets the contact consent. A phone number exists only while it is shared: passing <see langword="null"/> erases it.</summary>
-    public void SetContact(bool showEmail, string? phone)
-    {
-        ShowEmail = showEmail;
-        ContactPhone = phone is null ? null : PhoneNumber.Create(phone);
     }
 
     /// <summary>Closes an Active listing with the author's reason.</summary>
@@ -331,8 +316,7 @@ public sealed class Listing
     }
 
     /// <summary>
-    /// Soft delete: the listing is hidden everywhere and cannot come back, so the shared contact (phone, email flag) is erased with it
-    /// (SEC-F5B-01). Deleting twice changes nothing. A moderator removal is a different thing and keeps the contact for a restore.
+    /// Soft delete: the listing is hidden everywhere and cannot come back. Deleting twice changes nothing.
     /// </summary>
     public void Delete(DateTimeOffset now)
     {
@@ -341,7 +325,6 @@ public sealed class Listing
             return;
         }
 
-        SetContact(false, null);
         IsDeleted = true;
         DeletedAt = now;
         UpdatedAt = now;

@@ -34,7 +34,7 @@ public sealed partial class AcceptanceTraceabilityTests
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4",
         "FEAT-005/US-1/S5", "FEAT-005/US-1/S6", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
-        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6", "FEAT-005/US-2/S7",
+        "FEAT-005/US-2/S7",
         "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
         "FEAT-005/US-3/S9",
         "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
@@ -43,6 +43,13 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5",
         "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8", "FEAT-005/US-7/S9",
         "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3", "FEAT-005/US-8/S4",
+    ];
+
+    // The contact-consent scenarios of FEAT-005 US-2 (S1 to S6) are superseded by FEAT-008 US-5 (private contacts, ADR-0020): the feature,
+    // its endpoint and its columns are gone, so their tests were deleted. FEAT-008/US-5/S1 to S8 replace them (see the test below).
+    private static readonly string[] _superseded =
+    [
+        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6",
     ];
 
     // Nothing is pending: PR 4 (reports, moderation, the staff views and the remaining abuse limits) completes the 55 scenarios.
@@ -75,7 +82,9 @@ public sealed partial class AcceptanceTraceabilityTests
 
         if (tag.StartsWith("FEAT-008/", StringComparison.Ordinal))
         {
-            tag.ShouldMatch(@"^FEAT-008/US-4/S([1-9]|1[0-2])$", "FEAT-008 tags in Main are FEAT-008/US-4/S1 to S12");
+            tag.ShouldMatch(
+                @"^FEAT-008/(US-4/S([1-9]|1[0-2])|US-5/S[1-8])$",
+                "FEAT-008 tags in Main are FEAT-008/US-4/S1 to S12 and FEAT-008/US-5/S1 to S8");
             return;
         }
 
@@ -120,12 +129,24 @@ public sealed partial class AcceptanceTraceabilityTests
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Feat008Us5_EveryMainScenarioHasAtLeastOneTaggedTest()
+    {
+        // S2 (the publish form has no contact options) is a Web scenario; the other seven are Main's.
+        string[] mainScenarios = ["S1", "S3", "S4", "S5", "S6", "S7", "S8"];
+        var tags = AllTags().ToHashSet();
+
+        mainScenarios.Select(scenario => $"FEAT-008/US-5/{scenario}").Where(tag => !tags.Contains(tag)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
     public void RequiredAndPending_AreDisjointAndTogetherAreEveryScenarioOfTheFeature()
     {
         var all = AllScenarios();
 
         _requiredHere.Intersect(_pending).ShouldBeEmpty();
-        _requiredHere.Concat(_pending).OrderBy(x => x, StringComparer.Ordinal)
+        _requiredHere.Intersect(_superseded).ShouldBeEmpty();
+        _requiredHere.Concat(_pending).Concat(_superseded).OrderBy(x => x, StringComparer.Ordinal)
             .ShouldBe(all.OrderBy(x => x, StringComparer.Ordinal));
     }
 
@@ -133,6 +154,7 @@ public sealed partial class AcceptanceTraceabilityTests
     [Trait("AC", "FEAT-005/NFR-Traceability")]
     [InlineData("FEAT-005/US-1/S9")]
     [InlineData("FEAT-005/US-2/S8")]
+    [InlineData("FEAT-008/US-5/S9")]
     [InlineData("FEAT-005/US-9/S1")]
     [InlineData("FEAT-005/US-1/S0")]
     [InlineData("FEAT-004/US-1/S1")]
@@ -149,6 +171,7 @@ public sealed partial class AcceptanceTraceabilityTests
     [InlineData("FEAT-005/US-3/S9")]
     [InlineData("FEAT-005/US-7/S9")]
     [InlineData("FEAT-005/US-8/S4")]
+    [InlineData("FEAT-008/US-5/S8")]
     [InlineData("FEAT-005/BR-12")]
     [InlineData("FEAT-005/NFR-Security")]
     public void Validation_AcceptsScenariosOfTheStories(string tag)

@@ -15,8 +15,6 @@ namespace Main.Domain.Listings;
 /// <param name="ChipNumber">The microchip number, if any.</param>
 /// <param name="Collar">Whether a collar was worn.</param>
 /// <param name="SightingOnly">Found only.</param>
-/// <param name="ShowEmail">Share the account email with signed-in users.</param>
-/// <param name="ContactPhone">The phone number to share, or <see langword="null"/> to share none (withdrawing consent erases it).</param>
 /// <param name="WhereNow">Found (not a sighting) only: where the animal is now.</param>
 /// <param name="WhereNowName">The public name of the shelter or clinic (kinds Shelter and VetClinic only).</param>
 /// <param name="RemovePhotoIds">The ids of the photos to remove.</param>
@@ -33,8 +31,6 @@ public sealed record ListingEdit(
     string? ChipNumber,
     CollarInfo Collar,
     bool SightingOnly,
-    bool ShowEmail,
-    string? ContactPhone,
     IReadOnlyCollection<Guid> RemovePhotoIds,
     IReadOnlyList<NewListingPhoto> NewPhotos,
     WhereNowKind? WhereNow = null,

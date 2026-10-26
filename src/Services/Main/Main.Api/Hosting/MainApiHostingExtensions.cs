@@ -5,7 +5,6 @@ using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
 using Main.Application.Listings;
 using Main.Application.Listings.Close;
-using Main.Application.Listings.Contact;
 using Main.Application.Listings.Create;
 using Main.Application.Listings.Delete;
 using Main.Application.Listings.Details;
@@ -132,7 +131,6 @@ internal static class MainApiHostingExtensions
         services.AddScoped<GetPhotoHandler>();
         services.AddScoped<GetMyListingsHandler>();
         services.AddScoped<SearchListingsHandler>();
-        services.AddScoped<GetContactHandler>();
         services.AddScoped<EditListingHandler>();
         services.AddScoped<CloseListingHandler>();
         services.AddScoped<ReopenListingHandler>();

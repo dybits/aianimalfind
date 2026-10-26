@@ -32,9 +32,6 @@ public sealed record PhotoUpload(long Length, Func<Stream> Open);
 /// <param name="Collar">Whether a collar was worn.</param>
 /// <param name="SightingOnly">Found only: the finder saw the animal but did not take it.</param>
 /// <param name="Photos">The uploaded files (0 to 5).</param>
-/// <param name="ShowEmail">Share the account email with signed-in users.</param>
-/// <param name="ShowPhone">Share <paramref name="Phone"/> with signed-in users.</param>
-/// <param name="Phone">The phone number (7 to 15 digits, optional +); required when <paramref name="ShowPhone"/> is set and ignored otherwise. Personal data: never logged.</param>
 /// <param name="WhereNow">Found (not a sighting) only: where the animal is now; refused for Lost and for a sighting.</param>
 /// <param name="WhereNowName">The public name of the shelter or clinic (kinds Shelter and VetClinic); dropped for WithFinder.</param>
 public sealed record CreateListingCommand(
@@ -55,8 +52,5 @@ public sealed record CreateListingCommand(
     CollarInfo Collar,
     bool SightingOnly,
     IReadOnlyList<PhotoUpload> Photos,
-    bool ShowEmail = false,
-    bool ShowPhone = false,
-    string? Phone = null,
     WhereNowKind? WhereNow = null,
     string? WhereNowName = null);

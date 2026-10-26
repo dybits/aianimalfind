@@ -34,7 +34,7 @@ internal sealed record ListingPageResponse(IReadOnlyList<ListingSummaryResponse>
 }
 
 /// <summary>
-/// One listing in the public search result: what a card shows. No description, no contact value, no author and no coordinates; the
+/// One listing in the public search result: what a card shows. No description, no author and no coordinates; the
 /// distance is computed from the approximate (about 300 m) public point.
 /// </summary>
 /// <param name="Id">The listing id.</param>

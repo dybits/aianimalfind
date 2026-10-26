@@ -6,7 +6,7 @@ namespace Main.Api.Features.Listings;
 /// <summary>
 /// A listing as the caller may see it. The public shape (every visitor and every signed-in user who is not the author) has no member
 /// of the author-only group: those members are absent from the JSON, not null. Never contains the author id or account email, the
-/// exact location (except for the author), a chip number (except for the author) or a phone number.
+/// exact location (except for the author), a chip number (except for the author) or any contact detail.
 /// </summary>
 /// <param name="Id">The listing id.</param>
 /// <param name="Title">The generated title, for example "Found cat - Antakalnis".</param>
@@ -25,7 +25,6 @@ namespace Main.Api.Features.Listings;
 /// <param name="SightingOnly">Found only: the finder saw the animal but did not take it.</param>
 /// <param name="WhereNow">Found (not a sighting) only: where the animal is now. Absent for Lost listings and sightings.</param>
 /// <param name="Photos">The gallery in order; fetch a photo with the photo endpoint.</param>
-/// <param name="ContactShared">Which contact details the author shares with signed-in users. The values are never part of this response.</param>
 /// <param name="CreatedAt">When the listing was created (UTC).</param>
 /// <param name="UpdatedAt">When the listing was last changed (UTC).</param>
 /// <param name="Viewer">Who is looking.</param>
@@ -35,7 +34,6 @@ namespace Main.Api.Features.Listings;
 /// <param name="ClosedAt">Author only: when the listing was closed.</param>
 /// <param name="Removal">Author only: the moderator's reason, when the listing was removed.</param>
 /// <param name="Version">Author only: the row version (base64) that an edit sends back.</param>
-/// <param name="ContactSettings">Author only: the contact consent as saved (including the phone number the author chose to share).</param>
 /// <param name="AuthorEmail">Staff only: the author's account email. Personal data.</param>
 internal sealed record ListingDetailsResponse(
     Guid Id,
@@ -55,7 +53,6 @@ internal sealed record ListingDetailsResponse(
     bool SightingOnly,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhereNowResponse? WhereNow,
     IReadOnlyList<PhotoResponse> Photos,
-    ContactSharedResponse ContactShared,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     ViewerResponse Viewer,
@@ -65,7 +62,6 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RemovalResponse? Removal = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContactSettingsResponse? ContactSettings = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null);
 
 /// <summary>Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).</summary>
@@ -89,20 +85,6 @@ internal sealed record ExactLocationResponse(double Latitude, double Longitude, 
 /// <param name="Id">The photo id, for the photo endpoint.</param>
 /// <param name="Position">The 0-based position in the gallery.</param>
 internal sealed record PhotoResponse(Guid Id, int Position);
-
-/// <summary>The author's own contact consent.</summary>
-/// <param name="ShowEmail">The account email is shared with signed-in users.</param>
-/// <param name="ShowPhone">A phone number is shared with signed-in users.</param>
-/// <param name="Phone">The shared phone number; absent when none is shared. Personal data: only the author gets it in the listing.</param>
-internal sealed record ContactSettingsResponse(bool ShowEmail, bool ShowPhone, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Phone)
-{
-    public override string ToString() => "[redacted]";
-}
-
-/// <summary>Which contact details the author shares (the values come from a separate, rate-limited endpoint).</summary>
-/// <param name="Email">The author shares their account email with signed-in users.</param>
-/// <param name="Phone">The author shares a phone number with signed-in users.</param>
-internal sealed record ContactSharedResponse(bool Email, bool Phone);
 
 /// <summary>Who is looking at the listing.</summary>
 /// <param name="IsAuthor">The caller is the author.</param>

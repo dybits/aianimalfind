@@ -17,8 +17,6 @@ public sealed class ListingManageTests
         double latitude = 54.7234,
         double longitude = 25.3321,
         string? description = "New text",
-        bool showEmail = false,
-        string? phone = null,
         bool sightingOnly = false,
         IReadOnlyCollection<Guid>? remove = null,
         IReadOnlyList<NewListingPhoto>? added = null,
@@ -36,8 +34,6 @@ public sealed class ListingManageTests
             null,
             CollarInfo.Yes,
             sightingOnly,
-            showEmail,
-            phone,
             remove ?? [],
             added ?? [],
             whereNow ?? (listing.Type == ListingType.Found && !sightingOnly ? WhereNowKind.WithFinder : null),
@@ -218,17 +214,6 @@ public sealed class ListingManageTests
     }
 
     [Fact]
-    public void Delete_ErasesTheSharedContact()
-    {
-        var listing = Listing.Create(ListingBuilder.New() with { ShowEmail = true, ContactPhone = "+37060000000" }, ListingBuilder.Now);
-
-        listing.Delete(_later);
-
-        listing.IsDeleted.ShouldBeTrue();
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((false, null));
-    }
-
-    [Fact]
     [Trait("AC", "FEAT-005/US-1/S5")]
     public void Edit_InvalidFields_AreRefusedWithTheCreateCodes()
     {
@@ -259,74 +244,6 @@ public sealed class ListingManageTests
         Should.Throw<ArgumentNullException>(() => listing.Edit(null!, _later));
         Should.Throw<ArgumentNullException>(() => listing.Edit(Edit(listing) with { RemovePhotoIds = null! }, _later));
         Should.Throw<ArgumentNullException>(() => listing.Edit(Edit(listing) with { NewPhotos = null! }, _later));
-    }
-
-    // ---- contact consent ----
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public void Create_WithoutAnyContactOption_SharesNothing()
-    {
-        var listing = Active();
-
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((false, null));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public void Create_WithConsent_StoresTheEmailFlagAndTheTrimmedPhone()
-    {
-        var listing = Listing.Create(ListingBuilder.New() with { ShowEmail = true, ContactPhone = " +37060000000 " }, ListingBuilder.Now);
-
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((true, "+37060000000"));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S4")]
-    public void Create_WithAnInvalidPhone_IsRefused()
-    {
-        var failure = Should.Throw<DomainException>(() => Listing.Create(ListingBuilder.New() with { ContactPhone = "abc" }, ListingBuilder.Now));
-
-        (failure.Field, failure.Code).ShouldBe(("phone", DomainErrorCodes.PhoneInvalid));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S5")]
-    public void Edit_WithdrawingConsent_ErasesTheEmailFlagAndThePhoneAtOnce()
-    {
-        var listing = Listing.Create(ListingBuilder.New() with { ShowEmail = true, ContactPhone = "+37060000000" }, ListingBuilder.Now);
-
-        listing.Edit(Edit(listing, showEmail: false, phone: null), _later);
-
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((false, null));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public void Edit_SharingAPhone_StoresIt_AndAnInvalidOneIsRefusedWithoutChange()
-    {
-        var listing = Active();
-
-        listing.Edit(Edit(listing, showEmail: true, phone: "0037060000000"), _later);
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((true, "0037060000000"));
-
-        var failure = Should.Throw<DomainException>(() => listing.Edit(Edit(listing, phone: "12ab"), _later.AddHours(1)));
-        failure.Code.ShouldBe(DomainErrorCodes.PhoneInvalid);
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((true, "0037060000000"));
-    }
-
-    [Fact]
-    public void SetContact_KeepsThePhoneOnlyWhileShared()
-    {
-        var listing = Active();
-
-        listing.SetContact(showEmail: true, " 1234567 ");
-        listing.ContactPhone.ShouldBe("1234567");
-
-        listing.SetContact(showEmail: false, phone: null);
-        (listing.ShowEmail, listing.ContactPhone).ShouldBe((false, null));
-        Should.Throw<DomainException>(() => listing.SetContact(true, "bad"));
     }
 
     // ---- status transitions ----
@@ -417,7 +334,7 @@ public sealed class ListingManageTests
     [InlineData(DomainErrorCodes.ListingNotClosed, true)]
     [InlineData(DomainErrorCodes.ListingModified, true)]
     [InlineData(DomainErrorCodes.PhotosTooMany, false)]
-    [InlineData(DomainErrorCodes.PhoneInvalid, false)]
+    [InlineData(DomainErrorCodes.DescriptionTooLong, false)]
     public void IsStateConflict_SeparatesStatesFromInput(string code, bool conflict)
     {
         DomainErrorCodes.IsStateConflict(code).ShouldBe(conflict);

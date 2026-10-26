@@ -29,15 +29,6 @@ public sealed class EditListingValidatorTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-006/US-2/S2")]
-    public void Validate_UnsafePhoneWithConsent_IsRejected()
-    {
-        var errors = Errors(ManageListingFixture.Edit(showPhone: true, phone: "+370‮60000000"));
-
-        errors["phone"].ShouldBe([DomainErrorCodes.PhoneUnsafe]);
-    }
-
-    [Fact]
     [Trait("AC", "FEAT-006/US-2/S3")]
     public void Validate_CleanText_HasNoTextErrors()
     {

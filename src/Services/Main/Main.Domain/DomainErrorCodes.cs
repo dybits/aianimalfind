@@ -19,8 +19,6 @@ public static class DomainErrorCodes
     public const string PhotosTooMany = "photos.too-many";
     public const string PhotosFoundNeedsOne = "photos.found-needs-one";
     public const string SightingOnlyNotFound = "sightingOnly.not-found";
-    public const string PhoneInvalid = "phone.invalid";
-    public const string ShowEmailNoEmail = "showEmail.no-email";
     public const string VersionInvalid = "version.invalid";
     public const string RemovePhotoIdsInvalid = "removePhotoIds.invalid";
     public const string CommentInvalid = "comment.invalid";
@@ -32,7 +30,6 @@ public static class DomainErrorCodes
     public const string DescriptionUnsafe = "description.unsafe-characters";
     public const string BreedUnsafe = "breed.unsafe-characters";
     public const string ColourUnsafe = "colour.unsafe-characters";
-    public const string PhoneUnsafe = "phone.unsafe-characters";
     public const string WhereNowRequired = "whereNow.required";
     public const string WhereNowInvalid = "whereNow.invalid";
     public const string WhereNowNotAllowed = "whereNow.not-allowed";

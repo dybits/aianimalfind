@@ -96,7 +96,7 @@ public sealed class QaPr3EdgeCaseTests : IDisposable
 
     private static ListingEdit EditOf(bool sightingOnly, WhereNowKind? kind, string? name, IReadOnlyList<Guid>? remove = null, int added = 0) => new(
         new DateOnly(2026, 10, 14), "Vilnius, Antakalnis", GeoPoint.Create(54.7234, 25.3321), 500, "Text", null, null, null, null,
-        CollarInfo.Unknown, sightingOnly, false, null, remove ?? [], [.. Enumerable.Range(1, added).Select(n => new NewListingPhoto(new Guid($"00000000-0000-0000-0000-{n + 50:D12}"), 800, 600, 1, 1))],
+        CollarInfo.Unknown, sightingOnly, remove ?? [], [.. Enumerable.Range(1, added).Select(n => new NewListingPhoto(new Guid($"00000000-0000-0000-0000-{n + 50:D12}"), 800, 600, 1, 1))],
         kind, name);
 
     private static Listing Stored(ListingType type, bool sighting, WhereNowKind? kind = null, string? name = null) =>

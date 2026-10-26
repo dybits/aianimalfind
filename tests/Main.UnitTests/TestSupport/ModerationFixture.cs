@@ -173,7 +173,6 @@ internal sealed class ModerationFixture : IDisposable
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.ContactPhone,
                 listing.RadiusMetres));
         ListingQueries.Setup(q => q.GetAuthorEmailAsync(listing.AuthorId, It.IsAny<CancellationToken>())).ReturnsAsync(AuthorEmail);
         ModerationQueries.Setup(q => q.GetReportsAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(reports ?? []);
