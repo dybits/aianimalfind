@@ -332,4 +332,60 @@ internal static class UiText
     /// <summary>The alternative text of a gallery photo ("Photo 1 of 3 of a found cat").</summary>
     public static string PhotoAlt(int number, int total, string description) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Photo {number} of {total} of {description}");
+
+    // Role management (FEAT-009). The wording of the story and the architecture; none of it comes from Auth (BR-7).
+    public const string UsersHeading = "Users and roles";
+    public const string UsersLink = "Users and roles";
+    public const string UsersSearchLabel = "Search by email";
+    public const string UsersRoleFilterLabel = "Role";
+    public const string UsersSearchButton = "Search";
+    public const string UsersQueryTooShort = "Enter at least 3 characters of the email";
+    public const string UsersQueryTooLong = "Email is too long (max 254 characters)";
+    public const string UsersRequestInvalid = "That request was not valid";
+    public const string UsersCheckSearch = "Check the search and try again";
+    public const string UsersEmpty = "No users found for that email";
+    public const string UsersEmptyFiltered = "No users found";
+    public const string UsersClearSearch = "Clear the search";
+    public const string UsersNotInList = "User not found in this list, search again";
+    public const string UsersUnavailable = "Temporarily unavailable, try again.";
+    public const string UsersTooManyRequests = "Too many requests, wait a moment.";
+    public const string UsersNoLongerExists = "That user no longer exists.";
+    public const string UsersLastAdmin = "The last Admin cannot be removed.";
+    public const string UsersNotEligible = "Cannot be promoted: the email has not been verified with Google. The user must sign in with Google once.";
+    public const string UsersChangeInProgress = "Another role change is in progress. Try again.";
+    public const string UsersOwnAdminWarning = "You will lose Admin access and be signed out.";
+    public const string UsersOwnModeratorWarning = "You will be signed out.";
+    public const string UsersConfirmCancel = "Cancel";
+    public const string UsersTheUser = "The user";
+    public const string UsersTheUserLower = "the user";
+    public const string UsersPreviousPage = "Previous page";
+    public const string UsersNextPage = "Next page";
+
+    /// <summary>The words for the effect of a grant on the target.</summary>
+    public const string UsersGrantEffect = "They will see it at their next sign-in or session refresh (within 15 minutes at most).";
+
+    /// <summary>The note on the person's own revoke; shown after the grant text of the architecture is chosen by the page.</summary>
+    public const string UsersRevokeEffect = "Their sessions were ended if they held it.";
+
+    /// <summary>"Moderator granted to the email. They will see it ..." (the email comes from the re-read list, never from the form).</summary>
+    public static string UsersGranted(string? email, string role) =>
+        $"{role} granted to {(string.IsNullOrWhiteSpace(email) ? UsersTheUserLower : email)}. {UsersGrantEffect}";
+
+    /// <summary>"the email no longer has Moderator. Their sessions were ended if they held it." - the same text for an applied and a repeated revoke.</summary>
+    public static string UsersRevoked(string? email, string role) =>
+        $"{(string.IsNullOrWhiteSpace(email) ? UsersTheUser : email)} no longer has {role}. {UsersRevokeEffect}";
+
+    /// <summary>The 429 text with the wait ("Too many requests, wait a moment. Try again in 17 seconds.").</summary>
+    public static string UsersTooManyRequestsWait(string wait) => $"{UsersTooManyRequests} Try again in {wait}.";
+
+    /// <summary>"Grant Moderator" / "Revoke Admin" - the label of a button.</summary>
+    public static string UsersActionLabel(string action, string role) => $"{(action == "grant" ? "Grant" : "Revoke")} {role}";
+
+    /// <summary>The confirm question of a change.</summary>
+    public static string UsersConfirmQuestion(string action, string role, string email) =>
+        $"{(action == "grant" ? "Grant" : "Revoke")} {role} {(action == "grant" ? "to" : "from")} {email}?";
+
+    /// <summary>"N users" in the list header.</summary>
+    public static string UsersTotal(int total) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total} {(total == 1 ? "user" : "users")}");
 }
