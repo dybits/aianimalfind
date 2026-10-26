@@ -20,8 +20,6 @@ public sealed class ListingCreateTests
         listing.Photos.ShouldAllBe(photo => photo.ListingId == ListingBuilder.ListingId);
         listing.CreatedAt.ShouldBe(ListingBuilder.Now);
         listing.UpdatedAt.ShouldBe(ListingBuilder.Now);
-        listing.ShowEmail.ShouldBeFalse();
-        listing.ContactPhone.ShouldBeNull();
     }
 
     [Fact]

@@ -40,8 +40,6 @@ internal sealed class ListingDetailsWire
 
     public List<PhotoWire>? Photos { get; init; }
 
-    public ContactSharedWire? ContactShared { get; init; }
-
     public DateTimeOffset CreatedAt { get; init; }
 
     public DateTimeOffset UpdatedAt { get; init; }
@@ -61,9 +59,6 @@ internal sealed class ListingDetailsWire
 
     public string? Version { get; init; }
 
-    // Author only: the contact consent as saved, including the phone number the author chose to share.
-    public ContactSettingsWire? ContactSettings { get; init; }
-
     // Staff only: the account email of the author. Personal data.
     public string? AuthorEmail { get; init; }
 
@@ -82,19 +77,6 @@ internal sealed record PhotoWire(Guid Id, int Position);
 
 /// <summary>Where a found animal is now: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c>; the name is the public name of the shelter or clinic.</summary>
 public sealed record WhereNowWire(string? Kind, string? Name);
-
-public sealed record ContactSharedWire(bool Email, bool Phone);
-
-public sealed record ContactSettingsWire(bool ShowEmail, bool ShowPhone, string? Phone)
-{
-    public override string ToString() => "[redacted]";
-}
-
-/// <summary>The contact details the author shares with signed-in users (members are absent when not shared). Personal data: never logged.</summary>
-internal sealed record ContactWire(string? Email, string? Phone)
-{
-    public override string ToString() => "[redacted]";
-}
 
 internal sealed record ViewerWire(bool IsAuthor, bool IsStaff);
 
@@ -163,7 +145,7 @@ internal sealed class ListingPageWire
     public int Total { get; init; }
 }
 
-/// <summary>One card of the public search result: no description, no contact, no coordinates.</summary>
+/// <summary>One card of the public search result: no description, no coordinates.</summary>
 public sealed class ListingSummaryWire
 {
     public Guid Id { get; init; }

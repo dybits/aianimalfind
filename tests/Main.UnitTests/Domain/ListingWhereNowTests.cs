@@ -11,7 +11,7 @@ public sealed class ListingWhereNowTests
 
     private static ListingEdit EditOf(bool sightingOnly, WhereNowKind? kind, string? name, int added = 0) => new(
         new DateOnly(2026, 10, 14), "Vilnius, Antakalnis", GeoPoint.Create(54.7234, 25.3321), 500, "Text", null, null, null, null,
-        CollarInfo.Unknown, sightingOnly, false, null, [], [.. Enumerable.Range(1, added).Select(_ => new NewListingPhoto(Guid.NewGuid(), 800, 600, 1, 1))],
+        CollarInfo.Unknown, sightingOnly, [], [.. Enumerable.Range(1, added).Select(_ => new NewListingPhoto(Guid.NewGuid(), 800, 600, 1, 1))],
         kind, name);
 
     [Fact]

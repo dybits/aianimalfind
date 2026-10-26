@@ -1,7 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
 using Main.Application.Listings.Close;
-using Main.Application.Listings.Contact;
 using Main.Application.Listings.Delete;
 using Main.Application.Listings.Reopen;
 using Main.Application.Results;
@@ -13,7 +12,7 @@ using Moq;
 
 namespace Main.UnitTests.Application;
 
-/// <summary>Close, reopen, delete and the contact read (US-2, US-3, US-8/S1).</summary>
+/// <summary>Close, reopen, delete (US-3, US-8/S1).</summary>
 public sealed class ManageHandlersTests : IDisposable
 {
     private static readonly Guid _stranger = Guid.Parse("99999999-9999-9999-9999-999999999999");
@@ -407,71 +406,5 @@ public sealed class ManageHandlersTests : IDisposable
         result.Value.Status.ShouldBe(ListingStatus.Active);
         _fixture.Journal.Count(entry => entry == "save").ShouldBe(1);
         _fixture.Quota.Verify(q => q.GetAsync(ListingBuilder.AuthorId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    // ---- contact ----
-
-    private static ContactRow Row(
-        ListingStatus status = ListingStatus.Active,
-        bool deleted = false,
-        bool showEmail = true,
-        string? phone = "+37060000000",
-        string? email = "author@example.com",
-        Guid? author = null) =>
-        new(author ?? ListingBuilder.AuthorId, status, deleted, showEmail, phone, email);
-
-    private async Task<OperationResult<ContactView>> Contact(ContactRow? row, Guid viewer)
-    {
-        _fixture.Queries.Setup(q => q.GetContactAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(row);
-        return await new GetContactHandler(_fixture.Queries.Object).HandleAsync(ListingBuilder.ListingId, viewer, TestContext.Current.CancellationToken);
-    }
-
-    [Theory]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    [InlineData(true, "+37060000000", "author@example.com", "+37060000000")]
-    [InlineData(true, null, "author@example.com", null)]
-    [InlineData(false, "+37060000000", null, "+37060000000")]
-    public async Task Contact_ReturnsOnlyTheValuesOfTheFlagsThatAreSet(bool showEmail, string? phone, string? expectedEmail, string? expectedPhone)
-    {
-        var result = await Contact(Row(showEmail: showEmail, phone: phone), _stranger);
-
-        result.Status.ShouldBe(ResultStatus.Ok);
-        result.Value.Email.ShouldBe(expectedEmail);
-        result.Value.Phone.ShouldBe(expectedPhone);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public async Task Contact_NothingShared_IsAnEmptyContact_AndTheEmailIsNeverReturnedWithoutTheFlag()
-    {
-        var result = await Contact(Row(showEmail: false, phone: null), _stranger);
-
-        result.Value.ShouldBe(new ContactView(null, null));
-        (await Contact(Row(showEmail: true, email: null, phone: null), _stranger)).Value.Email.ShouldBeNull();
-    }
-
-    [Theory]
-    [Trait("AC", "FEAT-005/US-2/S6")]
-    [InlineData(ListingStatus.Closed)]
-    [InlineData(ListingStatus.Removed)]
-    public async Task Contact_NotActive_Is404ForEveryoneButTheAuthor(ListingStatus status)
-    {
-        (await Contact(Row(status: status), _stranger)).Status.ShouldBe(ResultStatus.NotFound);
-        (await Contact(Row(status: status), ListingBuilder.AuthorId)).Status.ShouldBe(ResultStatus.Ok);
-    }
-
-    [Fact]
-    public async Task Contact_DeletedAndUnknownListing_Are404EvenForTheAuthor()
-    {
-        (await Contact(Row(deleted: true), ListingBuilder.AuthorId)).Status.ShouldBe(ResultStatus.NotFound);
-        (await Contact(null, _stranger)).Status.ShouldBe(ResultStatus.NotFound);
-    }
-
-    [Fact]
-    public void ContactValues_NeverAppearInToString()
-    {
-        new ContactView("author@example.com", "+37060000000").ToString().ShouldBe("[redacted]");
-        Row().ToString().ShouldBe("[redacted]");
     }
 }

@@ -115,14 +115,6 @@ internal sealed class ListingInputValidator(TimeProvider time)
         Require(errors, "chipNumber", IsChipNumber(input.ChipNumber), UiText.ChipInvalid);
         Require(errors, "size", string.IsNullOrWhiteSpace(input.Size) || _sizes.Contains(input.Size.Trim(), StringComparer.Ordinal), UiText.SizeInvalid);
         Require(errors, "collar", string.IsNullOrWhiteSpace(input.Collar) || _collars.Contains(input.Collar.Trim(), StringComparer.Ordinal), UiText.CollarInvalid);
-        if (input.ShowPhone && UnsafeText.HasUnsafeCharacters(input.Phone, allowLineBreaks: false))
-        {
-            errors["phone"] = [UiText.PhoneUnsafe];
-        }
-        else
-        {
-            Require(errors, "phone", !input.ShowPhone || IsPhone(input.Phone), UiText.PhoneInvalid);
-        }
     }
 
     /// <summary>
@@ -163,19 +155,6 @@ internal sealed class ListingInputValidator(TimeProvider time)
         {
             errors["whereNowName"] = [UiText.WhereNowNameLength];
         }
-    }
-
-    /// <summary>7 to 15 digits with an optional leading + (the same rule as Main).</summary>
-    internal static bool IsPhone(string? value)
-    {
-        var text = value?.Trim();
-        if (string.IsNullOrEmpty(text) || text.Length > 16)
-        {
-            return false;
-        }
-
-        var digits = text[0] == '+' ? text[1..] : text;
-        return digits.Length is >= 7 and <= 15 && digits.All(char.IsAsciiDigit);
     }
 
     private void ValidateDate(Dictionary<string, string[]> errors, string? value)

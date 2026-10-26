@@ -261,12 +261,9 @@ public sealed class ListingInputValidatorTests
     [InlineData("description", "tag \U000E0041", "Description contains characters that are not allowed.")]
     [InlineData("breed", "Mix\u0007", "Breed contains characters that are not allowed.")]
     [InlineData("colour", "Grey\nBlack", "Colour contains characters that are not allowed.")]
-    [InlineData("phone", "+3706‮0000000", "Phone number contains characters that are not allowed.")]
     public void Validate_UnsafeCharacters_GetTheFieldMessage(string field, string value, string message)
     {
         var input = Valid();
-        input.ShowPhone = true;
-        input.Phone = "+37060000000";
         switch (field)
         {
             case "areaText":
@@ -278,11 +275,8 @@ public sealed class ListingInputValidatorTests
             case "breed":
                 input.Breed = value;
                 break;
-            case "colour":
-                input.Colour = value;
-                break;
             default:
-                input.Phone = value;
+                input.Colour = value;
                 break;
         }
 

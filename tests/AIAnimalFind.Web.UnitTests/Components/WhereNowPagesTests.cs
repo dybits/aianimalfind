@@ -61,11 +61,9 @@ public sealed class WhereNowPagesTests : WebTestContext
             SightingOnly = sighting,
             WhereNow = whereNow,
             Photos = [.. Enumerable.Range(0, photos).Select(index => new PhotoWire(_photoA, index))],
-            ContactShared = new ContactSharedWire(false, false),
             Viewer = new ViewerWire(author, false),
             ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198, 600) : null,
             Version = author ? "AAAAAAAAB9E=" : null,
-            ContactSettings = author ? new ContactSettingsWire(false, false, null) : null,
         };
 
     private void ListingReturns(ListingDetailsWire listing) =>

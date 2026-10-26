@@ -56,7 +56,6 @@ internal static partial class MainProblemMapper
         ["description.unsafe-characters"] = UiText.DescriptionUnsafe,
         ["breed.unsafe-characters"] = UiText.BreedUnsafe,
         ["colour.unsafe-characters"] = UiText.ColourUnsafe,
-        ["phone.unsafe-characters"] = UiText.PhoneUnsafe,
         ["description.too-long"] = UiText.DescriptionTooLong,
         ["breed.too-long"] = UiText.BreedTooLong,
         ["colour.too-long"] = UiText.ColourTooLong,
@@ -76,10 +75,6 @@ internal static partial class MainProblemMapper
         ["photo.too-large"] = UiText.PhotoTooLarge,
         ["photo.unsupported-type"] = UiText.PhotoUnsupportedType,
         ["photo.invalid-image"] = UiText.PhotoInvalid,
-        ["phone.invalid"] = UiText.PhoneInvalid,
-        ["showEmail.no-email"] = UiText.FieldInvalid,
-        ["showEmail.invalid"] = UiText.FieldInvalid,
-        ["showPhone.invalid"] = UiText.FieldInvalid,
         ["version.required"] = UiText.ChangedElsewhere,
         ["version.invalid"] = UiText.ChangedElsewhere,
         ["removePhotoIds.invalid"] = UiText.FieldInvalid,
@@ -88,7 +83,7 @@ internal static partial class MainProblemMapper
     private static readonly FrozenSet<string> _formFields = new[]
     {
         "type", "species", "occurredOn", "areaText", "latitude", "longitude", "radiusMetres", "description", "breed", "colour", "size",
-        "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "photos", "phone", "showEmail", "showPhone", "version", "removePhotoIds",
+        "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "photos", "version", "removePhotoIds",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     [GeneratedRegex(@"^photos\[(?<index>\d{1,2})\]$")]
@@ -220,24 +215,6 @@ internal static partial class MainProblemMapper
             429 => failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait,
             503 => UiText.ModerationUnavailable,
             _ => UiText.ReloadAndTryAgain,
-        };
-    }
-
-    /// <summary>The text of a contact block that could not show the values; <see langword="null"/> when the listing is not available at all (404).</summary>
-    public static string? MapContact(MainFailure failure)
-    {
-        ArgumentNullException.ThrowIfNull(failure);
-
-        if (failure.IsUnavailable || failure.IsAuthOutage)
-        {
-            return UiText.ContactUnavailable;
-        }
-
-        return failure.StatusCode switch
-        {
-            429 => UiText.ContactThrottled,
-            404 => null,
-            _ => UiText.ContactUnavailable,
         };
     }
 

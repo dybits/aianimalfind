@@ -21,9 +21,6 @@ public interface IListingQueries
     /// <summary>One page of the author's listings, newest first, soft-deleted ones excluded.</summary>
     Task<MyListingsPage> GetMyListingsAsync(Guid authorId, int page, int pageSize, CancellationToken cancellationToken);
 
-    /// <summary>The contact consent and the values behind it, with the facts the visibility policy needs; <see langword="null"/> when the id is unknown.</summary>
-    Task<ContactRow?> GetContactAsync(Guid id, CancellationToken cancellationToken);
-
     /// <summary>The account email snapshot of an author (staff view only), or <see langword="null"/> when none is stored.</summary>
     Task<string?> GetAuthorEmailAsync(Guid authorId, CancellationToken cancellationToken);
 }
@@ -31,7 +28,7 @@ public interface IListingQueries
 /// <summary>A photo of a listing as the gallery needs it.</summary>
 public sealed record PhotoRef(Guid Id, int Position);
 
-/// <summary>The columns every viewer may see (plus the ones the visibility policy needs). Note: no exact location, no chip number, no phone.</summary>
+/// <summary>The columns every viewer may see (plus the ones the visibility policy needs). Note: no exact location, no chip number.</summary>
 public sealed record PublicListingRow(
     Guid Id,
     Guid AuthorId,
@@ -52,8 +49,6 @@ public sealed record PublicListingRow(
     CollarInfo Collar,
     bool HasChip,
     bool SightingOnly,
-    bool EmailShared,
-    bool PhoneShared,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<PhotoRef> Photos,
@@ -70,23 +65,7 @@ public sealed record AuthorOnlyRow(
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
     byte[] Version,
-    string? ContactPhone = null,
     int RadiusMetres = 0);
-
-/// <summary>
-/// The contact consent of a listing and the values behind it. Read only by the contact use case, which hands out a value only for a flag
-/// that is set.
-/// </summary>
-/// <param name="AuthorId">The author.</param>
-/// <param name="Status">The listing status.</param>
-/// <param name="IsDeleted">Soft-deleted.</param>
-/// <param name="ShowEmail">The author shares the account email.</param>
-/// <param name="ContactPhone">The shared phone number (null when none is shared).</param>
-/// <param name="AuthorEmail">The account email snapshot of the author. Personal data.</param>
-public sealed record ContactRow(Guid AuthorId, ListingStatus Status, bool IsDeleted, bool ShowEmail, string? ContactPhone, string? AuthorEmail)
-{
-    public override string ToString() => "[redacted]";
-}
 
 /// <summary>What decides whether a photo may be served.</summary>
 public sealed record PhotoAccessRow(Guid AuthorId, ListingStatus Status, bool IsDeleted);

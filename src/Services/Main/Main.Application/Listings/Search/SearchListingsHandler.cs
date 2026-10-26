@@ -6,7 +6,7 @@ using Main.Domain.Listings;
 namespace Main.Application.Listings.Search;
 
 /// <summary>
-/// One line of the public search result. No description, no contact value, no author and no exact point: only what a card shows.
+/// One line of the public search result. No description, no author and no exact point: only what a card shows.
 /// </summary>
 /// <param name="Id">The listing id.</param>
 /// <param name="Title">The generated title.</param>

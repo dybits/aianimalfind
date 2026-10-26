@@ -102,9 +102,6 @@ else
     <FieldMessage Id="chipNumber-error" Message="@Errors.First("chipNumber")" />
 </div>
 
-@* The contact consent (US-2): off by default, shown only to signed-in users. *@
-<ContactFields Input="Input" Errors="Errors" FocusField="@FocusField" />
-
 @* Found only (US-4): the sighting question and, unless it is a sighting, where the animal is now. Both are hidden for a Lost listing;
    the script keeps them in step with the type and the checkbox, and the server rules do not depend on it. *@
 <div data-found-only hidden="@HideFoundBlock">

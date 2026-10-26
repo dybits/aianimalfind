@@ -143,7 +143,11 @@
         </section>
     }
 
-    <ContactBlock ListingId="_listing.Id" Shared="_listing.ContactShared ?? new ContactSharedWire(false, false)" IsAuthor="_listing.Viewer?.IsAuthor == true" Settings="_listing.ContactSettings" />
+    @* Private contacts (US-5): no listing carries a phone or an email; contact requests are a later feature. *@
+    <section aria-label="Contact" class="contact-block" data-contact-coming-soon>
+        <h2>Contact</h2>
+        <p>@UiText.ContactRequestsComingSoon</p>
+    </section>
 
     @if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active")
     {

@@ -70,7 +70,6 @@ public sealed class StaffReadEndpointsTests
         body.Removal.ShouldNotBeNull().Reason.ShouldBe("Offensive content");
         body.AuthorEmail.ShouldBe("author@example.com");
         body.Version.ShouldBeNull();
-        body.ContactSettings.ShouldBeNull();
     }
 
     [Fact]

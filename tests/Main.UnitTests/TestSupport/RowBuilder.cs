@@ -13,8 +13,6 @@ internal static class RowBuilder
         bool isDeleted = false,
         Guid? authorId = null,
         bool hasChip = true,
-        bool emailShared = false,
-        bool phoneShared = false,
         int radiusMetres = 500,
         WhereNowKind? whereNow = null,
         string? whereNowName = null) =>
@@ -38,8 +36,6 @@ internal static class RowBuilder
             CollarInfo.Unknown,
             hasChip,
             false,
-            emailShared,
-            phoneShared,
             ListingBuilder.Now,
             ListingBuilder.Now,
             [new PhotoRef(Photo, 0)],

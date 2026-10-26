@@ -232,7 +232,6 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
         body.Listing.ChipNumber.ShouldBe(listing.ChipNumber);
         body.Listing.Removal.ShouldNotBeNull().Reason.ShouldBe("Earlier removal");
         body.Listing.Version.ShouldBeNull("the row version is the author's alone");
-        body.Listing.ContactSettings.ShouldBeNull();
         body.Reports.ShouldHaveSingleItem().ReporterEmail.ShouldBe("reporter@example.com");
         body.Audit.ShouldHaveSingleItem().ActorEmail.ShouldBe(ModerationFixture.ModeratorEmail);
     }

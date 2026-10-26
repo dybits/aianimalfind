@@ -21,9 +21,6 @@ public sealed partial class EfQueryShapeTests : IDisposable
     [GeneratedRegex(@"\[l\]\.\[ChipNumber\]")]
     private static partial Regex ChipColumn();
 
-    [GeneratedRegex(@"\[l\]\.\[ContactPhone\]")]
-    private static partial Regex PhoneColumn();
-
     private static string WhereClause(string sql) => sql[sql.IndexOf("WHERE", StringComparison.Ordinal)..];
 
     [Fact]
@@ -53,7 +50,7 @@ public sealed partial class EfQueryShapeTests : IDisposable
     [Fact]
     [Trait("AC", "FEAT-005/US-2/S7")]
     [Trait("AC", "FEAT-005/BR-4")]
-    public void PublicRow_SelectsNoExactLocationNoChipNumberAndNoPhone()
+    public void PublicRow_SelectsNoExactLocationNoChipNumberAndNoContact()
     {
         var sql = new EfListingQueries(_db).PublicRow(_listing).ToQueryString();
 
@@ -62,11 +59,11 @@ public sealed partial class EfQueryShapeTests : IDisposable
         sql.ShouldNotContain("[l].[Version]");
         sql.ShouldNotContain("RemovalReason");
 
-        // The chip number and the phone appear only inside "IS NOT NULL": whether they exist, never the value.
+        // The chip number appears only inside "IS NOT NULL": whether it exists, never the value. No contact column exists any more.
         ChipColumn().Count(sql).ShouldBe(1);
         sql.ShouldContain("WHEN [l].[ChipNumber] IS NOT NULL");
-        PhoneColumn().Count(sql).ShouldBe(1);
-        sql.ShouldContain("WHEN [l].[ContactPhone] IS NOT NULL");
+        sql.ShouldNotContain("ContactPhone");
+        sql.ShouldNotContain("ShowEmail");
     }
 
     [Fact]

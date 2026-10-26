@@ -19,10 +19,10 @@ public sealed class PublicShapeLeakTests
     ];
 
     private static string PublicJson(ListingDetailsView? view = null) =>
-        JsonSerializer.Serialize(ListingResponseMapper.ToResponse(view ?? ListingViews.ForPublic(RowBuilder.Public(emailShared: true, phoneShared: true))), JsonForTests.Options);
+        JsonSerializer.Serialize(ListingResponseMapper.ToResponse(view ?? ListingViews.ForPublic(RowBuilder.Public())), JsonForTests.Options);
 
     private static string AuthorJson() =>
-        JsonSerializer.Serialize(ListingResponseMapper.ToResponse(ListingViews.ForAuthor(RowBuilder.Public(emailShared: true, phoneShared: true), RowBuilder.AuthorOnly())), JsonForTests.Options);
+        JsonSerializer.Serialize(ListingResponseMapper.ToResponse(ListingViews.ForAuthor(RowBuilder.Public(), RowBuilder.AuthorOnly())), JsonForTests.Options);
 
     [Fact]
     [Trait("AC", "FEAT-005/US-2/S7")]
@@ -51,8 +51,7 @@ public sealed class PublicShapeLeakTests
             root.ContainsKey(member).ShouldBeFalse(member);
         }
 
-        root["contactShared"]!.AsObject().Select(pair => pair.Key).ShouldBe(["email", "phone"]);
-        root["contactShared"]!["email"]!.GetValue<bool>().ShouldBeTrue();
+        root.ContainsKey("contactShared").ShouldBeFalse();
         root["hasChip"]!.GetValue<bool>().ShouldBeTrue();
         root["viewer"]!["isAuthor"]!.GetValue<bool>().ShouldBeFalse();
     }

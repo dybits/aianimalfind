@@ -23,9 +23,6 @@ namespace Main.Application.Listings.Edit;
 /// <param name="ChipNumber">The microchip number.</param>
 /// <param name="Collar">Whether a collar was worn.</param>
 /// <param name="SightingOnly">Found only.</param>
-/// <param name="ShowEmail">Share the account email with signed-in users.</param>
-/// <param name="ShowPhone">Share <paramref name="Phone"/> with signed-in users.</param>
-/// <param name="Phone">The phone number; required when <paramref name="ShowPhone"/> is set and ignored otherwise. Personal data: never logged.</param>
 /// <param name="WhereNow">Found (not a sighting) only: where the animal is now; switching the sighting flag on clears it.</param>
 /// <param name="WhereNowName">The public name of the shelter or clinic (kinds Shelter and VetClinic); dropped for WithFinder.</param>
 /// <param name="RemovePhotoIds">The photos to remove.</param>
@@ -47,9 +44,6 @@ public sealed record EditListingCommand(
     string? ChipNumber,
     CollarInfo Collar,
     bool SightingOnly,
-    bool ShowEmail,
-    bool ShowPhone,
-    string? Phone,
     IReadOnlyList<Guid> RemovePhotoIds,
     IReadOnlyList<PhotoUpload> NewPhotos,
     WhereNowKind? WhereNow = null,

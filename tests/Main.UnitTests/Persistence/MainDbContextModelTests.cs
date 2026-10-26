@@ -48,7 +48,6 @@ public sealed class MainDbContextModelTests : IDisposable
         }
 
         ColumnType(nameof(Listing.CreatedAt)).ShouldBe("datetimeoffset");
-        ColumnType(nameof(Listing.ContactPhone)).ShouldBe("varchar(16)");
         listing.FindProperty(nameof(Listing.Version)).ShouldNotBeNull().IsConcurrencyToken.ShouldBeTrue();
         listing.FindProperty(nameof(Listing.Version)).ShouldNotBeNull().ValueGenerated.ShouldBe(ValueGenerated.OnAddOrUpdate);
     }
@@ -66,7 +65,6 @@ public sealed class MainDbContextModelTests : IDisposable
         MaxLength(nameof(Listing.Breed)).ShouldBe(60);
         MaxLength(nameof(Listing.Colour)).ShouldBe(100);
         MaxLength(nameof(Listing.ChipNumber)).ShouldBe(23);
-        MaxLength(nameof(Listing.ContactPhone)).ShouldBe(16);
         MaxLength(nameof(Listing.RemovalReason)).ShouldBe(500);
         Entity<Author>().FindProperty(nameof(Author.Email)).ShouldNotBeNull().GetMaxLength().ShouldBe(254);
     }
@@ -82,7 +80,7 @@ public sealed class MainDbContextModelTests : IDisposable
             listing.FindProperty(property).ShouldNotBeNull().IsNullable.ShouldBeFalse();
         }
 
-        foreach (var property in new[] { nameof(Listing.Breed), nameof(Listing.Colour), nameof(Listing.ChipNumber), nameof(Listing.ContactPhone), nameof(Listing.Size), nameof(Listing.CloseReason), nameof(Listing.DeletedAt) })
+        foreach (var property in new[] { nameof(Listing.Breed), nameof(Listing.Colour), nameof(Listing.ChipNumber), nameof(Listing.Size), nameof(Listing.CloseReason), nameof(Listing.DeletedAt) })
         {
             listing.FindProperty(property).ShouldNotBeNull().IsNullable.ShouldBeTrue();
         }
@@ -97,13 +95,12 @@ public sealed class MainDbContextModelTests : IDisposable
         checks.Keys.ShouldBe(
             [
                 "CK_Listings_Type", "CK_Listings_Species", "CK_Listings_Status", "CK_Listings_Size", "CK_Listings_Collar",
-                "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly", "CK_Listings_ContactPhone",
+                "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly",
                 "CK_Listings_WhereNow", "CK_Listings_WhereNowConsistency",
             ],
             ignoreOrder: true);
         checks["CK_Listings_RadiusMetres"].ShouldBe("[RadiusMetres] BETWEEN 50 AND 10000");
         checks["CK_Listings_SightingOnly"].ShouldBe("[SightingOnly] = 0 OR [Type] = 2");
-        checks["CK_Listings_ContactPhone"].ShouldBe("[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
         checks["CK_Listings_Status"].ShouldBe("[Status] IN (1, 2, 3)");
         checks["CK_Listings_StatusBeforeRemoval"].ShouldBe("[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
         Entity<ListingPhoto>().GetCheckConstraints().Select(check => check.Sql).ShouldBe(["[Position] BETWEEN 0 AND 4"]);

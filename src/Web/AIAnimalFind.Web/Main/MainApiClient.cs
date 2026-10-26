@@ -32,7 +32,6 @@ internal sealed partial class MainApiClient(
     internal const string CloseOperation = "close-listing";
     internal const string ReopenOperation = "reopen-listing";
     internal const string DeleteOperation = "delete-listing";
-    internal const string ContactOperation = "get-contact";
     internal const string ReportOperation = "report-listing";
     internal const string QueueOperation = "moderation-queue";
     internal const string StaffListingOperation = "staff-listing";
@@ -140,12 +139,6 @@ internal sealed partial class MainApiClient(
 
         var message = new HttpRequestMessage(HttpMethod.Post, $"api/moderation/listings/{id:D}/{action}") { Content = JsonContent.Create(new { reason }, options: _json) };
         return await SendAsync<StaffListingWire>(message, operation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
-    }
-
-    public async Task<MainResult<ContactWire>> GetContactAsync(Guid id, CancellationToken cancellationToken)
-    {
-        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}/contact");
-        return await SendAsync<ContactWire>(message, ContactOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
     public async Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken)

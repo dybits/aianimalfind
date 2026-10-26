@@ -197,59 +197,14 @@ public sealed class EditListingHandlerTests : IDisposable
     [Trait("AC", "FEAT-005/US-1/S5")]
     public async Task Handle_InvalidFields_AreAllReportedAndNothingIsCalled()
     {
-        var command = ManageListingFixture.Edit(version: [], showPhone: true, phone: "abc", description: new string('a', 2001)) with { AreaText = ",,," };
+        var command = ManageListingFixture.Edit(version: [], description: new string('a', 2001)) with { AreaText = ",,," };
 
         var result = await Run(command);
 
         result.Status.ShouldBe(ResultStatus.Invalid);
-        result.Errors.Keys.ShouldBe(["version", "areaText", "description", "phone"], ignoreOrder: true);
+        result.Errors.Keys.ShouldBe(["version", "areaText", "description"], ignoreOrder: true);
         _fixture.Queries.VerifyNoOtherCalls();
         NoStoreOrImageCalls();
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S4")]
-    public async Task Handle_PhoneWithoutShowPhone_IsIgnoredButAnInvalidSharedPhoneIsRefused()
-    {
-        var stored = ManageListingFixture.StoredListing();
-        _fixture.WithRow(stored).WithTransaction(stored);
-
-        var result = await Run(ManageListingFixture.Edit(showPhone: false, phone: "abc"));
-
-        result.Status.ShouldBe(ResultStatus.Ok);
-        result.Value.PhoneShared.ShouldBeFalse();
-        stored.ContactPhone.ShouldBeNull();
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public async Task Handle_SharingEmailAndPhone_SetsTheConsent()
-    {
-        var stored = ManageListingFixture.StoredListing();
-        _fixture.WithRow(stored).WithTransaction(stored);
-
-        var result = await Run(ManageListingFixture.Edit(showEmail: true, showPhone: true, phone: " +37060000000 "));
-
-        result.Value.EmailShared.ShouldBeTrue();
-        result.Value.PhoneShared.ShouldBeTrue();
-        result.Value.AuthorOnly!.ContactPhone.ShouldBe("+37060000000");
-        stored.ContactPhone.ShouldBe("+37060000000");
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S5")]
-    public async Task Handle_WithdrawingConsent_ErasesTheValuesInTheSavedAggregate()
-    {
-        var stored = ManageListingFixture.StoredListing();
-        stored.SetContact(showEmail: true, "+37060000000");
-        _fixture.WithRow(stored).WithTransaction(stored);
-
-        var result = await Run(ManageListingFixture.Edit(showEmail: false, showPhone: false, phone: "+37060000000"));
-
-        result.Value.EmailShared.ShouldBeFalse();
-        result.Value.PhoneShared.ShouldBeFalse();
-        (stored.ShowEmail, stored.ContactPhone).ShouldBe((false, null));
-        result.Value.AuthorOnly!.ContactPhone.ShouldBeNull();
     }
 
     [Fact]

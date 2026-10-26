@@ -18,7 +18,7 @@ internal static class CreateListingEndpoint
     internal const int MaxFormValues = 64;
 
     private const string Description =
-        "Creates a listing for the signed-in user. The text fields areaText, description, breed and colour (and phone) must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species " +
+        "Creates a listing for the signed-in user. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species " +
         "(Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), " +
         "latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed " +
         "(60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23), collar (Yes, No, Unknown) and " +
@@ -26,8 +26,7 @@ internal static class CreateListingEndpoint
         "listing that is not a sighting, refused for Lost and for a sighting) and whereNowName (the public shelter or clinic name), plus up to 5 files in the field photos (JPEG, PNG or " +
         "WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its " +
         "content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones " +
-        "count) and have 20 Active listings. Contact details are opt-in: showEmail shares the account email and showPhone with phone shares a phone number, " +
-        "both only with signed-in users (off by default). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...).";
+        "count) and have 20 Active listings. Listings carry no contact details (the old showEmail, showPhone and phone fields are ignored). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...).";
 
     public static RouteGroupBuilder MapCreateListing(this RouteGroupBuilder group)
     {

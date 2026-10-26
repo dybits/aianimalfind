@@ -50,15 +50,6 @@ public sealed class ListingFormInput
     /// <summary>The public name of the shelter or clinic (Shelter and VetClinic only). Not the finder's address.</summary>
     public string? WhereNowName { get; set; }
 
-    /// <summary>Share the account email with signed-in users (US-2). Off by default.</summary>
-    public bool ShowEmail { get; set; }
-
-    /// <summary>Share <see cref="Phone"/> with signed-in users (US-2). Off by default.</summary>
-    public bool ShowPhone { get; set; }
-
-    /// <summary>The phone number to share; only sent while <see cref="ShowPhone"/> is set. Personal data: never logged.</summary>
-    public string? Phone { get; set; }
-
     /// <summary>
     /// The address search without JavaScript (ADR-0019): <c>search</c> or <c>use</c>, set by the button that was pressed. Never sent to Main.
     /// </summary>
@@ -101,17 +92,6 @@ public sealed class ListingFormInput
         }
 
         AddWhereNow(fields, IsFound);
-
-        if (ShowEmail)
-        {
-            fields["showEmail"] = "true";
-        }
-
-        if (ShowPhone)
-        {
-            fields["showPhone"] = "true";
-            Add(fields, "phone", Phone);
-        }
 
         return fields;
     }

@@ -269,8 +269,6 @@ public sealed class EditListingHandler(
         command.ChipNumber,
         command.Collar,
         command.SightingOnly,
-        command.ShowEmail,
-        command.ShowPhone ? PhoneNumber.Normalize(command.Phone) : null,
         command.RemovePhotoIds,
         [.. processed.Select((image, index) => new NewListingPhoto(newPhotoIds[index], image.Width, image.Height, image.Full.Length, image.Thumb.Length))],
         command.WhereNow,

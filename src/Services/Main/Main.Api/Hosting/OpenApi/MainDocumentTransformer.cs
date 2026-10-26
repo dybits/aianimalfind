@@ -18,7 +18,7 @@ internal sealed class MainDocumentTransformer : IOpenApiDocumentTransformer
         {
             Title = Title,
             Version = Version,
-            Description = "Core service of AIAnimalFind: Lost and Found pet listings with photos, location and contact opt-in.",
+            Description = "Core service of AIAnimalFind: Lost and Found pet listings with photos, location.",
         };
 
         document.Components ??= new OpenApiComponents();

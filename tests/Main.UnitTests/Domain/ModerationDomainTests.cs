@@ -43,19 +43,6 @@ public sealed class ModerationDomainTests
 
     [Fact]
     [Trait("AC", "FEAT-005/US-7/S1")]
-    public void Remove_KeepsTheContactConsentForARestore()
-    {
-        var listing = ActiveListing();
-        listing.SetContact(showEmail: true, phone: "+37060000000");
-
-        listing.Remove("Spam", _later);
-
-        listing.ShowEmail.ShouldBeTrue();
-        listing.ContactPhone.ShouldBe("+37060000000");
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-7/S1")]
     public void Remove_ARemovedListing_IsAConflictNotRemovable()
     {
         var listing = ActiveListing();

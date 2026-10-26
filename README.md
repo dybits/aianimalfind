@@ -646,6 +646,8 @@ value, a chip number or an exact coordinate into a report.
 
 ### Contact and manage-your-listing checks (Session MB)
 
+> **Superseded by FEAT-008 PR 4 (private contacts):** the contact endpoint, the `contact`/`contactPerIp` rate limits and the `ShowEmail`/`ContactPhone` columns are gone (migration `RemoveListingContact`); the detail page says "Contact requests are coming soon". Checks MB4 and MB5 below no longer apply.
+
 Contact consent, edit with the row version, close, reopen and delete are covered by unit tests down to the SQL text. What needs the
 real database and storage is the second short session (`MB1`..`MB9` in the feature plan, local only), run against the same
 development database as Session MA (**no new migration in this PR**: every column exists since `InitialMainSchema`): editing a
@@ -657,7 +659,6 @@ visitor (MB6), reopening (MB7), deleting through the confirm page and checking t
 and a second user trying the edit, close and delete URLs of the first user's listing (MB9). Never paste a phone number, an email
 or a token into a report.
 
-Notes for testers: every detail view of a listing with shared contact spends one of the 30 contact reads per hour, reloads included.
 Known limitations: if the storage fails after a delete has committed, the blobs of that listing stay behind (never served; the id
 pairs are in log event 8201); a text-only edit that is retried after a lost commit answer cannot tell its own save from a
 concurrent change and may answer "changed elsewhere" although it was saved.

@@ -59,20 +59,23 @@ public sealed partial class AcceptanceTraceabilityTests
         [5] = 8,
     };
 
-    // The scenarios whose Web part exists after PR 3 of FEAT-008 (the picker on publish, edit and search; where the found animal is now):
-    // all of US-1 to US-4. US-5 (private contacts) arrives with its PR.
+    // The scenarios whose Web part exists after PR 4 of FEAT-008: all of US-1 to US-4 (the picker, where the found animal is now) and
+    // US-5 (private contacts) except S4, S7 and S8, which are Main only (the endpoint, the migration, the rate limits).
     private static readonly string[] _feature008RequiredHere =
     [
         .. Enumerable.Range(1, 11).Select(number => $"FEAT-008/US-1/S{number}"),
         .. Enumerable.Range(1, 5).Select(number => $"FEAT-008/US-2/S{number}"),
         .. Enumerable.Range(1, 6).Select(number => $"FEAT-008/US-3/S{number}"),
         .. Enumerable.Range(1, 12).Select(number => $"FEAT-008/US-4/S{number}"),
+        "FEAT-008/US-5/S1", "FEAT-008/US-5/S2", "FEAT-008/US-5/S3", "FEAT-008/US-5/S5", "FEAT-008/US-5/S6",
     ];
+
+    // FEAT-008 US-5 scenarios with no Web part: the endpoint is gone (S4), the data migration (S7), the rate limits (S8).
+    private static readonly string[] _feature008NotWeb = ["FEAT-008/US-5/S4", "FEAT-008/US-5/S7", "FEAT-008/US-5/S8"];
 
     private static readonly string[] _feature005RequiredHere =
     [
         "FEAT-005/US-1/S1", "FEAT-005/US-1/S2", "FEAT-005/US-1/S3", "FEAT-005/US-1/S4", "FEAT-005/US-1/S5", "FEAT-005/US-1/S7", "FEAT-005/US-1/S8",
-        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6",
         "FEAT-005/US-3/S1", "FEAT-005/US-3/S2", "FEAT-005/US-3/S3", "FEAT-005/US-3/S4", "FEAT-005/US-3/S5", "FEAT-005/US-3/S6", "FEAT-005/US-3/S7", "FEAT-005/US-3/S8",
         "FEAT-005/US-3/S9",
         "FEAT-005/US-4/S1", "FEAT-005/US-4/S2", "FEAT-005/US-4/S3", "FEAT-005/US-4/S4", "FEAT-005/US-4/S5", "FEAT-005/US-4/S6", "FEAT-005/US-4/S7", "FEAT-005/US-4/S8",
@@ -81,6 +84,13 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-005/US-6/S1", "FEAT-005/US-6/S2", "FEAT-005/US-6/S3", "FEAT-005/US-6/S4", "FEAT-005/US-6/S5",
         "FEAT-005/US-7/S1", "FEAT-005/US-7/S2", "FEAT-005/US-7/S3", "FEAT-005/US-7/S4", "FEAT-005/US-7/S5", "FEAT-005/US-7/S6", "FEAT-005/US-7/S7", "FEAT-005/US-7/S8",
         "FEAT-005/US-8/S1", "FEAT-005/US-8/S2", "FEAT-005/US-8/S3",
+    ];
+
+    // FEAT-005 US-2/S1 to S6 (the contact consent and its display) are superseded by FEAT-008 US-5 (ADR-0020): the feature is gone and its
+    // tests were deleted; FEAT-008/US-5 tags replace them.
+    private static readonly string[] _feature005Superseded =
+    [
+        "FEAT-005/US-2/S1", "FEAT-005/US-2/S2", "FEAT-005/US-2/S3", "FEAT-005/US-2/S4", "FEAT-005/US-2/S5", "FEAT-005/US-2/S6",
     ];
 
     // Nothing is pending: PR 4 completed the Web part.
@@ -192,7 +202,9 @@ public sealed partial class AcceptanceTraceabilityTests
     {
         var tags = AllTags().ToHashSet();
 
-        _feature008RequiredHere.Length.ShouldBe(34);
+        _feature008RequiredHere.Length.ShouldBe(39);
+        _feature008RequiredHere.Intersect(_feature008NotWeb).ShouldBeEmpty();
+        _feature008RequiredHere.Length.ShouldBe(_feature008ScenarioCounts.Values.Sum() - _feature008NotWeb.Length);
         _feature008RequiredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
@@ -238,8 +250,9 @@ public sealed partial class AcceptanceTraceabilityTests
         _feature005RequiredHere.Intersect(_feature005Pending).ShouldBeEmpty();
         _feature005RequiredHere.Intersect(_feature005NotWeb).ShouldBeEmpty();
         _feature005Pending.Intersect(_feature005NotWeb).ShouldBeEmpty();
+        _feature005RequiredHere.Intersect(_feature005Superseded).ShouldBeEmpty();
 
-        _feature005RequiredHere.Concat(_feature005Pending).Concat(_feature005NotWeb).OrderBy(x => x, StringComparer.Ordinal)
+        _feature005RequiredHere.Concat(_feature005Pending).Concat(_feature005NotWeb).Concat(_feature005Superseded).OrderBy(x => x, StringComparer.Ordinal)
             .ShouldBe(AllFeature005Scenarios().OrderBy(x => x, StringComparer.Ordinal));
     }
 

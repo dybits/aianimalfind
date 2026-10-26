@@ -27,7 +27,6 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/listings/{id:guid}", "GET", true, "read", true },
         { "/api/listings/{id:guid}/photos/{photoId:guid}", "GET", true, "photos", false },
         { "/api/my/listings", "GET", false, "read", true },
-        { "/api/listings/{id:guid}/contact", "GET", false, "contact", true },
         { "/api/listings/{id:guid}", "PUT", false, "upload", true },
         { "/api/listings/{id:guid}/close", "POST", false, "write", true },
         { "/api/listings/{id:guid}/reopen", "POST", false, "write", true },
@@ -68,6 +67,7 @@ public sealed class EndpointMetadataTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/US-8/S4")]
+    [Trait("AC", "FEAT-008/US-5/S4")]
     public void TheMappedApiEndpoints_AreExactlyTheExpectedTable()
     {
         ApiEndpoints()
@@ -79,7 +79,6 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/listings/{id:guid}", "GET"),
                 ("/api/listings/{id:guid}/photos/{photoId:guid}", "GET"),
                 ("/api/my/listings", "GET"),
-                ("/api/listings/{id:guid}/contact", "GET"),
                 ("/api/listings/{id:guid}", "PUT"),
                 ("/api/listings/{id:guid}/close", "POST"),
                 ("/api/listings/{id:guid}/reopen", "POST"),
@@ -147,6 +146,7 @@ public sealed class EndpointMetadataTests : IDisposable
     [Trait("AC", "FEAT-005/US-7/S7")]
     [Trait("AC", "FEAT-005/US-7/S8")]
     [Trait("AC", "FEAT-005/US-8/S4")]
+    [Trait("AC", "FEAT-008/US-5/S6")]
     public void EveryModerationEndpoint_IsBehindTheModeratorPolicy_SoAVisitorGets401AndAUserGets403()
     {
         var moderation = ApiEndpoints().Where(endpoint => Route(endpoint).StartsWith("/api/moderation", StringComparison.Ordinal)).ToList();

@@ -269,27 +269,6 @@ public sealed class CreateListingValidatorTests
         Validate(command).IsValid.ShouldBeTrue();
     }
 
-    [Theory]
-    [Trait("AC", "FEAT-006/US-2/S2")]
-    [InlineData("+3706‮0000000", DomainErrorCodes.PhoneUnsafe)]
-    [InlineData("\u0085+37060000000", DomainErrorCodes.PhoneUnsafe)]
-    [InlineData("abc", DomainErrorCodes.PhoneInvalid)]
-    public void Validate_Phone_UnsafeCharactersGetTheirOwnCode(string phone, string code)
-    {
-        var command = CreateListingFixture.Command(photos: 1) with { ShowPhone = true, Phone = phone };
-
-        Errors(command)["phone"].ShouldBe([code]);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-006/US-2/S2")]
-    public void Validate_PhoneWithoutConsent_IsIgnoredEvenWhenUnsafe()
-    {
-        var command = CreateListingFixture.Command(photos: 1) with { ShowPhone = false, Phone = "bad‮" };
-
-        Validate(command).IsValid.ShouldBeTrue();
-    }
-
     [Fact]
     [Trait("AC", "FEAT-006/US-2/S2")]
     public void Domain_UnsafeText_IsRefusedByTheAggregateToo()

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Main.Api.Features.Listings;
 
-/// <summary><c>PUT /api/listings/{id}</c>: the author edits a listing, adds and removes photos, changes the contact consent (US-3, US-2).</summary>
+/// <summary><c>PUT /api/listings/{id}</c>: the author edits a listing, adds and removes photos.</summary>
 internal static class EditListingEndpoint
 {
     public const string Route = "/{id:guid}";
@@ -20,10 +20,10 @@ internal static class EditListingEndpoint
         "base64), removePhotoIds (repeat the field once per photo to remove) and up to 5 new files in the field photos. The listing " +
         "keeps 1 to 5 photos (a Found listing at least one, also when it was published before photos were required: add one first). " +
         "whereNow and whereNowName are sent again with the whole form: switching the sighting flag on clears where-now, switching it off " +
-        "requires it, a name sent with WithFinder is dropped, and a Lost listing or a sighting refuses it (400 whereNow.not-allowed). Sharing the phone number needs showPhone and phone; withdrawing consent " +
-        "(showEmail false, showPhone false) erases the shared values at once. A listing that is not the caller's, is deleted or unknown " +
+        "requires it, a name sent with WithFinder is dropped, and a Lost listing or a sighting refuses it (400 whereNow.not-allowed). The old showEmail, showPhone and phone fields are ignored. " +
+        "A listing that is not the caller's, is deleted or unknown " +
         "answers 404; one that is Closed or Removed answers 409 listing-not-editable; a version that is no longer current answers 409 " +
-        "listing-modified and nothing changes. The text fields areaText, description, breed and colour (and phone) must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters.";
+        "listing-modified and nothing changes. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters.";
 
     public static RouteGroupBuilder MapEditListing(this RouteGroupBuilder group)
     {

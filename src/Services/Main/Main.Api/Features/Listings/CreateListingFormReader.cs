@@ -37,8 +37,6 @@ internal static class CreateListingFormReader
         var collar = OptionalEnum<CollarInfo>(form, "collar", errors) ?? CollarInfo.Unknown;
         var sightingOnly = Flag(form, "sightingOnly", errors);
         var whereNow = OptionalEnum<WhereNowKind>(form, "whereNow", errors);
-        var showEmail = Flag(form, "showEmail", errors);
-        var showPhone = Flag(form, "showPhone", errors);
 
         if (errors.Count > 0 || type is null || species is null || occurredOn is null || latitude is null || longitude is null || radius is null)
         {
@@ -68,9 +66,6 @@ internal static class CreateListingFormReader
             collar,
             sightingOnly,
             photos,
-            showEmail,
-            showPhone,
-            Text(form, "phone"),
             whereNow,
             Text(form, "whereNowName"));
 

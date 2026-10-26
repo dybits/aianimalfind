@@ -15,7 +15,7 @@ using Moq;
 
 namespace AIAnimalFind.Web.UnitTests.Components;
 
-/// <summary>Edit, close, delete and reopen pages, the contact block and the author actions of the detail page (US-2, US-3).</summary>
+/// <summary>Edit, close, delete and reopen pages, and the author actions of the detail page (US-3).</summary>
 public sealed class ManagePagesTests : WebTestContext
 {
     private static readonly Guid _listingId = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
@@ -42,7 +42,7 @@ public sealed class ManagePagesTests : WebTestContext
     private static MainFailure Failure(int status, string? code = null, Dictionary<string, string[]>? errors = null, TimeSpan? retryAfter = null) =>
         new(status, code, errors ?? [], retryAfter, null, null);
 
-    private static ListingDetailsWire Author(string status = "Active", string type = "Found", bool author = true, bool shareEmail = false, string? phone = null) => new()
+    private static ListingDetailsWire Author(string status = "Active", string type = "Found", bool author = true) => new()
     {
         Id = _listingId,
         Title = "Found cat - Antakalnis",
@@ -61,11 +61,9 @@ public sealed class ManagePagesTests : WebTestContext
         ChipNumber = author ? "985112345678901" : null,
         Photos = [new PhotoWire(_photoA, 0), new PhotoWire(_photoB, 1)],
         WhereNow = type == "Found" ? new WhereNowWire("WithFinder", null) : null,
-        ContactShared = new ContactSharedWire(shareEmail, phone is not null),
         Viewer = new ViewerWire(author, false),
         ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198, 600) : null,
         Version = author ? "AAAAAAAAB9E=" : null,
-        ContactSettings = author ? new ContactSettingsWire(shareEmail, phone is not null, phone) : null,
         CloseReason = status == "Closed" ? "Reunited" : null,
         Removal = status == "Removed" ? new RemovalWire("Spam", null) : null,
     };
@@ -93,7 +91,7 @@ public sealed class ManagePagesTests : WebTestContext
     [Trait("AC", "FEAT-005/US-3/S1")]
     public void Edit_Render_PrefillsTheFormFromTheAuthorViewWithTheVersionInAHiddenField()
     {
-        ListingReturns(Author(shareEmail: true, phone: "+37060000000"));
+        ListingReturns(Author());
 
         var cut = RenderEdit();
 
@@ -106,9 +104,6 @@ public sealed class ManagePagesTests : WebTestContext
         cut.Find("#radiusMetres").GetAttribute("value").ShouldBe("600");
         cut.Find("#occurredOn").GetAttribute("value").ShouldBe("2026-10-14");
         cut.Find("#description").TextContent.ShouldBe("Friendly cat");
-        cut.Find("#showEmail").HasAttribute("checked").ShouldBeTrue();
-        cut.Find("#showPhone").HasAttribute("checked").ShouldBeTrue();
-        cut.Find("#phone").GetAttribute("value").ShouldBe("+37060000000");
         cut.Find("#chipNumber").GetAttribute("value").ShouldBe("985112345678901");
         cut.Find("form").GetAttribute("enctype").ShouldBe("multipart/form-data");
         cut.Find("button[type=submit]:not([name])").TextContent.ShouldBe("Save changes");
@@ -250,26 +245,6 @@ public sealed class ManagePagesTests : WebTestContext
         cut.Find("#listing-errors").TextContent.ShouldContain(UiText.CorrectMarkedFields);
         _main.Verify(m => m.EditListingAsync(It.IsAny<EditListingRequest>(), It.IsAny<CancellationToken>()), Times.Never);
         cut.FindAll("input[name='removePhotoIds'][checked]").Count.ShouldBe(2);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S4")]
-    public async Task Edit_SharingAnInvalidPhone_ShowsTheStoryTextOnTheFieldAndSavesNothing()
-    {
-        ListingReturns(Author());
-        var cut = RenderEdit();
-        Change(cut, input =>
-        {
-            input.ShowPhone = true;
-            input.Phone = "abc";
-        });
-
-        await cut.Find("form").SubmitAsync();
-
-        cut.Find("#phone-error").TextContent.ShouldContain("Enter a valid phone number (7-15 digits, optional +)");
-        cut.Find("#phone").HasAttribute("autofocus").ShouldBeTrue();
-        cut.Find("#phone").GetAttribute("value").ShouldBe("abc");
-        _main.Verify(m => m.EditListingAsync(It.IsAny<EditListingRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
@@ -528,121 +503,6 @@ public sealed class ManagePagesTests : WebTestContext
         }
     }
 
-    // ---- contact block ----
-
-    private IRenderedComponent<ContactBlock> RenderContact(bool email, bool phone, bool signedIn, bool author = false, ContactSettingsWire? settings = null)
-    {
-        _main.Invocations.Clear();
-        return Render<ContactBlock>(p => p
-            .Add(c => c.ListingId, _listingId)
-            .Add(c => c.Shared, new ContactSharedWire(email, phone))
-            .Add(c => c.IsAuthor, author)
-            .Add(c => c.Settings, settings)
-            .AddCascadingValue(State(signedIn ? User() : Anonymous()))
-            .AddCascadingValue(_http));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public void Contact_NothingShared_SaysSoToEveryoneAndNeverAsksMain()
-    {
-        var visitor = RenderContact(false, false, signedIn: false);
-        var user = RenderContact(false, false, signedIn: true);
-
-        visitor.Find("[data-contact=none]").TextContent.ShouldBe("The author has not shared contact details");
-        user.Find("[data-contact=none]").TextContent.ShouldBe("The author has not shared contact details");
-        _main.Verify(m => m.GetContactAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Theory]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void Contact_Visitor_IsAskedToSignInAndNeverGetsAValueOrACall(bool email, bool phone)
-    {
-        var cut = RenderContact(email, phone, signedIn: false);
-
-        cut.Find("[data-contact=sign-in]").TextContent.ShouldContain("Sign in to see contact details");
-        cut.Find("a").GetAttribute("href").ShouldBe($"/login?returnUrl={System.Uri.EscapeDataString($"/listings/{_listingId:D}")}");
-        cut.Markup.ShouldNotContain("@");
-        cut.Markup.ShouldNotContain("+370");
-        _main.Verify(m => m.GetContactAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public void Contact_SignedInUser_SeesTheSharedValues()
-    {
-        _main.Setup(m => m.GetContactAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactWire>.Success(new ContactWire("author@example.com", "+37060000000")));
-
-        var cut = RenderContact(true, true, signedIn: true);
-
-        var values = cut.Find("[data-contact=values]");
-        values.TextContent.ShouldContain("author@example.com");
-        values.TextContent.ShouldContain("+37060000000");
-        _main.Verify(m => m.GetContactAsync(_listingId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public void Contact_OnlyThePhoneShared_ShowsNoEmailRow()
-    {
-        _main.Setup(m => m.GetContactAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactWire>.Success(new ContactWire(null, "+37060000000")));
-
-        var cut = RenderContact(false, true, signedIn: true);
-
-        cut.FindAll("dt").Select(dt => dt.TextContent).ShouldBe(["Phone"]);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S6")]
-    public void Contact_Throttled_ShowsTheStoryTextInsteadOfTheBlock()
-    {
-        _main.Setup(m => m.GetContactAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactWire>.Failed(Failure(429, retryAfter: TimeSpan.FromMinutes(40))));
-
-        var cut = RenderContact(true, false, signedIn: true);
-
-        cut.Find("[data-contact=message]").TextContent.ShouldBe("Contact details are temporarily unavailable. Try again later.");
-        cut.FindAll("[data-contact=values]").ShouldBeEmpty();
-    }
-
-    [Theory]
-    [InlineData(500)]
-    [InlineData(503)]
-    [InlineData(404)]
-    public void Contact_OtherFailures_AreCalm(int status)
-    {
-        _main.Setup(m => m.GetContactAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactWire>.Failed(Failure(status)));
-
-        var cut = RenderContact(true, true, signedIn: true);
-
-        cut.Find("[data-contact=message]").TextContent.ShouldBe(status == 404 ? UiText.ContactNotShared : UiText.ContactUnavailable);
-    }
-
-    [Fact]
-    public void Contact_RefusedToken_EndsTheSession()
-    {
-        _main.Setup(m => m.GetContactAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactWire>.Failed(Failure(401)));
-
-        RenderContact(true, true, signedIn: true);
-
-        Uri.ShouldContain("reason=session-ended");
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S5")]
-    public void Contact_Author_SeesHisOwnSettingsWithoutAnyRequest()
-    {
-        var cut = RenderContact(true, true, signedIn: true, author: true, settings: new ContactSettingsWire(true, true, "+37060000000"));
-
-        cut.Find("[data-contact=own]").TextContent.ShouldContain("details you chose to share");
-        cut.Markup.ShouldContain("+37060000000");
-        cut.Markup.ShouldContain("Your account email");
-        _main.Verify(m => m.GetContactAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
     // ---- detail page: author actions ----
 
     private IRenderedComponent<ListingDetails> RenderDetails(bool signedIn = true)
@@ -742,28 +602,40 @@ public sealed class ManagePagesTests : WebTestContext
         Uri.ShouldContain("reason=session-ended");
     }
 
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    public void Details_ContactBlock_IsOnThePageAndAVisitorOfASharingListingIsAskedToSignIn()
-    {
-        ListingReturns(Author(author: false, shareEmail: true));
-
-        var cut = RenderDetails(signedIn: false);
-
-        cut.Find("[data-contact-block] [data-contact=sign-in]").TextContent.ShouldContain("Sign in to see contact details");
-        _main.Verify(m => m.GetContactAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public void Details_ListingThatSharesNothing_SaysSoWithoutAContactCall()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("AC", "FEAT-008/US-5/S1")]
+    [Trait("AC", "FEAT-008/US-5/S2")]
+    public void Details_SaysContactRequestsAreComingSoon_AndHasNoContactDetailOrCall(bool signedIn)
     {
         ListingReturns(Author(author: false));
 
-        var cut = RenderDetails();
+        var cut = RenderDetails(signedIn);
 
-        cut.Find("[data-contact=none]").TextContent.ShouldBe("The author has not shared contact details");
-        _main.Verify(m => m.GetContactAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        cut.Find("[data-contact-coming-soon]").TextContent.ShouldContain("Contact requests are coming soon");
+        cut.Markup.ShouldNotContain("mailto:", Case.Insensitive);
+        cut.Markup.ShouldNotContain("tel:", Case.Insensitive);
+        cut.FindAll("[data-contact-block]").ShouldBeEmpty();
+        cut.FindAll("[data-contact]").ShouldBeEmpty();
+        _main.Verify(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>()), Times.Once);
+        _main.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-008/US-5/S2")]
+    public void Edit_Form_HasNoShowEmailShowPhoneOrPhoneControls()
+    {
+        ListingReturns(Author());
+
+        var cut = RenderEdit();
+
+        cut.FindAll("#showEmail, #showPhone, #phone, input[type=tel]").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain("Show my email", Case.Insensitive);
+        cut.Markup.ShouldNotContain("Show my phone", Case.Insensitive);
+        cut.Markup.ShouldNotContain("Input.ShowEmail");
+        cut.Markup.ShouldNotContain("Input.ShowPhone");
+        cut.Markup.ShouldNotContain("Input.Phone");
     }
 
     // ---- my listings ----

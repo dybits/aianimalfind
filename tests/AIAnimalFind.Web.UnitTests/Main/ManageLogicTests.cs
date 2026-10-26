@@ -16,15 +16,6 @@ public sealed class ManageLogicTests
     // ---- mapper ----
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S4")]
-    public void MapCreate_PhoneInvalid_IsTheStoryText()
-    {
-        var errors = MainProblemMapper.MapCreate(Failure(400, errors: new() { ["phone"] = ["phone.invalid"] }), 0);
-
-        errors.Fields["phone"].ShouldBe(["Enter a valid phone number (7-15 digits, optional +)"]);
-    }
-
-    [Fact]
     [Trait("AC", "FEAT-005/US-3/S7")]
     public void MapEdit_FoundNeedsOnePhoto_IsTheEditStoryTextWhileCreateKeepsItsOwn()
     {
@@ -84,18 +75,6 @@ public sealed class ManageLogicTests
         Should.Throw<ArgumentNullException>(() => MainProblemMapper.MapManage(null!));
     }
 
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S6")]
-    public void MapContact_ThrottledUnavailableAndNotFound()
-    {
-        MainProblemMapper.MapContact(Failure(429, retryAfter: TimeSpan.FromHours(1))).ShouldBe("Contact details are temporarily unavailable. Try again later.");
-        MainProblemMapper.MapContact(Failure(404)).ShouldBeNull();
-        MainProblemMapper.MapContact(Failure(500)).ShouldBe(UiText.ContactUnavailable);
-        MainProblemMapper.MapContact(MainFailure.Unavailable(MainUnavailableReason.Timeout)).ShouldBe(UiText.ContactUnavailable);
-        MainProblemMapper.MapContact(Failure(503, MainFailure.AuthKeysUnavailableCode)).ShouldBe(UiText.ContactUnavailable);
-        Should.Throw<ArgumentNullException>(() => MainProblemMapper.MapContact(null!));
-    }
-
     // ---- validator ----
 
     private static ListingFormInput Valid() => new()
@@ -112,31 +91,6 @@ public sealed class ManageLogicTests
     };
 
     private static ListingInputValidator Validator() => new(_time);
-
-    [Theory]
-    [Trait("AC", "FEAT-005/US-2/S4")]
-    [InlineData("+37060000000", true)]
-    [InlineData("1234567", true)]
-    [InlineData("123456789012345", true)]
-    [InlineData("+123456789012345", true)]
-    [InlineData("abc", false)]
-    [InlineData("123456", false)]
-    [InlineData("1234567890123456", false)]
-    [InlineData("+12", false)]
-    [InlineData("12 345 67", false)]
-    [InlineData("", false)]
-    [InlineData(null, false)]
-    public void Validate_PhoneIsCheckedOnlyWhileItIsShared(string? phone, bool valid)
-    {
-        var shared = Valid();
-        shared.ShowPhone = true;
-        shared.Phone = phone;
-        var notShared = Valid();
-        notShared.Phone = phone;
-
-        (Validator().Validate(shared, [100]).First("phone") is null).ShouldBe(valid);
-        Validator().Validate(notShared, [100]).First("phone").ShouldBeNull();
-    }
 
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
@@ -180,12 +134,10 @@ public sealed class ManageLogicTests
         var input = Valid();
         input.AreaText = ",,";
         input.Version = null;
-        input.ShowPhone = true;
-        input.Phone = "x";
 
         var errors = Validator().ValidateEdit(input, true, 1, 0, []);
 
-        errors.Fields.Keys.ShouldBe(["areaText", "phone", "version"], ignoreOrder: true);
+        errors.Fields.Keys.ShouldBe(["areaText", "version"], ignoreOrder: true);
         Should.Throw<ArgumentNullException>(() => Validator().ValidateEdit(null!, true, 1, 0, []));
         Should.Throw<ArgumentNullException>(() => Validator().ValidateEdit(Valid(), true, 1, 0, null!));
     }
@@ -193,23 +145,14 @@ public sealed class ManageLogicTests
     // ---- fields ----
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S3")]
-    public void ToFields_ContactConsent_IsSentOnlyWhenTicked()
+    [Trait("AC", "FEAT-008/US-5/S3")]
+    public void ToFields_NeverCarriesAContactField()
     {
-        var off = Valid();
-        off.Phone = "+37060000000";
-        off.Version = null;
-        var on = Valid();
-        on.ShowEmail = true;
-        on.ShowPhone = true;
-        on.Phone = " +37060000000 ";
+        var input = Valid();
 
-        off.ToFields().Keys.ShouldNotContain("showEmail");
-        off.ToFields().Keys.ShouldNotContain("showPhone");
-        off.ToFields().Keys.ShouldNotContain("phone");
-        on.ToFields()["showEmail"].ShouldBe("true");
-        on.ToFields()["showPhone"].ShouldBe("true");
-        on.ToFields()["phone"].ShouldBe("+37060000000");
+        input.ToFields().Keys.ShouldNotContain(key => key == "showEmail" || key == "showPhone" || key == "phone");
+        typeof(ListingFormInput).GetProperties().Select(property => property.Name)
+            .ShouldNotContain(name => name.Contains("Phone", StringComparison.Ordinal) || name.StartsWith("ShowEmail", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -18,10 +18,9 @@ public sealed class MainApiClientManageTests
 
     private const string ListingJson = """
         {"id":"5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","title":"Found cat - Antakalnis","type":"Found","species":"Cat","status":"Active","areaText":"Vilnius",
-         "occurredOn":"2026-10-14","description":"Friendly","hasChip":false,"sightingOnly":false,"photos":[],"contactShared":{"email":true,"phone":true},
+         "occurredOn":"2026-10-14","description":"Friendly","hasChip":false,"sightingOnly":false,"photos":[],
          "createdAt":"2026-10-14T12:00:00+00:00","updatedAt":"2026-10-14T12:00:00+00:00","viewer":{"isAuthor":true,"isStaff":false},
-         "exactLocation":{"latitude":54.7234,"longitude":25.3321,"radiusMetres":600},"version":"AAAAAAAAB9E=",
-         "contactSettings":{"showEmail":true,"showPhone":true,"phone":"+37060000000"}}
+         "exactLocation":{"latitude":54.7234,"longitude":25.3321,"radiusMetres":600},"version":"AAAAAAAAB9E="}
         """;
 
     private readonly FakeLogger<MainApiClient> _logger = new();
@@ -47,14 +46,13 @@ public sealed class MainApiClientManageTests
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, ListingJson);
         var request = new EditListingRequest(
             _id,
-            new Dictionary<string, string> { ["version"] = "AAAAAAAAB9E=", ["description"] = "New text", ["showPhone"] = "true", ["phone"] = "+37060000000" },
+            new Dictionary<string, string> { ["version"] = "AAAAAAAAB9E=", ["description"] = "New text" },
             [_photo],
             [new PhotoFile(() => new MemoryStream(Encoding.ASCII.GetBytes("JPEGDATA")), 8)]);
 
         var result = await Create(handler).EditListingAsync(request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.ContactSettings.ShouldNotBeNull().Phone.ShouldBe("+37060000000");
         result.Value.ExactLocation.ShouldNotBeNull().RadiusMetres.ShouldBe(600);
         var sent = handler.Requests.ShouldHaveSingleItem();
         sent.Method.ShouldBe(HttpMethod.Put);
@@ -183,70 +181,31 @@ public sealed class MainApiClientManageTests
         handler.Requests.ShouldBeEmpty();
     }
 
-    // ---- contact ----
+    // ---- contacts are gone (US-5) ----
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    public async Task Contact_Ok_ReadsTheSharedValuesWithTheBearerToken()
+    [Trait("AC", "FEAT-008/US-5/S4")]
+    public void Client_HasNoContactCall()
     {
-        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"email":"author@example.com","phone":"+37060000000"}""");
-
-        var result = await Create(handler).GetContactAsync(_id, TestContext.Current.CancellationToken);
-
-        result.Value.Email.ShouldBe("author@example.com");
-        result.Value.Phone.ShouldBe("+37060000000");
-        var sent = handler.Requests.Single();
-        sent.Uri.ShouldBe(new Uri($"https://main.test/api/listings/{_id:D}/contact"));
-        sent.Authorization.ShouldBe($"Bearer {AccessToken}");
+        typeof(IMainApiClient).GetMethods().Select(method => method.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal));
+        typeof(MainApiClient).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Select(field => field.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal));
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-2/S1")]
-    public async Task Contact_EmptyObject_IsNothingShared()
+    [Trait("AC", "FEAT-008/US-5/S3")]
+    public async Task Edit_SendsNoContactField_EvenWhenAnOldFieldWasPutInTheForm()
     {
-        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, "{}");
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, ListingJson);
+        var input = new ListingFormInput { AreaText = "Vilnius", Version = "AAAAAAAAB9E=" };
 
-        var result = await Create(handler).GetContactAsync(_id, TestContext.Current.CancellationToken);
+        input.ToFields().Keys.ShouldNotContain(key => key == "showEmail" || key == "showPhone" || key == "phone");
+        var request = new EditListingRequest(_id, input.ToFields(), [], []);
+        await Create(handler).EditListingAsync(request, TestContext.Current.CancellationToken);
 
-        result.Value.ShouldBe(new ContactWire(null, null));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    public async Task Contact_Visitor_NeverReachesMain()
-    {
-        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, "{}");
-
-        var result = await Create(handler, token: null).GetContactAsync(_id, TestContext.Current.CancellationToken);
-
-        result.Failure.IsSessionEnded.ShouldBeTrue();
-        handler.Requests.ShouldBeEmpty();
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S6")]
-    public async Task Contact_RateLimited_KeepsTheWait()
-    {
-        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.TooManyRequests, Problem("https://aianimalfind.dev/problems/rate-limit", 429), "120");
-
-        var result = await Create(handler).GetContactAsync(_id, TestContext.Current.CancellationToken);
-
-        result.Failure.StatusCode.ShouldBe(429);
-        result.Failure.RetryAfter.ShouldBe(TimeSpan.FromSeconds(120));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-005/US-2/S2")]
-    public async Task Contact_Values_AreNeverLoggedNorPrinted()
-    {
-        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"email":"author@example.com","phone":"+37060000000"}""");
-        var result = await Create(handler).GetContactAsync(_id, TestContext.Current.CancellationToken);
-
-        result.Value.ToString().ShouldBe("[redacted]");
-        _logger.Collector.GetSnapshot().Select(record => record.Message).ShouldAllBe(message => !message.Contains("author@example.com") && !message.Contains("+37060000000"));
-
-        var failing = StubHttpMessageHandler.Responding(HttpStatusCode.InternalServerError, "author@example.com +37060000000");
-        await Create(failing).GetContactAsync(_id, TestContext.Current.CancellationToken);
-        _logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ShouldAllBe(record => !record.Message.Contains("author@example.com"));
+        var body = handler.Requests.Single().Body ?? string.Empty;
+        body.ShouldNotContain("showEmail");
+        body.ShouldNotContain("showPhone");
+        body.ShouldNotContain("name=\"phone\"");
     }
 }

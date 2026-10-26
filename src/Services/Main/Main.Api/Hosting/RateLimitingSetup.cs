@@ -1,4 +1,3 @@
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -18,11 +17,8 @@ internal static class RateLimitingSetup
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = RateLimitRejectionWriter.WriteAsync;
-            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
-                context => RateLimitPolicies.CreateContactPerIp(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Write, context => RateLimitPolicies.CreateWrite(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Upload, context => RateLimitPolicies.CreateUpload(context, Settings(context)));
-            options.AddPolicy(RateLimitPolicies.Contact, context => RateLimitPolicies.CreateContact(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Read, context => RateLimitPolicies.CreateRead(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Search, context => RateLimitPolicies.CreateSearch(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.Photos, context => RateLimitPolicies.CreatePhotos(context, Settings(context)));

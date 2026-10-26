@@ -20,7 +20,6 @@ internal static class ListingsEndpoints
         group.MapCreateListing();
         group.MapGetListing();
         group.MapGetListingPhoto();
-        group.MapGetContact();
         group.MapEditListing();
         group.MapManageListing();
 

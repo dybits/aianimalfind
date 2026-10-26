@@ -86,7 +86,6 @@ internal static class UiText
     public const string DescriptionUnsafe = "Description contains characters that are not allowed.";
     public const string BreedUnsafe = "Breed contains characters that are not allowed.";
     public const string ColourUnsafe = "Colour contains characters that are not allowed.";
-    public const string PhoneUnsafe = "Phone number contains characters that are not allowed.";
     public const string DescriptionTooLong = "Description must be at most 2000 characters.";
     public const string BreedTooLong = "Breed must be at most 60 characters.";
     public const string ColourTooLong = "Colour must be at most 100 characters.";
@@ -229,13 +228,8 @@ internal static class UiText
     public static string ListingsFound(int total) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total} {(total == 1 ? "listing" : "listings")} found");
 
-    // Contact consent (US-2).
-    public const string PhoneInvalid = "Enter a valid phone number (7-15 digits, optional +)";
-    public const string ContactNotShared = "The author has not shared contact details";
-    public const string ContactSignIn = "Sign in to see contact details";
-    public const string ContactThrottled = "Contact details are temporarily unavailable. Try again later.";
-    public const string ContactUnavailable = "Contact details could not be loaded. Please try again in a moment.";
-    public const string ContactYoursNotShared = "You do not share any contact details. Change this with Edit.";
+    // Private contacts (US-5): a listing carries no contact details; contact requests are a later feature.
+    public const string ContactRequestsComingSoon = "Contact requests are coming soon";
 
     // Managing a listing (US-3).
     public const string ListingClosedNoEdit = "This listing is closed";
