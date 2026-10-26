@@ -1,4 +1,5 @@
 using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Auth.Users;
 using AIAnimalFind.Web.Components;
 using AIAnimalFind.Web.Main;
 using AIAnimalFind.Web.Places;
@@ -79,6 +80,7 @@ internal static class WebHostingExtensions
 
         services.AddAuthApiClient();
         services.AddMainApiClient();
+        services.AddAuthUsersClient();
         services.AddSessionAuthentication();
         services.AddPlaceSearch();
 
@@ -99,6 +101,29 @@ internal static class WebHostingExtensions
 
         services.AddHttpClient<IMainApiClient, MainApiClient>((provider, client) =>
                 MainApiClient.Configure(client, provider.GetRequiredService<IOptions<MainApiOptions>>().Value))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+            })
+            .AddHttpMessageHandler<ClientIpForwardingHandler>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// The typed client for the Admin role API of Auth: same handler settings as the other clients, the signed-in Admin's session token
+    /// as Bearer, a 64 KB cap. Reuses <see cref="AuthApiOptions"/> (no new key) and does not depend on the order of the registrations.
+    /// </summary>
+    internal static IServiceCollection AddAuthUsersClient(this IServiceCollection services)
+    {
+        services.AddHttpContextAccessor();
+        services.TryAddTransient<ClientIpForwardingHandler>();
+        services.TryAddScoped<ISessionAccessToken, SessionAccessToken>();
+
+        services.AddHttpClient<IAuthUsersClient, AuthUsersClient>((provider, client) =>
+                AuthUsersClient.Configure(client, provider.GetRequiredService<IOptions<AuthApiOptions>>().Value))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
                 UseCookies = false,
