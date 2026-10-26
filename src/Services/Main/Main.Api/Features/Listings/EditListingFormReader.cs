@@ -32,6 +32,7 @@ internal static class EditListingFormReader
         var size = OptionalEnum<AnimalSize>(form, "size", errors);
         var collar = OptionalEnum<CollarInfo>(form, "collar", errors) ?? CollarInfo.Unknown;
         var sightingOnly = Flag(form, "sightingOnly", errors);
+        var whereNow = OptionalEnum<WhereNowKind>(form, "whereNow", errors);
         var showEmail = Flag(form, "showEmail", errors);
         var showPhone = Flag(form, "showPhone", errors);
         var removeIds = RemovePhotoIds(form, errors);
@@ -67,7 +68,9 @@ internal static class EditListingFormReader
             showPhone,
             Text(form, "phone"),
             removeIds,
-            photos);
+            photos,
+            whereNow,
+            Text(form, "whereNowName"));
 
         return new FormReadResult(command, errors);
     }

@@ -34,7 +34,9 @@ public sealed record ListingDetailsView(
     bool IsAuthor,
     AuthorOnlyView? AuthorOnly,
     bool IsStaff = false,
-    StaffOnlyView? StaffOnly = null);
+    StaffOnlyView? StaffOnly = null,
+    WhereNowKind? WhereNow = null,
+    string? WhereNowName = null);
 
 /// <summary>What only the author sees of a listing.</summary>
 public sealed record AuthorOnlyView(
@@ -157,7 +159,9 @@ public static class ListingViews
                 listing.RemovedAt,
                 listing.Version,
                 listing.ContactPhone,
-                listing.RadiusMetres));
+                listing.RadiusMetres),
+            WhereNow: listing.WhereNow,
+            WhereNowName: listing.WhereNowName);
     }
 
     private static ListingDetailsView From(PublicListingRow row, bool isAuthor, AuthorOnlyView? authorOnly) => new(
@@ -184,5 +188,7 @@ public static class ListingViews
         row.CreatedAt,
         row.UpdatedAt,
         isAuthor,
-        authorOnly);
+        authorOnly,
+        WhereNow: row.WhereNow,
+        WhereNowName: row.WhereNowName);
 }

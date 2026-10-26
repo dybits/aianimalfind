@@ -15,7 +15,9 @@ internal static class RowBuilder
         bool hasChip = true,
         bool emailShared = false,
         bool phoneShared = false,
-        int radiusMetres = 500) =>
+        int radiusMetres = 500,
+        WhereNowKind? whereNow = null,
+        string? whereNowName = null) =>
         new(
             ListingBuilder.ListingId,
             authorId ?? ListingBuilder.AuthorId,
@@ -40,7 +42,9 @@ internal static class RowBuilder
             phoneShared,
             ListingBuilder.Now,
             ListingBuilder.Now,
-            [new PhotoRef(Photo, 0)]);
+            [new PhotoRef(Photo, 0)],
+            whereNow,
+            whereNowName);
 
     public static AuthorOnlyRow AuthorOnly(CloseReason? closeReason = null, string? removalReason = null) =>
         new(54.723412, 25.332187, "985112345678901", closeReason, closeReason is null ? null : ListingBuilder.Now, removalReason, removalReason is null ? null : ListingBuilder.Now, [0, 0, 0, 0, 0, 0, 7, 209]);

@@ -70,6 +70,12 @@ public sealed class Listing
 
     public bool SightingOnly { get; private set; }
 
+    /// <summary>Where the animal is now: set for a Found listing that is not a sighting, otherwise <see langword="null"/> (US-4).</summary>
+    public WhereNowKind? WhereNow { get; private set; }
+
+    /// <summary>The public name of the shelter or clinic; only with <see cref="WhereNowKind.Shelter"/> or <see cref="WhereNowKind.VetClinic"/>.</summary>
+    public string? WhereNowName { get; private set; }
+
     public bool ShowEmail { get; private set; }
 
     public string? ContactPhone { get; private set; }
@@ -119,6 +125,7 @@ public sealed class Listing
         Require(data.Photos.Count <= maxPhotos, "photos", DomainErrorCodes.PhotosTooMany);
         Require(data.Type != ListingType.Found || data.Photos.Count >= 1, "photos", DomainErrorCodes.PhotosFoundNeedsOne);
         Require(!data.SightingOnly || data.Type == ListingType.Found, "sightingOnly", DomainErrorCodes.SightingOnlyNotFound);
+        var whereNow = Listings.WhereNow.Resolve(data.Type, data.SightingOnly, data.WhereNow, data.WhereNowName);
 
         var listing = new Listing
         {
@@ -140,6 +147,8 @@ public sealed class Listing
             Collar = data.Collar,
             ChipNumber = chip,
             SightingOnly = data.SightingOnly,
+            WhereNow = whereNow.Kind,
+            WhereNowName = whereNow.Name,
             ShowEmail = data.ShowEmail,
             ContactPhone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone),
             CreatedAt = now,
@@ -183,6 +192,7 @@ public sealed class Listing
         Require(breed is null || breed.Length <= MaxBreedLength, "breed", DomainErrorCodes.BreedTooLong);
         Require(colour is null || colour.Length <= MaxColourLength, "colour", DomainErrorCodes.ColourTooLong);
         Require(!data.SightingOnly || Type == ListingType.Found, "sightingOnly", DomainErrorCodes.SightingOnlyNotFound);
+        var whereNow = Listings.WhereNow.Resolve(Type, data.SightingOnly, data.WhereNow, data.WhereNowName);
 
         var removeIds = data.RemovePhotoIds.Distinct().ToList();
         Require(removeIds.All(id => _photos.Any(photo => photo.Id == id)), "removePhotoIds", DomainErrorCodes.RemovePhotoIdsInvalid);
@@ -209,6 +219,8 @@ public sealed class Listing
         Collar = data.Collar;
         ChipNumber = chip;
         SightingOnly = data.SightingOnly;
+        WhereNow = whereNow.Kind;
+        WhereNowName = whereNow.Name;
         SetContact(data.ShowEmail, phone);
 
         _photos.RemoveAll(photo => removeIds.Contains(photo.Id));

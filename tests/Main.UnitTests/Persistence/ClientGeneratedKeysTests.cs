@@ -44,7 +44,7 @@ public sealed class ClientGeneratedKeysTests
 
         var edit = new ListingEdit(
             new DateOnly(2026, 10, 14), "Vilnius, Zverynas", GeoPoint.Create(54.7234, 25.3321), 600, "Text", null, null, null, null,
-            CollarInfo.Unknown, false, false, null, [], [new NewListingPhoto(Guid.NewGuid(), 800, 600, 100_000, 10_000)]);
+            CollarInfo.Unknown, false, false, null, [], [new NewListingPhoto(Guid.NewGuid(), 800, 600, 100_000, 10_000)], WhereNowKind.WithFinder);
         listing.Edit(edit, ListingBuilder.Now, 5);
         context.ChangeTracker.DetectChanges();
 

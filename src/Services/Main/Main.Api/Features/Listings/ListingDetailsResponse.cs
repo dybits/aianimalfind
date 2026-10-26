@@ -23,6 +23,7 @@ namespace Main.Api.Features.Listings;
 /// <param name="Collar">Yes, No or Unknown.</param>
 /// <param name="HasChip">Whether a microchip number was given. The number itself is shown to the author only.</param>
 /// <param name="SightingOnly">Found only: the finder saw the animal but did not take it.</param>
+/// <param name="WhereNow">Found (not a sighting) only: where the animal is now. Absent for Lost listings and sightings.</param>
 /// <param name="Photos">The gallery in order; fetch a photo with the photo endpoint.</param>
 /// <param name="ContactShared">Which contact details the author shares with signed-in users. The values are never part of this response.</param>
 /// <param name="CreatedAt">When the listing was created (UTC).</param>
@@ -52,6 +53,7 @@ internal sealed record ListingDetailsResponse(
     CollarInfo Collar,
     bool HasChip,
     bool SightingOnly,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhereNowResponse? WhereNow,
     IReadOnlyList<PhotoResponse> Photos,
     ContactSharedResponse ContactShared,
     DateTimeOffset CreatedAt,
@@ -65,6 +67,11 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContactSettingsResponse? ContactSettings = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null);
+
+/// <summary>Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).</summary>
+/// <param name="Kind">WithFinder, Shelter or VetClinic.</param>
+/// <param name="Name">The shelter or clinic name (Shelter and VetClinic only).</param>
+internal sealed record WhereNowResponse(WhereNowKind Kind, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Name);
 
 /// <summary>The public point of a listing: the centre of a ~300 m grid cell, never the exact point.</summary>
 /// <param name="Latitude">Degrees north.</param>

@@ -23,6 +23,7 @@ internal static class MultipartRequest
         ["colour"] = "Grey",
         ["size"] = "Small",
         ["collar"] = "Unknown",
+        ["whereNow"] = "WithFinder",
     };
 
     public static ClaimsPrincipal Principal(Guid? subject = null, string? email = "anna@example.com")

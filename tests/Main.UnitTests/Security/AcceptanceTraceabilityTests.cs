@@ -73,6 +73,12 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-008/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(@"^FEAT-008/US-4/S([1-9]|1[0-2])$", "FEAT-008 tags in Main are FEAT-008/US-4/S1 to S12");
+            return;
+        }
+
         var scenario = ScenarioTag().Match(tag);
         if (!scenario.Success)
         {

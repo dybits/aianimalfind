@@ -38,6 +38,7 @@ public sealed class ManageEndpointsTests : IDisposable
         ["longitude"] = "25.3321",
         ["radiusMetres"] = "600",
         ["description"] = "Updated text",
+        ["whereNow"] = "WithFinder",
     };
 
     private Task<IResult> Put(DefaultHttpContext context, ClaimsPrincipal? principal = null, Guid? id = null) =>

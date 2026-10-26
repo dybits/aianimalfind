@@ -79,6 +79,16 @@ public sealed class EditListingValidator : AbstractValidator<EditListingCommand>
             .OverridePropertyName("chipNumber")
             .WithMessage(DomainErrorCodes.ChipNumberInvalid);
 
+        // The type of the listing is not in the command: the rules that do not need it are checked here, "required" and "Lost listings
+        // carry none" are enforced by the aggregate once the listing is loaded.
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            if (command.WhereNow is not null || !string.IsNullOrWhiteSpace(command.WhereNowName))
+            {
+                WhereNowRules.Check(context, ListingType.Found, command.SightingOnly, command.WhereNow, command.WhereNowName);
+            }
+        });
+
         RuleFor(command => command).Custom((command, context) =>
             TextRules.Check(context, command.AreaText, command.Description, command.Breed, command.Colour));
 

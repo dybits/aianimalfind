@@ -21,7 +21,9 @@ public sealed class ListingManageTests
         string? phone = null,
         bool sightingOnly = false,
         IReadOnlyCollection<Guid>? remove = null,
-        IReadOnlyList<NewListingPhoto>? added = null) =>
+        IReadOnlyList<NewListingPhoto>? added = null,
+        WhereNowKind? whereNow = null,
+        string? whereNowName = null) =>
         new(
             new DateOnly(2026, 10, 13),
             area,
@@ -37,7 +39,9 @@ public sealed class ListingManageTests
             showEmail,
             phone,
             remove ?? [],
-            added ?? []);
+            added ?? [],
+            whereNow ?? (listing.Type == ListingType.Found && !sightingOnly ? WhereNowKind.WithFinder : null),
+            whereNowName);
 
     private static NewListingPhoto NewPhoto(int n) => new(new Guid($"99999999-0000-0000-0000-{n:D12}"), 800, 600, 100_000, 10_000);
 

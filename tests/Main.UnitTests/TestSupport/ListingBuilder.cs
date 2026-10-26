@@ -22,7 +22,9 @@ internal static class ListingBuilder
         string? description = "Friendly grey cat",
         string? chip = null,
         bool sightingOnly = false,
-        Species species = Species.Cat) =>
+        Species species = Species.Cat,
+        WhereNowKind? whereNow = null,
+        string? whereNowName = null) =>
         new(
             ListingId,
             AuthorId,
@@ -39,7 +41,9 @@ internal static class ListingBuilder
             chip,
             CollarInfo.Unknown,
             sightingOnly,
-            [.. Enumerable.Range(1, photos).Select(Photo)]);
+            [.. Enumerable.Range(1, photos).Select(Photo)],
+            WhereNow: whereNow ?? (type == ListingType.Found && !sightingOnly ? WhereNowKind.WithFinder : null),
+            WhereNowName: whereNowName);
 
     public static Listing Created(ListingType type = ListingType.Found, int photos = 1) =>
         Listing.Create(New(type, photos), Now);
