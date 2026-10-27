@@ -19,6 +19,11 @@ internal static class TestConfiguration
             ["ConnectionStrings:AuthDb"] = UnusedConnectionString,
             ["Jwt:Issuer"] = TestSigningKeys.Issuer,
             ["Jwt:SigningKey:PrivateKeyPem"] = TestSigningKeys.ActivePrivatePem,
+            ["Jwt:Audience"] = "aianimalfind-api",
+            ["Erasure:MainBaseUrl"] = "https://main.test",
+            ["Erasure:ServiceTokenAudience"] = "aianimalfind-main-internal",
+            ["Erasure:RetryBackoff:0"] = "00:01:00",
+            ["Erasure:RetryBackoff:1"] = "00:05:00",
         };
 
         if (overrides is not null)

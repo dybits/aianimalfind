@@ -1,6 +1,8 @@
+using Auth.Infrastructure.Erasure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Auth.Infrastructure.Tokens;
@@ -25,6 +27,16 @@ public static class TokenServiceCollectionExtensions
 
         services.TryAddSingleton<ISigningKeyProvider, ConfigurationSigningKeyProvider>();
         services.TryAddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
+
+        // FEAT-010: the service token Auth uses to call Main's internal erasure route (signed with the same key; never user-callable).
+        services.AddOptions<ErasureOptions>()
+            .Bind(configuration.GetSection(ErasureOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ErasureOptions>>(provider =>
+            new ErasureOptionsValidator(
+                configuration[$"{JwtOptions.SectionName}:{nameof(JwtOptions.Audience)}"] ?? new JwtOptions().Audience,
+                provider.GetService<IHostEnvironment>()));
+        services.TryAddSingleton<IServiceTokenIssuer, ServiceTokenIssuer>();
 
         services.AddOptions<RefreshTokenOptions>()
             .Bind(configuration.GetSection(RefreshTokenOptions.SectionName))

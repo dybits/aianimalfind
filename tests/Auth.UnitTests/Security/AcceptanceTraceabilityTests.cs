@@ -129,6 +129,18 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-003/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature003ScenarioTag();
 
+    [GeneratedRegex(@"^FEAT-010/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature010ScenarioTag();
+
+    // FEAT-010 (01-story.md): scenarios per story. Numbering follows the story text (US-1 S1-6, US-2 S1-8, US-3 S1-5, US-4 S1-3).
+    private static readonly Dictionary<int, int> _feature010ScenarioCounts = new()
+    {
+        [1] = 6,
+        [2] = 8,
+        [3] = 5,
+        [4] = 3,
+    };
+
     [GeneratedRegex(@"^FEAT-\d+/")]
     private static partial Regex AnyFeaturePrefix();
 
@@ -164,6 +176,10 @@ public sealed partial class AcceptanceTraceabilityTests
         if (tag.StartsWith("FEAT-003/", StringComparison.Ordinal))
         {
             ValidateFeatureTag(tag, Feature003ScenarioTag(), @"^FEAT-003/BR-\d+$", _feature003ScenarioCounts);
+        }
+        else if (tag.StartsWith("FEAT-010/", StringComparison.Ordinal))
+        {
+            ValidateFeatureTag(tag, Feature010ScenarioTag(), @"^FEAT-010/(BR-\d+|NFR-[A-Za-z]+)$", _feature010ScenarioCounts);
         }
         else
         {
@@ -222,6 +238,10 @@ public sealed partial class AcceptanceTraceabilityTests
     [InlineData("FEAT-003/US-13/S1")]
     [InlineData("FEAT-003/US-1/S0")]
     [InlineData("FEAT-003/X")]
+    [InlineData("FEAT-010/US-1/S7")]
+    [InlineData("FEAT-010/US-2/S9")]
+    [InlineData("FEAT-010/US-2/AI")]
+    [InlineData("FEAT-010/US-5/S1")]
     public void FeatureValidation_RejectsOutOfRangeAndForeignFeatureTags(string tag)
     {
         Should.Throw<ShouldAssertException>(() => ValidateFeatureTag(tag));
@@ -236,6 +256,12 @@ public sealed partial class AcceptanceTraceabilityTests
     [InlineData("FEAT-003/US-5/S13")]
     [InlineData("FEAT-003/US-12/S6")]
     [InlineData("FEAT-003/BR-2")]
+    [InlineData("FEAT-010/US-1/S6")]
+    [InlineData("FEAT-010/US-2/S8")]
+    [InlineData("FEAT-010/US-3/S5")]
+    [InlineData("FEAT-010/US-4/S3")]
+    [InlineData("FEAT-010/BR-3")]
+    [InlineData("FEAT-010/NFR-Retry")]
     public void FeatureValidation_AcceptsScenariosOfTheFeatureStories(string tag)
     {
         Should.NotThrow(() => ValidateFeatureTag(tag));
