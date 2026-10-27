@@ -432,6 +432,34 @@ public sealed class AccountDeletePageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-010/US-1/S3")]
+    public void Get_InfoThrottled429_ShowsTheSameThrottledTextWithTheWaitAsTheDeleteCall()
+    {
+        InfoFails(new AccountFailure(429, null, TimeSpan.FromMinutes(15), null, null));
+
+        var cut = RenderPage();
+
+        cut.Find("[data-unavailable]").TextContent.ShouldBe("Too many attempts. Try again in 15 minutes.");
+        cut.FindAll("form").ShouldBeEmpty();
+        _http.Response.StatusCode.ShouldBe(429);
+        VerifyNoDeleteCall();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-1/S3")]
+    public async Task Post_InfoThrottled429_SendsNothing_AndShowsTheThrottledText()
+    {
+        InfoFails(new AccountFailure(429, null, TimeSpan.FromSeconds(90), null, null));
+        var cut = RenderPage(post: true);
+
+        await cut.Find("form[method=post]").SubmitAsync();
+
+        VerifyNoDeleteCall();
+        _http.Response.StatusCode.ShouldBe(429);
+        cut.Markup.ShouldContain("Too many attempts. Try again in 90 seconds.");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-010/US-1/S5")]
     public async Task Post_InfoUnavailable_StillDispatchesTheNamedForm_ButSendsNothing()
     {

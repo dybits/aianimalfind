@@ -95,13 +95,14 @@ public sealed class AccountDeletionEndpointMetadataTests : IAsyncLifetime
     }
 
     [Theory]
-    [MemberData(nameof(Methods))]
+    [InlineData("GET", "account-deletion-info")]
+    [InlineData("POST", "account-deletion")]
     [Trait("AC", "FEAT-010/NFR-Security")]
-    public void Endpoint_IsThrottledOnTheSharedPolicy_NoStore_AndAddsTheTraceId(string method)
+    public void Endpoint_IsThrottledOnItsOwnPolicy_NoStore_AndAddsTheTraceId(string method, string policy)
     {
         var metadata = Endpoint(method).Metadata;
 
-        metadata.GetMetadata<EnableRateLimitingAttribute>().ShouldNotBeNull().PolicyName.ShouldBe("account-deletion");
+        metadata.GetMetadata<EnableRateLimitingAttribute>().ShouldNotBeNull().PolicyName.ShouldBe(policy);
         metadata.GetMetadata<NoStoreMetadata>().ShouldNotBeNull();
         metadata.GetMetadata<ProblemTraceIdMetadata>().ShouldNotBeNull();
     }
@@ -152,53 +153,10 @@ public sealed class AccountDeletionEndpointMetadataTests : IAsyncLifetime
 
         metadata.GetMetadata<ValidatedBodyMetadata>().ShouldNotBeNull().RequestType.ShouldBe(typeof(DeleteAccountRequest));
         metadata.GetMetadata<BodyLimitMetadata>().ShouldNotBeNull().MaxBytes.ShouldBe(4096);
+
+        // Routing applies this metadata to Kestrel's limit before the body is bound, also for chunked bodies.
+        metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata>().ShouldNotBeNull().MaxRequestBodySize.ShouldBe(4096);
         Endpoint("GET").Metadata.GetMetadata<BodyLimitMetadata>().ShouldBeNull();
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-010/NFR-Security")]
-    public async Task BodyLimitFilter_AnnouncedBodyAbove4Kb_Is413BeforeTheHandlerRuns()
-    {
-        var context = new DefaultHttpContext();
-        context.Request.ContentLength = 4097;
-        var reached = false;
-
-        var result = await new BodyLimitFilter(4096).InvokeAsync(
-            new DefaultEndpointFilterInvocationContext(context),
-            _ =>
-            {
-                reached = true;
-                return ValueTask.FromResult<object?>(null);
-            });
-
-        reached.ShouldBeFalse();
-        var problem = result.ShouldBeOfType<Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult>();
-        problem.StatusCode.ShouldBe(413);
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-010/NFR-Security")]
-    public async Task BodyLimitFilter_BodyWithinTheCap_PassesAndLowersTheKestrelLimitForChunkedBodies()
-    {
-        var feature = new Mock<IHttpMaxRequestBodySizeFeature>();
-        feature.SetupGet(f => f.IsReadOnly).Returns(false);
-        feature.SetupGet(f => f.MaxRequestBodySize).Returns(8192);
-        feature.SetupSet(f => f.MaxRequestBodySize = 4096).Verifiable();
-        var context = new DefaultHttpContext();
-        context.Features.Set(feature.Object);
-        context.Request.ContentLength = 100;
-        var reached = false;
-
-        await new BodyLimitFilter(4096).InvokeAsync(
-            new DefaultEndpointFilterInvocationContext(context),
-            _ =>
-            {
-                reached = true;
-                return ValueTask.FromResult<object?>(null);
-            });
-
-        reached.ShouldBeTrue();
-        feature.Verify();
     }
 
     [Fact]

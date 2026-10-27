@@ -23,7 +23,7 @@
 }
 else if (_info is null)
 {
-    <p class="notice notice-error" role="alert" data-unavailable>@UiText.AccountDeleteInfoUnavailable</p>
+    <p class="notice notice-error" role="alert" data-unavailable>@(_loadMessage ?? UiText.AccountDeleteInfoUnavailable)</p>
     <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
 }
 else
@@ -91,6 +91,7 @@ else
     private TimeSpan? _retryAfter;
     private bool _blocked;
     private bool _formPending;
+    private string? _loadMessage;
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -110,6 +111,14 @@ else
         {
             if (await HandleSessionOrGoneAsync(result.Failure))
             {
+                return;
+            }
+
+            // A 429 on the info call reads like a 429 on the delete call: the same throttled text with the wait.
+            if (result.Failure.StatusCode == StatusCodes.Status429TooManyRequests)
+            {
+                _loadMessage = AccountDeletionMessages.Map(result.Failure, usesConfirmationWord: false)?.Text;
+                SetStatus(StatusCodes.Status429TooManyRequests);
                 return;
             }
 
@@ -136,8 +145,8 @@ else
 
         if (_info is null)
         {
-            _summary = [UiText.AccountDeleteTryAgain];
-            SetStatus(StatusCodes.Status503ServiceUnavailable);
+            _summary = [_loadMessage ?? UiText.AccountDeleteTryAgain];
+            SetStatus(_loadMessage is null ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status429TooManyRequests);
             return;
         }
 

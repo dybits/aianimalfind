@@ -31,6 +31,8 @@ public sealed class ErasureDeliveryRetrier(
         // Do not hold up the start of the host with the first scan.
         await Task.Yield();
 
+        // In Development the first pass can run before the start-up migration has created auth.UserErasures; that read fails, is logged by type and retried after the first backoff step.
+
         while (!stoppingToken.IsCancellationRequested)
         {
             DateTimeOffset? next;
@@ -77,6 +79,8 @@ public sealed class ErasureDeliveryRetrier(
         var due = await pendingRows.GetDueAsync(time.GetUtcNow(), BatchSize, cancellationToken);
         foreach (var erasure in due)
         {
+            // One row at a time (a delivery is a single bounded call); a shutdown request is honoured between rows through the token.
+            cancellationToken.ThrowIfCancellationRequested();
             await delivery.TryDeliverAsync(erasure.UserId, cancellationToken);
         }
 

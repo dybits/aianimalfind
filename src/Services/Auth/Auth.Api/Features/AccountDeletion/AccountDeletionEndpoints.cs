@@ -6,8 +6,8 @@ namespace Auth.Api.Features.AccountDeletion;
 
 /// <summary>
 /// The account deletion endpoints under <c>/api/auth/me/deletion</c> (FEAT-010, ADR-0021). Both act on the caller only (the <c>sub</c> of
-/// the access token; there is no id anywhere), need a valid access token (<c>Authenticated</c>), share the <c>account-deletion</c> rate limit
-/// per caller and are sent with <c>Cache-Control: no-store</c>. Documented under the tag <c>Account</c>.
+/// the access token; there is no id anywhere), need a valid access token (<c>Authenticated</c>), are rate limited per caller (the delete call by <c>account-deletion</c>, reading the
+/// information by its own, larger <c>account-deletion-info</c> budget) and are sent with <c>Cache-Control: no-store</c>. Documented under the tag <c>Account</c>.
 /// </summary>
 internal static class AccountDeletionEndpoints
 {
@@ -22,7 +22,8 @@ internal static class AccountDeletionEndpoints
 
     private const string Shared =
         "Acts on the caller only: the account is the subject of the access token, there is no id to change. Rate limited per caller " +
-        "(RateLimiting:AccountDeletion, 10 requests per 15 minutes by default, shared by both operations; 429 with Retry-After). " +
+        "(RateLimiting:AccountDeletion, 10 requests per 15 minutes by default, for the delete call; reading this information has its own, larger " +
+        "budget RateLimiting:AccountDeletionInfo, 60 per 15 minutes; 429 with Retry-After). " +
         "The response is sent with Cache-Control: no-store.";
 
     private const string InfoDescription =
@@ -54,7 +55,6 @@ internal static class AccountDeletionEndpoints
             .WithTags(Tag)
             .WithProblemTraceId()
             .RequireAuthorization(AuthPolicies.Authenticated)
-            .RequireRateLimiting(RateLimitPolicies.AccountDeletion)
             .WithNoStore();
 
         account.MapGet(Route, (ClaimsPrincipal user, [FromServices] GetDeletionInfoHandler handler, CancellationToken cancellationToken) =>
@@ -66,7 +66,8 @@ internal static class AccountDeletionEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status410Gone)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting(RateLimitPolicies.AccountDeletionInfo);
 
         account.MapPost(Route, (ClaimsPrincipal user, DeleteAccountRequest request, [FromServices] DeleteAccountHandler handler, CancellationToken cancellationToken) =>
                 handler.HandleAsync(user, request, cancellationToken))
@@ -82,6 +83,7 @@ internal static class AccountDeletionEndpoints
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting(RateLimitPolicies.AccountDeletion)
             .WithBodyLimit(MaxBodyBytes)
             .WithBodyValidation<RouteHandlerBuilder, DeleteAccountRequest>();
 

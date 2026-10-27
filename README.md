@@ -52,7 +52,7 @@ with your `az login` (in Azure: with its managed identity). The non-secret setti
 | `Lockout:MaxFailedAttempts`, `Lockout:Duration` | no | `5`, `00:15:00` | Account lockout after consecutive failed logins |
 | `RateLimiting:{Register,Login,Refresh}:{PermitLimit,Window,Segments}` | no | `10/1 h`, `20/1 min`, `30/1 min` (6 segments) | Per-IP limits; logout shares the `Refresh` limit |
 | `RateLimiting:RoleManagement:{PermitLimit,Window,Segments}` | no | `30/1 min` (6 segments) | Limit of the role management endpoints, per authenticated caller (the `sub` of the access token), per client IP when there is no valid token |
-| `RateLimiting:AccountDeletion:{PermitLimit,Window,Segments}` | no | `10/15 min` (6 segments) | Limit of `GET` and `POST /api/auth/me/deletion` (one budget for both), per authenticated caller; wrong passwords are limited separately by the login attempt budget |
+| `RateLimiting:AccountDeletion:{PermitLimit,Window,Segments}`, `RateLimiting:AccountDeletionInfo:{...}` | no | `10/15 min`, `60/15 min` (6 segments) | Limit of `POST /api/auth/me/deletion` and, separately, of the `GET` that the page reads on every load and submit (so reading never uses up the delete budget), per authenticated caller; wrong passwords are limited separately by the login attempt budget |
 | `Erasure:MainBaseUrl`, `Erasure:ServiceTokenAudience` | no | `https://localhost:7301`, `aianimalfind-main-internal` in `appsettings.Development.json`, otherwise required | Where Auth calls Main to erase a deleted account (absolute https; `http` only for localhost in Development) and the single `aud` of the service token (must differ from `Jwt:Audience`; Main's `Jwt:InternalAudience` must equal it) |
 | `Erasure:ServiceTokenSubject`, `Erasure:ServiceTokenLifetime`, `Erasure:MainCallTimeout` | no | `service:auth`, `00:01:00` (30 s to 5 min), `00:00:10` (2 to 30 s) | The `sub` of the service token (Main's `Jwt:InternalCaller`), its lifetime, and how long the inline call to Main may take |
 | `Erasure:RetryBackoff`, `Erasure:WarnAfter`, `Erasure:ErrorAfter` | no | `1, 5, 30 min, 2 h, 6 h, 12 h` (the last step repeats), `7.00:00:00`, `25.00:00:00` | Retry of a pending call to Main (never gives up); log level rises to warning / error by the age of the oldest pending erasure (error must stay below 30 days) |
@@ -471,8 +471,8 @@ exactly `Moderator` or `Admin` (case-sensitive): `User` and anything else is `40
 
 `GET` and `POST /api/auth/me/deletion` let a signed-in person delete their own account (page `/account/delete` in Web, public confirmation at
 `/account/deleted`). Both need a valid access token (`Authenticated`), act on the token subject only (there is no id anywhere, so nobody can
-delete or probe another account), share the `account-deletion` rate limit and are sent with `Cache-Control: no-store`. The `POST` body is at
-most 4 KB. The `GET` says which proof is needed: `Password` for an account with a password, `ConfirmationWord` (type `DELETE`) for a
+delete or probe another account), are rate limited per caller (`POST`: `account-deletion`; `GET`: its own larger `account-deletion-info` budget) and are sent with `Cache-Control: no-store`. The `POST` body is at
+most 4 KB (applied before the body is read, also for chunked bodies). The `GET` says which proof is needed: `Password` for an account with a password, `ConfirmationWord` (type `DELETE`) for a
 Google-only account, and `blockedReason: LastAdmin` when the caller is the only Admin.
 
 - **Re-authentication.** The password goes through the **same attempt budget as sign-in**: an attempt is reserved before the hash is
