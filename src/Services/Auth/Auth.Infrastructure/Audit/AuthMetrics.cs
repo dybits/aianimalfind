@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using Auth.Infrastructure.Erasure;
 
 namespace Auth.Infrastructure.Audit;
 
@@ -20,6 +21,8 @@ public sealed class AuthMetrics
     private readonly Counter<long> _auditFailures;
     private readonly Counter<long> _roleChanges;
     private readonly Counter<long> _bootstrapAdmin;
+    private readonly Counter<long> _accountsDeleted;
+    private int _erasurePending;
 
     public AuthMetrics(IMeterFactory meterFactory)
     {
@@ -36,6 +39,12 @@ public sealed class AuthMetrics
         _auditFailures = meter.CreateCounter<long>("auth.audit_failures", description: "Audit entries that could not be written (the request outcome was not changed).");
         _roleChanges = meter.CreateCounter<long>("auth.role_changes", description: "Role management calls by operation (grant, revoke, lookup) and result (applied, noop, refused, denied).");
         _bootstrapAdmin = meter.CreateCounter<long>("auth.bootstrap_admin", description: "First-Admin bootstrap decisions by result (applied, ignored).");
+        _accountsDeleted = meter.CreateCounter<long>("auth.account.deleted", unit: "{account}", description: "Accounts deleted by their owners (FEAT-010) by re-authentication method (password, confirmation_word).");
+        meter.CreateObservableGauge(
+            "auth.erasure.pending",
+            () => Volatile.Read(ref _erasurePending),
+            unit: "{account}",
+            description: "Deleted accounts whose erasure in Main is not confirmed yet.");
     }
 
     public void Registered() => _registrations.Add(1);
@@ -70,4 +79,11 @@ public sealed class AuthMetrics
     /// <summary>A first-Admin bootstrap decision: <c>applied</c> or <c>ignored</c>.</summary>
     public void BootstrapAdmin(string result) =>
         _bootstrapAdmin.Add(1, new KeyValuePair<string, object?>("result", result));
+
+    /// <summary>An account was deleted. <paramref name="method"/> is the re-authentication the owner used.</summary>
+    public void AccountDeleted(ReauthenticationMethod method) =>
+        _accountsDeleted.Add(1, new KeyValuePair<string, object?>("method", method == ReauthenticationMethod.Password ? "password" : "confirmation_word"));
+
+    /// <summary>Sets the value the pending-erasures gauge reports (set by the delivery retrier after each pass).</summary>
+    public void SetErasurePending(int count) => Volatile.Write(ref _erasurePending, count);
 }

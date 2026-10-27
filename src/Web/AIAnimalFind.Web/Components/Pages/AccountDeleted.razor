@@ -1,0 +1,38 @@
+@page "/account/deleted"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Auth.Account
+@attribute [AllowAnonymous]
+@* Public on purpose: the person has just been signed out and the account is gone, so there is nobody to sign in. The page holds no personal data: only the
+   deletion minute (UTC) from the redirect, and only when it is exactly "yyyy-MM-ddTHH:mmZ" and not in the future. A reload or another device shows the
+   same static text. No email is sent and none is promised. *@
+@inject TimeProvider Time
+
+<PageTitle>@UiText.AccountDeletedHeading</PageTitle>
+
+<h1>@UiText.AccountDeletedHeading</h1>
+
+@if (_at is { } at)
+{
+    <p data-deleted-at>@UiText.AccountDeletedAt(at)</p>
+}
+
+<p>@UiText.AccountDeletedNoLongerSignedIn</p>
+<p class="hint" data-backup-note>@UiText.AccountDeleteBackupNote</p>
+
+<p>
+    <a class="button" href="/" data-home>@UiText.AccountDeletedHome</a>
+    <a class="button secondary" href="/register" data-register>@UiText.AccountDeletedRegister</a>
+</p>
+
+@code {
+    private DateTimeOffset? _at;
+
+    [SupplyParameterFromQuery(Name = "at")]
+    private string? At { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // Anything that is not the exact format, or lies in the future, is left out (the value is never echoed).
+        _at = DeletionConfirmation.TryParseAt(At, Time.GetUtcNow(), out var parsed) ? parsed : null;
+    }
+}

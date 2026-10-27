@@ -28,6 +28,9 @@ public sealed class KeyVaultOptionsFlowTests
         {
             ["KeyVault:Uri"] = "https://kv-unit-test.vault.azure.net/",
             ["Jwt:Issuer"] = TestSigningKeys.Issuer,
+            ["Erasure:MainBaseUrl"] = "https://main.test",
+            ["Erasure:ServiceTokenAudience"] = "aianimalfind-main-internal",
+            ["Erasure:RetryBackoff:0"] = "00:01:00",
         });
 
         var connector = new Mock<IKeyVaultConfigurationConnector>(MockBehavior.Strict);

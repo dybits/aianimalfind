@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence.Configurations;
@@ -26,6 +27,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
     /// <summary>The single-use ledger of redeemed Google sign-in proofs (ADR-0009).</summary>
     public DbSet<GoogleSignInRedemption> GoogleSignInRedemptions => Set<GoogleSignInRedemption>();
 
+    /// <summary>The durable record of each erased account (FEAT-010): pending until Main confirms. No foreign key to <c>Users</c>.</summary>
+    public DbSet<UserErasure> UserErasures => Set<UserErasure>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -40,5 +44,6 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         builder.ApplyConfiguration(new RefreshTokenConfiguration());
         builder.ApplyConfiguration(new UserLoginConfiguration());
         builder.ApplyConfiguration(new GoogleSignInRedemptionConfiguration());
+        builder.ApplyConfiguration(new UserErasureConfiguration());
     }
 }

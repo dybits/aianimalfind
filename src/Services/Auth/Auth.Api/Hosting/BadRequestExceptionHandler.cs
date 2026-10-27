@@ -15,7 +15,7 @@ internal sealed class BadRequestExceptionHandler(IProblemDetailsService problems
     internal const string NotJsonDetail = "The request body is not valid JSON or is not a JSON object.";
     internal const string UnreadableDetail = "The request could not be read.";
 
-    private static readonly string[] _knownFields = ["email", "password", "refreshToken", "role"];
+    private static readonly string[] _knownFields = ["email", "password", "refreshToken", "role", "confirmationWord"];
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

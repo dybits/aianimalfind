@@ -1,4 +1,5 @@
 using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Auth.Account;
 using AIAnimalFind.Web.Auth.Users;
 using AIAnimalFind.Web.Components;
 using AIAnimalFind.Web.Main;
@@ -81,6 +82,7 @@ internal static class WebHostingExtensions
         services.AddAuthApiClient();
         services.AddMainApiClient();
         services.AddAuthUsersClient();
+        services.AddAuthAccountClient();
         services.AddSessionAuthentication();
         services.AddPlaceSearch();
 
@@ -134,6 +136,33 @@ internal static class WebHostingExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// The typed client for the account deletion of Auth (FEAT-010): same handler settings as the other clients, the signed-in person's session
+    /// token as Bearer, a 64 KB cap. Reuses <see cref="AuthApiOptions"/> (no new key; <c>AuthApi:Timeout</c> must stay at 30 seconds or more) and
+    /// does not depend on the order of the registrations.
+    /// </summary>
+    internal static IServiceCollection AddAuthAccountClient(this IServiceCollection services)
+    {
+        services.AddHttpContextAccessor();
+        services.TryAddTransient<ClientIpForwardingHandler>();
+        services.TryAddScoped<ISessionAccessToken, SessionAccessToken>();
+
+        services.AddHttpClient<IAuthAccountClient, AuthAccountClient>((provider, client) =>
+                AuthAccountClient.Configure(client, provider.GetRequiredService<IOptions<AuthApiOptions>>().Value))
+            .ConfigurePrimaryHttpMessageHandler(CreateAccountHandler)
+            .AddHttpMessageHandler<ClientIpForwardingHandler>();
+
+        return services;
+    }
+
+    /// <summary>The primary handler of the account client: no cookie, no redirect.</summary>
+    internal static SocketsHttpHandler CreateAccountHandler() => new()
+    {
+        UseCookies = false,
+        AllowAutoRedirect = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(15),
+    };
 
     /// <summary>
     /// The typed client for Auth (design section 3.3): no cookies, no redirects, no retry or resilience handler, one timeout per

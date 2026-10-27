@@ -1,0 +1,216 @@
+using System.Globalization;
+using Auth.Infrastructure.Identity;
+using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Roles;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using AuthLockoutOptions = Auth.Infrastructure.Identity.LockoutOptions;
+
+namespace Auth.Infrastructure.Erasure;
+
+/// <summary>
+/// The account deletion of FEAT-010 (design section 2, ADR-0021). The order is the contract:
+/// <list type="number">
+/// <item>load the user by id: missing means <see cref="AccountDeletionOutcome.AlreadyDeleted"/> (an erasure row exists) or <see cref="AccountDeletionOutcome.Unauthorized"/>;</item>
+/// <item>pre-check without the lock: the last Admin is refused before anything is consumed;</item>
+/// <item>re-authentication: the password through the login attempt gate (reserve before the hash, clear on success) or the typed word <c>DELETE</c>;</item>
+/// <item>one transaction under the role lock: re-read the user, re-check the last Admin, add the pending record, delete the user (the database cascades);</item>
+/// <item>after the commit only: one inline call to Main, which never fails the request; on failure the retrier is woken.</item>
+/// </list>
+/// The commit of step 4 is the point of no return: no refresh is possible any more because the user row is gone.
+/// </summary>
+public sealed partial class AccountDeletionService(
+    UserManager<AppUser> userManager,
+    ILoginAttemptGate attempts,
+    IUserEntryDetacher entries,
+    IRoleMembershipRepository roles,
+    IAccountErasureStore store,
+    ITransactionRunner transactions,
+    IMainErasureDelivery delivery,
+    IErasureDeliverySignal signal,
+    IOptions<AuthLockoutOptions> lockout,
+    TimeProvider timeProvider,
+    ILogger<AccountDeletionService> logger) : IAccountDeletionService
+{
+    /// <summary>The word a Google-only account types to confirm.</summary>
+    public const string ConfirmationWord = "DELETE";
+
+    public async Task<DeletionInfoOutcome> GetInfoAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString("D", CultureInfo.InvariantCulture));
+        if (user is null)
+        {
+            return await store.ExistsAsync(userId, cancellationToken)
+                ? new DeletionInfoOutcome.AlreadyDeleted()
+                : new DeletionInfoOutcome.Unauthorized();
+        }
+
+        entries.Detach(user);
+        var method = MethodOf(user);
+        var blocked = await IsLastAdminAsync(userId, cancellationToken);
+        return new DeletionInfoOutcome.Info(method, blocked);
+    }
+
+    public async Task<AccountDeletionOutcome> DeleteAsync(Guid userId, string? password, string? confirmationWord, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString("D", CultureInfo.InvariantCulture));
+        if (user is null)
+        {
+            return await store.ExistsAsync(userId, cancellationToken)
+                ? new AccountDeletionOutcome.AlreadyDeleted()
+                : new AccountDeletionOutcome.Unauthorized();
+        }
+
+        var method = MethodOf(user);
+        var wasAdmin = await HoldsAdminAsync(userId, cancellationToken);
+
+        // Step 2: refused before the password or the word is consumed.
+        if (wasAdmin && await roles.CountUsersInRoleAsync(RoleNames.Admin, cancellationToken) <= 1)
+        {
+            return new AccountDeletionOutcome.LastAdmin();
+        }
+
+        // Step 3: re-authentication.
+        var refusal = await ReauthenticateAsync(user, method, password, confirmationWord, cancellationToken);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        // Nothing the password check may have changed on the entity must be saved by the transaction below.
+        entries.Detach(user);
+
+        // Step 4: the point of no return.
+        var now = timeProvider.GetUtcNow();
+        AccountDeletionOutcome? failure = null;
+        await transactions.RunAsync(
+            async operationToken =>
+            {
+                failure = await DeleteInTransactionAsync(userId, now, operationToken);
+                return failure is null;
+            },
+            cancellationToken);
+
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        // Step 5: after the commit. A lost answer is safe: the retry finds the erasure row and gets AlreadyDeleted.
+        var state = await DeliverAsync(userId);
+        return new AccountDeletionOutcome.Deleted(now, state, method, wasAdmin);
+    }
+
+    private async Task<AccountDeletionOutcome?> ReauthenticateAsync(
+        AppUser user,
+        ReauthenticationMethod method,
+        string? password,
+        string? confirmationWord,
+        CancellationToken cancellationToken)
+    {
+        if (method == ReauthenticationMethod.ConfirmationWord)
+        {
+            // A password sent for a Google-only account never reveals anything: it is the same failure as a wrong word.
+            var word = confirmationWord?.Trim();
+            return password is null && string.Equals(word, ConfirmationWord, StringComparison.Ordinal)
+                ? null
+                : new AccountDeletionOutcome.ReauthenticationFailed(ReauthenticationMethod.ConfirmationWord);
+        }
+
+        if (string.IsNullOrEmpty(password) || confirmationWord is not null)
+        {
+            return new AccountDeletionOutcome.ReauthenticationFailed(ReauthenticationMethod.Password);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return Locked(user, now);
+        }
+
+        // Spend one attempt before the hash is verified: parallel guesses cannot exceed the budget.
+        var reservation = await attempts.TryReserveAsync(user.Id, now, cancellationToken);
+        if (!reservation.Granted)
+        {
+            return Locked(user, now);
+        }
+
+        if (!await userManager.CheckPasswordAsync(user, password))
+        {
+            return new AccountDeletionOutcome.ReauthenticationFailed(ReauthenticationMethod.Password);
+        }
+
+        return await attempts.TryClearAsync(reservation, timeProvider.GetUtcNow(), cancellationToken)
+            ? null
+            : Locked(user, now);
+    }
+
+    private AccountDeletionOutcome.Locked Locked(AppUser user, DateTimeOffset now)
+    {
+        var remaining = user.LockoutEnd is { } end && end > now ? end - now : lockout.Value.Duration;
+        return new AccountDeletionOutcome.Locked(remaining < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : remaining);
+    }
+
+    private async Task<AccountDeletionOutcome?> DeleteInTransactionAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!await roles.AcquireRoleLockAsync(cancellationToken))
+        {
+            return new AccountDeletionOutcome.LockTimeout();
+        }
+
+        if (await roles.FindMemberAsync(userId, cancellationToken) is null)
+        {
+            return new AccountDeletionOutcome.AlreadyDeleted();
+        }
+
+        // Under the lock no role change can interleave: this count is final for the transaction.
+        if (await HoldsAdminAsync(userId, cancellationToken) && await roles.CountUsersInRoleAsync(RoleNames.Admin, cancellationToken) <= 1)
+        {
+            return new AccountDeletionOutcome.LastAdmin();
+        }
+
+        if (!await store.TryAddPendingAsync(userId, now, cancellationToken))
+        {
+            return new AccountDeletionOutcome.AlreadyDeleted();
+        }
+
+        await store.DeleteUserAsync(userId, cancellationToken);
+        return null;
+    }
+
+    /// <summary>One inline attempt. Any delivery problem is "pending"; only the caller's own cancellation is not swallowed.</summary>
+#pragma warning disable CA1031 // By design: nothing the delivery throws may fail a deletion that is already committed.
+    private async Task<DataErasureState> DeliverAsync(Guid userId)
+    {
+        try
+        {
+            // The account is gone: the call must not be cancelled by the client going away (the answer may be lost, the data must not).
+            if (await delivery.TryDeliverAsync(userId, CancellationToken.None))
+            {
+                return DataErasureState.Completed;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Treated like a failed delivery: the row stays pending and the retrier repeats it.
+            LogInlineDeliveryFailed(logger, ex.GetType().Name);
+        }
+
+        signal.Notify();
+        return DataErasureState.Pending;
+    }
+#pragma warning restore CA1031
+
+    private async Task<bool> HoldsAdminAsync(Guid userId, CancellationToken cancellationToken) =>
+        (await roles.GetRolesAsync(userId, cancellationToken)).Contains(RoleNames.Admin, StringComparer.Ordinal);
+
+    private async Task<bool> IsLastAdminAsync(Guid userId, CancellationToken cancellationToken) =>
+        await HoldsAdminAsync(userId, cancellationToken) && await roles.CountUsersInRoleAsync(RoleNames.Admin, cancellationToken) <= 1;
+
+    [LoggerMessage(EventId = 3606, Level = LogLevel.Warning, Message = "The inline erasure call to Main threw; the retrier delivers it. ExceptionType={ExceptionType}")]
+    private static partial void LogInlineDeliveryFailed(ILogger logger, string exceptionType);
+
+    private static ReauthenticationMethod MethodOf(AppUser user) =>
+        user.PasswordHash is null ? ReauthenticationMethod.ConfirmationWord : ReauthenticationMethod.Password;
+}

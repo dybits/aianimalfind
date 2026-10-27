@@ -1,0 +1,245 @@
+@page "/account/delete"
+@using Microsoft.AspNetCore.Authentication
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Auth.Account
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first. A confirmation page, never a one-click link: nothing happens on a GET. The deletion is a
+   POST with the antiforgery token that needs the current password (or the typed word DELETE for a Google-only account). The page holds no rules:
+   the proof, the last-Admin check and the point of no return are Auth's; the texts come from AccountDeletionMessages. *@
+@inject IAuthAccountClient AccountClient
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+<PageTitle>@UiText.AccountDeleteHeading</PageTitle>
+
+<h1>@UiText.AccountDeleteHeading</h1>
+
+@if (_blocked)
+{
+    <p class="notice notice-error" role="alert" data-last-admin>@UiText.AccountDeleteLastAdmin</p>
+    <p><a href="/admin/users" data-last-admin-link>@UiText.AccountDeleteLastAdminLink</a></p>
+    <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
+}
+else if (_info is null)
+{
+    <p class="notice notice-error" role="alert" data-unavailable>@(_loadMessage ?? UiText.AccountDeleteInfoUnavailable)</p>
+    <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
+}
+else
+{
+    <p class="notice notice-error" role="note" data-warning>@UiText.AccountDeleteWarning</p>
+
+    <section class="deletion-lists" aria-labelledby="deleted-title">
+        <h2 id="deleted-title">@UiText.AccountDeleteWhatIsDeleted</h2>
+        <ul data-deleted>
+            <li>@UiText.AccountDeleteDeletedAccount</li>
+            <li>@UiText.AccountDeleteDeletedListings</li>
+            <li>@UiText.AccountDeleteDeletedPhotos</li>
+            <li>@UiText.AccountDeleteDeletedReportTexts</li>
+        </ul>
+    </section>
+
+    <section class="deletion-lists" aria-labelledby="kept-title">
+        <h2 id="kept-title">@UiText.AccountDeleteWhatIsKept</h2>
+        <ul data-kept>
+            <li>@UiText.AccountDeleteKeptAudit</li>
+            <li>@UiText.AccountDeleteKeptReports</li>
+        </ul>
+        <p class="hint" data-backup-note>@UiText.AccountDeleteBackupNote</p>
+    </section>
+
+    <EditForm Model="_input" FormName="account-delete" OnSubmit="DeleteAsync" method="post" novalidate data-submit-once>
+        <ErrorSummary Id="delete-errors" Messages="_summary" />
+
+        @if (_info.UsesConfirmationWord)
+        {
+            <div class="field">
+                <label for="confirmation-word">@UiText.AccountDeleteWordLabel</label>
+                <input type="text" id="confirmation-word" name="Input.ConfirmationWord" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                       aria-describedby="@Describes("confirmation-word-hint", "confirmation-word-error")" aria-invalid="@(_fieldError is null ? null : "true")"
+                       autofocus="@(_fieldError is not null)" data-confirmation-word />
+                <p class="hint" id="confirmation-word-hint">@UiText.AccountDeleteWordHint</p>
+                <FieldMessage Id="confirmation-word-error" Message="@_fieldError" />
+            </div>
+        }
+        else
+        {
+            <PasswordInput Id="password" Name="Input.Password" Label="@UiText.AccountDeletePasswordLabel" AutoComplete="current-password"
+                           Describes="@(_summary.Count > 0 ? "delete-errors" : null)" Error="@_fieldError" Autofocus="@(_fieldError is not null)" />
+        }
+
+        <SubmitButton Label="@UiText.AccountDeleteButton" RetryAfter="_retryAfter" Danger="true" />
+        <a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a>
+    </EditForm>
+}
+
+@if (_formPending)
+{
+    @* A POST renders before its handler runs, and when the page cannot show the form (the info could not be read, or the last-Admin view) Blazor still
+       needs the named form in the tree to dispatch the submit. It is dropped again as soon as the handler starts. *@
+    <EditForm Model="_input" FormName="account-delete" OnSubmit="DeleteAsync" method="post" novalidate></EditForm>
+}
+
+@code {
+    private const string ThisPage = "/account/delete";
+
+    private DeletionInfoWire? _info;
+    private DeleteAccountInput _input = new();
+    private IReadOnlyList<string> _summary = [];
+    private string? _fieldError;
+    private TimeSpan? _retryAfter;
+    private bool _blocked;
+    private bool _formPending;
+    private string? _loadMessage;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "account-delete")]
+    private DeleteAccountInput? Input { get; set; }
+
+    private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _input = Input ??= new DeleteAccountInput();
+        _formPending = HttpMethods.IsPost(HttpContext?.Request.Method ?? string.Empty);
+
+        var result = await AccountClient.GetDeletionInfoAsync(Aborted);
+        if (!result.IsSuccess)
+        {
+            if (await HandleSessionOrGoneAsync(result.Failure))
+            {
+                return;
+            }
+
+            // A 429 on the info call reads like a 429 on the delete call: the same throttled text with the wait.
+            if (result.Failure.StatusCode == StatusCodes.Status429TooManyRequests)
+            {
+                _loadMessage = AccountDeletionMessages.Map(result.Failure, usesConfirmationWord: false)?.Text;
+                SetStatus(StatusCodes.Status429TooManyRequests);
+                return;
+            }
+
+            SetStatus(StatusCodes.Status503ServiceUnavailable);
+            return;
+        }
+
+        _info = result.Value;
+        _blocked = _info.IsLastAdminBlocked;
+        _formPending = _formPending && _blocked;
+    }
+
+    private async Task DeleteAsync()
+    {
+        _formPending = false;
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        _summary = [];
+        _fieldError = null;
+        _retryAfter = null;
+
+        if (_info is null)
+        {
+            _summary = [_loadMessage ?? UiText.AccountDeleteTryAgain];
+            SetStatus(_loadMessage is null ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status429TooManyRequests);
+            return;
+        }
+
+        if (_blocked)
+        {
+            // The last-Admin rule is checked before the proof is used; nothing is sent.
+            SetStatus(StatusCodes.Status409Conflict);
+            return;
+        }
+
+        var usesWord = _info.UsesConfirmationWord;
+        var proof = usesWord ? _input.ConfirmationWord : _input.Password;
+
+        // The password is dropped whatever happens; it is never part of the page that comes back.
+        _input.Password = null;
+
+        if (string.IsNullOrEmpty(proof))
+        {
+            ShowFieldError(usesWord ? UiText.AccountDeleteWordWrong : UiText.PasswordRequired);
+            SetStatus(StatusCodes.Status400BadRequest);
+            return;
+        }
+
+        var result = await AccountClient.DeleteAccountAsync(usesWord ? null : proof, usesWord ? proof : null, Aborted);
+        if (result.IsSuccess)
+        {
+            await HttpContext.SignOutAsync(SessionCookie.Scheme);
+            Redirect.RedirectTo(DeletionConfirmation.Link(result.Value.DeletedAt));
+            return;
+        }
+
+        var failure = result.Failure;
+        if (await HandleSessionOrGoneAsync(failure))
+        {
+            return;
+        }
+
+        var message = AccountDeletionMessages.Map(failure, usesWord) ?? new AccountDeletionMessage(AccountMessageKind.Error, UiText.AccountDeleteTryAgain);
+        switch (message.Kind)
+        {
+            case AccountMessageKind.Blocked:
+                _blocked = true;
+                SetStatus(StatusCodes.Status409Conflict);
+                break;
+
+            case AccountMessageKind.FieldError:
+                ShowFieldError(message.Text);
+                SetStatus(StatusCodes.Status400BadRequest);
+                break;
+
+            default:
+                _summary = [message.Text];
+                _retryAfter = failure.StatusCode == StatusCodes.Status429TooManyRequests ? failure.RetryAfter : null;
+                SetStatus(failure.StatusCode == StatusCodes.Status429TooManyRequests ? StatusCodes.Status429TooManyRequests : StatusCodes.Status503ServiceUnavailable);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 401 is a session end (the usual sign-in redirect); 410 means the account is deleted already (a second submit, another device): the person is
+    /// signed out like after a successful deletion. Returns true when the page redirected.
+    /// </summary>
+    private async Task<bool> HandleSessionOrGoneAsync(AccountFailure failure)
+    {
+        if (HttpContext is null)
+        {
+            return false;
+        }
+
+        if (failure.IsAlreadyDeleted)
+        {
+            await HttpContext.SignOutAsync(SessionCookie.Scheme);
+            Redirect.RedirectTo(DeletionConfirmation.Path);
+            return true;
+        }
+
+        return await Navigation.TryHandleAsync(HttpContext, failure.StatusCode, failure.Code, ThisPage);
+    }
+
+    private void ShowFieldError(string text)
+    {
+        _fieldError = text;
+        _summary = [text];
+    }
+
+    private string? Describes(string hintId, string errorId) =>
+        _fieldError is null ? hintId : string.Concat(hintId, " ", errorId);
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+}

@@ -1,6 +1,6 @@
 @using AIAnimalFind.Web.Auth
 
-<button type="submit" class="button" disabled="@IsThrottled" data-retry-after="@RetrySeconds"
+<button type="submit" class="@ButtonClass" disabled="@IsThrottled" data-retry-after="@RetrySeconds"
         data-wait-text="@WaitText" data-ready-text="@UiText.CanRetryNow">@Label</button>
 @if (IsThrottled)
 {
@@ -16,6 +16,12 @@
     /// <summary>The wait after a 429: the button starts disabled and a script enables it when the time has passed.</summary>
     [Parameter]
     public TimeSpan? RetryAfter { get; set; }
+
+    /// <summary>A destructive action (deleting the account): the button is drawn in the danger colour and keeps its text, never colour alone.</summary>
+    [Parameter]
+    public bool Danger { get; set; }
+
+    private string ButtonClass => Danger ? "button button-danger" : "button";
 
     private bool IsThrottled => RetryAfter is { } wait && wait > TimeSpan.Zero;
 

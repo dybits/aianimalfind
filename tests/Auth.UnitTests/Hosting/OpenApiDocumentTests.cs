@@ -21,11 +21,13 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
     [
         "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/me", "/.well-known/jwks.json",
         "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}",
+        "/api/auth/me/deletion",
     ];
 
     private static readonly string[] _securedPaths =
     [
         "/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}",
+        "/api/auth/me/deletion",
     ];
 
     private JsonNode _document = null!;
@@ -65,7 +67,7 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-3/S2")]
-    public void Document_Generated_ListsExactlyTheNineApiOperationsAndNoInfrastructureEndpoints()
+    public void Document_Generated_ListsExactlyTheElevenApiOperationsAndNoInfrastructureEndpoints()
     {
         var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
 

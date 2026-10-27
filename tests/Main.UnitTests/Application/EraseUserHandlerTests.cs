@@ -101,6 +101,7 @@ public sealed class EraseUserHandlerTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-010/US-2/S1")]
+    [Trait("AC", "FEAT-010/US-2/S3")]
     public async Task Erase_RunsEveryStepInOrderInOneTransactionUnderTheUserLock()
     {
         SetupTransaction();

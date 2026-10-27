@@ -23,6 +23,38 @@ namespace Auth.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Auth.Infrastructure.Erasure.UserErasure", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<byte?>("LastFailure")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("MainErasedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("IX_UserErasures_Pending")
+                        .HasFilter("[MainErasedAt] IS NULL");
+
+                    b.ToTable("UserErasures", "auth", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserErasures_Done", "([MainErasedAt] IS NULL AND [NextAttemptAt] IS NOT NULL) OR ([MainErasedAt] IS NOT NULL AND [NextAttemptAt] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Auth.Infrastructure.Google.GoogleSignInRedemption", b =>
                 {
                     b.Property<byte[]>("Nonce")

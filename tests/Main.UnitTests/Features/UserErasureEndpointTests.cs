@@ -137,7 +137,7 @@ public sealed class UserErasureEndpointTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Handle_EmptyGuid_Is400AndNothingIsCalled()
     {
         var result = await UserErasureEndpoint.HandleAsync(Guid.Empty, Handler(), Ct);
@@ -153,7 +153,7 @@ public sealed class UserErasureEndpointTests : IDisposable
         TestApp.Endpoints(_app).Single(endpoint => endpoint.RoutePattern.RawText == "/internal/users/{userId:guid}/erasure");
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void Endpoint_IsAPostRequiringTheInternalErasurePolicyOnly()
     {
         var endpoint = InternalEndpoint();
@@ -165,7 +165,7 @@ public sealed class UserErasureEndpointTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void Endpoint_IsNoStore_HasATraceId_AndNoRateLimiter()
     {
         var endpoint = InternalEndpoint();
@@ -176,14 +176,14 @@ public sealed class UserErasureEndpointTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void Endpoint_IsExcludedFromOpenApi_OnPurpose()
     {
         InternalEndpoint().Metadata.GetMetadata<IExcludeFromDescriptionMetadata>()!.ExcludeFromDescription.ShouldBeTrue();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void OnlyTheInternalRoute_IsOutsideTheApiPrefix_AndItIsTheOnlyInternalOne()
     {
         TestApp.Endpoints(_app)

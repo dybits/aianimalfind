@@ -29,6 +29,7 @@ public sealed class ModerationResponsesTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-010/US-2/S3")]
     [Trait("AC", "FEAT-010/US-2/S4")]
     public void From_NullReporterAndActorEmail_MapsToNull_WithoutAnException()
     {
@@ -39,6 +40,7 @@ public sealed class ModerationResponsesTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-010/US-2/S3")]
     [Trait("AC", "FEAT-010/US-2/S4")]
     public void Serialize_NullEmails_AreLeftOutOfTheJson_SoWebShowsDeletedUser()
     {

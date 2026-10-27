@@ -33,6 +33,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
         ("DELETE", "/api/auth/users/{userId:guid}/roles/{role}", "RevokeRole"),
     ];
 
+    // FEAT-010: the two account deletion operations share one route (GET and POST) and are covered by AccountDeletionEndpointTests.
+    private const string DeletionRoute = "/api/auth/me/deletion";
+
     private WebApplication _app = null!;
     private List<RouteEndpoint> _endpoints = [];
 
@@ -60,14 +63,14 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-3/S2")]
-    public void Endpoints_Mapped_AreExactlyTheNineApiOperationsWithTheirHttpMethods()
+    public void Endpoints_Mapped_AreExactlyTheNineApiOperationsAndTheTwoDeletionOperationsWithTheirHttpMethods()
     {
         var apiRoutes = _endpoints
             .Select(endpoint => endpoint.RoutePattern.RawText!)
             .Where(route => route is not ("/health" or "/alive") && !route.Contains("openapi", StringComparison.Ordinal) && !route.Contains("scalar", StringComparison.Ordinal))
             .ToList();
 
-        apiRoutes.ShouldBe([.. _operations.Select(operation => operation.Route)], ignoreOrder: true);
+        apiRoutes.ShouldBe([.. _operations.Select(operation => operation.Route), DeletionRoute, DeletionRoute], ignoreOrder: true);
         foreach (var (method, route, _) in _operations)
         {
             Endpoint(route).Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.ShouldBe([method]);
@@ -226,7 +229,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
     [Trait("AC", "US-3/S2")]
     public void HealthAndDocsEndpoints_Mapped_AreNotApiOperationsAndStayAnonymous()
     {
-        var infrastructure = _endpoints.Where(endpoint => _operations.All(operation => operation.Route != endpoint.RoutePattern.RawText)).ToList();
+        var infrastructure = _endpoints
+            .Where(endpoint => endpoint.RoutePattern.RawText != DeletionRoute && _operations.All(operation => operation.Route != endpoint.RoutePattern.RawText))
+            .ToList();
 
         infrastructure.ShouldNotBeEmpty();
         infrastructure.ShouldAllBe(endpoint => TestApp.AllowsAnonymous(endpoint));

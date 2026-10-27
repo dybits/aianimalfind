@@ -24,6 +24,12 @@ internal static class RateLimitPolicies
     /// <summary>Policy of the role management endpoints (<c>/api/auth/users</c>): per authenticated caller, else per client IP.</summary>
     public const string RoleManagement = "role-management";
 
+    /// <summary>Policy of the account deletion endpoints (<c>/api/auth/me/deletion</c>, both verbs): per authenticated caller, else per client IP.</summary>
+    public const string AccountDeletion = "account-deletion";
+
+    /// <summary>Policy of <c>GET /api/auth/me/deletion</c>: its own, more generous budget, so reading the page never uses up the budget of the delete call.</summary>
+    public const string AccountDeletionInfo = "account-deletion-info";
+
     /// <summary>Prefix of a partition key made from the access token subject.</summary>
     internal const string SubjectKeyPrefix = "sub:";
 
@@ -48,17 +54,29 @@ internal static class RateLimitPolicies
     /// The role management partition: the <c>sub</c> claim of an authenticated caller (so one Admin cannot be throttled by, or hide
     /// behind, another address), otherwise the client IP. Needs the authentication middleware to run before the rate limiter.
     /// </summary>
-    public static RateLimitPartition<string> CreateRoleManagement(HttpContext context, RateLimitingOptions options)
+    public static RateLimitPartition<string> CreateRoleManagement(HttpContext context, RateLimitingOptions options) =>
+        Window(CallerKey(context), options.RoleManagement);
+
+    /// <summary>
+    /// The account deletion partition (both verbs share it): the <c>sub</c> of the authenticated caller, otherwise the client IP. Needs the
+    /// authentication middleware to run before the rate limiter.
+    /// </summary>
+    public static RateLimitPartition<string> CreateAccountDeletion(HttpContext context, RateLimitingOptions options) =>
+        Window(CallerKey(context), options.AccountDeletion);
+
+    /// <summary>The partition of the deletion info call: the same caller key, but its own rule (and so its own counter).</summary>
+    public static RateLimitPartition<string> CreateAccountDeletionInfo(HttpContext context, RateLimitingOptions options) =>
+        Window(CallerKey(context), options.AccountDeletionInfo);
+
+    private static string CallerKey(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         var user = context.User;
         var subject = user.Identity?.IsAuthenticated == true ? user.FindFirst("sub")?.Value : null;
-        var key = subject is { Length: > 0 and <= MaxSubjectLength }
+        return subject is { Length: > 0 and <= MaxSubjectLength }
             ? SubjectKeyPrefix + subject
             : IpKeyPrefix + HttpContextClientIpAccessor.GetClientIp(context);
-
-        return Window(key, options.RoleManagement);
     }
 
     internal static RateLimitRule RuleFor(string? policyName, RateLimitingOptions options) => policyName switch
@@ -68,6 +86,8 @@ internal static class RateLimitPolicies
         Refresh => options.Refresh,
         Google => options.Google,
         RoleManagement => options.RoleManagement,
+        AccountDeletion => options.AccountDeletion,
+        AccountDeletionInfo => options.AccountDeletionInfo,
         _ => options.Refresh,
     };
 

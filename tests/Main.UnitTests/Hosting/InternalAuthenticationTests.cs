@@ -56,7 +56,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     // --- token validation -----------------------------------------------------------------------------------------------------
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task InternalScheme_AcceptsAServiceTokenWithTheInternalAudience()
     {
         var result = await ValidateAsync(_tokens.CreateServiceToken(), Internal());
@@ -67,21 +67,21 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task InternalScheme_RejectsAUserAccessToken()
     {
         (await ValidateAsync(_tokens.Create(_user, "anna@example.com", ["Admin"]), Internal())).IsValid.ShouldBeFalse();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task UserScheme_RejectsAServiceToken()
     {
         (await ValidateAsync(_tokens.CreateServiceToken(), UserScheme())).IsValid.ShouldBeFalse();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task UserScheme_StillAcceptsUserTokens_AndTheAudiencesAreDifferent()
     {
         (await ValidateAsync(_tokens.Create(_user), UserScheme())).IsValid.ShouldBeTrue();
@@ -90,7 +90,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task InternalScheme_RejectsWrongTypeIssuerAndExpiredTokens()
     {
         (await ValidateAsync(_tokens.CreateServiceToken(tokenType: "JWT"), Internal())).IsValid.ShouldBeFalse();
@@ -100,7 +100,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task InternalScheme_RejectsATokenSignedWithAnotherKeyOrWithoutAKeyId()
     {
         using var other = new TestTokens();
@@ -109,7 +109,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void InternalScheme_HasTheSameRulesAsTheUserSchemeExceptTheAudience()
     {
         var parameters = Internal();
@@ -134,7 +134,7 @@ public sealed class InternalAuthenticationTests : IDisposable
         Mock.Of<IDocumentRetriever>(MockBehavior.Strict));
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void ConfigureJwtBearerOptions_ConfiguresBothSchemes_WithOneSharedKeyManager()
     {
         var configurer = Configurer();
@@ -220,21 +220,21 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_TheServiceTokenWithTheScope_IsAuthorised()
     {
         (await AuthorizeAsync(Principal(("sub", "service:auth"), ("scope", "users.erase")))).ShouldBeTrue();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_ASpaceSeparatedScopeList_IsAuthorisedWhenItNamesTheScope()
     {
         (await AuthorizeAsync(Principal(("sub", "service:auth"), ("scope", "users.read users.erase")))).ShouldBeTrue();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_ATokenBoundToUserA_OnUserBsRoute_IsRefused()
     {
         var userB = Guid.Parse("99999999-3333-4444-5555-666666666666").ToString("D");
@@ -243,14 +243,14 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_MissingEraseUserClaim_IsRefused()
     {
         (await AuthorizeAsync(Raw(("sub", "service:auth"), ("scope", "users.erase"), ("jti", "token-1")))).ShouldBeFalse();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_MissingOrBlankJti_IsRefused()
     {
         var bound = ("erase_user", _routeUser.ToString("D"));
@@ -260,7 +260,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Theory]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     [InlineData("not-a-guid")]
     [InlineData("")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
@@ -270,7 +270,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_TwoEraseUserClaims_AreRefused()
     {
         (await AuthorizeAsync(Raw(
@@ -279,7 +279,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_ComparesTheRouteUserAfterParsing_SoCaseAndFormatDoNotMatter()
     {
         var principal = Raw(("sub", "service:auth"), ("scope", "users.erase"), ("jti", "t"), ("erase_user", _routeUser.ToString("D").ToUpperInvariant()));
@@ -288,14 +288,14 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_WithoutAnHttpContextOrRouteUser_IsRefused()
     {
         (await AuthorizeAsync(Principal(("sub", "service:auth"), ("scope", "users.erase")), routeUser: null)).ShouldBeFalse();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void InternalScheme_ClockSkew_IsThirtySeconds_EvenWhenTheUserSchemeAllowsMore()
     {
         var options = Options();
@@ -309,14 +309,14 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_Anonymous_IsRefused()
     {
         (await AuthorizeAsync(new ClaimsPrincipal(new ClaimsIdentity()))).ShouldBeFalse();
     }
 
     [Theory]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     [InlineData("User")]
     [InlineData("Moderator")]
     [InlineData("Admin")]
@@ -326,7 +326,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_AnotherSubjectEvenWithTheScope_IsRefused()
     {
         (await AuthorizeAsync(Principal(("sub", "service:other"), ("scope", "users.erase")))).ShouldBeFalse();
@@ -334,7 +334,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Theory]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     [InlineData("users.read")]
     [InlineData("users.erase.all")]
     [InlineData("USERS.ERASE")]
@@ -345,21 +345,21 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_NoScopeClaim_IsRefused()
     {
         (await AuthorizeAsync(Principal(("sub", "service:auth")))).ShouldBeFalse();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_TwoSubjects_AreRefused()
     {
         (await AuthorizeAsync(Principal(("sub", "service:auth"), ("sub", _user.ToString("D")), ("scope", "users.erase")))).ShouldBeFalse();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Policy_WithoutAConfiguredCaller_RefusesEveryone()
     {
         (await AuthorizeAsync(Principal(("sub", string.Empty), ("scope", "users.erase")), caller: null)).ShouldBeFalse();
@@ -367,7 +367,7 @@ public sealed class InternalAuthenticationTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void Policy_IsBoundToTheInternalSchemeOnly()
     {
         var options = new AuthorizationOptions();
