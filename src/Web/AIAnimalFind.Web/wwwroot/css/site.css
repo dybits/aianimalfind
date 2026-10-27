@@ -738,3 +738,36 @@ a:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Delete my account (FEAT-010): a destructive button that keeps a 44 px target and its wording (never colour alone), readable lists at 360 px. */
+.button.button-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--accent-text);
+}
+
+.button.button-danger[aria-disabled="true"],
+.button.button-danger:disabled {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.deletion-lists {
+  margin: 0 0 1rem;
+}
+
+.deletion-lists h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.deletion-lists ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+[data-cancel] {
+  margin-left: 0.5rem;
+}

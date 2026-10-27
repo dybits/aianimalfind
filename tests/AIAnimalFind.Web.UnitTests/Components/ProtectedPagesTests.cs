@@ -112,6 +112,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
 
         // FEAT-009: role management (Admin only).
         ["/admin/users"] = new(false, true, "Admin"),
+
+        // FEAT-010: delete my account (signed in; the proof is checked by Auth).
+        ["/account/delete"] = new(false, true, null),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -169,6 +172,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/admin/listings/reports", false, false, true, true },
         { "/admin/listings/{id:guid}", false, false, true, true },
         { "/admin/users", false, false, false, true },
+        { "/account/delete", false, true, true, true },
     };
 
     [Theory]
