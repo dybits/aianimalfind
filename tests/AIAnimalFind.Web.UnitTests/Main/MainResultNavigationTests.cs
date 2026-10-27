@@ -101,4 +101,40 @@ public sealed class MainResultNavigationTests
         await Should.ThrowAsync<ArgumentNullException>(() => Navigation().TryHandleAsync(null!, Failure(401), "/"));
         await Should.ThrowAsync<ArgumentNullException>(() => Navigation().TryHandleAsync(Context(), null!, "/"));
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-009/US-1/S12")]
+    public async Task Handle_StatusAndCode_401_SignsOutAndGoesToSignInWithTheSessionEndedNote()
+    {
+        var handled = await Navigation().TryHandleAsync(Context(), 401, null, "/admin/users?q=anna");
+
+        handled.ShouldBeTrue();
+        _navigation.Target.ShouldBe("/login?returnUrl=%2Fadmin%2Fusers%3Fq%3Danna&reason=session-ended");
+        _authentication.Verify(a => a.SignOutAsync(It.IsAny<HttpContext>(), SessionCookie.Scheme, It.IsAny<AuthenticationProperties>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-009/US-1/S12")]
+    public async Task Handle_StatusAndCode_403WithoutCode_GoesToAccessDenied()
+    {
+        var handled = await Navigation().TryHandleAsync(Context(), 403, null, "/admin/users");
+
+        handled.ShouldBeTrue();
+        _navigation.Target.ShouldBe("/access-denied");
+        _authentication.Verify(a => a.SignOutAsync(It.IsAny<HttpContext>(), It.IsAny<string?>(), It.IsAny<AuthenticationProperties>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(403, "own-listing")]
+    [InlineData(409, "last-admin")]
+    [InlineData(409, null)]
+    [InlineData(429, null)]
+    [InlineData(null, null)]
+    public async Task Handle_StatusAndCode_Anything_Else_IsLeftToThePage(int? status, string? code)
+    {
+        var handled = await Navigation().TryHandleAsync(Context(), status, code, "/admin/users");
+
+        handled.ShouldBeFalse();
+        _navigation.Target.ShouldBeNull();
+    }
 }

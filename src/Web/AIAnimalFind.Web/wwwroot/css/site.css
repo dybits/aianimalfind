@@ -618,3 +618,123 @@ a:hover {
   flex: 0 0 auto;
   margin-top: 0.25rem;
 }
+
+/* Users and roles (FEAT-009): a list of cards at 360 px, two columns from 640 px; buttons at least 44 px; role badges carry text, never colour only. */
+.user-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+
+.user-search .field {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.user-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.user-card {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.user-email {
+  margin: 0 0 0.5rem;
+}
+
+.user-facts {
+  margin: 0 0 0.75rem;
+}
+
+.user-facts dt {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.user-facts dd {
+  margin: 0 0 0.5rem;
+}
+
+.user-facts .badge {
+  margin: 0 0.25rem 0.25rem 0;
+}
+
+.user-card .badge-role-admin {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.user-card .badge-role-moderator {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.user-actions .button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.confirm-panel {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--accent);
+  border-radius: 0.375rem;
+  background: var(--surface);
+}
+
+.confirm-panel h2 {
+  margin-top: 0;
+  font-size: 1.125rem;
+}
+
+.confirm-panel form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.notice-error {
+  border-color: var(--danger);
+  background: var(--danger-surface);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.pager a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (min-width: 40em) {
+  .user-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
