@@ -20,21 +20,21 @@ public sealed class ListingErasedV1ContractTests
         Guid.Parse("11111111-2222-3333-4444-555555555555"));
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/AI")]
+    [Trait("AC", "FEAT-010/US-2/S6")]
     public void Serialize_MatchesTheApprovedSnapshot()
     {
         JsonSerializer.Serialize(Sample(), _json).ShouldBe(ApprovedJson);
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/AI")]
+    [Trait("AC", "FEAT-010/US-2/S6")]
     public void Deserialize_ApprovedSnapshot_RoundTrips()
     {
         JsonSerializer.Deserialize<ListingErasedV1>(ApprovedJson, _json).ShouldBe(Sample());
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/AI")]
+    [Trait("AC", "FEAT-010/US-2/S6")]
     public void TheContract_ExposesExactlyTheListingId_NoAuthorLocationOrText()
     {
         var names = typeof(ListingErasedV1).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name).ToList();

@@ -20,7 +20,7 @@ public sealed class InternalConfigTests
     }
 
     [Theory]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     [InlineData("Jwt:InternalAudience")]
     [InlineData("Jwt:InternalCaller")]
     public void MissingKey_FailsStartNamingOnlyThatKey(string key)
@@ -35,7 +35,7 @@ public sealed class InternalConfigTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void InternalAudienceEqualToTheUserAudience_FailsStart_WithoutPrintingTheValue()
     {
         using var provider = Build(("Jwt:InternalAudience", "aianimalfind-api"));
@@ -47,7 +47,7 @@ public sealed class InternalConfigTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/S5")]
+    [Trait("AC", "FEAT-010/US-2/S8")]
     public void ValidConfiguration_Passes()
     {
         using var provider = Build();

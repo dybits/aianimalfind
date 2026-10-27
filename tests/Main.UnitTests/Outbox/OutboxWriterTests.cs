@@ -17,7 +17,7 @@ public sealed class OutboxWriterTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/AI")]
+    [Trait("AC", "FEAT-010/US-2/S6")]
     public void AddListingErased_WritesOneRowWithTheContractNameAndTheListingIdOnly()
     {
         var listingId = Guid.Parse("11111111-2222-3333-4444-555555555555");
@@ -38,7 +38,7 @@ public sealed class OutboxWriterTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2/AI")]
+    [Trait("AC", "FEAT-010/US-2/S6")]
     public void AddListingErased_TwoListings_GetDifferentMessageIds()
     {
         var writer = new OutboxWriter(_db);
