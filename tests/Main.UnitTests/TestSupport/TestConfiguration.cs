@@ -18,6 +18,11 @@ internal static class TestConfiguration
         ["Jwt:Issuer"] = "https://localhost:7101",
         ["Jwt:Audience"] = "aianimalfind-api",
         ["AuthApi:BaseUrl"] = "https://localhost:7101/",
+        ["Erasure:RetryBackoff:0"] = "00:01:00",
+        ["Erasure:RetryBackoff:1"] = "00:05:00",
+        ["Erasure:RetryBackoff:2"] = "12:00:00",
+        ["Erasure:WarnAfter"] = "7.00:00:00",
+        ["Erasure:ErrorAfter"] = "25.00:00:00",
     };
 
     /// <summary>The defaults plus the given overrides; a <see langword="null"/> value removes the key.</summary>

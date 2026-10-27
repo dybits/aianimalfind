@@ -1,9 +1,11 @@
 using Main.Application.Abstractions;
+using Main.Application.Erasure;
 using Main.Application.Listings;
 using Main.Application.Listings.Search;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Infrastructure.Auth;
+using Main.Infrastructure.Erasure;
 using Main.Infrastructure.Imaging;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
@@ -63,6 +65,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MainJwtOptions>, MainJwtOptionsValidator>());
 
+        services.AddOptions<ErasureOptions>()
+            .Bind(configuration.GetSection(ErasureOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ErasureOptions>, ErasureOptionsValidator>());
+
         services.AddDbContext<MainDbContext>((serviceProvider, options) =>
         {
             var database = serviceProvider.GetRequiredService<IOptions<MainDatabaseOptions>>().Value;
@@ -81,6 +88,14 @@ public static class DependencyInjection
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+
+        // Account erasure (FEAT-010): the data steps, the pending photo folders and the in-process retrier that finishes them.
+        services.AddScoped<IUserErasureStore, EfUserErasureStore>();
+        services.AddScoped<IPhotoFolderErasureStore, EfPhotoFolderErasureStore>();
+        services.AddScoped<IPhotoFolderErasureProcessor, PhotoFolderErasureProcessor>();
+        services.AddSingleton<PhotoFolderErasureSignal>();
+        services.AddSingleton<IPhotoFolderErasureSignal>(provider => provider.GetRequiredService<PhotoFolderErasureSignal>());
+        services.AddHostedService<PhotoFolderErasureRetrier>();
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();
         services.AddScoped<MigrationRunner>();
 

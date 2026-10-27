@@ -3,6 +3,7 @@ using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
+using Main.Application.Erasure;
 using Main.Application.Listings;
 using Main.Application.Listings.Close;
 using Main.Application.Listings.Create;
@@ -17,6 +18,7 @@ using Main.Application.Moderation;
 using Main.Application.Reports;
 using Main.Infrastructure;
 using Main.Infrastructure.Auth;
+using Main.Infrastructure.Erasure;
 using Main.Infrastructure.Persistence;
 using Main.Infrastructure.Storage;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -119,6 +121,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<AuthApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<MainJwtOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ListingsOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<ErasureOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 
@@ -142,6 +145,7 @@ internal static class MainApiHostingExtensions
         services.AddScoped<RemoveListingHandler>();
         services.AddScoped<RestoreListingHandler>();
         services.AddScoped<DismissReportsHandler>();
+        services.AddScoped<EraseUserHandler>();
 
         return services;
     }

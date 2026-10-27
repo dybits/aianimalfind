@@ -80,15 +80,14 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8702, Level = LogLevel.Warning, Message = "Deleting the photo folder of erased listing {ListingId} failed ({ExceptionType}).")]
     public static partial void PhotoFolderErasureFailed(ILogger logger, Guid listingId, string exceptionType);
 
-    /// <summary>Photo folders still wait for deletion for longer than the warning threshold (count and age of the oldest request).</summary>
-    [LoggerMessage(EventId = 8703, Level = LogLevel.Warning, Message = "{Count} photo folders of erased listings are still pending; the oldest was requested {OldestAgeHours} hours ago.")]
-    public static partial void PhotoFolderErasurePending(ILogger logger, int count, long oldestAgeHours);
+    /// <summary>
+    /// Photo folders still wait for deletion (count and age of the oldest request). Information while young, Warning after
+    /// <c>Erasure:WarnAfter</c>, Error after <c>Erasure:ErrorAfter</c> (the 30-day guarantee is at risk).
+    /// </summary>
+    [LoggerMessage(EventId = 8703, Message = "{Count} photo folders of erased listings are still pending; the oldest was requested {OldestAgeHours} hours ago.")]
+    public static partial void PhotoFolderErasurePending(ILogger logger, LogLevel level, int count, long oldestAgeHours);
 
     /// <summary>A write with the still-valid token of an erased account was refused (user id and an operation code only).</summary>
     [LoggerMessage(EventId = 8704, Level = LogLevel.Warning, Message = "Write refused for erased account {UserId} ({Operation}).")]
     public static partial void ErasedAccountWriteRefused(ILogger logger, Guid userId, string operation);
-
-    /// <summary>Photo folders pending for longer than the error threshold: the 30-day erasure guarantee is at risk.</summary>
-    [LoggerMessage(EventId = 8705, Level = LogLevel.Error, Message = "{Count} photo folders of erased listings are pending; the oldest was requested {OldestAgeHours} hours ago and the 30-day erasure guarantee is at risk.")]
-    public static partial void PhotoFolderErasureOverdue(ILogger logger, int count, long oldestAgeHours);
 }

@@ -1,0 +1,129 @@
+using System.Reflection;
+using Main.Domain.Authors;
+using Main.Infrastructure.Erasure;
+using Main.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Main.UnitTests.Erasure;
+
+/// <summary>
+/// The shape of the erasure queries, read from <c>ToQueryString</c> without a database: what the outbox match looks for, that it is
+/// parameter-free of user input, that the report delete follows the listing owner, and the due query of the retrier. Running the
+/// statements (<c>ExecuteDelete</c>/<c>ExecuteUpdate</c>) is the manual check against the dev database.
+/// </summary>
+public sealed class EfErasureQueryShapeTests : IDisposable
+{
+    private static readonly Guid _user = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000aa");
+    private static readonly Guid _l1 = Guid.Parse("11111111-2222-3333-4444-555555555551");
+    private static readonly Guid _l2 = Guid.Parse("11111111-2222-3333-4444-555555555552");
+
+    private readonly MainDbContext _db = new DesignTimeMainDbContextFactory().CreateDbContext([]);
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S7")]
+    public void PhotoUploadedMessages_MatchTheTypeAndEachListingIdInThePayload()
+    {
+        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([_l1, _l2]).ToQueryString();
+
+        sql.ShouldContain("[Type] = 'PhotoUploadedV1'");
+        sql.ShouldContain("11111111-2222-3333-4444-555555555551");
+        sql.ShouldContain("11111111-2222-3333-4444-555555555552");
+        sql.ShouldContain("listingId");
+        sql.ShouldContain("OR");
+        sql[sql.IndexOf("WHERE", StringComparison.Ordinal)..].ShouldNotContain("DispatchedAt", Case.Sensitive, "dispatched rows hold the exact point as well");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S7")]
+    public void PhotoUploadedMessages_OneListing_HasNoOr()
+    {
+        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([_l1]).ToQueryString();
+
+        sql.ShouldContain("11111111-2222-3333-4444-555555555551");
+        sql.ShouldNotContain(" OR ");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S7")]
+    public void PhotoUploadedMessages_NoIds_MatchesNothing()
+    {
+        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([]).ToQueryString();
+
+        sql.ShouldContain("WHERE 0 = 1");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S7")]
+    public void PhotoUploadedMessages_NeedleIsTheLowercaseDashedGuid_AsTheOutboxWriterSerialisesIt()
+    {
+        var upper = Guid.Parse("ABCDEF01-2345-6789-ABCD-EF0123456789");
+
+        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([upper]).ToQueryString();
+
+        sql.ShouldContain("abcdef01-2345-6789-abcd-ef0123456789");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S7")]
+    public void TheMatchNeedle_IsExactlyWhatTheOutboxWriterWrites()
+    {
+        var writer = new Main.Infrastructure.Outbox.OutboxWriter(_db);
+        var listing = Main.Domain.Listings.Listing.Create(TestSupport.ListingBuilder.New(photos: 1), TestSupport.ListingBuilder.Now);
+        writer.AddPhotoUploaded(listing, listing.Photos[0], TestSupport.ListingBuilder.Now);
+
+        var payload = _db.OutboxMessages.Local.Single().Payload;
+
+        payload.ShouldContain($"\"listingId\":\"{listing.Id:D}\"");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S1")]
+    public void ReportsAboutListingsOf_FollowTheListingOwner()
+    {
+        var sql = new EfUserErasureStore(_db).ReportsAboutListingsOf(_user).ToQueryString();
+
+        sql.ShouldContain("[main].[Listings]");
+        sql.ShouldContain("[AuthorId]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S1")]
+    public void ListingIds_AreTheOwnersListingsOfAnyStatus_SoSoftDeletedOnesAreIncluded()
+    {
+        var sql = new EfUserErasureStore(_db).ListingIds(_user).ToQueryString();
+
+        sql.ShouldContain("[AuthorId] = @");
+        sql.ShouldNotContain("IsDeleted");
+        sql.ShouldNotContain("Status");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/NFR-Retry")]
+    public void Due_TakesTheOldestRequestsFirstAndOnlyThoseDue()
+    {
+        var sql = new EfPhotoFolderErasureStore(_db).Due(TestSupport.ListingBuilder.Now, 100).ToQueryString();
+
+        sql.ShouldContain("[NextAttemptAt] <= @");
+        sql.ShouldContain("ORDER BY [p].[RequestedAt], [p].[ListingId]");
+        sql.ShouldContain("TOP(@");
+    }
+
+    [Fact]
+    public async Task AddFolderErasures_NoIds_TouchesNothing()
+    {
+        await new EfUserErasureStore(_db).AddFolderErasuresAsync([], TestSupport.ListingBuilder.Now, TestContext.Current.CancellationToken);
+
+        _db.PhotoFolderErasures.Local.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TheStoresAreInternal_SoOnlyTheApplicationPortsAreTheSurface()
+    {
+        typeof(EfUserErasureStore).IsPublic.ShouldBeFalse();
+        typeof(EfPhotoFolderErasureStore).IsPublic.ShouldBeFalse();
+        typeof(EfUserErasureStore).GetCustomAttribute<System.Runtime.CompilerServices.CompilerGeneratedAttribute>().ShouldBeNull();
+        typeof(Author).Assembly.GetName().Name.ShouldBe("Main.Domain");
+    }
+}
