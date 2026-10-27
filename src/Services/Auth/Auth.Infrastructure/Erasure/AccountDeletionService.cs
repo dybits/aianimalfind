@@ -3,6 +3,7 @@ using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Roles;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using AuthLockoutOptions = Auth.Infrastructure.Identity.LockoutOptions;
 
@@ -19,7 +20,7 @@ namespace Auth.Infrastructure.Erasure;
 /// </list>
 /// The commit of step 4 is the point of no return: no refresh is possible any more because the user row is gone.
 /// </summary>
-public sealed class AccountDeletionService(
+public sealed partial class AccountDeletionService(
     UserManager<AppUser> userManager,
     ILoginAttemptGate attempts,
     IUserEntryDetacher entries,
@@ -29,7 +30,8 @@ public sealed class AccountDeletionService(
     IMainErasureDelivery delivery,
     IErasureDeliverySignal signal,
     IOptions<AuthLockoutOptions> lockout,
-    TimeProvider timeProvider) : IAccountDeletionService
+    TimeProvider timeProvider,
+    ILogger<AccountDeletionService> logger) : IAccountDeletionService
 {
     /// <summary>The word a Google-only account types to confirm.</summary>
     public const string ConfirmationWord = "DELETE";
@@ -189,9 +191,10 @@ public sealed class AccountDeletionService(
                 return DataErasureState.Completed;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Treated like a failed delivery: the row stays pending and the retrier repeats it.
+            LogInlineDeliveryFailed(logger, ex.GetType().Name);
         }
 
         signal.Notify();
@@ -204,6 +207,9 @@ public sealed class AccountDeletionService(
 
     private async Task<bool> IsLastAdminAsync(Guid userId, CancellationToken cancellationToken) =>
         await HoldsAdminAsync(userId, cancellationToken) && await roles.CountUsersInRoleAsync(RoleNames.Admin, cancellationToken) <= 1;
+
+    [LoggerMessage(EventId = 3606, Level = LogLevel.Warning, Message = "The inline erasure call to Main threw; the retrier delivers it. ExceptionType={ExceptionType}")]
+    private static partial void LogInlineDeliveryFailed(ILogger logger, string exceptionType);
 
     private static ReauthenticationMethod MethodOf(AppUser user) =>
         user.PasswordHash is null ? ReauthenticationMethod.ConfirmationWord : ReauthenticationMethod.Password;

@@ -3,6 +3,7 @@ using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Roles;
 using Auth.UnitTests.TestSupport;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -45,7 +46,8 @@ public sealed class AccountDeletionServiceTests : IDisposable
         _delivery.Object,
         _signal.Object,
         Options.Create(new AuthLockoutOptions()),
-        _time);
+        _time,
+        NullLogger<AccountDeletionService>.Instance);
 
     private void GateGrants(bool clearSucceeds = true)
     {
