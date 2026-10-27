@@ -8,6 +8,7 @@ using Auth.Api.Features.Register;
 using Auth.Api.Features.Users;
 using Auth.Infrastructure;
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.Erasure;
 using FluentValidation;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
@@ -33,6 +34,9 @@ internal static class AuthApiHostingExtensions
         services.AddAuthLoginOptions(configuration);
         services.AddAuthForwardedHeaders(configuration);
         services.AddAuthHandlers();
+
+        // FEAT-010: finishes the erasure calls to Main that failed right after a deletion. Reads the database only while rows are pending.
+        services.AddHostedService<ErasureDeliveryRetrier>();
 
         return services;
     }

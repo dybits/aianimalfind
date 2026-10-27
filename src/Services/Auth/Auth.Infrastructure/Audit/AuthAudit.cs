@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
 using Microsoft.Extensions.Logging;
 
@@ -295,6 +296,47 @@ public sealed partial class AuthAudit
     public void RoleLockTimeout(RoleOperation operation) =>
         Write(3502, () => LogRoleLockTimeout(_operationalLogger, operation));
 
+    /// <summary>
+    /// 1601: an account was deleted by its owner (the point of no return). User id and counts only; never an email (FEAT-010).
+    /// </summary>
+    public void AccountDeleted(Guid userId, ReauthenticationMethod method, bool wasAdmin, DataErasureState dataErasure) =>
+        Write(1601, () =>
+        {
+            _metrics.AccountDeleted(method);
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                LogAccountDeleted(_logger, userId, method, wasAdmin, dataErasure, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1602: an account deletion was refused (user id and the reason only; the password and the typed word are never logged).</summary>
+    public void AccountDeletionRefused(Guid userId, DeletionRefusalReason reason) =>
+        Write(1602, () =>
+        {
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                LogAccountDeletionRefused(_logger, userId, reason, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1603: Main confirmed that it erased its data of a deleted account.</summary>
+    public void UserErasureConfirmedByMain(Guid userId, int attempts) =>
+        Write(1603, () => LogUserErasureConfirmed(_operationalLogger, userId, attempts));
+
+    /// <summary>3601: one call to Main failed; the retrier tries again after the given time.</summary>
+    public void UserErasureDeliveryFailed(Guid userId, int attempt, DeliveryFailureKind kind, long nextAttemptInSeconds) =>
+        Write(3601, () => LogUserErasureDeliveryFailed(_operationalLogger, userId, attempt, kind, nextAttemptInSeconds));
+
+    /// <summary>
+    /// 3602: erasures are still pending (count and age of the oldest only). The level is chosen by the caller: Warning after
+    /// <c>Erasure:WarnAfter</c>, Error after <c>Erasure:ErrorAfter</c>.
+    /// </summary>
+    public void UserErasurePending(LogLevel level, int count, long oldestAgeHours) =>
+        Write(3602, () => LogUserErasurePending(_operationalLogger, level, count, oldestAgeHours));
+
+    /// <summary>Sets the value the pending-erasures gauge reports (set by the retrier after each pass).</summary>
+    public void SetErasurePending(int count) => _metrics.SetErasurePending(count);
+
     private static string MetricName(RoleOperation operation) => operation switch
     {
         RoleOperation.Grant => "grant",
@@ -387,6 +429,21 @@ public sealed partial class AuthAudit
 
     [LoggerMessage(EventId = 1507, Level = LogLevel.Information, Message = "Admin user lookup. ActorId={ActorId} FilterKind={FilterKind} ResultCount={ResultCount} ClientIp={ClientIp}")]
     private static partial void LogUserLookup(ILogger logger, Guid actorId, UserLookupFilter filterKind, int resultCount, string clientIp);
+
+    [LoggerMessage(EventId = 1601, Level = LogLevel.Warning, Message = "Account deleted by its owner. UserId={UserId} Method={Method} WasAdmin={WasAdmin} DataErasure={DataErasure} ClientIp={ClientIp}")]
+    private static partial void LogAccountDeleted(ILogger logger, Guid userId, ReauthenticationMethod method, bool wasAdmin, DataErasureState dataErasure, string clientIp);
+
+    [LoggerMessage(EventId = 1602, Level = LogLevel.Warning, Message = "Account deletion refused. UserId={UserId} Reason={Reason} ClientIp={ClientIp}")]
+    private static partial void LogAccountDeletionRefused(ILogger logger, Guid userId, DeletionRefusalReason reason, string clientIp);
+
+    [LoggerMessage(EventId = 1603, Level = LogLevel.Information, Message = "Main confirmed the erasure of a deleted account. UserId={UserId} Attempts={Attempts}")]
+    private static partial void LogUserErasureConfirmed(ILogger logger, Guid userId, int attempts);
+
+    [LoggerMessage(EventId = 3601, Level = LogLevel.Warning, Message = "The erasure call to Main failed. UserId={UserId} Attempt={Attempt} FailureKind={FailureKind} NextAttemptInSeconds={NextAttemptInSeconds}")]
+    private static partial void LogUserErasureDeliveryFailed(ILogger logger, Guid userId, int attempt, DeliveryFailureKind failureKind, long nextAttemptInSeconds);
+
+    [LoggerMessage(EventId = 3602, Message = "{Count} account erasures are still pending in Main; the oldest was requested {OldestAgeHours} hours ago.")]
+    private static partial void LogUserErasurePending(ILogger logger, LogLevel level, int count, long oldestAgeHours);
 
     [LoggerMessage(EventId = 2301, Level = LogLevel.Information, Message = "Bootstrap admin email configured: {MaskedEmail}")]
     private static partial void LogBootstrapConfigured(ILogger logger, string maskedEmail);
