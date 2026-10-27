@@ -9,7 +9,7 @@ public sealed class AuthorErasureTests
     private static readonly DateTimeOffset _t1 = _t0.AddHours(1);
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2")]
+    [Trait("AC", "FEAT-010/BR-3")]
     public void Erase_DropsTheEmailAndSetsErasedAt()
     {
         var author = Author.Create(_userId, "jane@example.com", _t0);
@@ -24,7 +24,7 @@ public sealed class AuthorErasureTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2")]
+    [Trait("AC", "FEAT-010/BR-5")]
     public void Erase_Twice_IsANoOp()
     {
         var author = Author.Create(_userId, "jane@example.com", _t0);
@@ -38,7 +38,7 @@ public sealed class AuthorErasureTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2")]
+    [Trait("AC", "FEAT-010/BR-5")]
     public void CreateErased_MakesATombstoneWithoutEmail()
     {
         var author = Author.CreateErased(_userId, _t0);
@@ -57,7 +57,7 @@ public sealed class AuthorErasureTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2")]
+    [Trait("AC", "FEAT-010/BR-5")]
     public void Refresh_AfterErase_Throws_AndKeepsTheTombstone()
     {
         var author = Author.Create(_userId, "jane@example.com", _t0);
@@ -70,7 +70,7 @@ public sealed class AuthorErasureTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-010/US-2")]
+    [Trait("AC", "FEAT-010/BR-5")]
     public void Refresh_OnATombstoneRefusesBeforeValidatingTheEmail()
     {
         var author = Author.CreateErased(_userId, _t0);
