@@ -66,7 +66,7 @@ public sealed record StaffReportRow(
 public sealed record AuditRow(
     ModerationActionKind Action,
     string Reason,
-    string ActorEmail,
+    string? ActorEmail,
     DateTimeOffset OccurredAt,
     ListingStatus? ResultingStatus = null,
     bool ActiveLimitApplied = false)

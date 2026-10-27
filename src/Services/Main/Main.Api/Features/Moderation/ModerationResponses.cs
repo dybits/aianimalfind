@@ -109,14 +109,14 @@ internal sealed record StaffReportResponse(
 /// <summary>One entry of the audit trail.</summary>
 /// <param name="Action">Removed, Restored or ReportsDismissed.</param>
 /// <param name="Reason">The reason the moderator gave.</param>
-/// <param name="ActorEmail">The moderator's account email at that time.</param>
+/// <param name="ActorEmail">The moderator's account email at that time; absent after the moderator deleted the account.</param>
 /// <param name="OccurredAt">When it happened (UTC).</param>
 /// <param name="ResultingStatus">The status the listing had after the action (Removed, Active or Closed); absent for a dismissal and for entries written before this was recorded.</param>
 /// <param name="ActiveLimitApplied">True when a restore ended Closed instead of Active because the author already had 20 Active listings.</param>
 internal sealed record AuditEntryResponse(
     ModerationActionKind Action,
     string Reason,
-    string ActorEmail,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ActorEmail,
     DateTimeOffset OccurredAt,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ListingStatus? ResultingStatus = null,
     bool ActiveLimitApplied = false)
