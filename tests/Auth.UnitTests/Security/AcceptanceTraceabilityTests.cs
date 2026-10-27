@@ -129,6 +129,15 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-003/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature003ScenarioTag();
 
+    // FEAT-010 scenarios whose Auth part has at least one unit test. Not here: US-1/S4 (cancel is a link, Web), US-2/S1, S3-S7 (Main and Web),
+    // US-4 (Web). US-2/S5 (re-registering gives a new account) follows from the new id and is covered by the registration tests plus the cascade.
+    private static readonly string[] _feature010CoveredByUnitTests =
+    [
+        "FEAT-010/US-1/S1", "FEAT-010/US-1/S2", "FEAT-010/US-1/S3", "FEAT-010/US-1/S5", "FEAT-010/US-1/S6",
+        "FEAT-010/US-2/S2", "FEAT-010/US-2/S8",
+        "FEAT-010/US-3/S1", "FEAT-010/US-3/S2", "FEAT-010/US-3/S3", "FEAT-010/US-3/S4", "FEAT-010/US-3/S5",
+    ];
+
     [GeneratedRegex(@"^FEAT-010/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature010ScenarioTag();
 
@@ -227,6 +236,15 @@ public sealed partial class AcceptanceTraceabilityTests
         var tags = AllTags().ToHashSet();
 
         _feature003CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/NFR-Traceability")]
+    public void Feature010Scenarios_ThatAuthTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature010CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
     [Theory]

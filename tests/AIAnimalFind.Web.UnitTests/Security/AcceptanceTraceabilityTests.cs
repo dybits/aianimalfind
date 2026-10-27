@@ -137,6 +137,15 @@ public sealed partial class AcceptanceTraceabilityTests
         [4] = 3,
     };
 
+    // FEAT-010 scenarios whose Web part has at least one unit test (US-1 all six, the last-Admin view, the "deleted user" staff views, US-4 all three).
+    private static readonly string[] _feature010CoveredHere =
+    [
+        "FEAT-010/US-1/S1", "FEAT-010/US-1/S2", "FEAT-010/US-1/S3", "FEAT-010/US-1/S4", "FEAT-010/US-1/S5", "FEAT-010/US-1/S6",
+        "FEAT-010/US-2/S3", "FEAT-010/US-2/S4",
+        "FEAT-010/US-3/S1", "FEAT-010/US-3/S3",
+        "FEAT-010/US-4/S1", "FEAT-010/US-4/S2", "FEAT-010/US-4/S3",
+    ];
+
     [GeneratedRegex(@"^FEAT-010/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature010ScenarioTag();
 
@@ -217,6 +226,15 @@ public sealed partial class AcceptanceTraceabilityTests
         {
             ValidateTag(tag);
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/NFR-Traceability")]
+    public void Feature010Scenarios_ThatWebTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature010CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
     [Fact]

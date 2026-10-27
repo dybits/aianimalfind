@@ -52,6 +52,10 @@ with your `az login` (in Azure: with its managed identity). The non-secret setti
 | `Lockout:MaxFailedAttempts`, `Lockout:Duration` | no | `5`, `00:15:00` | Account lockout after consecutive failed logins |
 | `RateLimiting:{Register,Login,Refresh}:{PermitLimit,Window,Segments}` | no | `10/1 h`, `20/1 min`, `30/1 min` (6 segments) | Per-IP limits; logout shares the `Refresh` limit |
 | `RateLimiting:RoleManagement:{PermitLimit,Window,Segments}` | no | `30/1 min` (6 segments) | Limit of the role management endpoints, per authenticated caller (the `sub` of the access token), per client IP when there is no valid token |
+| `RateLimiting:AccountDeletion:{PermitLimit,Window,Segments}` | no | `10/15 min` (6 segments) | Limit of `GET` and `POST /api/auth/me/deletion` (one budget for both), per authenticated caller; wrong passwords are limited separately by the login attempt budget |
+| `Erasure:MainBaseUrl`, `Erasure:ServiceTokenAudience` | no | `https://localhost:7301`, `aianimalfind-main-internal` in `appsettings.Development.json`, otherwise required | Where Auth calls Main to erase a deleted account (absolute https; `http` only for localhost in Development) and the single `aud` of the service token (must differ from `Jwt:Audience`; Main's `Jwt:InternalAudience` must equal it) |
+| `Erasure:ServiceTokenSubject`, `Erasure:ServiceTokenLifetime`, `Erasure:MainCallTimeout` | no | `service:auth`, `00:01:00` (30 s to 5 min), `00:00:10` (2 to 30 s) | The `sub` of the service token (Main's `Jwt:InternalCaller`), its lifetime, and how long the inline call to Main may take |
+| `Erasure:RetryBackoff`, `Erasure:WarnAfter`, `Erasure:ErrorAfter` | no | `1, 5, 30 min, 2 h, 6 h, 12 h` (the last step repeats), `7.00:00:00`, `25.00:00:00` | Retry of a pending call to Main (never gives up); log level rises to warning / error by the age of the oldest pending erasure (error must stay below 30 days) |
 | `RoleManagement:BootstrapAdminEmail` | no, but **personal data**: never committed | empty (bootstrap off) | Email of the owner who becomes the first Admin, see "First Admin (bootstrap)". **Environment variable or command line only**: a configuration file that holds the key stops the start |
 | `Database:ApplyMigrationsOnStartup` | no | `false`; `true` in `appsettings.Development.json` | Apply EF Core migrations when the service starts |
 | `ForwardedHeaders:KnownProxies`, `ForwardedHeaders:KnownIPNetworks` | no | empty | Proxies (IP or CIDR) whose `X-Forwarded-For`/`X-Forwarded-Proto` are trusted; with none configured only loopback proxies are trusted, so clients cannot spoof their IP |
@@ -462,6 +466,36 @@ exactly `Moderator` or `Admin` (case-sensitive): `User` and anything else is `40
   `auth.bootstrap_admin{result}`. A failing log sink never changes the outcome of a request (event `3901`).
 - **Rate limit.** 30 requests per minute per caller (`RateLimiting:RoleManagement`); the limiter now runs after authentication so
   it can count per Admin instead of per address. A denied call is throttled too.
+
+## Delete my account (FEAT-010)
+
+`GET` and `POST /api/auth/me/deletion` let a signed-in person delete their own account (page `/account/delete` in Web, public confirmation at
+`/account/deleted`). Both need a valid access token (`Authenticated`), act on the token subject only (there is no id anywhere, so nobody can
+delete or probe another account), share the `account-deletion` rate limit and are sent with `Cache-Control: no-store`. The `POST` body is at
+most 4 KB. The `GET` says which proof is needed: `Password` for an account with a password, `ConfirmationWord` (type `DELETE`) for a
+Google-only account, and `blockedReason: LastAdmin` when the caller is the only Admin.
+
+- **Re-authentication.** The password goes through the **same attempt budget as sign-in**: an attempt is reserved before the hash is
+  checked and cleared on success, so five wrong passwords lock the account for 15 minutes (`429` `reauthentication-locked` with
+  `Retry-After`). A wrong, missing or misplaced proof is `400` `reauthentication-failed` naming the field. The last-Admin rule is
+  checked **before** the proof is used (`409` "You are the last Admin. Make another user an Admin first.") and again under the role lock,
+  so two Admins who delete themselves at the same moment cannot leave zero Admins.
+- **Point of no return.** One transaction under the role lock adds `auth.UserErasures` (the pending record: the former id and times only, no
+  foreign key, no email) and deletes the user; the database cascades remove roles, logins (Google subject), claims, tokens and refresh
+  sessions, so no refresh is possible any more. An access token that was already issued stays valid for at most 15 minutes, but Main
+  refuses every write with it (`401 account-deleted`). A second submit gets `410 account-deleted`.
+- **Main erases right after the commit.** Auth calls `POST /internal/users/{userId}/erasure` on Main with a service token it signs with its
+  existing RS256 key: single `aud` = `Erasure:ServiceTokenAudience`, `sub` = `Erasure:ServiceTokenSubject`, `scope=users.erase`,
+  `erase_user` = that user, a unique `jti`, 60 s lifetime, no email or role. Only the erasure dispatcher mints it; no endpoint exposes it
+  and no user token carries the internal audience or the scope. **Run Main when you delete an account locally**; if Main is down or slow
+  the answer says `dataErasure: Pending` and the hosted retrier repeats the call (start-up scan, then backoff; it reads the database only
+  while something is pending and never gives up). The warning after 7 days and the error after 25 days are in the log line `3602`.
+- **Audit and metrics (no email anywhere).** `1601` account deleted (user id, method, admin flag, data-erasure state), `1602` refused
+  (`LastAdmin`, `ReauthenticationFailed`, `Locked`, `LockTimeout`), `1603` Main confirmed; operational `3601` call failed, `3602` pending
+  count and age, `3603` retrier database failure (exception type only), `3604` / `3605` database unavailable. Counters:
+  `auth.account.deleted{method}` and the gauge `auth.erasure.pending`.
+- **Migration** `AddUserErasures` (additive, one table; `Down` drops it). Web needs `AuthApi:Timeout` of **at least 30 seconds** (the delete
+  call waits for the role lock and for Main; the default is 65 s).
 
 ## First Admin (bootstrap)
 

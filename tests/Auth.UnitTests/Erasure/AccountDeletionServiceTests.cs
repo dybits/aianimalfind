@@ -307,6 +307,23 @@ public sealed class AccountDeletionServiceTests : IDisposable
         _delivery.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-010/US-3/S5")]
+    public async Task Delete_TheSecondAdminCannotFollowTheFirst_SoTheAdminCountNeverReachesZeroAndTheBootstrapStaysOff()
+    {
+        var first = await _identity.AddUserAsync("root@example.com", Password, RoleNames.Admin);
+        var second = await _identity.AddUserAsync("second@example.com", Password, RoleNames.Admin);
+        GateGrants();
+        DeliveryAnswers(delivered: true);
+
+        var firstOutcome = await Service().DeleteAsync(first.Id, Password, null, TestContext.Current.CancellationToken);
+        var secondOutcome = await Service().DeleteAsync(second.Id, Password, null, TestContext.Current.CancellationToken);
+
+        firstOutcome.ShouldBeOfType<AccountDeletionOutcome.Deleted>();
+        secondOutcome.ShouldBeOfType<AccountDeletionOutcome.LastAdmin>();
+        (await _roles.CountUsersInRoleAsync(RoleNames.Admin, TestContext.Current.CancellationToken)).ShouldBe(1, "the bootstrap needs zero Admins and can never be re-armed by a deletion");
+    }
+
     [Theory]
     [InlineData(RoleNames.Moderator)]
     [InlineData(RoleNames.User)]
