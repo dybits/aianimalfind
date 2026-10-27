@@ -1,4 +1,5 @@
 using FluentValidation;
+using Main.Api.Features.Internal;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
@@ -103,6 +104,7 @@ internal static class MainApiHostingExtensions
         endpoints.MapMyListings();
         endpoints.MapReports();
         endpoints.MapModeration();
+        endpoints.MapInternalErasure();
 
         return endpoints;
     }

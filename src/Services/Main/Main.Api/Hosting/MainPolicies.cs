@@ -18,6 +18,12 @@ internal static class MainPolicies
     /// <summary>A Moderator or Admin, confirmed by Auth for this request (Admin includes Moderator).</summary>
     public const string Moderator = "Moderator";
 
+    /// <summary>
+    /// Auth calling Main's internal erase route (FEAT-010): the <c>Internal</c> scheme (service token, internal audience), <c>sub</c> =
+    /// <c>Jwt:InternalCaller</c> and <c>scope users.erase</c>. No user token passes.
+    /// </summary>
+    public const string InternalErasure = "InternalErasure";
+
     public static void Configure(AuthorizationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -30,5 +36,10 @@ internal static class MainPolicies
             .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
             .AddRequirements(new CurrentStaffRoleRequirement()));
+
+        options.AddPolicy(InternalErasure, policy => policy
+            .AddAuthenticationSchemes(InternalAuthentication.Scheme)
+            .RequireAuthenticatedUser()
+            .AddRequirements(new InternalCallerRequirement(InternalAuthentication.ErasureScope)));
     }
 }
