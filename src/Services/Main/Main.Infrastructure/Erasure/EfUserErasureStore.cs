@@ -84,6 +84,9 @@ internal sealed class EfUserErasureStore(MainDbContext db) : IUserErasureStore
         db.PhotoFolderErasures.AddRange(listingIds.Where(id => !existing.Contains(id)).Select(id => new PhotoFolderErasure(id, now)));
     }
 
+    /// <summary>Holds one match text; reading it through a member of a constant makes EF treat it as a parameter.</summary>
+    private sealed record Needle(string Value);
+
     /// <summary>The ids of every listing of the author, soft-deleted ones included (no query filter exists).</summary>
     internal IQueryable<Guid> ListingIds(Guid userId) =>
         db.Listings.AsNoTracking().Where(listing => listing.AuthorId == userId).Select(listing => listing.Id);
@@ -103,10 +106,12 @@ internal sealed class EfUserErasureStore(MainDbContext db) : IUserErasureStore
         var payload = Expression.Property(message, nameof(OutboxMessage.Payload));
         var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
 
+        // The needle is read from a holder object, so EF binds it as a SQL parameter (not an inlined literal) and reuses the compiled
+        // query and the SQL plan whatever the ids are.
         Expression? matchesAnyListing = null;
         foreach (var id in listingIds)
         {
-            var needle = Expression.Constant($"\"listingId\":\"{id:D}\"");
+            var needle = Expression.Property(Expression.Constant(new Needle($"\"listingId\":\"{id:D}\"")), nameof(Needle.Value));
             Expression matches = Expression.Call(payload, contains, needle);
             matchesAnyListing = matchesAnyListing is null ? matches : Expression.OrElse(matchesAnyListing, matches);
         }

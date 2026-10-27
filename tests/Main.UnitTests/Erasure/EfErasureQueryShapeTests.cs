@@ -32,6 +32,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
         sql.ShouldContain("11111111-2222-3333-4444-555555555552");
         sql.ShouldContain("listingId");
         sql.ShouldContain("OR");
+        sql.ShouldContain("DECLARE @", Case.Sensitive, "the needles are bound as parameters, so the plan is reused whatever the ids are");
         sql[sql.IndexOf("WHERE", StringComparison.Ordinal)..].ShouldNotContain("DispatchedAt", Case.Sensitive, "dispatched rows hold the exact point as well");
     }
 

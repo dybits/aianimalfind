@@ -111,6 +111,8 @@ public sealed class PhotoFolderErasureRetrier(
         var delay = next.Value - time.GetUtcNow();
         if (delay <= TimeSpan.Zero)
         {
+            // A zero or negative delay (a row that is already due) simply runs the next pass at once. That cannot spin: a row whose
+            // delete failed always gets a future NextAttemptAt (now + backoff) in RunPassAsync, so it is not due again in the same instant.
             return;
         }
 

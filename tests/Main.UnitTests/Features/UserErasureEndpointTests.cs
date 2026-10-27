@@ -28,7 +28,6 @@ public sealed class UserErasureEndpointTests : IDisposable
     private readonly Mock<IUserErasureStore> _store = new(MockBehavior.Strict);
     private readonly Mock<IUnitOfWork> _unitOfWork = new(MockBehavior.Strict);
     private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
-    private readonly Mock<IPhotoFolderErasureProcessor> _folders = new(MockBehavior.Strict);
     private readonly Mock<IPhotoFolderErasureSignal> _signal = new(MockBehavior.Strict);
     private readonly TestMeterFactory _meters = new();
     private readonly WebApplication _app;
@@ -51,7 +50,6 @@ public sealed class UserErasureEndpointTests : IDisposable
         _store.Object,
         _unitOfWork.Object,
         _outbox.Object,
-        _folders.Object,
         _signal.Object,
         new FakeTimeProvider(ListingBuilder.Now),
         new Main.Application.Observability.MainMetrics(_meters),
@@ -72,7 +70,7 @@ public sealed class UserErasureEndpointTests : IDisposable
         _store.Setup(s => s.NullActorEmailsAsync(_user, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _store.Setup(s => s.AddFolderErasuresAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _outbox.Setup(o => o.AddListingErased(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>()));
-        _folders.Setup(f => f.TryEraseAsync(_listing, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _signal.Setup(s => s.Notify());
     }
 
     private static async Task<(int Status, string Body)> ExecuteAsync(IResult result)
@@ -95,7 +93,7 @@ public sealed class UserErasureEndpointTests : IDisposable
         var result = await UserErasureEndpoint.HandleAsync(_user, Handler(), Ct);
 
         var ok = result.ShouldBeOfType<Ok<EraseUserResponse>>();
-        ok.Value.ShouldBe(new EraseUserResponse(1, 0));
+        ok.Value.ShouldBe(new EraseUserResponse(1, 1));
         var (_, body) = await ExecuteAsync(result);
         JsonSerializer.Deserialize<JsonElement>(body).GetProperty("listingsErased").GetInt32().ShouldBe(1);
     }
@@ -110,19 +108,6 @@ public sealed class UserErasureEndpointTests : IDisposable
         var result = await UserErasureEndpoint.HandleAsync(_user, Handler(), Ct);
 
         result.ShouldBeOfType<Ok<EraseUserResponse>>().Value.ShouldBe(new EraseUserResponse(0, 0));
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-010/US-2/S1")]
-    public async Task Handle_PhotoFolderFailure_IsStill200WithThePendingCount()
-    {
-        SetupHappyPath();
-        _folders.Setup(f => f.TryEraseAsync(_listing, It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        _signal.Setup(s => s.Notify());
-
-        var result = await UserErasureEndpoint.HandleAsync(_user, Handler(), Ct);
-
-        result.ShouldBeOfType<Ok<EraseUserResponse>>().Value.ShouldBe(new EraseUserResponse(1, 1));
     }
 
     [Fact]
