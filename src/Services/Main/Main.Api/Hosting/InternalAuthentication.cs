@@ -20,6 +20,18 @@ internal static class InternalAuthentication
     /// <summary>The scope claim the erase call needs.</summary>
     internal const string ErasureScope = "users.erase";
 
+    /// <summary>The claim that binds the service token to one user: its value must equal the <c>{userId}</c> of the route (SEC-F10A-01).</summary>
+    internal const string EraseUserClaim = "erase_user";
+
+    /// <summary>The unique id of the service token; required (no replay cache: 60 s lifetime + 30 s skew, bound to one user).</summary>
+    internal const string TokenIdClaim = "jti";
+
+    /// <summary>The route value the token is bound to.</summary>
+    internal const string RouteUserKey = "userId";
+
+    /// <summary>The tolerated clock difference of the internal scheme; the tokens live 60 s, so it is tighter than the user scheme.</summary>
+    internal static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
+
     /// <summary>The claim that carries the scopes (a space-separated list, RFC 9068).</summary>
     internal const string ScopeClaim = "scope";
 
@@ -28,7 +40,9 @@ internal static class InternalAuthentication
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return AuthenticationSetup.CreateValidationParameters(options, options.InternalAudience);
+        var parameters = AuthenticationSetup.CreateValidationParameters(options, options.InternalAudience);
+        parameters.ClockSkew = options.ClockSkew < ClockSkew ? options.ClockSkew : ClockSkew;
+        return parameters;
     }
 }
 
@@ -38,8 +52,10 @@ internal sealed record InternalCallerRequirement(string Scope) : IAuthorizationR
 
 /// <summary>
 /// Succeeds only for a token whose single <c>sub</c> is the configured internal caller (<c>Jwt:InternalCaller</c>, <c>service:auth</c>) and
-/// whose <c>scope</c> claim lists the required scope. Anything else fails: a valid internal token for another service or without the
-/// scope is answered 403.
+/// whose <c>scope</c> claim lists the required scope. The token must also be bound to the route: a <c>jti</c> claim and an
+/// <c>erase_user</c> claim whose GUID equals the <c>{userId}</c> of the route (compared after parsing), so a token minted for user A cannot
+/// erase user B (SEC-F10A-01). Anything else fails: a valid internal token for another service, without the scope, unbound or bound to
+/// another user is answered 403.
 /// </summary>
 internal sealed class InternalCallerHandler(IOptions<MainJwtOptions> options) : AuthorizationHandler<InternalCallerRequirement>
 {
@@ -52,7 +68,7 @@ internal sealed class InternalCallerHandler(IOptions<MainJwtOptions> options) : 
         var subjects = context.User.FindAll(CurrentUser.SubjectClaim).Take(2).ToList();
         var isCaller = !string.IsNullOrEmpty(caller) && subjects.Count == 1 && string.Equals(subjects[0].Value, caller, StringComparison.Ordinal);
 
-        if (isCaller && HasScope(context.User, requirement.Scope))
+        if (isCaller && HasScope(context.User, requirement.Scope) && HasTokenId(context.User) && IsBoundToRouteUser(context))
         {
             context.Succeed(requirement);
         }
@@ -62,6 +78,22 @@ internal sealed class InternalCallerHandler(IOptions<MainJwtOptions> options) : 
         }
 
         return Task.CompletedTask;
+    }
+
+    private static bool HasTokenId(ClaimsPrincipal principal) =>
+        principal.FindAll(InternalAuthentication.TokenIdClaim).Any(claim => !string.IsNullOrWhiteSpace(claim.Value));
+
+    private static bool IsBoundToRouteUser(AuthorizationHandlerContext context)
+    {
+        if (context.Resource is not HttpContext http
+            || !Guid.TryParse(http.GetRouteValue(InternalAuthentication.RouteUserKey)?.ToString(), out var routeUser)
+            || routeUser == Guid.Empty)
+        {
+            return false;
+        }
+
+        var bound = context.User.FindAll(InternalAuthentication.EraseUserClaim).Take(2).ToList();
+        return bound.Count == 1 && Guid.TryParse(bound[0].Value, out var tokenUser) && tokenUser == routeUser;
     }
 
     private static bool HasScope(ClaimsPrincipal principal, string scope) =>

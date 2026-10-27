@@ -4,6 +4,7 @@ using Main.Infrastructure.Auth;
 using Main.UnitTests.TestSupport;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -183,10 +184,28 @@ public sealed class InternalAuthenticationTests : IDisposable
 
     // --- the policy: authorization matrix -------------------------------------------------------------------------------------
 
+    private static readonly Guid _routeUser = Guid.Parse("22222222-3333-4444-5555-666666666666");
+
+    /// <summary>A principal bound to the route user (<c>erase_user</c>) with a <c>jti</c>, plus the given claims.</summary>
     private static ClaimsPrincipal Principal(params (string Type, string Value)[] claims) =>
+        Raw([.. claims, ("erase_user", _routeUser.ToString("D")), ("jti", "token-1")]);
+
+    /// <summary>A principal with exactly the given claims.</summary>
+    private static ClaimsPrincipal Raw(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), "Internal", "sub", "role"));
 
-    private static async Task<bool> AuthorizeAsync(ClaimsPrincipal principal, string? caller = "service:auth")
+    private static DefaultHttpContext Route(string? userId)
+    {
+        var context = new DefaultHttpContext();
+        if (userId is not null)
+        {
+            context.Request.RouteValues["userId"] = userId;
+        }
+
+        return context;
+    }
+
+    private static async Task<bool> AuthorizeAsync(ClaimsPrincipal principal, string? caller = "service:auth", string? routeUser = "22222222-3333-4444-5555-666666666666")
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -196,7 +215,7 @@ public sealed class InternalAuthenticationTests : IDisposable
         services.AddScoped<IAuthorizationHandler>(_ => Mock.Of<IAuthorizationHandler>());
         await using var provider = services.BuildServiceProvider();
 
-        var result = await provider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(principal, null, MainPolicies.InternalErasure);
+        var result = await provider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(principal, Route(routeUser), MainPolicies.InternalErasure);
         return result.Succeeded;
     }
 
@@ -212,6 +231,81 @@ public sealed class InternalAuthenticationTests : IDisposable
     public async Task Policy_ASpaceSeparatedScopeList_IsAuthorisedWhenItNamesTheScope()
     {
         (await AuthorizeAsync(Principal(("sub", "service:auth"), ("scope", "users.read users.erase")))).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public async Task Policy_ATokenBoundToUserA_OnUserBsRoute_IsRefused()
+    {
+        var userB = Guid.Parse("99999999-3333-4444-5555-666666666666").ToString("D");
+
+        (await AuthorizeAsync(Principal(("sub", "service:auth"), ("scope", "users.erase")), routeUser: userB)).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public async Task Policy_MissingEraseUserClaim_IsRefused()
+    {
+        (await AuthorizeAsync(Raw(("sub", "service:auth"), ("scope", "users.erase"), ("jti", "token-1")))).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public async Task Policy_MissingOrBlankJti_IsRefused()
+    {
+        var bound = ("erase_user", _routeUser.ToString("D"));
+
+        (await AuthorizeAsync(Raw(("sub", "service:auth"), ("scope", "users.erase"), bound))).ShouldBeFalse();
+        (await AuthorizeAsync(Raw(("sub", "service:auth"), ("scope", "users.erase"), bound, ("jti", " ")))).ShouldBeFalse();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    [InlineData("not-a-guid")]
+    [InlineData("")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task Policy_AnUnparsableOrEmptyEraseUser_IsRefused(string value)
+    {
+        (await AuthorizeAsync(Raw(("sub", "service:auth"), ("scope", "users.erase"), ("jti", "t"), ("erase_user", value)))).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public async Task Policy_TwoEraseUserClaims_AreRefused()
+    {
+        (await AuthorizeAsync(Raw(
+            ("sub", "service:auth"), ("scope", "users.erase"), ("jti", "t"),
+            ("erase_user", _routeUser.ToString("D")), ("erase_user", Guid.NewGuid().ToString("D"))))).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public async Task Policy_ComparesTheRouteUserAfterParsing_SoCaseAndFormatDoNotMatter()
+    {
+        var principal = Raw(("sub", "service:auth"), ("scope", "users.erase"), ("jti", "t"), ("erase_user", _routeUser.ToString("D").ToUpperInvariant()));
+
+        (await AuthorizeAsync(principal, routeUser: _routeUser.ToString("N"))).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public async Task Policy_WithoutAnHttpContextOrRouteUser_IsRefused()
+    {
+        (await AuthorizeAsync(Principal(("sub", "service:auth"), ("scope", "users.erase")), routeUser: null)).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S5")]
+    public void InternalScheme_ClockSkew_IsThirtySeconds_EvenWhenTheUserSchemeAllowsMore()
+    {
+        var options = Options();
+        options.ClockSkew = TimeSpan.FromMinutes(5);
+
+        InternalAuthentication.CreateValidationParameters(options).ClockSkew.ShouldBe(TimeSpan.FromSeconds(30));
+        AuthenticationSetup.CreateValidationParameters(options).ClockSkew.ShouldBe(TimeSpan.FromMinutes(5));
+
+        options.ClockSkew = TimeSpan.FromSeconds(10);
+        InternalAuthentication.CreateValidationParameters(options).ClockSkew.ShouldBe(TimeSpan.FromSeconds(10));
     }
 
     [Fact]

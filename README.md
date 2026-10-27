@@ -701,16 +701,18 @@ backoff when Main is back (Main being down is not an error for the person).
 
 `POST /internal/users/{userId}/erasure` is an **internal** service-to-service route. It is not in OpenAPI or Scalar on purpose (it is
 not part of the public API). It accepts only a short-lived service token signed by Auth with the audience `Jwt:InternalAudience`
-(`aianimalfind-main-internal`), `sub` equal to `Jwt:InternalCaller` (`service:auth`) and `scope` `users.erase`; a user access token is
-refused (401), a service token for another caller or scope is refused (403). **Hosting must block `/internal/*` at the ingress** so the
+(`aianimalfind-main-internal`), `sub` equal to `Jwt:InternalCaller` (`service:auth`), `scope` `users.erase`, a `jti`, and an
+`erase_user` claim equal to the `{userId}` of the route (a token minted for one user cannot erase another); the clock skew of this
+scheme is 30 s. A user access token is refused (401), a service token for another caller, scope, user or without `jti` is refused (403). **Hosting must block `/internal/*` at the ingress** so the
 route is never reachable from the internet (no hosting exists yet; note this for the first hosting change request).
 
 In one transaction under the user's lock Main turns the author into a tombstone (id and times only, no email), hard-deletes every
 listing of that user in any status with its photos, the reports about those listings and their pending `PhotoUploadedV1` messages
 (which hold the exact point), removes the comment of the user's reports on other listings and the user's email from the moderation
-audit rows, and records a `ListingErasedV1` outbox row and a pending photo-folder erasure per listing. After the commit it deletes
-the Blob folder `listings/{id}/` of each listing; if that fails, the `PhotoFolderErasures` row stays and an in-process retrier repeats
-it (backoff from `Erasure:RetryBackoff`, never gives up, warning after `Erasure:WarnAfter`, error after `Erasure:ErrorAfter`; it reads
+audit rows, and records a `ListingErasedV1` outbox row and a pending photo-folder erasure per listing. The Blob folders
+`listings/{id}/` are **not** deleted inside the request: after the commit the call only signals the in-process retrier, which deletes
+each folder asynchronously from the persisted `PhotoFolderErasures` rows and removes the row when the folder is gone (a failure keeps the
+row; backoff from `Erasure:RetryBackoff`, never gives up, warning after `Erasure:WarnAfter`, error after `Erasure:ErrorAfter`; it reads
 the database only while something is pending). A still-valid access token of an erased account is refused by create, edit and report
 with 401 `account-deleted`. New migration `AccountErasure` (additive except that `ModerationActions` loses its foreign key to
 `Listings`; `Down` works only before the first erasure). The manual checks are part of the FEAT-010 session and are not repeated here.
