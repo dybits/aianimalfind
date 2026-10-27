@@ -58,11 +58,11 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-003/US-12/S1")]
-    public void Document_WithGoogleEnabled_ListsTenOperationsIncludingTheGoogleOne()
+    public void Document_WithGoogleEnabled_ListsElevenPathsIncludingTheGoogleOne()
     {
         var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
 
-        paths.Count.ShouldBe(10);
+        paths.Count.ShouldBe(11);
         paths.ShouldContain(Path);
         _document["openapi"]!.GetValue<string>().ShouldStartWith("3.0");
     }
@@ -196,10 +196,11 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
             .SelectMany(path => path.Value!.AsObject().Select(operation => (path: path.Key, node: operation.Value!)))
             .Where(item => item.node["security"] is JsonArray { Count: > 0 })
             .Select(item => item.path)
+            .Distinct()
             .ToList();
 
         secured.ShouldBe(
-            ["/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}"],
+            ["/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}", "/api/auth/me/deletion"],
             ignoreOrder: true);
     }
 

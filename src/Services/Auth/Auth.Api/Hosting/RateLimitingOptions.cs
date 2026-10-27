@@ -31,6 +31,13 @@ internal sealed class RateLimitingOptions
     /// </summary>
     [ValidateObjectMembers]
     public RateLimitRule RoleManagement { get; set; } = new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), Segments = 6 };
+
+    /// <summary>
+    /// Account deletion (<c>GET</c> and <c>POST /api/auth/me/deletion</c>, one budget for both): 10 per 15 minutes per caller. Wrong passwords
+    /// are limited separately by the login attempt budget (five, then a 15 minute lock, shared with sign-in).
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimitRule AccountDeletion { get; set; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(15), Segments = 6 };
 }
 
 /// <summary>One sliding-window rule.</summary>

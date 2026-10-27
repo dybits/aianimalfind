@@ -36,6 +36,20 @@ internal static class Problems
     internal const string RoleNotEligibleType = "https://aianimalfind.dev/problems/role-not-eligible";
     internal const string RoleChangeInProgressType = "https://aianimalfind.dev/problems/role-change-in-progress";
 
+    internal const string AccountDeletedType = "https://aianimalfind.dev/problems/account-deleted";
+    internal const string AccountDeletedDetail = "This account has been deleted.";
+    internal const string ReauthenticationFailedType = "https://aianimalfind.dev/problems/reauthentication-failed";
+    internal const string PasswordIncorrectMessage = "The password is incorrect.";
+    internal const string ConfirmationWordMessage = "Type DELETE to confirm.";
+    internal const string ReauthenticationLockedType = "https://aianimalfind.dev/problems/reauthentication-locked";
+    internal const string ReauthenticationLockedDetail = "Too many incorrect attempts. Try again later.";
+    internal const string AccountLastAdminDetail = "You are the last Admin. Make another user an Admin first.";
+    internal const string DatabaseUnavailableType = "https://aianimalfind.dev/problems/database-unavailable";
+    internal const string DatabaseUnavailableDetail = "The service is temporarily unavailable. Try again.";
+
+    /// <summary>How long a client should wait before retrying after the database could not be used.</summary>
+    internal static readonly TimeSpan DatabaseRetryAfter = TimeSpan.FromSeconds(30);
+
     /// <summary>How long a client should wait before retrying a Google sign-in that failed because Google's keys are unavailable.</summary>
     internal static readonly TimeSpan GoogleRetryAfter = TimeSpan.FromSeconds(30);
 
@@ -118,6 +132,46 @@ internal static class Problems
         title: "Conflict",
         detail: RoleChangeInProgressDetail,
         type: RoleChangeInProgressType);
+
+    /// <summary>The account was deleted already (a second submit, another device): <c>410</c>.</summary>
+    public static ProblemHttpResult AccountDeleted() => TypedResults.Problem(
+        statusCode: StatusCodes.Status410Gone,
+        title: "Gone",
+        detail: AccountDeletedDetail,
+        type: AccountDeletedType);
+
+    /// <summary>
+    /// The password or the confirmation word is wrong, missing, or sent for the other method: <c>400</c> with the field the caller must
+    /// fill. The text is fixed; nothing the caller sent is repeated.
+    /// </summary>
+    public static ValidationProblem ReauthenticationFailed(string field, string message) => TypedResults.ValidationProblem(
+        new Dictionary<string, string[]> { [field] = [message] },
+        type: ReauthenticationFailedType);
+
+    /// <summary>The caller is the only Admin and cannot delete the account (US-3).</summary>
+    public static ProblemHttpResult AccountLastAdmin() => TypedResults.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Conflict",
+        detail: AccountLastAdminDetail,
+        type: LastAdminType);
+
+    /// <summary>The login attempt budget is spent or the account is locked: <c>429</c> with <c>Retry-After</c>.</summary>
+    public static ProblemWithRetryAfter ReauthenticationLocked(TimeSpan retryAfter) => new(
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status429TooManyRequests,
+            title: "Too Many Requests",
+            detail: ReauthenticationLockedDetail,
+            type: ReauthenticationLockedType),
+        retryAfter);
+
+    /// <summary>The database could not be used (for example a paused serverless database): <c>503</c> with <c>Retry-After: 30</c>.</summary>
+    public static ProblemWithRetryAfter DatabaseUnavailable() => new(
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Service Unavailable",
+            detail: DatabaseUnavailableDetail,
+            type: DatabaseUnavailableType),
+        DatabaseRetryAfter);
 
     /// <summary>An internal failure. No detail is given; the cause is in the log.</summary>
     public static ProblemHttpResult ServerError() => TypedResults.Problem(

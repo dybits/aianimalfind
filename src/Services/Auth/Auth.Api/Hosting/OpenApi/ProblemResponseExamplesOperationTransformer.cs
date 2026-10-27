@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Refresh;
@@ -21,7 +22,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     private const string TraceId = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00";
     private const string Rfc9110 = "https://tools.ietf.org/html/rfc9110#section-";
 
-    private static readonly string[] _statusCodes = ["400", "401", "403", "404", "409", "413", "415", "429", "500", "503"];
+    private static readonly string[] _statusCodes = ["400", "401", "403", "404", "409", "410", "413", "415", "429", "500", "503"];
 
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -72,6 +73,49 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 "RoleChangeInProgress",
                 "Another role change holds the role lock",
                 Problem(409, "Conflict", Problems.RoleChangeInProgressType, Problems.RoleChangeInProgressDetail));
+            yield break;
+        }
+
+        if (operationId is AccountDeletionEndpoints.DeleteName)
+        {
+            switch (statusCode)
+            {
+                case "400":
+                    yield return (
+                        "ConfirmationWordRequired",
+                        "A Google-only account must type DELETE",
+                        Problem(400, "One or more validation errors occurred.", Problems.ReauthenticationFailedType, detail: null, new JsonObject
+                        {
+                            ["confirmationWord"] = new JsonArray(Problems.ConfirmationWordMessage),
+                        }));
+                    yield return (
+                        "ValidationFailed",
+                        "A field is too long",
+                        Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject
+                        {
+                            ["confirmationWord"] = new JsonArray("ConfirmationWord must be at most 32 characters."),
+                        }));
+                    yield return (
+                        "BadRequest",
+                        "The request body is not valid JSON",
+                        Problem(400, "Bad Request", Rfc9110 + "15.5.1", BadRequestExceptionHandler.NotJsonDetail));
+                    break;
+
+                case "409":
+                    yield return (
+                        "RoleChangeInProgress",
+                        "Another role change or deletion holds the role lock; nothing changed, try again",
+                        Problem(409, "Conflict", Problems.RoleChangeInProgressType, Problems.RoleChangeInProgressDetail));
+                    break;
+
+                case "429":
+                    yield return (
+                        "ReauthenticationLocked",
+                        "The password attempt budget is spent; the account is locked for a while",
+                        Problem(429, "Too Many Requests", Problems.ReauthenticationLockedType, Problems.ReauthenticationLockedDetail));
+                    break;
+            }
+
             yield break;
         }
 
@@ -134,6 +178,29 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 ["email"] = new JsonArray("Email must be at least 3 characters."),
                 ["pageSize"] = new JsonArray("PageSize must be between 1 and 50."),
             })),
+        "400" when operationId is AccountDeletionEndpoints.DeleteName => (
+            "ReauthenticationFailed",
+            "The password is wrong, missing or sent for the other method",
+            Problem(400, "One or more validation errors occurred.", Problems.ReauthenticationFailedType, detail: null, new JsonObject
+            {
+                ["password"] = new JsonArray(Problems.PasswordIncorrectMessage),
+            })),
+        "409" when operationId is AccountDeletionEndpoints.DeleteName => (
+            "LastAdmin",
+            "The caller is the last Admin",
+            Problem(409, "Conflict", Problems.LastAdminType, Problems.AccountLastAdminDetail)),
+        "410" => (
+            "AccountDeleted",
+            "The account was deleted already",
+            Problem(410, "Gone", Problems.AccountDeletedType, Problems.AccountDeletedDetail)),
+        "413" when operationId is AccountDeletionEndpoints.DeleteName => (
+            "PayloadTooLarge",
+            "The body is larger than 4 KB",
+            Problem(413, "Payload Too Large", Rfc9110 + "15.5.14", BadRequestExceptionHandler.TooLargeDetail)),
+        "503" when operationId is AccountDeletionEndpoints.InfoName or AccountDeletionEndpoints.DeleteName => (
+            "DatabaseUnavailable",
+            "The database could not be used (for example it is resuming)",
+            Problem(503, "Service Unavailable", Problems.DatabaseUnavailableType, Problems.DatabaseUnavailableDetail)),
         "403" => (
             "Forbidden",
             "The caller does not hold the Admin role now",

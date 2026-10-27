@@ -1,3 +1,4 @@
+using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
 using Auth.Api.Features.DevTools;
 using Auth.Api.Features.GoogleSignIn;
@@ -41,6 +42,9 @@ internal static class AuthEndpoints
 
         // Role management: Admin only (current roles from the database), its own group and tag.
         endpoints.MapUsers();
+
+        // Deleting my own account (FEAT-010): Authenticated, acts on the caller only, its own group and tag.
+        endpoints.MapAccountDeletion();
 
         endpoints.MapJwks();
 

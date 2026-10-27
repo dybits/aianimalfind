@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Text.Json.Nodes;
+using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
@@ -103,6 +104,14 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 ["roles"] = new JsonArray("User"),
                 ["createdAt"] = "2026-10-04T12:00:00+00:00",
             }),
+        [AccountDeletionEndpoints.InfoName] = new(
+            "200",
+            Request: null,
+            Response: new JsonObject { ["reauthentication"] = "Password", ["blockedReason"] = null }),
+        [AccountDeletionEndpoints.DeleteName] = new(
+            "200",
+            Request: new JsonObject { ["password"] = "Sunny-Meadow-42" },
+            Response: new JsonObject { ["deletedAt"] = "2026-10-27T10:15:00+00:00", ["dataErasure"] = "Completed" }),
         [JwksEndpoint.Name] = new(
             "200",
             Request: null,

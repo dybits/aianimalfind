@@ -57,7 +57,7 @@ public sealed class GoogleEndpointMetadataTests
 
         GoogleEndpoint(app).ShouldBeNull();
         TestApp.Endpoints(app).Select(endpoint => endpoint.RoutePattern.RawText).ShouldContain("/api/auth/login");
-        TestApp.Endpoints(app).Count(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(8);
+        TestApp.Endpoints(app).Count(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(10);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class GoogleEndpointMetadataTests
 
         var endpoint = GoogleEndpoint(app).ShouldNotBeNull();
         endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.ShouldBe(["POST"]);
-        TestApp.Endpoints(app).Count(candidate => candidate.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(9);
+        TestApp.Endpoints(app).Count(candidate => candidate.RoutePattern.RawText!.StartsWith("/api/auth", StringComparison.Ordinal)).ShouldBe(11);
     }
 
     [Fact]

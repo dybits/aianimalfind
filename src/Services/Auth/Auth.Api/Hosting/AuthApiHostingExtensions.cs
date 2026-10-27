@@ -1,3 +1,4 @@
+using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
@@ -104,6 +105,8 @@ internal static class AuthApiHostingExtensions
         services.AddScoped<GrantRoleHandler>();
         services.AddScoped<RevokeRoleHandler>();
         services.AddScoped<ListUsersHandler>();
+        services.AddScoped<GetDeletionInfoHandler>();
+        services.AddScoped<DeleteAccountHandler>();
 
         return services;
     }

@@ -11,6 +11,10 @@ internal sealed record ValidatedBodyMetadata(Type RequestType);
 /// <param name="MaxAge">The <c>max-age</c> of the cache header.</param>
 internal sealed record PublicCacheMetadata(TimeSpan MaxAge);
 
+/// <summary>Marks an endpoint whose request body is capped below the global limit.</summary>
+/// <param name="MaxBytes">The largest accepted body in bytes.</param>
+internal sealed record BodyLimitMetadata(long MaxBytes);
+
 /// <summary>Marks endpoints whose self-made problem responses get a <c>traceId</c>.</summary>
 internal sealed record ProblemTraceIdMetadata;
 
@@ -40,6 +44,14 @@ internal static class EndpointFilterExtensions
     {
         builder.WithMetadata(new PublicCacheMetadata(maxAge));
         return builder.AddEndpointFilter(new PublicCacheFilter(maxAge));
+    }
+
+    /// <summary>Caps the request body of this endpoint at <paramref name="maxBytes"/> (413 above it), below the global 8 KB limit.</summary>
+    public static TBuilder WithBodyLimit<TBuilder>(this TBuilder builder, long maxBytes)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new BodyLimitMetadata(maxBytes));
+        return builder.AddEndpointFilter(new BodyLimitFilter(maxBytes));
     }
 
     public static TBuilder WithProblemTraceId<TBuilder>(this TBuilder builder)
