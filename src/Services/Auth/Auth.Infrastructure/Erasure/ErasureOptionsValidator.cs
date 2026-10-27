@@ -87,6 +87,11 @@ public sealed class ErasureOptionsValidator(string? userAudience, IHostEnvironme
         {
             failures.Add($"Missing required configuration '{ErasureOptions.ServiceTokenSubjectKey}'.");
         }
+        else if (Guid.TryParse(options.ServiceTokenSubject, out _))
+        {
+            // User subjects are GUIDs; a service subject that is one could equal a user (SEC-F10A-03).
+            failures.Add($"{ErasureOptions.ServiceTokenSubjectKey} must not be a GUID (user subjects are GUIDs).");
+        }
 
         if (options.ServiceTokenLifetime < _minLifetime || options.ServiceTokenLifetime > _maxLifetime)
         {

@@ -83,6 +83,16 @@ public sealed class ErasureOptionsTests
         failures.ShouldContain(failure => failure.Contains("Erasure:ServiceTokenSubject", StringComparison.Ordinal));
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S8")]
+    public void Validate_ServiceTokenSubjectThatIsAGuid_FailsBecauseItCouldEqualAUser()
+    {
+        var options = ErasureTestOptions.Valid();
+        options.ServiceTokenSubject = Guid.NewGuid().ToString("D");
+
+        Failures(options).ShouldHaveSingleItem().ShouldContain("Erasure:ServiceTokenSubject");
+    }
+
     [Theory]
     [InlineData("00:00:29", false)]
     [InlineData("00:00:30", true)]
