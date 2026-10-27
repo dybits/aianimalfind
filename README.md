@@ -606,7 +606,7 @@ dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https
 | What | Value |
 |---|---|
 | Main URL | `https://localhost:7301` (`http://localhost:5301` only redirects to https); readiness at `/health`, liveness at `/alive` |
-| Settings (none is a secret) | `ConnectionStrings:MainDb` (Entra auth, no password), `Storage:BlobEndpoint`, `Storage:PhotosContainer`, `Jwt:Issuer`, `Jwt:Audience`, `AuthApi:BaseUrl`, `Listings:*` (limits), `RateLimiting:*`, `ForwardedHeaders:*`, `Database:ApplyMigrationsOnStartup`. The non-secret development values are in `appsettings.Development.json`; outside Development there are no defaults and a missing or invalid value stops the start with one line that names the key |
+| Settings (none is a secret) | `ConnectionStrings:MainDb` (Entra auth, no password), `Storage:BlobEndpoint`, `Storage:PhotosContainer`, `Jwt:Issuer`, `Jwt:Audience`, `Jwt:InternalAudience`, `Jwt:InternalCaller`, `Erasure:*` (retry backoff and warning thresholds of the account erasure), `AuthApi:BaseUrl`, `Listings:*` (limits), `RateLimiting:*`, `ForwardedHeaders:*`, `Database:ApplyMigrationsOnStartup`. The non-secret development values are in `appsettings.Development.json`; outside Development there are no defaults and a missing or invalid value stops the start with one line that names the key |
 | Web side | `MainApi:BaseUrl` (`https://localhost:7301/` in Web's `appsettings.Development.json`); missing or not https stops Web with one line naming the key. `MainApi:Timeout` (10 s) and `MainApi:UploadTimeout` (90 s) are optional |
 | Credentials | A config value that carries a password, key or token is refused at start (the connection string must use `Authentication=Active Directory ...`; the storage endpoint must be a plain https address) |
 
@@ -692,6 +692,28 @@ unavailable. Try again later."); the public detail and photo endpoints then fall
 limited to 60 per minute per account (`RateLimiting:Moderation`). New migration `ListingReportsAndModeration` (additive:
 `ListingReports`, `ModerationActions`). The manual session `MD1`..`MD8` (feature plan, local only) covers the migration down and
 up, a report, the queue, remove with the author view, restore and dismiss, role revocation and an Auth outage.
+
+### Account erasure: the internal route (FEAT-010)
+
+When a user deletes the account, Auth calls Main to erase everything Main holds about that user. **Run Main when you delete an
+account in local development**: if Main is down the deletion still succeeds in Auth, the call stays pending and Auth repeats it with
+backoff when Main is back (Main being down is not an error for the person).
+
+`POST /internal/users/{userId}/erasure` is an **internal** service-to-service route. It is not in OpenAPI or Scalar on purpose (it is
+not part of the public API). It accepts only a short-lived service token signed by Auth with the audience `Jwt:InternalAudience`
+(`aianimalfind-main-internal`), `sub` equal to `Jwt:InternalCaller` (`service:auth`) and `scope` `users.erase`; a user access token is
+refused (401), a service token for another caller or scope is refused (403). **Hosting must block `/internal/*` at the ingress** so the
+route is never reachable from the internet (no hosting exists yet; note this for the first hosting change request).
+
+In one transaction under the user's lock Main turns the author into a tombstone (id and times only, no email), hard-deletes every
+listing of that user in any status with its photos, the reports about those listings and their pending `PhotoUploadedV1` messages
+(which hold the exact point), removes the comment of the user's reports on other listings and the user's email from the moderation
+audit rows, and records a `ListingErasedV1` outbox row and a pending photo-folder erasure per listing. After the commit it deletes
+the Blob folder `listings/{id}/` of each listing; if that fails, the `PhotoFolderErasures` row stays and an in-process retrier repeats
+it (backoff from `Erasure:RetryBackoff`, never gives up, warning after `Erasure:WarnAfter`, error after `Erasure:ErrorAfter`; it reads
+the database only while something is pending). A still-valid access token of an erased account is refused by create, edit and report
+with 401 `account-deleted`. New migration `AccountErasure` (additive except that `ModerationActions` loses its foreign key to
+`Listings`; `Down` works only before the first erasure). The manual checks are part of the FEAT-010 session and are not repeated here.
 
 ## Testing
 
