@@ -387,4 +387,46 @@ internal static class UiText
     /// <summary>"N users" in the list header.</summary>
     public static string UsersTotal(int total) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total} {(total == 1 ? "user" : "users")}");
+
+    // Delete my account (FEAT-010). The wording of the story (US-1, US-3, US-4) and the architecture; none of it comes from Auth.
+    public const string AccountDeleteLink = "Delete my account";
+    public const string AccountDeleteHeading = "Delete my account";
+    public const string AccountDeleteWarning = "This is permanent. It cannot be undone and nobody can restore your account.";
+    public const string AccountDeleteWhatIsDeleted = "What will be deleted";
+    public const string AccountDeleteWhatIsKept = "What is kept";
+    public const string AccountDeleteBackupNote = "Backups may keep copies for up to 7 days.";
+    public const string AccountDeleteDeletedAccount = "Your account and sign-in details: email, password and Google link";
+    public const string AccountDeleteDeletedListings = "All your listings, open or closed";
+    public const string AccountDeleteDeletedPhotos = "All photos of your listings";
+    public const string AccountDeleteDeletedReportTexts = "The comments of the reports you filed";
+    public const string AccountDeleteKeptAudit = "Moderation and audit entries, which carry only an anonymous id and no name or email";
+    public const string AccountDeleteKeptReports = "Reports you filed on other people's listings stay in the moderation queue, shown as from a deleted user";
+    public const string AccountDeletePasswordLabel = "Your current password";
+    public const string AccountDeleteWordLabel = "Type DELETE to confirm";
+    public const string AccountDeleteWordHint = "You signed in with Google and have no password, so type the word DELETE in capital letters.";
+    public const string AccountDeleteButton = "Delete my account permanently";
+    public const string AccountDeleteCancel = "Cancel";
+    public const string AccountDeletePasswordWrong = "The password is incorrect.";
+    public const string AccountDeleteWordWrong = "Type DELETE to confirm.";
+    public const string AccountDeleteLastAdmin = "You are the last Admin. Make another user an Admin first.";
+    public const string AccountDeleteLastAdminLink = "Go to users and roles";
+    public const string AccountDeleteTryAgain = "Could not delete right now. Try again.";
+    public const string AccountDeleteRequestInvalid = "That request was not valid. Reload the page and try again.";
+    public const string AccountDeleteTooManyAttempts = "Too many attempts.";
+    public const string AccountDeleteInfoUnavailable = "Could not load this page right now. Try again in a moment.";
+
+    /// <summary>"Too many attempts. Try again in 15 minutes." / without a known wait: "Too many attempts. Try again later."</summary>
+    public static string AccountDeleteTooManyAttemptsWait(string? wait) =>
+        wait is null ? $"{AccountDeleteTooManyAttempts} Try again later." : $"{AccountDeleteTooManyAttempts} Try again in {wait}.";
+
+    public const string AccountDeletedHeading = "Your account and data were deleted";
+    public const string AccountDeletedNoLongerSignedIn = "You are signed out everywhere and cannot sign in with this account any more.";
+    public const string AccountDeletedHome = "Back to the home page";
+    public const string AccountDeletedRegister = "Create a new account";
+
+    /// <summary>"Deleted on 27 October 2026, 10:15 UTC." (the time comes from the redirect and is shown only when it is a valid past time).</summary>
+    public static string AccountDeletedAt(DateTimeOffset at) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Deleted on {at.UtcDateTime:d MMMM yyyy, HH:mm} UTC.");
+
+    public const string DeletedUser = "deleted user";
 }
