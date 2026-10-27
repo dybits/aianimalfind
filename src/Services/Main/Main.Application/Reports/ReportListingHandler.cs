@@ -4,6 +4,7 @@ using Main.Application.Listings;
 using Main.Application.Observability;
 using Main.Application.Results;
 using Main.Domain;
+using Main.Domain.Authors;
 using Main.Domain.Listings;
 using Main.Domain.Moderation;
 using Microsoft.Extensions.Logging;
@@ -130,6 +131,12 @@ public sealed class ReportListingHandler(
             {
                 return denied;
             }
+        }
+        catch (AccountErasedException)
+        {
+            // A still-valid token of a deleted account (FEAT-010): nothing may be written.
+            MainLog.ErasedAccountWriteRefused(logger, command.UserId, "report");
+            return OperationResult<bool>.Unauthorized(ResultCodes.AccountDeleted);
         }
         catch (DomainException exception)
         {

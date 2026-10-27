@@ -71,4 +71,24 @@ public static partial class MainLog
     /// <summary>Filing a report failed because a dependency was unavailable (exception type only).</summary>
     [LoggerMessage(EventId = 8602, Level = LogLevel.Error, Message = "Filing a report by {ReporterId} failed ({ExceptionType}).")]
     public static partial void ReportFailed(ILogger logger, Guid reporterId, string exceptionType);
+
+    /// <summary>An account was erased (FEAT-010): the pseudonymous user id and counts only.</summary>
+    [LoggerMessage(EventId = 8701, Level = LogLevel.Information, Message = "User {UserId} erased: {Listings} listings, {FoldersPending} photo folders still pending.")]
+    public static partial void UserErased(ILogger logger, Guid userId, int listings, int foldersPending);
+
+    /// <summary>A photo folder of an erased listing could not be deleted from Blob (ids and exception type only); the retrier repeats it.</summary>
+    [LoggerMessage(EventId = 8702, Level = LogLevel.Warning, Message = "Deleting the photo folder of erased listing {ListingId} failed ({ExceptionType}).")]
+    public static partial void PhotoFolderErasureFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    /// <summary>Photo folders still wait for deletion for longer than the warning threshold (count and age of the oldest request).</summary>
+    [LoggerMessage(EventId = 8703, Level = LogLevel.Warning, Message = "{Count} photo folders of erased listings are still pending; the oldest was requested {OldestAgeHours} hours ago.")]
+    public static partial void PhotoFolderErasurePending(ILogger logger, int count, long oldestAgeHours);
+
+    /// <summary>A write with the still-valid token of an erased account was refused (user id and an operation code only).</summary>
+    [LoggerMessage(EventId = 8704, Level = LogLevel.Warning, Message = "Write refused for erased account {UserId} ({Operation}).")]
+    public static partial void ErasedAccountWriteRefused(ILogger logger, Guid userId, string operation);
+
+    /// <summary>Photo folders pending for longer than the error threshold: the 30-day erasure guarantee is at risk.</summary>
+    [LoggerMessage(EventId = 8705, Level = LogLevel.Error, Message = "{Count} photo folders of erased listings are pending; the oldest was requested {OldestAgeHours} hours ago and the 30-day erasure guarantee is at risk.")]
+    public static partial void PhotoFolderErasureOverdue(ILogger logger, int count, long oldestAgeHours);
 }

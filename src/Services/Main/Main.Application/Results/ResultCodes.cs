@@ -16,4 +16,9 @@ public static class ResultCodes
     public const string ReportLimit = "report-limit";
     public const string NoOpenReports = "no-open-reports";
     public const string RoleCheckUnavailable = "role-check-unavailable";
+
+    // Account erasure (FEAT-010).
+
+    /// <summary>The account behind the token was deleted: every write is refused with 401.</summary>
+    public const string AccountDeleted = "account-deleted";
 }

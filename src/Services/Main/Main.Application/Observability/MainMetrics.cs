@@ -18,6 +18,8 @@ public sealed class MainMetrics
     private readonly Histogram<double> _searchDuration;
     private readonly Counter<long> _moderationActions;
     private readonly Counter<long> _reportsFiled;
+    private readonly Counter<long> _usersErased;
+    private int _photoFoldersPending;
 
     public MainMetrics(IMeterFactory meterFactory)
     {
@@ -31,6 +33,12 @@ public sealed class MainMetrics
         _searchDuration = meter.CreateHistogram<double>("main.search.duration", unit: "ms", description: "Time to validate and answer one listing search.");
         _moderationActions = meter.CreateCounter<long>("main.moderation.actions", unit: "{action}", description: "Moderator actions, by action.");
         _reportsFiled = meter.CreateCounter<long>("main.reports.filed", unit: "{report}", description: "Listing reports filed.");
+        _usersErased = meter.CreateCounter<long>("main.erasure.users", unit: "{user}", description: "Accounts erased in Main (FEAT-010).");
+        meter.CreateObservableGauge(
+            "main.erasure.photo_folders.pending",
+            () => Volatile.Read(ref _photoFoldersPending),
+            unit: "{folder}",
+            description: "Photo folders of erased listings still waiting for deletion.");
     }
 
     public void ListingCreated(string type) => _listingsCreated.Add(1, new KeyValuePair<string, object?>("type", type));
@@ -46,4 +54,9 @@ public sealed class MainMetrics
     public void ModerationActionDone(string action) => _moderationActions.Add(1, new KeyValuePair<string, object?>("action", action));
 
     public void ReportFiled() => _reportsFiled.Add(1);
+
+    public void UserErased() => _usersErased.Add(1);
+
+    /// <summary>Sets the value the pending-photo-folders gauge reports (set by the retrier after each pass).</summary>
+    public void SetPhotoFoldersPending(int count) => Volatile.Write(ref _photoFoldersPending, count);
 }

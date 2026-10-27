@@ -7,6 +7,34 @@ namespace Main.UnitTests.Hosting;
 public sealed class MainProblemsTests
 {
     [Fact]
+    [Trait("AC", "FEAT-010/US-2/S1")]
+    public void Unauthorized_WithTheAccountDeletedCode_HasTheStableTypeAndNoDetail()
+    {
+        var problem = MainProblems.Unauthorized("account-deleted");
+
+        problem.StatusCode.ShouldBe(401);
+        problem.ProblemDetails.Type.ShouldBe("https://aianimalfind.dev/problems/account-deleted");
+        problem.ProblemDetails.Detail.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/S1")]
+    public void FromFailure_Unauthorized_IsThe401WithTheCode()
+    {
+        var result = MainProblems.FromFailure(OperationResult<bool>.Unauthorized("account-deleted"));
+
+        var problem = result.ShouldBeOfType<ProblemHttpResult>();
+        problem.StatusCode.ShouldBe(401);
+        problem.ProblemDetails.Type.ShouldEndWith("/account-deleted");
+    }
+
+    [Fact]
+    public void Unauthorized_WithoutACode_KeepsTheGenericType()
+    {
+        MainProblems.Unauthorized().ProblemDetails.Type.ShouldBe("https://tools.ietf.org/html/rfc9110#section-15.5.2");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-5/S3")]
     public void NotFound_HasNoDetailSoItSaysNothingAboutWhy()
     {

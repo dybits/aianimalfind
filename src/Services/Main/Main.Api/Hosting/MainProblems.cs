@@ -37,11 +37,14 @@ internal static class MainProblems
         title: "Not Found",
         type: NotFoundType);
 
-    /// <summary>A valid token without a usable subject or email: 401 with a problem body like every other error.</summary>
-    public static ProblemHttpResult Unauthorized() => TypedResults.Problem(
+    /// <summary>
+    /// A valid token without a usable subject or email: 401 with a problem body like every other error. With a <paramref name="code"/>
+    /// (<c>account-deleted</c>, FEAT-010) the type is the stable domain problem type the Web client maps.
+    /// </summary>
+    public static ProblemHttpResult Unauthorized(string? code = null) => TypedResults.Problem(
         statusCode: StatusCodes.Status401Unauthorized,
         title: "Unauthorized",
-        type: UnauthorizedType);
+        type: code is null ? UnauthorizedType : TypeOf(code));
 
     /// <summary>A Closed listing opened by someone other than its author: 410 with no details of the listing.</summary>
     public static ProblemHttpResult Gone() => TypedResults.Problem(
@@ -114,6 +117,7 @@ internal static class MainProblems
             ResultStatus.Invalid => Validation(result.Errors),
             ResultStatus.NotFound => NotFound(),
             ResultStatus.Gone => Gone(),
+            ResultStatus.Unauthorized => Unauthorized(result.Code),
             ResultStatus.Forbidden => Forbidden(result.Code),
             ResultStatus.Conflict => Conflict(result.Code ?? "conflict"),
             ResultStatus.TooManyRequests => TooManyRequests(result.Code ?? "rate-limit", result.RetryAfter ?? TimeSpan.FromSeconds(60)),

@@ -24,6 +24,12 @@ public interface IPhotoStore
 
     /// <summary>Deletes both renditions of a photo; absent blobs are not an error.</summary>
     Task DeleteAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes every blob under the listing's folder, whatever its name (it also catches orphans of earlier failed cleanups). An empty or
+    /// missing folder is success, so the call is idempotent (account erasure, FEAT-010).
+    /// </summary>
+    Task DeleteListingFolderAsync(Guid listingId, CancellationToken cancellationToken);
 }
 
 /// <summary>An open stored photo. Dispose it when the response has been written.</summary>

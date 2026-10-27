@@ -10,4 +10,7 @@ public interface IOutbox
 {
     /// <summary>Adds one <c>PhotoUploadedV1</c> record for the photo; written with the next <see cref="IUnitOfWork.SaveChangesAsync"/>.</summary>
     void AddPhotoUploaded(Listing listing, ListingPhoto photo, DateTimeOffset occurredAt);
+
+    /// <summary>Adds one <c>ListingErasedV1</c> record (FEAT-010: the listing was erased with its author's account); carries the listing id only.</summary>
+    void AddListingErased(Guid listingId, DateTimeOffset occurredAt);
 }

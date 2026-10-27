@@ -84,6 +84,36 @@ internal sealed class BlobPhotoStore(BlobContainerClient container) : IPhotoStor
         }
     }
 
+    public async Task DeleteListingFolderAsync(Guid listingId, CancellationToken cancellationToken)
+    {
+        // Every blob under the prefix goes, whatever its name: this also removes orphans of earlier failed cleanups. A folder that is
+        // empty or missing lists nothing, which is success (idempotent). All blobs are attempted; the first failure is reported at the end.
+        Exception? failure = null;
+        try
+        {
+            await foreach (var item in container.GetBlobsAsync(BlobTraits.None, BlobStates.None, BlobNames.ListingFolder(listingId), cancellationToken))
+            {
+                try
+                {
+                    await container.GetBlobClient(item.Name).DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: cancellationToken);
+                }
+                catch (Exception exception) when (IsStorageFailure(exception, cancellationToken))
+                {
+                    failure ??= exception;
+                }
+            }
+        }
+        catch (Exception exception) when (IsStorageFailure(exception, cancellationToken))
+        {
+            failure ??= exception;
+        }
+
+        if (failure is not null)
+        {
+            throw new PhotoStoreUnavailableException("The photo store is unavailable.", failure);
+        }
+    }
+
     /// <summary>
     /// True for everything the storage call can fail with that is not the caller going away: a service error, a failed or missing
     /// credential, a connection problem, a timeout. A cancellation requested by the caller is not a storage failure.

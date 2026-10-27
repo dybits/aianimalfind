@@ -5,6 +5,7 @@ using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Application.Results;
 using Main.Domain;
+using Main.Domain.Authors;
 using Main.Domain.Listings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -138,6 +139,13 @@ public sealed class CreateListingHandler(
                     return true;
                 },
                 cancellationToken);
+        }
+        catch (AccountErasedException)
+        {
+            // A still-valid token of a deleted account (FEAT-010): nothing may be written, the uploaded photos go again.
+            await CleanUpAsync(listingId, photoIds);
+            MainLog.ErasedAccountWriteRefused(logger, command.UserId, "create");
+            return OperationResult<ListingDetailsView>.Unauthorized(ResultCodes.AccountDeleted);
         }
         catch (DomainException exception)
         {
