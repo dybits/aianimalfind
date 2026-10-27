@@ -115,6 +115,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
 
         // FEAT-010: delete my account (signed in; the proof is checked by Auth).
         ["/account/delete"] = new(false, true, null),
+
+        // FEAT-010: the public confirmation (nobody is signed in any more, and it shows no personal data).
+        ["/account/deleted"] = new(true, false, null),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -173,6 +176,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/admin/listings/{id:guid}", false, false, true, true },
         { "/admin/users", false, false, false, true },
         { "/account/delete", false, true, true, true },
+        { "/account/deleted", true, true, true, true },
     };
 
     [Theory]

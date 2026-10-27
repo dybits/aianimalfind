@@ -114,10 +114,8 @@ else if (_view?.Listing is { } listing)
                             <p>@report.Comment</p>
                         }
 
-                        @if (!string.IsNullOrWhiteSpace(report.ReporterEmail))
-                        {
-                            <p class="hint" data-reporter>Reported by @report.ReporterEmail</p>
-                        }
+                        @* An erased reporter has no email (FEAT-010): the report stays, shown as from a deleted user. *@
+                        <p class="hint" data-reporter>Reported by @DisplayName(report.ReporterEmail)</p>
                     </li>
                 }
             </ul>
@@ -137,7 +135,7 @@ else if (_view?.Listing is { } listing)
                 {
                     <li>
                         <strong>@UiText.AuditActionText(entry.Action)</strong>
-                        <span class="hint">@entry.OccurredAt.ToString("d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) UTC - @entry.ActorEmail</span>
+                        <span class="hint">@entry.OccurredAt.ToString("d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) UTC - @DisplayName(entry.ActorEmail)</span>
                         @if (UiText.AuditOutcomeText(entry.ResultingStatus, entry.ActiveLimitApplied) is { Length: > 0 } outcome)
                         {
                             <span class="hint" data-audit-outcome>@outcome</span>
@@ -207,6 +205,9 @@ else if (_state == PageState.Unavailable)
 }
 
 @code {
+    /// <summary>The email of a reporter or moderator; an erased account has none (FEAT-010), so staff see "deleted user".</summary>
+    private static string DisplayName(string? email) => string.IsNullOrWhiteSpace(email) ? UiText.DeletedUser : email;
+
     private enum PageState
     {
         Loading,
