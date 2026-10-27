@@ -863,4 +863,36 @@ public sealed class UsersPageTests : WebTestContext
 
         VerifyNoChangeCalls();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-009/US-1/S2")]
+    public void Post_WithoutConfirm_StillRendersTheNamedForm_SoTheSubmitCanBeDispatched()
+    {
+        _list = [Anna()];
+        _http.Request.Method = "POST";
+
+        var cut = RenderPage("?q=anna");
+
+        cut.FindAll("form[method=post]").Count.ShouldBe(1);
+        cut.FindAll("[data-confirm]").ShouldBeEmpty();
+        // The list is read by the handler after the change, not before.
+        _users.Verify(u => u.ListAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<int>(), Any), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-009/US-1/S2")]
+    public async Task Post_Submit_ChangesTheRole_ShowsTheMessage_AndDropsTheForm()
+    {
+        _list = [Anna()];
+        GrantReturns(_anna, "Moderator", () => _list = [Anna("Moderator")]);
+        _http.Request.Method = "POST";
+        var cut = RenderPage("?q=anna");
+
+        await PostAsync(cut, _anna.ToString("D"), "grant", "Moderator");
+
+        _users.Verify(u => u.GrantAsync(_anna, "Moderator", Any), Times.Once);
+        cut.Find("[data-role-result]").TextContent.ShouldStartWith("Moderator granted to anna.k@gmail.com.");
+        cut.FindAll("form[method=post]").ShouldBeEmpty();
+        cut.Find("[data-user-roles]").TextContent.ShouldContain("Moderator");
+    }
 }

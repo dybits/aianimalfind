@@ -142,7 +142,15 @@
     }
 }
 
+@if (_formPending)
+{
+    @* A POST renders before its handler runs, and the list is not read yet, so the confirm panel does not exist. Blazor needs the named form in
+       the tree to dispatch the submit; it is dropped again as soon as the handler starts. *@
+    <EditForm Model="_input" FormName="role-change" OnSubmit="ChangeAsync" method="post" novalidate></EditForm>
+}
+
 @code {
+    private bool _formPending;
     private static readonly string[] _managedRoles = ["Moderator", "Admin"];
 
     private UsersPageQuery _query = UsersPageQuery.Parse(null, null, null, null);
@@ -177,7 +185,8 @@
         _query = UsersPageQuery.Parse(Q, RoleParameter, PageParameter, ConfirmParameter);
 
         // A posted form reads the list after the change (in ChangeAsync); a plain GET reads it now.
-        var posted = ChangeInput is not null;
+        var posted = ChangeInput is not null || HttpMethods.IsPost(HttpContext?.Request.Method ?? string.Empty);
+        _formPending = posted;
         _input = ChangeInput ??= new RoleChangeInput();
         if (!posted)
         {
@@ -239,6 +248,7 @@
 
     private async Task ChangeAsync()
     {
+        _formPending = false;
         if (HttpContext is null)
         {
             return;
