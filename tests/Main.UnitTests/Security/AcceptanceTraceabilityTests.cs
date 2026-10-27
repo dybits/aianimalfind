@@ -88,6 +88,14 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-010/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(
+                @"^FEAT-010/(US-[1-4]/S[1-9]|US-2/AI|BR-[1-9]|NFR-[A-Za-z]+)$",
+                "FEAT-010 tags are FEAT-010/US-n/Sk, FEAT-010/US-2/AI, FEAT-010/BR-n or FEAT-010/NFR-x");
+            return;
+        }
+
         var scenario = ScenarioTag().Match(tag);
         if (!scenario.Success)
         {

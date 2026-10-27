@@ -30,9 +30,11 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
+
+                    b.Property<DateTimeOffset?>("ErasedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("FirstSeenAt")
                         .HasColumnType("datetimeoffset");
@@ -42,7 +44,10 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("Authors", "main");
+                    b.ToTable("Authors", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_Authors_Erased", "([ErasedAt] IS NULL AND [Email] IS NOT NULL) OR ([ErasedAt] IS NOT NULL AND [Email] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
@@ -292,7 +297,6 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false);
 
                     b.Property<string>("ActorEmail")
-                        .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
 
@@ -323,6 +327,27 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_ModerationActions_ResultingStatus", "[ResultingStatus] IS NULL OR [ResultingStatus] IN (1, 2, 3)");
                         });
+                });
+
+            modelBuilder.Entity("Main.Infrastructure.Erasure.PhotoFolderErasure", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ListingId");
+
+                    b.HasIndex(new[] { "NextAttemptAt" }, "IX_PhotoFolderErasures_NextAttemptAt");
+
+                    b.ToTable("PhotoFolderErasures", "main");
                 });
 
             modelBuilder.Entity("Main.Infrastructure.Outbox.OutboxMessage", b =>
@@ -449,15 +474,6 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.HasOne("Main.Domain.Authors.Author", null)
                         .WithMany()
                         .HasForeignKey("ReporterId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Main.Domain.Moderation.ModerationAction", b =>
-                {
-                    b.HasOne("Main.Domain.Listings.Listing", null)
-                        .WithMany()
-                        .HasForeignKey("ListingId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

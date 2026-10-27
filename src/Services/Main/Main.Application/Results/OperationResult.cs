@@ -21,6 +21,9 @@ public enum ResultStatus
     /// <summary>The request conflicts with the state of the resource; <see cref="OperationResult{T}.Code"/> says how (409).</summary>
     Conflict,
 
+    /// <summary>The token is valid but its account no longer exists (401; <see cref="OperationResult{T}.Code"/> says why, for example <c>account-deleted</c>).</summary>
+    Unauthorized,
+
     /// <summary>The caller may not do this although the resource is visible to them (403), for example reporting one's own listing; <see cref="OperationResult{T}.Code"/> says why.</summary>
     Forbidden,
 
@@ -86,6 +89,8 @@ public sealed class OperationResult<T>
     public static OperationResult<T> NotFound() => new(ResultStatus.NotFound);
 
     public static OperationResult<T> Gone() => new(ResultStatus.Gone);
+
+    public static OperationResult<T> Unauthorized(string code) => new(ResultStatus.Unauthorized, code: code);
 
     public static OperationResult<T> Forbidden(string code) => new(ResultStatus.Forbidden, code: code);
 

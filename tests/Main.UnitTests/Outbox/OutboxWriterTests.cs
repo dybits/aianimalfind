@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AIAnimalFind.Contracts.Listings;
 using AIAnimalFind.Contracts.Photos;
 using Main.Domain.Listings;
 using Main.Infrastructure.Outbox;
@@ -14,6 +15,39 @@ public sealed class OutboxWriterTests : IDisposable
     private readonly MainDbContext _db = new DesignTimeMainDbContextFactory().CreateDbContext([]);
 
     public void Dispose() => _db.Dispose();
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/AI")]
+    public void AddListingErased_WritesOneRowWithTheContractNameAndTheListingIdOnly()
+    {
+        var listingId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+        new OutboxWriter(_db).AddListingErased(listingId, ListingBuilder.Now);
+
+        var row = _db.OutboxMessages.Local.ShouldHaveSingleItem();
+        row.Type.ShouldBe("ListingErasedV1");
+        row.OccurredAt.ShouldBe(ListingBuilder.Now);
+        row.DispatchedAt.ShouldBeNull();
+        var message = JsonSerializer.Deserialize<ListingErasedV1>(row.Payload, _json)!;
+        message.ListingId.ShouldBe(listingId);
+        message.MessageId.ShouldBe(row.MessageId);
+        message.OccurredAt.ShouldBe(ListingBuilder.Now);
+        row.Payload.ShouldNotContain(ListingBuilder.AuthorId.ToString());
+        row.Payload.ShouldNotContain("@");
+        row.Payload.ShouldNotContain("latitude");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-010/US-2/AI")]
+    public void AddListingErased_TwoListings_GetDifferentMessageIds()
+    {
+        var writer = new OutboxWriter(_db);
+
+        writer.AddListingErased(Guid.NewGuid(), ListingBuilder.Now);
+        writer.AddListingErased(Guid.NewGuid(), ListingBuilder.Now);
+
+        _db.OutboxMessages.Local.Select(row => row.MessageId).Distinct().Count().ShouldBe(2);
+    }
 
     [Fact]
     [Trait("AC", "FEAT-005/US-1/S1")]

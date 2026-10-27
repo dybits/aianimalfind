@@ -12,6 +12,8 @@ public sealed class MainJwtOptions
     public const string IssuerKey = SectionName + ":Issuer";
     public const string AudienceKey = SectionName + ":Audience";
     public const string ClockSkewKey = SectionName + ":ClockSkew";
+    public const string InternalAudienceKey = SectionName + ":InternalAudience";
+    public const string InternalCallerKey = SectionName + ":InternalCaller";
 
     /// <summary>The expected <c>iss</c> of the token: the issuer URL of Auth.</summary>
     public string? Issuer { get; set; }
@@ -21,6 +23,15 @@ public sealed class MainJwtOptions
 
     /// <summary>The tolerated clock difference between Auth and Main.</summary>
     public TimeSpan ClockSkew { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The expected <c>aud</c> of the service tokens Auth sends to Main's internal routes (<c>aianimalfind-main-internal</c>, FEAT-010).
+    /// It must differ from <see cref="Audience"/>, so a user token cannot be used on an internal route.
+    /// </summary>
+    public string? InternalAudience { get; set; }
+
+    /// <summary>The <c>sub</c> a service token must carry to call an internal route (<c>service:auth</c>).</summary>
+    public string? InternalCaller { get; set; }
 }
 
 /// <summary>Validates <see cref="MainJwtOptions"/>. Messages name only the configuration key, never its value.</summary>
@@ -44,6 +55,20 @@ public sealed class MainJwtOptionsValidator : IValidateOptions<MainJwtOptions>
         if (string.IsNullOrWhiteSpace(options.Audience))
         {
             failures.Add($"{MainJwtOptions.AudienceKey} is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.InternalAudience))
+        {
+            failures.Add($"{MainJwtOptions.InternalAudienceKey} is required.");
+        }
+        else if (string.Equals(options.InternalAudience, options.Audience, StringComparison.Ordinal))
+        {
+            failures.Add($"{MainJwtOptions.InternalAudienceKey} must differ from {MainJwtOptions.AudienceKey}.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.InternalCaller))
+        {
+            failures.Add($"{MainJwtOptions.InternalCallerKey} is required.");
         }
 
         if (options.ClockSkew < TimeSpan.Zero || options.ClockSkew > TimeSpan.FromMinutes(5))

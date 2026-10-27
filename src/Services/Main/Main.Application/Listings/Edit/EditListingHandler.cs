@@ -5,6 +5,7 @@ using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Application.Results;
 using Main.Domain;
+using Main.Domain.Authors;
 using Main.Domain.Listings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -176,6 +177,13 @@ public sealed class EditListingHandler(
         {
             await _intake.CleanUpAsync(command.ListingId, newPhotoIds);
             return OperationResult<ListingDetailsView>.Conflict(DomainErrorCodes.ListingModified);
+        }
+        catch (AccountErasedException)
+        {
+            // A still-valid token of a deleted account (FEAT-010): nothing may be written, the new photos go again.
+            await _intake.CleanUpAsync(command.ListingId, newPhotoIds);
+            MainLog.ErasedAccountWriteRefused(logger, command.UserId, "edit");
+            return OperationResult<ListingDetailsView>.Unauthorized(ResultCodes.AccountDeleted);
         }
         catch (DomainException exception)
         {

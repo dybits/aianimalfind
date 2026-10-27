@@ -82,7 +82,7 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.RadiusMetres));
 
     /// <summary>The account email snapshot of an author (staff view only).</summary>
-    internal IQueryable<string> AuthorEmail(Guid authorId) =>
+    internal IQueryable<string?> AuthorEmail(Guid authorId) =>
         db.Authors.AsNoTracking().Where(author => author.UserId == authorId).Select(author => author.Email);
 
     /// <summary>The visibility facts of a listing, when it has the photo.</summary>

@@ -68,6 +68,38 @@ internal sealed class TestTokens : IDisposable
         return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 
+    public const string InternalAudience = "aianimalfind-main-internal";
+
+    /// <summary>A service token shaped like the one Auth sends to Main (FEAT-010): <c>sub=service:auth</c>, <c>scope</c>, no email and no role.</summary>
+    public string CreateServiceToken(
+        string subject = "service:auth",
+        string? scope = "users.erase",
+        string audience = InternalAudience,
+        string issuer = Issuer,
+        string tokenType = "at+jwt",
+        DateTime? expires = null)
+    {
+        var claims = new Dictionary<string, object> { ["sub"] = subject, ["jti"] = Guid.NewGuid().ToString("D") };
+        if (scope is not null)
+        {
+            claims["scope"] = scope;
+        }
+
+        var now = DateTime.UtcNow;
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = issuer,
+            Audience = audience,
+            TokenType = tokenType,
+            Claims = claims,
+            NotBefore = now.AddSeconds(-5),
+            Expires = expires ?? now.AddSeconds(60),
+            SigningCredentials = new SigningCredentials(new RsaSecurityKey(_rsa) { KeyId = KeyId }, SecurityAlgorithms.RsaSha256),
+        };
+
+        return new JsonWebTokenHandler().CreateToken(descriptor);
+    }
+
     /// <summary>A symmetric key, for the "HS256 token" attack: it must never validate whatever the key set says.</summary>
     public static SymmetricSecurityKey SymmetricKey() => new(Encoding.UTF8.GetBytes(new string('k', 64))) { KeyId = KeyId };
 

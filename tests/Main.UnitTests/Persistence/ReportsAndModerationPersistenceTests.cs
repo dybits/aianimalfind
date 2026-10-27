@@ -182,13 +182,11 @@ public sealed class ReportsAndModerationPersistenceTests : IDisposable
     [Trait("AC", "FEAT-005/NFR-Data")]
     public void Model_ForeignKeys_NeverCascadeFromListingsOrAuthors()
     {
-        foreach (var entity in new[] { Entity<ListingReport>(), Entity<ModerationAction>() })
-        {
-            entity.GetForeignKeys().ShouldAllBe(key => key.DeleteBehavior == DeleteBehavior.NoAction);
-        }
+        Entity<ListingReport>().GetForeignKeys().ShouldAllBe(key => key.DeleteBehavior == DeleteBehavior.NoAction);
 
         Entity<ListingReport>().GetForeignKeys().Select(key => key.PrincipalEntityType.ClrType).ShouldBe([typeof(Listing), typeof(Main.Domain.Authors.Author)], ignoreOrder: true);
-        Entity<ModerationAction>().GetForeignKeys().Single().PrincipalEntityType.ClrType.ShouldBe(typeof(Listing));
+        // FEAT-010: the audit trail outlives a hard-deleted listing, so it has no foreign key at all.
+        Entity<ModerationAction>().GetForeignKeys().ShouldBeEmpty();
     }
 
     // --- query shapes ---------------------------------------------------------------------------------------------------------

@@ -4,18 +4,17 @@ namespace Main.Domain.Moderation;
 
 /// <summary>
 /// One entry of the audit trail (US-7): who did what to which listing, when and why. Append-only: there is no way to change it.
-/// The actor's email is a snapshot of the token claim and is personal data (never logged).
+/// The actor's email is a snapshot of the token claim and is personal data (never logged); it is removed when the actor deletes the account (FEAT-010).
 /// </summary>
 public sealed class ModerationAction
 {
     // For EF Core.
     private ModerationAction()
     {
-        ActorEmail = string.Empty;
         Reason = string.Empty;
     }
 
-    private ModerationAction(Guid id, Guid listingId, Guid actorUserId, string actorEmail, ModerationActionKind action, string reason, DateTimeOffset now, ListingStatus? resultingStatus, bool activeLimitApplied)
+    private ModerationAction(Guid id, Guid listingId, Guid actorUserId, string? actorEmail, ModerationActionKind action, string reason, DateTimeOffset now, ListingStatus? resultingStatus, bool activeLimitApplied)
     {
         Id = id;
         ListingId = listingId;
@@ -34,7 +33,8 @@ public sealed class ModerationAction
 
     public Guid ActorUserId { get; private set; }
 
-    public string ActorEmail { get; private set; }
+    /// <summary>The actor's email at that time; <see langword="null"/> after the actor deleted the account.</summary>
+    public string? ActorEmail { get; private set; }
 
     public ModerationActionKind Action { get; private set; }
 

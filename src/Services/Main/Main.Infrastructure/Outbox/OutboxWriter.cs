@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AIAnimalFind.Contracts.Listings;
 using AIAnimalFind.Contracts.Photos;
 using Main.Application.Abstractions;
 using Main.Domain.Listings;
@@ -14,6 +15,7 @@ namespace Main.Infrastructure.Outbox;
 internal sealed class OutboxWriter(MainDbContext db) : IOutbox
 {
     internal const string PhotoUploadedType = nameof(PhotoUploadedV1);
+    internal const string ListingErasedType = nameof(ListingErasedV1);
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
@@ -26,6 +28,14 @@ internal sealed class OutboxWriter(MainDbContext db) : IOutbox
         var message = ToContract(listing, photo, Guid.CreateVersion7(occurredAt), occurredAt);
 
         db.OutboxMessages.Add(new OutboxMessage(message.MessageId, PhotoUploadedType, JsonSerializer.Serialize(message, _json), occurredAt));
+    }
+
+    public void AddListingErased(Guid listingId, DateTimeOffset occurredAt)
+    {
+        // Carries the listing id only (FEAT-010): no author, location or text.
+        var message = new ListingErasedV1(Guid.CreateVersion7(occurredAt), occurredAt, listingId);
+
+        db.OutboxMessages.Add(new OutboxMessage(message.MessageId, ListingErasedType, JsonSerializer.Serialize(message, _json), occurredAt));
     }
 
     /// <summary>The event of a stored photo. Carries the exact point (matching needs it) and nothing personal.</summary>

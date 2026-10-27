@@ -26,9 +26,12 @@ public sealed partial class ConfigurationHygieneTests
         "Storage:PhotosContainer",
         "Jwt:Issuer",
         "Jwt:Audience",
+        "Jwt:InternalAudience",
+        "Jwt:InternalCaller",
         "Jwt:ClockSkew",
         "AuthApi:BaseUrl",
         "Listings:",
+        "Erasure:",
         "RateLimiting:",
         "ForwardedHeaders:",
     ];
@@ -123,8 +126,16 @@ public sealed partial class ConfigurationHygieneTests
         storage.GetProperty("BlobEndpoint").GetString().ShouldBe("https://staianimalfinddevsdc.blob.core.windows.net/");
         new AuthApiOptionsValidator().Validate(null, new AuthApiOptions { BaseUrl = auth }).Succeeded.ShouldBeTrue();
         auth.ShouldBe("https://localhost:7101/");
-        new MainJwtOptionsValidator().Validate(null, new MainJwtOptions { Issuer = jwt.GetProperty("Issuer").GetString(), Audience = jwt.GetProperty("Audience").GetString() }).Succeeded.ShouldBeTrue();
+        new MainJwtOptionsValidator().Validate(null, new MainJwtOptions
+        {
+            Issuer = jwt.GetProperty("Issuer").GetString(),
+            Audience = jwt.GetProperty("Audience").GetString(),
+            InternalAudience = jwt.GetProperty("InternalAudience").GetString(),
+            InternalCaller = jwt.GetProperty("InternalCaller").GetString(),
+        }).Succeeded.ShouldBeTrue();
         jwt.GetProperty("Audience").GetString().ShouldBe("aianimalfind-api");
+        jwt.GetProperty("InternalAudience").GetString().ShouldBe("aianimalfind-main-internal");
+        jwt.GetProperty("InternalCaller").GetString().ShouldBe("service:auth");
     }
 
     [Fact]

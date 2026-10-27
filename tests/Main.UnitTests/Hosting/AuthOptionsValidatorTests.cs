@@ -35,7 +35,7 @@ public sealed class AuthOptionsValidatorTests
     [Fact]
     public void Jwt_ValidSettingsPass()
     {
-        _jwt.Validate(null, new MainJwtOptions { Issuer = "https://localhost:7101", Audience = "aianimalfind-api" }).Succeeded.ShouldBeTrue();
+        _jwt.Validate(null, new MainJwtOptions { Issuer = "https://localhost:7101", Audience = "aianimalfind-api", InternalAudience = "aianimalfind-main-internal", InternalCaller = "service:auth" }).Succeeded.ShouldBeTrue();
     }
 
     [Theory]

@@ -9,12 +9,18 @@ internal sealed class AuthorConfiguration : IEntityTypeConfiguration<Author>
 {
     public void Configure(EntityTypeBuilder<Author> builder)
     {
-        builder.ToTable("Authors");
+        builder.ToTable(
+            "Authors",
+            table => table.HasCheckConstraint(
+                "CK_Authors_Erased",
+                "([ErasedAt] IS NULL AND [Email] IS NOT NULL) OR ([ErasedAt] IS NOT NULL AND [Email] IS NULL)"));
 
         builder.HasKey(author => author.UserId);
         builder.Property(author => author.UserId).ValueGeneratedNever();
 
-        builder.Property(author => author.Email).IsRequired().HasMaxLength(Author.MaxEmailLength);
+        // NULL exactly when the account was erased (CK_Authors_Erased): the row is then a tombstone with the id and times only.
+        builder.Property(author => author.Email).HasMaxLength(Author.MaxEmailLength);
+        builder.Property(author => author.ErasedAt);
         builder.Property(author => author.FirstSeenAt).IsRequired();
         builder.Property(author => author.UpdatedAt).IsRequired();
     }

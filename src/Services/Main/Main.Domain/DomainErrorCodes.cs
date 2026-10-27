@@ -37,6 +37,9 @@ public static class DomainErrorCodes
     public const string WhereNowNameLength = "whereNowName.length";
     public const string WhereNowNameUnsafe = "whereNowName.unsafe-characters";
 
+    /// <summary>The stable code of a write refused because the account was erased (HTTP 401, FEAT-010).</summary>
+    public const string AccountDeleted = "account-deleted";
+
     // State conflicts (HTTP 409): the listing is not in a state that allows the change.
     public const string ListingNotEditable = "listing-not-editable";
     public const string ListingNotActive = "listing-not-active";

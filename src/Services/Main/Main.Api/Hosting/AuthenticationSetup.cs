@@ -26,10 +26,14 @@ internal static class AuthenticationSetup
 
     public static IServiceCollection AddMainJwtAuthentication(this IServiceCollection services)
     {
+        // Two schemes (FEAT-010): the user scheme for Auth's access tokens, and "Internal" for the service token Auth sends to the
+        // internal routes. Both are configured by ConfigureJwtBearerOptions and share one cached key set.
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer();
+            .AddJwtBearer()
+            .AddJwtBearer(InternalAuthentication.Scheme, _ => { });
 
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
+        services.AddSingleton<IAuthorizationHandler, InternalCallerHandler>();
         services.AddScoped<IAuthorizationHandler, CurrentStaffRoleHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, StaffUnavailableResultHandler>();
         services.AddAuthorization(MainPolicies.Configure);
@@ -41,7 +45,11 @@ internal static class AuthenticationSetup
     /// The validation rules: RS256 only, <c>typ=at+jwt</c>, issuer, audience, lifetime and signature are required. The same rules as
     /// Auth applies to its own tokens, so a token that Auth accepts is accepted here and nothing else is.
     /// </summary>
-    internal static TokenValidationParameters CreateValidationParameters(MainJwtOptions options)
+    internal static TokenValidationParameters CreateValidationParameters(MainJwtOptions options) =>
+        CreateValidationParameters(options, options?.Audience);
+
+    /// <summary>The same rules with a given audience (the user scheme and the internal scheme differ only in it).</summary>
+    internal static TokenValidationParameters CreateValidationParameters(MainJwtOptions options, string? audience)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -50,7 +58,7 @@ internal static class AuthenticationSetup
             ValidateIssuer = true,
             ValidIssuer = options.Issuer,
             ValidateAudience = true,
-            ValidAudience = options.Audience,
+            ValidAudience = audience,
             ValidateLifetime = true,
             RequireExpirationTime = true,
             RequireSignedTokens = true,

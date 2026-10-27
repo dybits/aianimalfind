@@ -8,6 +8,9 @@ namespace Main.Infrastructure.Storage;
 /// </summary>
 public static class BlobNames
 {
+    /// <summary>The folder of a listing, <c>listings/{listingId:N}/</c> (with the trailing slash, so a prefix match cannot hit another listing).</summary>
+    public static string ListingFolder(Guid listingId) => $"listings/{listingId:N}/";
+
     public static string Full(Guid listingId, Guid photoId) => Name(listingId, photoId, PhotoSize.Full);
 
     public static string Thumb(Guid listingId, Guid photoId) => Name(listingId, photoId, PhotoSize.Thumb);

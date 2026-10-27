@@ -1,6 +1,7 @@
 using Main.Domain.Authors;
 using Main.Domain.Listings;
 using Main.Domain.Moderation;
+using Main.Infrastructure.Erasure;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Main.Infrastructure.Persistence;
 
 /// <summary>
-/// EF Core context of the Main database (schema <c>main</c>): authors, listings with their photos, reports, the moderation audit trail and the outbox. All primary keys
+/// EF Core context of the Main database (schema <c>main</c>): authors, listings with their photos, reports, the moderation audit trail, the outbox and the photo folders still to erase. All primary keys
 /// are EF Core sequential GUIDs; the <c>geography</c> columns are NetTopologySuite points mapped from the domain's plain coordinates.
 /// </summary>
 public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbContext(options)
@@ -31,6 +32,9 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
     /// <summary>The append-only audit trail of moderator actions (US-7).</summary>
     public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
 
+    /// <summary>Photo folders still to delete from Blob after an account erasure (FEAT-010).</summary>
+    public DbSet<PhotoFolderErasure> PhotoFolderErasures => Set<PhotoFolderErasure>();
+
     /// <summary>The keyless, read-only public view of listings for the search (a SQL query, not a table).</summary>
     internal DbSet<ListingSearchRow> ListingSearch => Set<ListingSearchRow>();
 
@@ -47,6 +51,7 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new ListingReportConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationActionConfiguration());
+        modelBuilder.ApplyConfiguration(new PhotoFolderErasureConfiguration());
         modelBuilder.ApplyConfiguration(new ListingSearchRowConfiguration());
     }
 }
