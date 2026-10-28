@@ -121,6 +121,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
 
         // FEAT-011: contact requests (signed in; Main decides who may do what and answers "Not found" to everyone else).
         ["/listings/{id:guid}/contact"] = new(false, true, null),
+        ["/my/contact-requests"] = new(false, true, null),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -181,6 +182,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/account/delete", false, true, true, true },
         { "/account/deleted", true, true, true, true },
         { "/listings/{id:guid}/contact", false, true, true, true },
+        { "/my/contact-requests", false, true, true, true },
     };
 
     [Theory]
