@@ -78,6 +78,19 @@ public sealed class ContactRateLimitAndBodyTests
 
     // ---- the 4 KB body ----
 
+    private sealed class RefusedLease : RateLimitLease
+    {
+        public override bool IsAcquired => false;
+
+        public override IEnumerable<string> MetadataNames => [];
+
+        public override bool TryGetMetadata(string metadataName, out object? metadata)
+        {
+            metadata = null;
+            return false;
+        }
+    }
+
     private sealed class FakeFeature : IHttpMaxRequestBodySizeFeature
     {
         public bool IsReadOnly => false;
@@ -138,6 +151,33 @@ public sealed class ContactRateLimitAndBodyTests
         var (_, _, feature) = await InvokeAsync(null, signedIn: false);
 
         feature.MaxRequestBodySize.ShouldBe(4096);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Security")]
+    public async Task The413AndThe429_OfANoStoreEndpoint_AreNoStoreToo()
+    {
+        await using var provider = ApiServices.Build(services => services.AddSingleton<Main.Application.Observability.MainMetrics>());
+        var tooLarge = ApiServices.Context(provider);
+        tooLarge.Request.ContentLength = 4097;
+        tooLarge.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(new UploadBodyLimitMetadata(4096), new NoStoreMetadata()), "contact"));
+        var problems = provider.GetRequiredService<IProblemDetailsService>();
+        await new RequestBodyLimitMiddleware(_ => Task.CompletedTask, problems, raiseLimit: false).InvokeAsync(tooLarge);
+
+        var limited = ApiServices.Context(provider);
+        limited.SetEndpoint(new Endpoint(
+            _ => Task.CompletedTask,
+            new EndpointMetadataCollection(new Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute("contact"), new NoStoreMetadata()),
+            "contact"));
+        await RateLimitRejectionWriter.WriteAsync(new Microsoft.AspNetCore.RateLimiting.OnRejectedContext { HttpContext = limited, Lease = new RefusedLease() }, TestContext.Current.CancellationToken);
+
+        tooLarge.Response.StatusCode.ShouldBe(413);
+        limited.Response.StatusCode.ShouldBe(429);
+        foreach (var context in new[] { tooLarge, limited })
+        {
+            context.Response.Headers.CacheControl.ToString().ShouldBe("no-store");
+            context.Response.Headers.Pragma.ToString().ShouldBe("no-cache");
+        }
     }
 
     // ---- problems ----

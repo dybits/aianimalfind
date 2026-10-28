@@ -52,6 +52,11 @@ internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, IProblemD
         if (context.Request.ContentLength > limit)
         {
             context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            if (context.GetEndpoint()?.Metadata.GetMetadata<NoStoreMetadata>() is not null)
+            {
+                NoStoreFilter.Apply(context.Response.Headers);
+            }
+
             await problems.TryWriteAsync(new ProblemDetailsContext
             {
                 HttpContext = context,

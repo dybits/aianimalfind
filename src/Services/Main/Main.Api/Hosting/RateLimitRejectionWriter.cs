@@ -29,6 +29,7 @@ internal static class RateLimitRejectionWriter
         MainLog.RateLimited(logger, policy);
 
         httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        MarkNoStore(httpContext);
         httpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
 
         var problems = httpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
@@ -43,6 +44,15 @@ internal static class RateLimitRejectionWriter
                 Type = ProblemType,
             },
         });
+    }
+
+    /// <summary>An endpoint that answers <c>no-store</c> does so for the answer the limiter writes in its place too (FEAT-011).</summary>
+    private static void MarkNoStore(HttpContext httpContext)
+    {
+        if (httpContext.GetEndpoint()?.Metadata.GetMetadata<NoStoreMetadata>() is not null)
+        {
+            NoStoreFilter.Apply(httpContext.Response.Headers);
+        }
     }
 
     private static TimeSpan ResolveRetryAfter(OnRejectedContext context, string policy)
