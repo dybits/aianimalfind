@@ -26,13 +26,15 @@ internal enum MainUnavailableReason
 /// <param name="RetryAfter">The wait from <c>Retry-After</c> of a 429 or 503.</param>
 /// <param name="TraceId">Main's trace id from the problem, for the log only.</param>
 /// <param name="Reason">Set when there was no usable answer (<see cref="IsUnavailable"/>).</param>
+/// <param name="AvailableAgainAt">FEAT-011: when a refused contact request may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>), as Main reports it.</param>
 internal sealed record MainFailure(
     int? StatusCode,
     string? Code,
     IReadOnlyDictionary<string, string[]> FieldErrors,
     TimeSpan? RetryAfter,
     string? TraceId,
-    MainUnavailableReason? Reason)
+    MainUnavailableReason? Reason,
+    DateTimeOffset? AvailableAgainAt = null)
 {
     internal static readonly IReadOnlyDictionary<string, string[]> NoFieldErrors = new Dictionary<string, string[]>();
 

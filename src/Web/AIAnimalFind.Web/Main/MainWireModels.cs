@@ -128,6 +128,9 @@ internal sealed class MainProblemWire
 {
     public string? Type { get; init; }
 
+    /// <summary>The time a refused contact request may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>); read as a raw JSON value and parsed leniently so a bad value never hides the problem code.</summary>
+    public System.Text.Json.JsonElement? AvailableAgainAt { get; init; }
+
     public Dictionary<string, string[]?>? Errors { get; init; }
 
     public string? TraceId { get; init; }
@@ -250,4 +253,136 @@ internal sealed record AuditEntryWire(
     bool ActiveLimitApplied = false)
 {
     public override string ToString() => "[redacted]";
+}
+
+// FEAT-011: the contact request wire contracts (02-architecture.md section 3). Web reads only what it shows. The enum-like values are
+// strings (Main sends names), so a new name never breaks a page. None of these classes holds an e-mail address: Main never sends one.
+
+/// <summary>
+/// The public fields of a listing, as Main sends them inside contact requests (<c>ListingCard</c>): no author, no exact point, no chip,
+/// no description. A listing that is not Active (or is deleted) arrives as its id and <c>available = false</c> only.
+/// </summary>
+internal sealed class ContactCardWire
+{
+    public Guid Id { get; init; }
+
+    public string? Title { get; init; }
+
+    public string? Type { get; init; }
+
+    public string? Species { get; init; }
+
+    public string? AreaText { get; init; }
+
+    public DateOnly? OccurredOn { get; init; }
+
+    public bool SightingOnly { get; init; }
+
+    public Guid? ThumbnailPhotoId { get; init; }
+
+    public bool Available { get; init; }
+}
+
+/// <summary><c>GET /api/listings/{id}/contact-eligibility</c>: what the person may do about this listing, and their own Active listings to attach.</summary>
+internal sealed class ContactEligibilityWire
+{
+    public string? State { get; init; }
+
+    public DateTimeOffset? OpenRequestSentAt { get; init; }
+
+    public DateTimeOffset? AvailableAgainAt { get; init; }
+
+    public List<ContactCardWire>? EligibleListings { get; init; }
+}
+
+/// <summary>The body of <c>POST /api/contact-requests</c>. The consent and its version are explicit facts of the request.</summary>
+internal sealed record CreateContactRequestWire(Guid ListingId, IReadOnlyList<Guid> AttachedListingIds, bool Consent, int ConsentVersion);
+
+/// <summary>The 201 answer of <c>POST /api/contact-requests</c>.</summary>
+internal sealed class ContactRequestCreatedWire
+{
+    public Guid Id { get; init; }
+
+    public string? Status { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    public DateTimeOffset ExpiresAt { get; init; }
+}
+
+/// <summary>A page of <c>GET /api/my/contact-requests</c> (the same page envelope as the other lists of Main).</summary>
+internal sealed class ContactRequestPageWire
+{
+    public List<ContactRequestItemWire>? Items { get; init; }
+
+    public int Page { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int Total { get; init; }
+}
+
+/// <summary>One row of a contact request list.</summary>
+internal sealed class ContactRequestItemWire
+{
+    public Guid Id { get; init; }
+
+    public string? Box { get; init; }
+
+    public string? Status { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    public DateTimeOffset? ClosedAt { get; init; }
+
+    public ContactCardWire? Target { get; init; }
+
+    /// <summary>Received box only: how many of the requester's listings are attached.</summary>
+    public int? AttachedCount { get; init; }
+
+    public string? EmailDelivery { get; init; }
+}
+
+/// <summary><c>GET /api/my/contact-requests/summary</c>.</summary>
+internal sealed class ContactSummaryWire
+{
+    public int ReceivedOpen { get; init; }
+}
+
+/// <summary>
+/// <c>GET /api/my/contact-requests/{id}</c>. The author view carries <see cref="Attached"/> (the requester's listings); the requester view
+/// has no such member, which is how Web tells the two apart.
+/// </summary>
+internal sealed class ContactRequestDetailWire
+{
+    public Guid Id { get; init; }
+
+    public string? Status { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    public DateTimeOffset? ClosedAt { get; init; }
+
+    public ContactCardWire? Target { get; init; }
+
+    public List<ContactCardWire>? Attached { get; init; }
+
+    public string? EmailDelivery { get; init; }
+
+    /// <summary>True for the author's view of the request.</summary>
+    public bool IsAuthorView => Attached is not null;
+}
+
+/// <summary>The 200 answer of accept, decline and withdraw. <c>changed = false</c> means the request had been answered already.</summary>
+internal sealed class ContactAnswerWire
+{
+    public string? Status { get; init; }
+
+    public bool Changed { get; init; }
+
+    public string? EmailDelivery { get; init; }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -38,6 +39,17 @@ internal sealed partial class MainApiClient(
     internal const string RemoveOperation = "remove-listing";
     internal const string RestoreOperation = "restore-listing";
     internal const string DismissOperation = "dismiss-reports";
+    internal const string EligibilityOperation = "contact-eligibility";
+    internal const string SendContactOperation = "send-contact-request";
+    internal const string ContactListOperation = "list-contact-requests";
+    internal const string ContactSummaryOperation = "contact-summary";
+    internal const string ContactDetailOperation = "get-contact-request";
+    internal const string AcceptContactOperation = "accept-contact-request";
+    internal const string DeclineContactOperation = "decline-contact-request";
+    internal const string WithdrawContactOperation = "withdraw-contact-request";
+
+    /// <summary>The largest JSON answer read from the contact request endpoints (they return a few small cards).</summary>
+    internal const long MaxContactResponseBytes = 64 * 1024;
 
     /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
     internal const string ProblemTypePrefix = ProblemCodes.Prefix;
@@ -158,6 +170,56 @@ internal sealed partial class MainApiClient(
         return await SendAsync<MyListingsWire>(message, MyListingsOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
+    public async Task<MainResult<ContactEligibilityWire>> GetContactEligibilityAsync(Guid listingId, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{listingId:D}/contact-eligibility");
+        return await SendAsync<ContactEligibilityWire>(message, EligibilityOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<ContactRequestCreatedWire>> CreateContactRequestAsync(CreateContactRequestWire request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var message = new HttpRequestMessage(HttpMethod.Post, "api/contact-requests") { Content = JsonContent.Create(request, options: _json) };
+        return await SendAsync<ContactRequestCreatedWire>(message, SendContactOperation, options.Value.Timeout, HttpStatusCode.Created, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<ContactRequestPageWire>> GetContactRequestsAsync(string box, int page, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(box);
+
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/my/contact-requests?box={Uri.EscapeDataString(box)}&page={page}");
+        return await SendAsync<ContactRequestPageWire>(message, ContactListOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<ContactSummaryWire>> GetContactSummaryAsync(CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/my/contact-requests/summary");
+        return await SendAsync<ContactSummaryWire>(message, ContactSummaryOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<ContactRequestDetailWire>> GetContactRequestAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/my/contact-requests/{id:D}");
+        return await SendAsync<ContactRequestDetailWire>(message, ContactDetailOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public Task<MainResult<ContactAnswerWire>> AcceptContactRequestAsync(Guid id, CancellationToken cancellationToken) =>
+        AnswerContactAsync(id, "accept", AcceptContactOperation, cancellationToken);
+
+    public Task<MainResult<ContactAnswerWire>> DeclineContactRequestAsync(Guid id, CancellationToken cancellationToken) =>
+        AnswerContactAsync(id, "decline", DeclineContactOperation, cancellationToken);
+
+    public Task<MainResult<ContactAnswerWire>> WithdrawContactRequestAsync(Guid id, CancellationToken cancellationToken) =>
+        AnswerContactAsync(id, "withdraw", WithdrawContactOperation, cancellationToken);
+
+    private async Task<MainResult<ContactAnswerWire>> AnswerContactAsync(Guid id, string action, string operation, CancellationToken cancellationToken)
+    {
+        // The body is an empty JSON object: the answer is the route, the person is the token.
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/my/contact-requests/{id:D}/{action}") { Content = JsonContent.Create(new { }, options: _json) };
+        return await SendAsync<ContactAnswerWire>(message, operation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
     public async Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken)
     {
         var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{listingId:D}/photos/{photoId:D}?size={Uri.EscapeDataString(size)}");
@@ -242,7 +304,8 @@ internal sealed partial class MainApiClient(
         TimeSpan timeout,
         HttpStatusCode successStatus,
         bool requireToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long maxResponseBytes = MaxResponseBytes)
     {
         using (request)
         {
@@ -264,7 +327,7 @@ internal sealed partial class MainApiClient(
             try
             {
                 using var response = await http.SendAsync(request, timeoutSource.Token);
-                return await HandleAsync<T>(response, operation, successStatus, timeoutSource.Token);
+                return await HandleAsync<T>(response, operation, successStatus, maxResponseBytes, timeoutSource.Token);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -278,7 +341,7 @@ internal sealed partial class MainApiClient(
         }
     }
 
-    private async Task<MainResult<T>> HandleAsync<T>(HttpResponseMessage response, string operation, HttpStatusCode successStatus, CancellationToken cancellationToken)
+    private async Task<MainResult<T>> HandleAsync<T>(HttpResponseMessage response, string operation, HttpStatusCode successStatus, long maxResponseBytes, CancellationToken cancellationToken)
     {
         var status = (int)response.StatusCode;
 
@@ -292,6 +355,12 @@ internal sealed partial class MainApiClient(
 
             try
             {
+                // HttpClient has buffered the answer already (at most the client-wide 256 KB), so its length is known: a smaller cap is checked here.
+                if (response.Content.Headers.ContentLength is { } length && length > maxResponseBytes)
+                {
+                    return Failed<T>(operation, MainUnavailableReason.ConnectionFailed, status, null, null);
+                }
+
                 var value = await response.Content.ReadFromJsonAsync<T>(_json, cancellationToken);
                 if (value is not null)
                 {
@@ -320,7 +389,7 @@ internal sealed partial class MainApiClient(
             WebLog.MainCallFailed(logger, operation, status, "unexpected-status", null, problem.TraceId);
         }
 
-        return MainResult<T>.Failed(new MainFailure(status, problem.Code, problem.FieldErrors, retryAfter, problem.TraceId, null));
+        return MainResult<T>.Failed(new MainFailure(status, problem.Code, problem.FieldErrors, retryAfter, problem.TraceId, null, problem.AvailableAgainAt));
     }
 
     private static bool IsExpectedFailure(int status) =>
@@ -362,7 +431,7 @@ internal sealed partial class MainApiClient(
     /// Reads only the problem type (reduced to Main's stable code), the field errors (only well-formed field names and codes) and the
     /// trace id. Titles, details and anything else are never read, so none of Main's text can reach a page.
     /// </summary>
-    private static async Task<(string? Code, IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId)> ReadProblemAsync(
+    private static async Task<(string? Code, IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId, DateTimeOffset? AvailableAgainAt)> ReadProblemAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
@@ -371,7 +440,7 @@ internal sealed partial class MainApiClient(
             var wire = await response.Content.ReadFromJsonAsync<MainProblemWire>(_json, cancellationToken);
             if (wire is null)
             {
-                return (null, MainFailure.NoFieldErrors, null);
+                return (null, MainFailure.NoFieldErrors, null, null);
             }
 
             var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -389,13 +458,21 @@ internal sealed partial class MainApiClient(
                 }
             }
 
-            return (CodeOf(wire.Type), errors, SafeTraceId(wire.TraceId));
+            return (CodeOf(wire.Type), errors, SafeTraceId(wire.TraceId), ParseTime(wire.AvailableAgainAt));
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return (null, MainFailure.NoFieldErrors, null);
+            return (null, MainFailure.NoFieldErrors, null, null);
         }
     }
+
+    /// <summary>Reads the "try again at" time of a refused contact request; anything that is not a date and time is ignored.</summary>
+    private static DateTimeOffset? ParseTime(JsonElement? value) =>
+        value is { ValueKind: JsonValueKind.String } element
+        && element.GetString() is { Length: <= 40 } text
+        && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
+            ? time
+            : null;
 
     /// <summary>The stable code in a problem type of Main, or <see langword="null"/> for anything else (an RFC link, a foreign type).</summary>
     internal static string? CodeOf(string? type) => ProblemCodes.CodeOf(type);
