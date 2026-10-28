@@ -63,6 +63,9 @@ public sealed class AppsettingsBootstrapTests
             {
                 text = text.Replace(ApprovedGeocodingContact, string.Empty, StringComparison.Ordinal);
             }
+            // The other committed address is the sender of the system e-mails in Main (`Email:SenderAddress`, FEAT-011): a service
+            // address such as DoNotReply@..., not a person's. It is removed here by key; any other address is still refused.
+            text = Regex.Replace(text, @"""SenderAddress""\s*:\s*""[^""]*""", string.Empty);
             Regex.IsMatch(text, @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").ShouldBeFalse(Path.GetFileName(path));
         }
     }
