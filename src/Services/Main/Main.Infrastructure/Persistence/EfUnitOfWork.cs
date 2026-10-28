@@ -22,6 +22,8 @@ internal sealed class EfUnitOfWork(MainDbContext db) : IUnitOfWork
 
     internal const string LockResourcePrefix = "main.listing-quota:";
 
+    internal const string ListingLockResourcePrefix = "main.contact-listing:";
+
     public Task RunAsync(Func<CancellationToken, Task<bool>> operation, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
@@ -45,14 +47,20 @@ internal sealed class EfUnitOfWork(MainDbContext db) : IUnitOfWork
         }, cancellationToken);
     }
 
-    public async Task<bool> AcquireUserQuotaLockAsync(Guid userId, CancellationToken cancellationToken)
+    public Task<bool> AcquireListingContactLockAsync(Guid listingId, CancellationToken cancellationToken) =>
+        AcquireAsync(ListingLockResource(listingId), cancellationToken);
+
+    public Task<bool> AcquireUserQuotaLockAsync(Guid userId, CancellationToken cancellationToken) =>
+        AcquireAsync(LockResource(userId), cancellationToken);
+
+    private async Task<bool> AcquireAsync(string resourceName, CancellationToken cancellationToken)
     {
         if (db.Database.CurrentTransaction is null)
         {
             throw new InvalidOperationException("The quota lock is owned by a transaction; none is open.");
         }
 
-        var resource = new SqlParameter("@resource", SqlDbType.NVarChar, 255) { Value = LockResource(userId) };
+        var resource = new SqlParameter("@resource", SqlDbType.NVarChar, 255) { Value = resourceName };
         var result = new SqlParameter("@result", SqlDbType.Int) { Direction = ParameterDirection.Output };
         await db.Database.ExecuteSqlRawAsync(LockSql, [resource, result], cancellationToken);
 
@@ -76,6 +84,9 @@ internal sealed class EfUnitOfWork(MainDbContext db) : IUnitOfWork
             throw new UniqueConstraintViolationException();
         }
     }
+
+    /// <summary>The lock name of a listing: a fixed prefix and the canonical text of the (already validated) GUID.</summary>
+    internal static string ListingLockResource(Guid listingId) => ListingLockResourcePrefix + listingId.ToString("D");
 
     /// <summary>The lock name of a user: a fixed prefix and the canonical text of the (already validated) GUID.</summary>
     internal static string LockResource(Guid userId) => LockResourcePrefix + userId.ToString("D");

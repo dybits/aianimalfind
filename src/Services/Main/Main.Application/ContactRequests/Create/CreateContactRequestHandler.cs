@@ -68,6 +68,17 @@ public sealed class CreateContactRequestHandler(
                     // An erased account throws here (401): its token must not write anything.
                     await authors.UpsertAsync(command.UserId, command.Email, now, token);
 
+                    // Serialise with the target (or an attached listing) leaving Active: close / delete / remove take the same lock before they
+                    // cancel, so the facts read below are the state after any such change that came first. Always after the user lock, in id order.
+                    foreach (var listingId in new[] { command.ListingId }.Concat(command.AttachedListingIds!).Distinct().Order())
+                    {
+                        if (!await unitOfWork.AcquireListingContactLockAsync(listingId, token))
+                        {
+                            denied = OperationResult<ContactRequestCreated>.Conflict(ResultCodes.TryAgain);
+                            return false;
+                        }
+                    }
+
                     var attachedIds = command.AttachedListingIds!;
                     var facts = (await queries.GetListingFactsAsync([command.ListingId, .. attachedIds], token)).ToDictionary(fact => fact.Id);
 

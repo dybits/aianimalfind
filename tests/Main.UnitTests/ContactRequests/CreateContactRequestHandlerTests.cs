@@ -84,7 +84,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
 
         await RunAsync(Command());
 
-        _fixture.Journal.ShouldBe(["lock", "upsert", "facts", "pair", "usage", "add", "mail:ContactRequested", "save", "commit"]);
+        _fixture.Journal.ShouldBe(["lock", "upsert", "listing-lock", "listing-lock", "facts", "pair", "usage", "add", "mail:ContactRequested", "save", "commit"]);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
         overdue.Status.ShouldBe(ContactRequestStatus.Expired);
         _fixture.Queued.ShouldHaveSingleItem().ShouldBe((EmailKind.ContactNotAccepted, ContactFixture.Requester, null, overdue.Id, ContactFixture.Now));
         _fixture.Commits.ShouldBe(1);
-        _fixture.Journal.ShouldBe(["lock", "upsert", "facts", "pair", "mail:ContactNotAccepted", "save", "commit"]);
+        _fixture.Journal.ShouldBe(["lock", "upsert", "listing-lock", "listing-lock", "facts", "pair", "mail:ContactNotAccepted", "save", "commit"]);
         _fixture.Added.ShouldBeEmpty();
         _fixture.Notifications.ShouldBe(1);
     }
@@ -275,7 +275,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
 
         result.Status.ShouldBe(ResultStatus.Created);
         overdue.Status.ShouldBe(ContactRequestStatus.Expired);
-        _fixture.Journal.ShouldBe(["lock", "upsert", "facts", "pair", "mail:ContactNotAccepted", "save", "usage", "add", "mail:ContactRequested", "save", "commit"]);
+        _fixture.Journal.ShouldBe(["lock", "upsert", "listing-lock", "listing-lock", "facts", "pair", "mail:ContactNotAccepted", "save", "usage", "add", "mail:ContactRequested", "save", "commit"]);
         _fixture.Queued.Select(mail => mail.Kind).ShouldBe([EmailKind.ContactNotAccepted, EmailKind.ContactRequested]);
     }
 
@@ -468,6 +468,51 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     {
         Command().ToString().ShouldNotContain("@");
         await Task.CompletedTask;
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-6")]
+    public async Task Send_TakesTheListingLocksAfterTheUserLock_InAscendingIdOrder()
+    {
+        Ready();
+
+        await RunAsync(Command([ContactFixture.Own2, ContactFixture.Own1]));
+
+        _fixture.Journal.Take(5).ShouldBe(["lock", "upsert", "listing-lock", "listing-lock", "listing-lock"]);
+        _fixture.ListingLocks.ShouldBe([.. new[] { ContactFixture.Target, ContactFixture.Own1, ContactFixture.Own2 }.Order()]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-6")]
+    public async Task Send_WhenAListingLockIsNotGranted_Is409TryAgain_AndNothingIsRead()
+    {
+        Ready();
+        _fixture.ListingLockGranted = false;
+
+        var result = await RunAsync(Command());
+
+        (result.Status, result.Code).ShouldBe((ResultStatus.Conflict, "try-again"));
+        _fixture.Journal.ShouldNotContain("facts");
+        _fixture.Added.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-6")]
+    public async Task Send_WhenTheTargetLeftActiveBeforeTheLockWasGranted_IsRefusedFromTheStateReadAfterTheLock()
+    {
+        Ready();
+        // The close committed while the sender waited for the lock: the facts read after it show the listing as closed.
+        _fixture.UnitOfWork.Setup(u => u.AcquireListingContactLockAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                _fixture.WithListings(ContactFixture.Facts(ContactFixture.Target, ContactFixture.Author, ListingStatus.Closed), ContactFixture.Facts(ContactFixture.Own1, ContactFixture.Requester));
+                return Task.FromResult(true);
+            });
+
+        var result = await RunAsync(Command());
+
+        (result.Status, result.Code).ShouldBe((ResultStatus.Conflict, "listing-not-contactable"));
+        _fixture.Added.ShouldBeEmpty();
     }
 
     private static class DomainErrorCodesProxy

@@ -43,7 +43,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
         _throttle = new EmailSendThrottle(Options.Create(_options));
         _addresses.Setup(a => a.FindAddressAsync(_recipient, It.IsAny<CancellationToken>())).ReturnsAsync(RecipientAddress);
         _addresses.Setup(a => a.FindAddressAsync(_counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(CounterpartAddress);
-        _contexts.Setup(c => c.FindAsync(_request, It.IsAny<CancellationToken>())).ReturnsAsync(new EmailContext("Lost grey cat", _now.AddDays(7)));
+        _contexts.Setup(c => c.FindAsync(_request, It.IsAny<EmailKind>(), It.IsAny<CancellationToken>())).ReturnsAsync(new EmailContext("Lost grey cat", _now.AddDays(7)));
         Summary(0, null, null);
     }
 
@@ -328,9 +328,9 @@ public sealed class EmailDispatchServiceTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-011/US-4")]
-    public async Task Pass_RequestOrListingGone_DeletesTheRowWithoutSending()
+    public async Task Pass_RequestGoneOrNoLongerFittingTheMail_DeletesTheRowWithoutSending()
     {
-        _contexts.Setup(c => c.FindAsync(_request, It.IsAny<CancellationToken>())).ReturnsAsync((EmailContext?)null);
+        _contexts.Setup(c => c.FindAsync(_request, It.IsAny<EmailKind>(), It.IsAny<CancellationToken>())).ReturnsAsync((EmailContext?)null);
         Claims(Row(1));
         Completes();
         using var dropped = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.dropped");
@@ -338,7 +338,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
         await Service().RunPassAsync(Ct);
 
         _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-        dropped.GetMeasurementSnapshot().Single().Tags["reason"].ShouldBe("request-missing");
+        dropped.GetMeasurementSnapshot().Single().Tags["reason"].ShouldBe("request-ended");
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
 
         await Service().RunPassAsync(Ct);
 
-        _contexts.Verify(c => c.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _contexts.Verify(c => c.FindAsync(It.IsAny<Guid>(), It.IsAny<EmailKind>(), It.IsAny<CancellationToken>()), Times.Never);
         _sent.ShouldHaveSingleItem().Text.ShouldNotContain("Lost grey cat");
     }
 
@@ -584,5 +584,24 @@ public sealed class EmailDispatchServiceTests : IDisposable
         {
             measurement.Tags.Values.ShouldAllBe(value => value == null || !value.ToString()!.Contains('@'));
         }
+    }
+
+    [Theory]
+    [InlineData(EmailKind.ContactRequested)]
+    [InlineData(EmailKind.ContactAccepted)]
+    [InlineData(EmailKind.ContactNotAccepted)]
+    [Trait("AC", "FEAT-011/NFR-privacy")]
+    public async Task Pass_AsksTheContextLookupWithTheKindOfTheRow_AndDropsWhatNoLongerFits(EmailKind kind)
+    {
+        _contexts.Setup(c => c.FindAsync(_request, kind, It.IsAny<CancellationToken>())).ReturnsAsync((EmailContext?)null);
+        Claims(Row(1, kind));
+        Completes();
+        using var dropped = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.dropped");
+
+        await Service().RunPassAsync(Ct);
+
+        _contexts.Verify(c => c.FindAsync(_request, kind, It.IsAny<CancellationToken>()), Times.Once);
+        _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        dropped.GetMeasurementSnapshot().Single().Tags["reason"].ShouldBe("request-ended");
     }
 }

@@ -113,10 +113,10 @@ public sealed class EmailDispatchService(
         EmailContext? context = null;
         if (email.Kind != EmailKind.ContactNotAcceptedNeutral)
         {
-            context = email.ContactRequestId is { } requestId ? await contexts.FindAsync(requestId, cancellationToken) : null;
+            context = email.ContactRequestId is { } requestId ? await contexts.FindAsync(requestId, email.Kind, cancellationToken) : null;
             if (context is null)
             {
-                await DropAsync(email, "request-missing", cancellationToken);
+                await DropAsync(email, "request-ended", cancellationToken);
                 return null;
             }
         }

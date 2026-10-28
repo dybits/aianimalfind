@@ -62,6 +62,10 @@ internal sealed class ContactFixture : IDisposable
 
     public bool LockGranted { get; set; } = true;
 
+    public bool ListingLockGranted { get; set; } = true;
+
+    public List<Guid> ListingLocks { get; } = [];
+
     public Exception? UpsertFailure { get; set; }
 
     private MainMetrics? _metrics;
@@ -97,6 +101,13 @@ internal sealed class ContactFixture : IDisposable
             {
                 Journal.Add("save");
                 return SaveFailure is null ? Task.CompletedTask : Task.FromException(SaveFailure);
+            });
+        UnitOfWork.Setup(u => u.AcquireListingContactLockAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns<Guid, CancellationToken>((id, _) =>
+            {
+                Journal.Add("listing-lock");
+                ListingLocks.Add(id);
+                return Task.FromResult(ListingLockGranted);
             });
         Authors.Setup(a => a.UpsertAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .Returns(() =>

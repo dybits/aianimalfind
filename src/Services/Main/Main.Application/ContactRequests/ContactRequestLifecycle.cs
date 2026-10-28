@@ -1,3 +1,4 @@
+using Main.Application.Abstractions;
 using Main.Application.Email;
 using Main.Application.Observability;
 using Main.Domain.ContactRequests;
@@ -40,6 +41,7 @@ public interface IContactRequestLifecycle
 
 /// <inheritdoc cref="IContactRequestLifecycle"/>
 public sealed class ContactRequestLifecycle(
+    IUnitOfWork unitOfWork,
     IContactRequestRepository requests,
     IContactRequestQueries queries,
     IEmailOutboxWriter mails,
@@ -49,6 +51,13 @@ public sealed class ContactRequestLifecycle(
 {
     public async Task<ContactLifecycleOutcome> OnListingLeftActiveAsync(Guid listingId, DateTimeOffset now, bool ownerDeleted, CancellationToken cancellationToken)
     {
+        // Serialise with a send about this listing (it takes the same lock after the requester's): whatever was sent before is cancelled
+        // below, whatever is sent after sees the listing as left. Not granted in time: the caller's answer is the retryable 409.
+        if (!await unitOfWork.AcquireListingContactLockAsync(listingId, cancellationToken))
+        {
+            throw new ListingConcurrencyException();
+        }
+
         var queued = 0;
         var asTarget = 0;
         var asAttachment = 0;

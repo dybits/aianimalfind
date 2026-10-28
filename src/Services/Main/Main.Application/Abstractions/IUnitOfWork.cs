@@ -20,6 +20,14 @@ public interface IUnitOfWork
     /// <exception cref="InvalidOperationException">No transaction is open (the lock is owned by the transaction).</exception>
     Task<bool> AcquireUserQuotaLockAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes the per-listing application lock (<c>main.contact-listing:{id}</c>) that serialises sending a contact request about a listing
+    /// with that listing leaving Active (close, delete, remove). Always taken after the user lock, and in ascending id order when several are
+    /// needed. Held until the transaction ends. <see langword="false"/> when it was not granted within five seconds.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No transaction is open.</exception>
+    Task<bool> AcquireListingContactLockAsync(Guid listingId, CancellationToken cancellationToken);
+
     /// <summary>Writes the tracked changes inside the current transaction.</summary>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

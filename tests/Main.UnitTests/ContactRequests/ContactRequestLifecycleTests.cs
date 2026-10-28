@@ -28,6 +28,7 @@ public sealed class ContactRequestLifecycleTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     private ContactRequestLifecycle Lifecycle() => new(
+        _fixture.UnitOfWork.Object,
         _fixture.Requests.Object,
         _fixture.Queries.Object,
         _fixture.Mails.Object,
@@ -208,5 +209,30 @@ public sealed class ContactRequestLifecycleTests : IDisposable
         await Lifecycle().OnListingLeftActiveAsync(_leaving, ContactFixture.Now, true, TestContext.Current.CancellationToken);
 
         journal.ShouldBe(["target", "attached", "delete"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-6")]
+    public async Task TheListingLock_IsTakenBeforeAnythingIsReadOrCancelled()
+    {
+        var journal = new List<string>();
+        _fixture.UnitOfWork.Setup(u => u.AcquireListingContactLockAsync(_leaving, It.IsAny<CancellationToken>())).Callback(() => journal.Add("lock")).ReturnsAsync(true);
+        _fixture.Requests.Setup(r => r.GetOpenForTargetAsync(_leaving, It.IsAny<CancellationToken>())).Callback(() => journal.Add("target")).ReturnsAsync([]);
+
+        await Lifecycle().OnListingLeftActiveAsync(_leaving, ContactFixture.Now, false, TestContext.Current.CancellationToken);
+
+        journal.ShouldBe(["lock", "target"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-6")]
+    public async Task WhenTheListingLockIsNotGranted_NothingIsCancelled_AndTheCallerGetsTheRetryableConflict()
+    {
+        _fixture.UnitOfWork.Setup(u => u.AcquireListingContactLockAsync(_leaving, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        await Should.ThrowAsync<ListingConcurrencyException>(() => Lifecycle().OnListingLeftActiveAsync(_leaving, ContactFixture.Now, false, TestContext.Current.CancellationToken));
+
+        _fixture.Requests.Verify(r => r.GetOpenForTargetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fixture.Queued.ShouldBeEmpty();
     }
 }

@@ -107,7 +107,7 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8804, Level = LogLevel.Warning, Message = "The e-mail provider asked to slow down; sending pauses for {RetryInSeconds} s.")]
     public static partial void EmailThrottled(ILogger logger, int retryInSeconds);
 
-    /// <summary>An e-mail was dropped without sending because it can no longer be sent (a reason code: author-erased, counterpart-erased, request-missing, unsupported-kind).</summary>
+    /// <summary>An e-mail was dropped without sending because it can no longer be sent (a reason code: author-erased, counterpart-erased, request-ended (gone, or no longer in the state the mail announces), unsupported-kind).</summary>
     [LoggerMessage(EventId = 8805, Level = LogLevel.Information, Message = "E-mail {ItemId} of kind {Kind} dropped ({Cause}).")]
     public static partial void EmailDropped(ILogger logger, Guid itemId, string kind, string cause);
 

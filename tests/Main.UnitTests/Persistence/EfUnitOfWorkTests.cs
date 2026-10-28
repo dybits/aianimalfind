@@ -23,6 +23,16 @@ public sealed class EfUnitOfWorkTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-011/BR-6")]
+    public void ListingLockResource_IsAFixedPrefixAndTheCanonicalGuidOnly()
+    {
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+        EfUnitOfWork.ListingLockResource(id).ShouldBe("main.contact-listing:0f8fad5b-d9cb-469f-a165-70867728950e");
+        EfUnitOfWork.ListingLockResource(id).ShouldNotBe(EfUnitOfWork.LockResource(id));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-1/S7")]
     public void LockResource_IsAFixedPrefixAndTheCanonicalGuidOnly()
     {

@@ -78,8 +78,12 @@ public sealed record EmailContext(string ListingTitle, DateTimeOffset ExpiresAt)
 /// <summary>Finds the listing data an e-mail about a contact request needs.</summary>
 public interface IEmailContextLookup
 {
-    /// <summary>The context of the request, or <see langword="null"/> when the request or its listing no longer exists - the mail is then not sent.</summary>
-    Task<EmailContext?> FindAsync(Guid contactRequestId, CancellationToken cancellationToken);
+    /// <summary>
+    /// The context of the request, or <see langword="null"/> when the mail no longer fits the request - it is then dropped, not sent: the
+    /// request or its listing is gone, or the request is no longer in the state the kind announces (<see cref="EmailKind.ContactRequested"/>
+    /// needs an Open request that is not past its expiry and a target that is Active; <see cref="EmailKind.ContactAccepted"/> needs an Accepted one).
+    /// </summary>
+    Task<EmailContext?> FindAsync(Guid contactRequestId, EmailKind kind, CancellationToken cancellationToken);
 }
 
 /// <summary>One pass of the e-mail dispatcher: sends what is due and allowed, and says when the next pass is due.</summary>

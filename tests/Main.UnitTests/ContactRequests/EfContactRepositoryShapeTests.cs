@@ -59,16 +59,51 @@ public sealed class EfContactRepositoryShapeTests : IDisposable
         sql.ShouldContain("[c].[ClosedAt] >=");
     }
 
+    private EfEmailContextLookup Lookup() => new(_db, TimeProvider.System);
+
     [Fact]
     [Trait("AC", "FEAT-011/NFR-privacy")]
     public void TheEmailContext_ReadsTheTitleAndTheExpiryOnly_NoAddressNoAuthor()
     {
-        var sql = new EfEmailContextLookup(_db).Context(Guid.NewGuid()).ToQueryString();
+        var sql = Lookup().Context(Guid.NewGuid(), Main.Domain.Email.EmailKind.ContactNotAccepted, _now).ToQueryString();
 
         sql.ShouldContain("[l].[Title]");
         sql.ShouldContain("[c].[ExpiresAt]");
         sql.ShouldNotContain("[Authors]");
         sql.ShouldNotContain("Email]");
         sql.ShouldNotContain("[l].[AuthorId]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-privacy")]
+    public void TheRequestedMail_NeedsAnOpenUnexpiredRequestAndAnActiveUndeletedTarget()
+    {
+        var sql = Lookup().Context(Guid.NewGuid(), Main.Domain.Email.EmailKind.ContactRequested, _now).ToQueryString();
+
+        sql.ShouldContain("[c].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[c].[ExpiresAt] >");
+        sql.ShouldContain("[l].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[l].[IsDeleted] = CAST(0 AS bit)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-privacy")]
+    public void TheAcceptedMail_NeedsAnAcceptedRequest()
+    {
+        var sql = Lookup().Context(Guid.NewGuid(), Main.Domain.Email.EmailKind.ContactAccepted, _now).ToQueryString();
+
+        sql.ShouldContain("[c].[Status] = CAST(2 AS tinyint)");
+        sql.ShouldNotContain("[l].[Status]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-privacy")]
+    public void TheNotAcceptedMail_NeedsOnlyTheRequestAndItsListing()
+    {
+        var sql = Lookup().Context(Guid.NewGuid(), Main.Domain.Email.EmailKind.ContactNotAccepted, _now).ToQueryString();
+
+        sql.ShouldNotContain("[c].[Status]");
+        sql.ShouldNotContain("[l].[Status]");
+        sql.ShouldContain("[main].[Listings]");
     }
 }
