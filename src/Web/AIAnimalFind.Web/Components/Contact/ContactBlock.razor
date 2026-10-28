@@ -1,0 +1,143 @@
+@using AIAnimalFind.Web.Main
+@inject IMainApiClient MainApi
+
+@* The contact part of the listing page (FEAT-011). A visitor sees the button and is sent to sign in first; a signed-in person sees what Main's
+   eligibility answer allows (the button, "Request sent on ...", the cool-down, the daily limit, "no longer accepting contact", "first publish
+   your own listing"); the author sees nothing (the page is not asked to render this for the author). The page holds no rules: Main decides the
+   state and Web only words it. A 401 here only means the session is over: the person is treated like a visitor, the public page stays. *@
+@if (_view != View.Hidden)
+{
+    <section aria-label="Contact" class="contact-block" data-contact-section>
+        <h2>Contact</h2>
+
+        @switch (_view)
+        {
+            case View.SignIn:
+                <p><a class="button" href="@SignInUrl" data-contact-signin>@ContactTexts.ContactTheAuthor</a></p>
+                <p class="hint">@ContactTexts.SignInFirstHint</p>
+                break;
+
+            case View.Available:
+                <p><a class="button" href="/listings/@ListingId.ToString("D")/contact" data-contact-button>@ContactTexts.ContactTheAuthor</a></p>
+                <p class="hint">@ContactTexts.ShareHint</p>
+                break;
+
+            case View.NoEligible:
+                <p data-contact-state="NoEligibleListing">@ContactTexts.NoEligibleListing</p>
+                <p><a class="button" href="/listings/new" data-create-listing>@ContactTexts.CreateAListing</a></p>
+                break;
+
+            case View.RequestOpen:
+                <p data-contact-state="RequestOpen">@(_openSentAt is { } sent ? ContactTexts.RequestSentOn(sent) : ContactTexts.RequestOpen)</p>
+                <p><a href="/my/contact-requests?box=sent">@ContactTexts.ViewSentRequests</a></p>
+                break;
+
+            case View.Message:
+                <p data-contact-state="@_stateName">@_message</p>
+                break;
+        }
+    </section>
+}
+
+@code {
+    private enum View
+    {
+        Hidden,
+        SignIn,
+        Available,
+        NoEligible,
+        RequestOpen,
+        Message,
+    }
+
+    private View _view = View.Hidden;
+    private string? _message;
+    private string? _stateName;
+    private DateTimeOffset? _openSentAt;
+
+    [Parameter, EditorRequired]
+    public Guid ListingId { get; set; }
+
+    /// <summary>The status of the listing as the page knows it (only <c>Active</c> can be contacted).</summary>
+    [Parameter]
+    public string? Status { get; set; }
+
+    /// <summary>True when a person is signed in (the page read it from the authentication state).</summary>
+    [Parameter]
+    public bool SignedIn { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string SignInUrl => "/login?returnUrl=" + Uri.EscapeDataString($"/listings/{ListingId:D}");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var active = string.Equals(Status, "Active", StringComparison.Ordinal);
+        if (!SignedIn)
+        {
+            _view = active ? View.SignIn : View.Hidden;
+            return;
+        }
+
+        if (!active)
+        {
+            Say("NotContactable", ContactTexts.NoLongerAccepting);
+            return;
+        }
+
+        var result = await MainApi.GetContactEligibilityAsync(ListingId, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            // The session is over (401): the public page stays and offers the sign-in; any other failure is one neutral sentence.
+            if (result.Failure.IsSessionEnded)
+            {
+                _view = View.SignIn;
+                return;
+            }
+
+            Say("Unavailable", ContactTexts.ContactUnavailable);
+            return;
+        }
+
+        var eligibility = result.Value;
+        _openSentAt = eligibility.OpenRequestSentAt;
+        switch (ContactStates.Parse(eligibility.State))
+        {
+            case ContactState.Available:
+                _view = View.Available;
+                break;
+            case ContactState.OwnListing:
+                _view = View.Hidden;
+                break;
+            case ContactState.NotContactable:
+                Say("NotContactable", ContactTexts.NoLongerAccepting);
+                break;
+            case ContactState.NoEligibleListing:
+                _view = View.NoEligible;
+                break;
+            case ContactState.RequestOpen:
+                _view = View.RequestOpen;
+                break;
+            case ContactState.CoolDown:
+                Say("CoolDown", ContactTexts.CoolDownUntil(eligibility.AvailableAgainAt));
+                break;
+            case ContactState.AlreadyShared:
+                Say("AlreadyShared", ContactTexts.AlreadyShared);
+                break;
+            case ContactState.DailyLimit:
+                Say("DailyLimit", ContactTexts.DailyLimit(eligibility.AvailableAgainAt));
+                break;
+            default:
+                Say("Unavailable", ContactTexts.ContactUnavailable);
+                break;
+        }
+    }
+
+    private void Say(string state, string message)
+    {
+        _stateName = state;
+        _message = message;
+        _view = View.Message;
+    }
+}

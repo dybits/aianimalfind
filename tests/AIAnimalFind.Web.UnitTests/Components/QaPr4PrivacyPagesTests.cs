@@ -11,7 +11,7 @@ using Moq;
 
 namespace AIAnimalFind.Web.UnitTests.Components;
 
-/// <summary>QA edge cases for FEAT-008 PR 4 (US-5) on the Web side: the "coming soon" note for every status and viewer, no contact anywhere.</summary>
+/// <summary>QA edge cases for FEAT-008 PR 4 (US-5) on the Web side: no contact detail anywhere, whatever the status and the viewer (the contact button of FEAT-011 shows none).</summary>
 public sealed class QaPr4PrivacyPagesTests : WebTestContext
 {
     private static readonly Guid _listingId = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
@@ -25,6 +25,8 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        _main.Setup(m => m.GetContactEligibilityAsync(_listingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
     }
 
     private static ListingDetailsWire Listing(string status, string type, bool author, bool staff, string? authorEmail) => new()
@@ -57,7 +59,6 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
     }
 
     [Theory]
-    [Trait("AC", "FEAT-008/US-5/S2")]
     [Trait("AC", "FEAT-008/US-5/S1")]
     [InlineData("Active", "Found", false, false)]
     [InlineData("Active", "Lost", false, false)]
@@ -67,27 +68,32 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
     [InlineData("Active", "Lost", true, false)]
     [InlineData("Removed", "Found", true, false)]
     [InlineData("Removed", "Lost", false, false)]
-    public void Details_ComingSoonNote_IsShownForEveryStatusTypeAndViewer_WithNoContactAnywhere(string status, string type, bool author, bool anonymous)
+    public void Details_ContactSection_HasNoContactDetailAnywhere_ForEveryStatusTypeAndViewer(string status, string type, bool author, bool anonymous)
     {
         var cut = Render(Listing(status, type, author, staff: false, authorEmail: null), signedIn: !anonymous);
 
-        cut.FindAll("[data-contact-coming-soon]").Count.ShouldBe(1);
-        cut.Find("[data-contact-coming-soon]").TextContent.ShouldContain("Contact requests are coming soon");
+        cut.Markup.ShouldNotContain("coming soon", Case.Insensitive);
         cut.Markup.ShouldNotContain("mailto:", Case.Insensitive);
         cut.Markup.ShouldNotContain("tel:", Case.Insensitive);
         cut.Markup.ShouldNotContain("Show my", Case.Insensitive);
         cut.Markup.ShouldNotContain("@", Case.Sensitive);
-        cut.FindAll("input[type=tel], input[type=email], [data-contact], [data-contact-block]").ShouldBeEmpty();
+        cut.FindAll("input[type=tel], input[type=email], [data-contact]").ShouldBeEmpty();
+
+        // The author is never offered a contact request for their own listing; a visitor sees nothing for a listing that is not Active.
+        var expected = author || (anonymous && status != "Active") ? 0 : 1;
+        cut.FindAll("[data-contact-section]").Count.ShouldBe(expected);
     }
 
     [Fact]
-    [Trait("AC", "FEAT-008/US-5/S2")]
-    public void Details_Anonymous_SeesTheNoteToo_AndNoLoginPromptForContact()
+    [Trait("AC", "FEAT-011/US-1/S12")]
+    public void Details_Anonymous_SeesTheContactButton_ThatLeadsToSignInAndBackToTheListing()
     {
         var cut = Render(Listing("Active", "Found", author: false, staff: false, authorEmail: null), signedIn: false);
 
-        cut.Find("[data-contact-coming-soon]").TextContent.Trim().ShouldContain("coming soon");
-        cut.FindAll("a[href^='/login']").Where(a => a.TextContent.Contains("contact", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
+        var link = cut.Find("a[data-contact-signin]");
+        link.TextContent.ShouldBe("Contact the author");
+        link.GetAttribute("href").ShouldBe("/login?returnUrl=" + Uri.EscapeDataString($"/listings/{_listingId:D}"));
+        _main.Verify(m => m.GetContactEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
