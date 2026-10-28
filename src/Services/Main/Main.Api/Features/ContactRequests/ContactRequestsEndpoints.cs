@@ -215,14 +215,26 @@ internal static class ContactRequestsEndpoints
         [FromServices] ListMyContactRequestsHandler handler,
         CancellationToken cancellationToken,
         [FromQuery] string? box = null,
-        [FromQuery] int? page = null)
+        [FromQuery] string? page = null)
     {
         if (!CurrentUser.TryGet(principal, requireEmail: false, out var user))
         {
             return MainProblems.Unauthorized();
         }
 
-        var result = await handler.HandleAsync(new ListMyContactRequestsQuery(user.Id, box, page), cancellationToken);
+        int? pageNumber = null;
+        if (page is not null)
+        {
+            // A page that is not a number is a validation error with a stable code, not the framework's plain 400.
+            if (!int.TryParse(page, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+            {
+                return MainProblems.Validation(new Dictionary<string, string[]> { ["page"] = ["page.invalid"] });
+            }
+
+            pageNumber = parsed;
+        }
+
+        var result = await handler.HandleAsync(new ListMyContactRequestsQuery(user.Id, box, pageNumber), cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : MainProblems.FromFailure(result);
     }
 

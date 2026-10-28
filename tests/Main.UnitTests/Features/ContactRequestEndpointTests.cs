@@ -101,7 +101,7 @@ public sealed class ContactRequestEndpointTests : IDisposable
     {
         "eligibility" => ContactRequestsEndpoints.GetEligibilityAsync(ContactFixture.Target, principal, Eligibility(), Ct),
         "create" => Create(principal),
-        "list" => ContactRequestsEndpoints.ListAsync(principal, List(), Ct, "received", 1),
+        "list" => ContactRequestsEndpoints.ListAsync(principal, List(), Ct, "received", "1"),
         "summary" => ContactRequestsEndpoints.SummaryAsync(principal, Summary(), Ct),
         "detail" => ContactRequestsEndpoints.DetailAsync(_requestId, principal, Detail(), Ct),
         "withdraw" => ContactRequestsEndpoints.WithdrawAsync(_requestId, principal, Withdraw(), Ct),
@@ -242,11 +242,13 @@ public sealed class ContactRequestEndpointTests : IDisposable
     [Trait("AC", "FEAT-011/US-2")]
     public async Task List_InvalidBoxOrPage_Is400WithTheCodes()
     {
-        var box = await ContactRequestsEndpoints.ListAsync(User(), List(), Ct, "everything", 1);
-        var page = await ContactRequestsEndpoints.ListAsync(User(), List(), Ct, "sent", 1001);
+        var box = await ContactRequestsEndpoints.ListAsync(User(), List(), Ct, "everything", "1");
+        var page = await ContactRequestsEndpoints.ListAsync(User(), List(), Ct, "sent", "1001");
 
         box.ShouldBeOfType<ValidationProblem>().ProblemDetails.Errors["box"].ShouldBe(["box.invalid"]);
         page.ShouldBeOfType<ValidationProblem>().ProblemDetails.Errors["page"].ShouldBe(["page.invalid"]);
+        (await ContactRequestsEndpoints.ListAsync(User(), List(), Ct, "sent", "abc")).ShouldBeOfType<ValidationProblem>()
+            .ProblemDetails.Errors["page"].ShouldBe(["page.invalid"]);
     }
 
     [Fact]

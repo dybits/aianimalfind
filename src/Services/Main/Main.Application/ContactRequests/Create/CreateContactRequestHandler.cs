@@ -47,6 +47,7 @@ public sealed class CreateContactRequestHandler(
         var now = time.GetUtcNow();
         ContactRequest? created = null;
         OperationResult<ContactRequestCreated>? denied = null;
+        var materialised = false;
 
         try
         {
@@ -56,6 +57,7 @@ public sealed class CreateContactRequestHandler(
                     // The operation may run again after a transient fault: start from nothing every time.
                     created = null;
                     denied = null;
+                    materialised = false;
 
                     if (!await unitOfWork.AcquireUserQuotaLockAsync(command.UserId, token))
                     {
@@ -95,7 +97,16 @@ public sealed class CreateContactRequestHandler(
                         if (ContactRequestExpiry.MaterialiseIfDue(earlier, now, mails))
                         {
                             MainLog.ContactRequestExpired(logger, earlier.Id);
+                            materialised = true;
                         }
+                    }
+
+                    // Flush the expiry (UPDATE + its mail row) on its own before anything is inserted: the new Open row would otherwise
+                    // meet the filtered unique index (Status = 1) while the old one is still Open, and EF does not order an UPDATE of the
+                    // filter column before an INSERT. Same transaction.
+                    if (materialised)
+                    {
+                        await unitOfWork.SaveChangesAsync(token);
                     }
 
                     var decision = PairRules.Evaluate(pair.Select(ContactRequestExpiry.Entry), now, limits.Cooldown);
@@ -108,7 +119,8 @@ public sealed class CreateContactRequestHandler(
                     };
                     if (denied is not null)
                     {
-                        return false;
+                        // A refusal still commits what was stored as expired (and its "not accepted" mail).
+                        return materialised;
                     }
 
                     var usage = await queries.GetUsageAsync(command.UserId, now - ContactRequestsOptions.DailyWindow, token);
@@ -120,7 +132,7 @@ public sealed class CreateContactRequestHandler(
                             ResultCodes.ContactDailyLimit,
                             wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1),
                             availableAgainAt > now ? availableAgainAt : now.AddSeconds(1));
-                        return false;
+                        return materialised;
                     }
 
                     var request = ContactRequest.Create(
@@ -171,6 +183,11 @@ public sealed class CreateContactRequestHandler(
 
         if (created is null)
         {
+            if (materialised && denied is not null)
+            {
+                signal.Notify();
+            }
+
             if (denied is { Code: { } code })
             {
                 return Refused(command.UserId, denied, code);

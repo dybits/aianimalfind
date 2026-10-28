@@ -248,7 +248,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     [Trait("AC", "FEAT-011/BR-3")]
     public async Task Send_AfterTheOpenRequestExpired_ItIsStoredAsExpiredWithOneMail_AndNoNewRequestIsAllowedDuringTheCooldown()
     {
-        // Expired 2 hours ago: stored as Expired now (mail), and the 24 h cool-down from its expiry still applies.
+        // Expired 2 hours ago: stored as Expired now (committed with its mail), and the 24 h cool-down from its expiry still applies.
         var overdue = ContactFixture.PairRequest(TimeSpan.FromDays(7) + TimeSpan.FromHours(2));
         Ready(pair: overdue);
 
@@ -258,7 +258,10 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
         result.AvailableAgainAt.ShouldBe(overdue.ExpiresAt.AddHours(24));
         overdue.Status.ShouldBe(ContactRequestStatus.Expired);
         _fixture.Queued.ShouldHaveSingleItem().ShouldBe((EmailKind.ContactNotAccepted, ContactFixture.Requester, null, overdue.Id, ContactFixture.Now));
-        _fixture.Commits.ShouldBe(0);
+        _fixture.Commits.ShouldBe(1);
+        _fixture.Journal.ShouldBe(["lock", "upsert", "facts", "pair", "mail:ContactNotAccepted", "save", "commit"]);
+        _fixture.Added.ShouldBeEmpty();
+        _fixture.Notifications.ShouldBe(1);
     }
 
     [Fact]
@@ -272,7 +275,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
 
         result.Status.ShouldBe(ResultStatus.Created);
         overdue.Status.ShouldBe(ContactRequestStatus.Expired);
-        _fixture.Journal.ShouldBe(["lock", "upsert", "facts", "pair", "mail:ContactNotAccepted", "usage", "add", "mail:ContactRequested", "save", "commit"]);
+        _fixture.Journal.ShouldBe(["lock", "upsert", "facts", "pair", "mail:ContactNotAccepted", "save", "usage", "add", "mail:ContactRequested", "save", "commit"]);
         _fixture.Queued.Select(mail => mail.Kind).ShouldBe([EmailKind.ContactNotAccepted, EmailKind.ContactRequested]);
     }
 
