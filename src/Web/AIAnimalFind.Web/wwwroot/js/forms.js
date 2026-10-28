@@ -1,5 +1,6 @@
 // Progressive enhancement for the static server-rendered forms. Every page works without this file; it only adds
-// (1) the show/hide password button, (2) a guard against sending a form twice and (3) the countdown after a 429.
+// (1) the show/hide password button, (2) a guard against sending a form twice, (3) the countdown after a 429, (4) the limit on
+// the listings chosen in the contact form and (5) moving the focus to the error summary after a refused form.
 // It is a same-origin module: the content security policy allows no inline script. It reads and writes no storage and
 // no cookie, and it never reads the value of a password field.
 
@@ -86,6 +87,43 @@ function initRetryCountdowns() {
   }
 }
 
+// The contact form: at most data-max-select boxes can be ticked; the others are disabled and the hint is shown. The server checks the
+// same limit, so a browser without this script still gets the message after sending.
+function initMaxSelect() {
+  for (const group of document.querySelectorAll('[data-max-select]')) {
+    const max = Number.parseInt(group.dataset.maxSelect, 10);
+    const message = group.querySelector('[data-max-select-message]');
+    if (!Number.isFinite(max) || max <= 0) {
+      continue;
+    }
+
+    const boxes = Array.from(group.querySelectorAll('input[type="checkbox"]'));
+    const update = () => {
+      const full = boxes.filter((box) => box.checked).length >= max;
+      for (const box of boxes) {
+        box.disabled = full && !box.checked;
+      }
+
+      if (message) {
+        message.hidden = !full;
+      }
+    };
+
+    for (const box of boxes) {
+      box.addEventListener('change', update);
+    }
+
+    update();
+  }
+}
+
+// A refused form renders its error summary inside an element marked data-focus-on-load: the keyboard and the screen reader start there.
+function initFocusOnLoad() {
+  document.querySelector('[data-focus-on-load]')?.focus();
+}
+
 initPasswordToggles();
 initSubmitOnce();
 initRetryCountdowns();
+initMaxSelect();
+initFocusOnLoad();

@@ -183,13 +183,25 @@ public sealed class MainApiClientManageTests
 
     // ---- contacts are gone (US-5) ----
 
+    /// <summary>
+    /// The only calls of the client with "Contact" in the name are the FEAT-011 contact request calls. None returns an address: Main sends
+    /// none (a listing still carries no phone or e-mail); the address only ever travels in the accepted e-mail.
+    /// </summary>
+    internal static readonly string[] ContactCalls =
+    [
+        "GetContactEligibilityAsync", "CreateContactRequestAsync", "GetContactRequestsAsync", "GetContactSummaryAsync", "GetContactRequestAsync",
+        "AcceptContactRequestAsync", "DeclineContactRequestAsync", "WithdrawContactRequestAsync",
+    ];
+
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Client_HasNoContactCall()
+    public void Client_HasNoContactCall_ExceptTheContactRequestCallsOfFeature011()
     {
-        typeof(IMainApiClient).GetMethods().Select(method => method.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal));
+        typeof(IMainApiClient).GetMethods().Select(method => method.Name).Where(name => name.Contains("Contact", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal).ShouldBe(ContactCalls.Order(StringComparer.Ordinal));
         typeof(MainApiClient).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
-            .Select(field => field.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal));
+            .Select(field => field.Name).Where(name => name.Contains("Contact", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal).ShouldBe(["AcceptContactOperation", "ContactDetailOperation", "ContactListOperation", "ContactSummaryOperation", "DeclineContactOperation", "MaxContactResponseBytes", "SendContactOperation", "WithdrawContactOperation"]);
     }
 
     [Fact]

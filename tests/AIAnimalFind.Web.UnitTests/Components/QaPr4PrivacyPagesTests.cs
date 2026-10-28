@@ -153,6 +153,9 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
     public void WireModels_HaveNoPhoneOrEmailMember_ExceptTheStaffAccountEmails()
     {
         var allowed = new[] { "AuthorEmail", "ReporterEmail", "ActorEmail" };
+
+        // FEAT-011: "EmailDelivery" is the state of an e-mail (Pending, Sent, Failed) on the contact request wires, never an address.
+        static bool IsDeliveryState(Type type, string name) => name == "EmailDelivery" && type.Name.StartsWith("Contact", StringComparison.Ordinal);
         var types = typeof(ListingDetailsWire).Assembly.GetTypes()
             .Where(t => t.Namespace == typeof(ListingDetailsWire).Namespace && t.Name.EndsWith("Wire", StringComparison.Ordinal))
             .ToList();
@@ -162,14 +165,15 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
         {
             type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name)
                 .Where(n => n.Contains("Phone", StringComparison.OrdinalIgnoreCase) || n.Contains("Email", StringComparison.OrdinalIgnoreCase))
-                .ShouldAllBe(n => allowed.Contains(n), type.Name);
+                .Where(n => !allowed.Contains(n) && !IsDeliveryState(type, n)).ShouldBeEmpty(type.Name);
         }
     }
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void TheApiClient_HasNoContactMethod()
+    public void TheApiClient_HasNoContactMethod_ExceptTheContactRequestCallsOfFeature011()
     {
-        typeof(IMainApiClient).GetMethods().ShouldNotContain(m => m.Name.Contains("Contact", StringComparison.OrdinalIgnoreCase));
+        typeof(IMainApiClient).GetMethods().Select(m => m.Name).Where(n => n.Contains("Contact", StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal).ShouldBe(AIAnimalFind.Web.UnitTests.Main.MainApiClientManageTests.ContactCalls.Order(StringComparer.Ordinal));
     }
 }
