@@ -116,4 +116,47 @@ public sealed partial class ContactLogPrivacyTests : IDisposable
         (cancel.Value, cancel.Tags["reason"]).ShouldBe((3L, "TargetUnavailable"));
         refused.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags["code"].ShouldBe("contact-cooldown");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-observability")]
+    public void ThePr3LogEvents_8819To8823_Exist_AndStayInsideTheReservedRange()
+    {
+        var ids = ContactEvents().Select(pair => pair.Attribute.EventId).ToHashSet();
+
+        ids.ShouldBeSubsetOf(Enumerable.Range(8811, 20));
+        ids.ShouldContain(8819);
+        ids.ShouldContain(8820);
+        ids.ShouldContain(8821);
+        ids.ShouldContain(8822);
+        ids.ShouldContain(8823);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-observability")]
+    public void TheAnswerAndExpiryMetrics_AreUntaggedCounters()
+    {
+        var metrics = new MainMetrics(_meters);
+        using var accepted = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.contact_requests.accepted");
+        using var declined = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.contact_requests.declined");
+        using var expired = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.contact_requests.expired");
+
+        metrics.ContactRequestAccepted();
+        metrics.ContactRequestDeclined();
+        metrics.ContactRequestExpired(4);
+
+        accepted.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags.ShouldBeEmpty();
+        declined.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags.ShouldBeEmpty();
+        var count = expired.GetMeasurementSnapshot().ShouldHaveSingleItem();
+        (count.Value, count.Tags.Count).ShouldBe((4L, 0));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-privacy")]
+    public void TheDropReasons_AreCodes_AndTheNewOneIsPartyErased()
+    {
+        // The mail dropped because one party was erased right before the send is counted with a code, never with an id or address.
+        var source = File.ReadAllText(Path.Combine(SourceTree.MainService, "Main.Application", "Email", "EmailDispatchService.cs"));
+
+        source.ShouldContain("\"party-erased\"");
+    }
 }

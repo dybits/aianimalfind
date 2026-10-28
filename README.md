@@ -775,12 +775,12 @@ only when a mail is due or a producer signals new work (no timer while the outbo
 events 8801-8806 and metrics `main.emails.*` carry ids and codes, never an address, a title or a body. The checks that need the database or
 real mail are in the FEAT-011 manual-checks file (local only).
 
-### Contact requests (FEAT-011, request core)
+### Contact requests (FEAT-011, request core, answers and expiry)
 
 Main owns contact requests (`main.ContactRequests`, `main.ContactRequestListings`, migration `AddContactRequests`, additive). A signed-in person asks the
 author of an Active listing to exchange e-mail addresses; the request must attach one to three of their own Active listings and carry their consent
-(no free text). Nothing is shared before the author accepts (the answer endpoints and the expiry worker come in the next PR). The row is also the consent
-record. Six endpoints under the tag **ContactRequests** (OpenAPI 3.0 + Scalar), all `Authenticated`, all `Cache-Control: no-store`; Moderator and Admin have no
+(no free text). Nothing is shared before the author accepts. The row is also the consent
+record. Eight endpoints under the tag **ContactRequests** (OpenAPI 3.0 + Scalar), all `Authenticated`, all `Cache-Control: no-store`; Moderator and Admin have no
 extra rights, and anyone who is not a party of a request gets the same 404 `contact-request-not-found`:
 
 | Route | Rate limit | What it does |
@@ -791,10 +791,16 @@ extra rights, and anyone who is not a party of a request gets the same 404 `cont
 | `GET /api/my/contact-requests/summary` | `read` | `{ receivedOpen }` for the menu badge. |
 | `GET /api/my/contact-requests/{id}` | `read` | Author view (`box = received`, always `attached` cards, closing time) or requester view (`box = sent`, status only). |
 | `POST /api/my/contact-requests/{id}/withdraw` | `write` | The requester takes back an Open request (the author is not told); idempotent (`changed = false`). |
+| `POST /api/my/contact-requests/{id}/accept` | `write` | The **author** agrees: one conditional statement (still Open, not past its expiry, target Active and at least one attached listing Active) stores the consent time and queues exactly two `ContactAccepted` e-mails, one per person. Answer `{ status, changed, emailDelivery }` (`Pending` right after). Final and idempotent: an answered or ended request answers 200 `changed = false` with its current status and sends nothing. If the listing is no longer Active the request is cancelled instead (`changed = false`, status `Cancelled`) and the requester gets the "not accepted" e-mail. 4 KB body cap; the token must carry an e-mail (the author's address is refreshed from it). |
+| `POST /api/my/contact-requests/{id}/decline` | `write` | The **author** says no. The requester gets the same "not accepted" e-mail as after an expiry and cannot tell them apart; the same 24 hour wait starts. Final and idempotent like accept. |
 
 `availableAgainAt` (409 `contact-cooldown`, 429 `contact-daily-limit`) is a problem member in ISO 8601 UTC (`2026-10-29T14:30:00Z`); `Retry-After` agrees with it.
-An Open request past its `ExpiresAt` is Expired for every reader (to the minute) without a write; the next write that meets it stores the expiry and queues the
-"not accepted" e-mail. When a listing leaves Active (owner close or delete, moderator remove) the same transaction cancels its Open requests (and those whose
+An Open request past its `ExpiresAt` is Expired for every reader (to the minute) without a write. The **expiry worker** (`ContactRequestExpiryWorker`, a hosted
+service like the e-mail dispatcher) stores the expiry and queues the "not accepted" e-mail: one scan at start-up, then it sleeps until the earliest expiry of an Open
+request plus `ContactRequests:ExpiryBatchDelay`, or until a new request is sent; with no open request it waits for the signal only (no timer, so a paused serverless
+database is not woken). Each pass also purges finished requests that were not accepted (declined, expired, cancelled) 30 days after they closed - with their
+attachments and e-mails - and e-mail rows that failed for good more than 30 days ago; Accepted requests (the consent record) are never purged by age. A write that
+meets an overdue request before the worker does stores the expiry itself. When a listing leaves Active (owner close or delete, moderator remove) the same transaction cancels its Open requests (and those whose
 attached listings are all gone) and queues that e-mail; an owner delete also removes the Accepted requests. Reopening never revives a request. The account
 erasure (FEAT-010) now also deletes every request, attachment and queued e-mail of the account and queues a neutral "not accepted" e-mail (no listing data) for
 the people whose open requests asked it. The public listing detail gains `contactable` (false when the author's account is erased).
@@ -806,10 +812,11 @@ the people whose open requests asked it. The public listing detail gains `contac
 | `ContactRequests:CooldownHours` | `24` | Wait after a request that was not accepted (decline, expiry, cancellation, withdrawal) before asking about the same listing again. |
 | `ContactRequests:MaxAttachments` | `3` | Own listings a request may attach. |
 | `ContactRequests:ConsentVersion` | `1` | The consent text version the form shows; another value is refused. |
-| `ContactRequests:ExpiryBatchDelay`, `:RetentionDays` | `00:15:00`, `30` | Used by the expiry worker and the purge of the next PR. |
+| `ContactRequests:ExpiryBatchDelay` | `00:15:00` | Expiries closer than this are one worker pass; the "not accepted" e-mail follows an expiry by up to this long. |
+| `ContactRequests:RetentionDays` | `30` | How long finished, not accepted requests (and failed e-mail rows) are kept before the purge. |
 | `RateLimiting:Contact` | `20` per `01:00:00` | The send limiter. |
 
-Log events 8811-8818 and metrics `main.contact_requests.*` carry ids and codes only. The migration is **not applied** by any test; the checks that need the
+Log events 8811-8823 and metrics `main.contact_requests.*` carry ids and codes only. The migration is **not applied** by any test; the checks that need the
 database are in the FEAT-011 manual-checks file (local only).
 
 ## Testing
