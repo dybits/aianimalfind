@@ -66,6 +66,30 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
     Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/listings/{id}/contact-eligibility</c> (FEAT-011): what the signed-in person may do about this listing. Never 404.</summary>
+    Task<MainResult<ContactEligibilityWire>> GetContactEligibilityAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/contact-requests</c> (FEAT-011) with the listing, 1 to 3 own listings and the consent; success is 201.</summary>
+    Task<MainResult<ContactRequestCreatedWire>> CreateContactRequestAsync(CreateContactRequestWire request, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/my/contact-requests?box=received|sent&amp;page=</c> (FEAT-011): a page of 20, newest first.</summary>
+    Task<MainResult<ContactRequestPageWire>> GetContactRequestsAsync(string box, int page, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/my/contact-requests/summary</c> (FEAT-011): the number of open requests waiting for the person's answer.</summary>
+    Task<MainResult<ContactSummaryWire>> GetContactSummaryAsync(CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/my/contact-requests/{id}</c> (FEAT-011): the author's or the requester's view; a stranger gets 404.</summary>
+    Task<MainResult<ContactRequestDetailWire>> GetContactRequestAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/my/contact-requests/{id}/accept</c> (FEAT-011, author only); success is 200, also when it was answered already.</summary>
+    Task<MainResult<ContactAnswerWire>> AcceptContactRequestAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/my/contact-requests/{id}/decline</c> (FEAT-011, author only); success is 200.</summary>
+    Task<MainResult<ContactAnswerWire>> DeclineContactRequestAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/my/contact-requests/{id}/withdraw</c> (FEAT-011, requester only); success is 200.</summary>
+    Task<MainResult<ContactAnswerWire>> WithdrawContactRequestAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/listings/{id}/photos/{photoId}?size=</c>: the answer is streamed; dispose it when the response has been written.</summary>
     Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken);
 }
