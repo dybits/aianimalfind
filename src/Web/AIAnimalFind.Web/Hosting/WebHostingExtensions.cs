@@ -101,6 +101,10 @@ internal static class WebHostingExtensions
         services.AddScoped<MainResultNavigation>();
         services.AddSingleton<ListingInputValidator>();
 
+        // FEAT-011: the "Contact requests (n)" menu entry; the number is kept for 60 seconds per session.
+        services.AddSingleton<ContactBadgeCache>();
+        services.AddScoped<IContactBadge, ContactBadge>();
+
         services.AddHttpClient<IMainApiClient, MainApiClient>((provider, client) =>
                 MainApiClient.Configure(client, provider.GetRequiredService<IOptions<MainApiOptions>>().Value))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

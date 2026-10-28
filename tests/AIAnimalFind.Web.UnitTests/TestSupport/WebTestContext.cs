@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Hosting;
+using AIAnimalFind.Web.Main;
 using AIAnimalFind.Web.Places;
 using Bunit;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -30,6 +31,9 @@ public abstract class WebTestContext : BunitContext
     protected WebTestContext()
     {
         Services.AddSingleton<AntiforgeryStateProvider, FakeAntiforgeryStateProvider>();
+
+        // The menu entry "Contact requests (n)": no number and no call to Main unless a test sets one.
+        Services.AddSingleton<IContactBadge>(Badge);
         SetGoogle(enabled: false);
         SetMap(enabled: true);
         SetGeocoding(enabled: true);
@@ -39,6 +43,9 @@ public abstract class WebTestContext : BunitContext
         PlaceSearchMock.Setup(s => s.SearchAsync(It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(PlaceSearchResult.Found([]));
         Services.AddSingleton(PlaceSearchMock.Object);
     }
+
+    /// <summary>The number behind "Contact requests (n)" in the menu (a fake: it never calls Main).</summary>
+    internal FakeContactBadge Badge { get; } = new();
 
     /// <summary>The address search that the pages with the picker call (a Moq mock; nothing touches Nominatim).</summary>
     internal Mock<IPlaceSearchService> PlaceSearchMock { get; } = new();

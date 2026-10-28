@@ -1,0 +1,138 @@
+@page "/my/contact-requests"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first. The two lists are the signed-in person's own: Main identifies them by the token and
+   the page never sends a user id. Received shows what the author may see (the stored status); Sent shows the requester's words, in which a
+   declined and an unanswered request are the same "Not accepted" (A6). Nothing here changes state: the buttons are links to the confirm step. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+<PageTitle>@ContactTexts.ListHeading</PageTitle>
+
+<h1>@ContactTexts.ListHeading</h1>
+
+<nav aria-label="Contact request lists">
+    <ul class="contact-tabs">
+        <li><a href="@BoxPath(ReceivedBox)" aria-current="@(IsReceived ? "page" : null)" data-box-tab="received">@ContactTexts.Received</a></li>
+        <li><a href="@BoxPath(SentBox)" aria-current="@(IsReceived ? null : "page")" data-box-tab="sent">@ContactTexts.Sent</a></li>
+    </ul>
+</nav>
+
+@if (_message is not null)
+{
+    <p class="notice" role="status" data-list-message>@_message</p>
+}
+else if (_items.Count == 0)
+{
+    <p data-empty>@ContactTexts.NoRequestsYet</p>
+}
+else
+{
+    <ul class="listing-list" data-request-list>
+        @foreach (var item in _items)
+        {
+            <li class="listing-row contact-request-row" data-request="@item.Id.ToString("D")">
+                @if (item.Target is { Available: true, ThumbnailPhotoId: { } thumbnail })
+                {
+                    <img src="@ListingPhotoProxyEndpoint.PathOf(item.Target.Id, thumbnail, "thumb")" loading="lazy" alt="" width="64" height="64" />
+                }
+
+                <div>
+                    <a href="/my/contact-requests/@item.Id.ToString("D")" data-open>@(item.Target is { Available: true } ? item.Target.Title : ContactTexts.NoLongerAvailable)</a>
+                    <span class="badge" data-status>@ContactTexts.StatusText(item.Status, IsReceived)</span>
+                    <p class="hint">
+                        @ContactTexts.Date(item.CreatedAt)
+                        @if (IsReceived && item.AttachedCount is { } attached)
+                        {
+                            <text> - </text><span data-attached-count>@ContactTexts.AttachedCount(attached)</span>
+                        }
+                    </p>
+                    @if (item.Status == "Open")
+                    {
+                        <p class="actions" data-row-actions>
+                            @if (IsReceived)
+                            {
+                                <a class="button" href="@ConfirmPath(item.Id, "accept")" data-accept>@ContactTexts.AcceptButton</a>
+                                <a class="button secondary" href="@ConfirmPath(item.Id, "decline")" data-decline>@ContactTexts.DeclineButton</a>
+                            }
+                            else
+                            {
+                                <a class="button secondary" href="@ConfirmPath(item.Id, "withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
+                            }
+                        </p>
+                    }
+                    else if (ContactTexts.DeliveryText(item.Status, item.EmailDelivery) is { } delivery)
+                    {
+                        <p class="hint" data-delivery>@delivery</p>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+
+    <nav aria-label="Pages">
+        @if (CurrentPage > 1)
+        {
+            <a href="@BoxPath(Box, CurrentPage - 1)" data-previous>@ContactTexts.PreviousPage</a>
+        }
+
+        @if (_hasNext)
+        {
+            <a href="@BoxPath(Box, CurrentPage + 1)" data-next>@ContactTexts.NextPage</a>
+        }
+    </nav>
+}
+
+@code {
+    private const string ReceivedBox = "received";
+    private const string SentBox = "sent";
+    private const string ThisPage = "/my/contact-requests";
+
+    private IReadOnlyList<ContactRequestItemWire> _items = [];
+    private string? _message;
+    private bool _hasNext;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "box")]
+    private string? BoxFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageFromQuery { get; set; }
+
+    /// <summary>Only the two names Main knows; anything else is the received list (nothing unchecked is sent on).</summary>
+    private string Box => string.Equals(BoxFromQuery, SentBox, StringComparison.Ordinal) ? SentBox : ReceivedBox;
+
+    private bool IsReceived => Box == ReceivedBox;
+
+    private int CurrentPage => Math.Clamp(PageFromQuery ?? 1, 1, 1000);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MainApi.GetContactRequestsAsync(Box, CurrentPage, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            _items = [.. result.Value.Items ?? []];
+            _hasNext = result.Value.Total > 0 ? CurrentPage * ContactTexts.PageSize < result.Value.Total : _items.Count >= ContactTexts.PageSize;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, BoxPath(Box, CurrentPage)))
+        {
+            return;
+        }
+
+        var outcome = MainProblemMapper.ClassifyRead(result.Failure);
+        _message = outcome == MainReadOutcome.Throttled ? UiText.TooManyRequestsWithoutWait : ContactTexts.ContactUnavailable;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = outcome == MainReadOutcome.Throttled ? StatusCodes.Status429TooManyRequests : StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
+    private static string BoxPath(string box, int page = 1) => page > 1 ? $"{ThisPage}?box={box}&page={page}" : $"{ThisPage}?box={box}";
+
+    private static string ConfirmPath(Guid id, string action) => $"/my/contact-requests/{id:D}?confirm={action}";
+}
