@@ -50,6 +50,64 @@ namespace Main.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Main.Domain.Email.EmailOutboxItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ContactRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CounterpartUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("LastFailure")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "CounterpartUserId" }, "IX_EmailOutbox_CounterpartUserId");
+
+                    b.HasIndex(new[] { "NextAttemptAt" }, "IX_EmailOutbox_NextAttemptAt")
+                        .HasFilter("[FailedAt] IS NULL");
+
+                    b.HasIndex(new[] { "RecipientUserId" }, "IX_EmailOutbox_RecipientUserId");
+
+                    b.HasIndex(new[] { "MessageId" }, "UX_EmailOutbox_MessageId")
+                        .IsUnique();
+
+                    b.ToTable("EmailOutbox", "main");
+                });
+
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
                 {
                     b.Property<Guid>("Id")
