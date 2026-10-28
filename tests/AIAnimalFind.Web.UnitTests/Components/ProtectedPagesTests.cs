@@ -118,6 +118,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
 
         // FEAT-010: the public confirmation (nobody is signed in any more, and it shows no personal data).
         ["/account/deleted"] = new(true, false, null),
+
+        // FEAT-011: contact requests (signed in; Main decides who may do what and answers "Not found" to everyone else).
+        ["/listings/{id:guid}/contact"] = new(false, true, null),
     };
 
     private static List<(string Route, Type Component)> Routes() =>
@@ -177,6 +180,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/admin/users", false, false, false, true },
         { "/account/delete", false, true, true, true },
         { "/account/deleted", true, true, true, true },
+        { "/listings/{id:guid}/contact", false, true, true, true },
     };
 
     [Theory]

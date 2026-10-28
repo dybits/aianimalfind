@@ -1,0 +1,229 @@
+@page "/listings/{id:guid}/contact"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Contact
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first and comes back here. Static server rendering; nothing happens on a GET. The request is a
+   POST with the antiforgery token. The page holds no rules: the eligibility, the limits, the 1 to 3 own Active listings and the consent are Main's;
+   Web only words the answer (ContactTexts, MainProblemMapper) and checks the form first so an empty form costs no call. No free text (A4). *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+<PageTitle>@ContactTexts.FormHeading</PageTitle>
+
+<h1>@ContactTexts.FormHeading</h1>
+
+@if (_state == ContactState.Available)
+{
+    @if (_title is not null)
+    {
+        <p data-target>@ContactTexts.ListingAsked: <a href="/listings/@Id.ToString("D")">@_title</a></p>
+    }
+
+    @if (_errors.Any)
+    {
+        <div id="contact-errors-focus" tabindex="-1" data-focus-on-load>
+            <ErrorSummary Id="contact-errors" Messages="_summary" />
+        </div>
+    }
+
+    <p class="notice" role="note" data-privacy-note>@ContactTexts.PrivacyNote</p>
+
+    <EditForm Model="_input" FormName="contact-author" OnSubmit="SendAsync" method="post" novalidate data-submit-once>
+        <fieldset class="field-group" id="attachments" aria-describedby="@AttachDescribes" data-max-select="@ContactTexts.MaxAttached">
+            <legend>@ContactTexts.AttachLegend</legend>
+            <p class="hint" id="attach-hint">@ContactTexts.AttachHint</p>
+            <ul class="listing-list contact-choices">
+                @foreach (var card in _eligible)
+                {
+                    <ContactCard Card="card" SelectName="@ContactAuthorInput.AttachedField" Selected="_selected.Contains(card.Id)" />
+                }
+            </ul>
+            <p class="field-error" id="attach-max" role="status" data-max-select-message hidden>@ContactTexts.TooManyAttached</p>
+            <FieldMessage Id="attach-error" Message="@_errors.First(MainProblemMapper.ContactAttachmentsField)" />
+        </fieldset>
+
+        <div class="field field-check">
+            <input type="checkbox" id="consent" name="Input.Consent" value="true" checked="@_input.Consent"
+                   aria-describedby="@ConsentDescribes" aria-invalid="@(_errors.First(MainProblemMapper.ContactConsentField) is null ? null : "true")" />
+            <label for="consent">@ContactTexts.ConsentLabel</label>
+            <p class="hint" id="consent-hint">@ContactTexts.ConsentExplain</p>
+            <FieldMessage Id="consent-error" Message="@_errors.First(MainProblemMapper.ContactConsentField)" />
+        </div>
+
+        <SubmitButton Label="@ContactTexts.SendRequest" RetryAfter="_errors.RetryAfter" />
+        <a class="button secondary" href="/listings/@Id.ToString("D")" data-cancel>@ContactTexts.Cancel</a>
+    </EditForm>
+}
+else if (_state == ContactState.NoEligibleListing)
+{
+    <p class="notice" role="status" data-no-eligible>@ContactTexts.NoEligibleListing</p>
+    <p><a class="button" href="/listings/new" data-create-listing>@ContactTexts.CreateAListing</a></p>
+    <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
+}
+else if (_state == ContactState.RequestOpen)
+{
+    <p class="notice" role="status" data-request-open>@(_openSentAt is { } sent ? ContactTexts.RequestSentOn(sent) : ContactTexts.RequestOpen)</p>
+    <p><a href="/my/contact-requests?box=sent">@ContactTexts.ViewSentRequests</a></p>
+    <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
+}
+else if (_state != ContactState.Unknown || _message is not null)
+{
+    <p class="notice" role="status" data-state-message>@(_message ?? StateMessage)</p>
+    <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
+}
+else
+{
+    <p class="notice" role="status" data-unavailable>@ContactTexts.ContactUnavailable</p>
+    <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
+}
+
+@code {
+    private ContactState _state = ContactState.Unknown;
+    private ContactAuthorInput _input = new();
+    private IReadOnlyList<ContactCardWire> _eligible = [];
+    private HashSet<Guid> _selected = [];
+    private ListingFormErrors _errors = ListingFormErrors.None;
+    private IReadOnlyList<string> _summary = [];
+    private DateTimeOffset? _openSentAt;
+    private DateTimeOffset? _againAt;
+    private string? _title;
+    private string? _message;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "contact-author")]
+    private ContactAuthorInput? Input { get; set; }
+
+    private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    private string? AttachDescribes => _errors.First(MainProblemMapper.ContactAttachmentsField) is null ? "attach-hint attach-max" : "attach-hint attach-max attach-error";
+
+    private string ConsentDescribes => _errors.First(MainProblemMapper.ContactConsentField) is null ? "consent-hint" : "consent-hint consent-error";
+
+    private string StateMessage => _state switch
+    {
+        ContactState.NotContactable => ContactTexts.NoLongerAccepting,
+        ContactState.OwnListing => ContactTexts.OwnListing,
+        ContactState.CoolDown => ContactTexts.CoolDownUntil(_againAt),
+        ContactState.AlreadyShared => ContactTexts.AlreadyShared,
+        ContactState.DailyLimit => ContactTexts.DailyLimit(_againAt),
+        _ => ContactTexts.ContactUnavailable,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _input = Input ??= new ContactAuthorInput();
+        if (HttpContext is not null && HttpMethods.IsPost(HttpContext.Request.Method) && HttpContext.Request.HasFormContentType)
+        {
+            _input.Attached = ContactAuthorInput.ParseSelected(HttpContext.Request.Form[ContactAuthorInput.AttachedField].AsEnumerable());
+            _selected = [.. _input.Attached];
+        }
+
+        var result = await MainApi.GetContactEligibilityAsync(Id, Aborted);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{Id:D}/contact"))
+            {
+                return;
+            }
+
+            _message = MainProblemMapper.ClassifyRead(result.Failure) == MainReadOutcome.Throttled ? UiText.TooManyRequestsWithoutWait : ContactTexts.ContactUnavailable;
+            SetStatus(MainProblemMapper.ClassifyRead(result.Failure) == MainReadOutcome.Throttled ? StatusCodes.Status429TooManyRequests : StatusCodes.Status503ServiceUnavailable);
+            return;
+        }
+
+        _state = ContactStates.Parse(result.Value.State);
+        _openSentAt = result.Value.OpenRequestSentAt;
+        _againAt = result.Value.AvailableAgainAt;
+        _eligible = [.. result.Value.EligibleListings ?? []];
+
+        if (_state == ContactState.Available && _eligible.Count == 0)
+        {
+            // Main says the person can send but names nothing to attach: there is nothing the form could offer.
+            _state = ContactState.NoEligibleListing;
+        }
+
+        if (_state == ContactState.Available)
+        {
+            // The title is only a label for the form; a failure here changes nothing.
+            var listing = await MainApi.GetListingAsync(Id, Aborted);
+            _title = listing.IsSuccess ? listing.Value.Title : null;
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (HttpContext is null || _state != ContactState.Available)
+        {
+            return;
+        }
+
+        var local = Validate();
+        if (local.Any)
+        {
+            Show(local, StatusCodes.Status400BadRequest);
+            return;
+        }
+
+        var request = new CreateContactRequestWire(Id, _input.Attached, true, ContactTexts.ConsentVersion);
+        var result = await MainApi.CreateContactRequestAsync(request, Aborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo($"/my/contact-requests/{result.Value.Id:D}?notice={ContactTexts.SentNotice}");
+            return;
+        }
+
+        var failure = result.Failure;
+        if (await Navigation.TryHandleAsync(HttpContext, failure, $"/listings/{Id:D}/contact"))
+        {
+            return;
+        }
+
+        var status = failure.StatusCode is StatusCodes.Status400BadRequest or StatusCodes.Status409Conflict or StatusCodes.Status429TooManyRequests && !failure.IsUnavailable
+            ? failure.StatusCode!.Value
+            : StatusCodes.Status503ServiceUnavailable;
+        Show(MainProblemMapper.MapContactCreate(failure), status);
+    }
+
+    /// <summary>The checks Web can make without Main: something chosen, at most three, the agreement ticked.</summary>
+    private ListingFormErrors Validate()
+    {
+        var fields = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (_input.Attached.Count == 0)
+        {
+            fields[MainProblemMapper.ContactAttachmentsField] = [ContactTexts.ChooseAtLeastOne];
+        }
+        else if (_input.Attached.Count > ContactTexts.MaxAttached)
+        {
+            fields[MainProblemMapper.ContactAttachmentsField] = [ContactTexts.TooManyAttached];
+        }
+
+        if (!_input.Consent)
+        {
+            fields[MainProblemMapper.ContactConsentField] = [ContactTexts.ConsentRequired];
+        }
+
+        return new ListingFormErrors(fields, []);
+    }
+
+    private void Show(ListingFormErrors errors, int status)
+    {
+        _errors = errors;
+        _summary = [.. errors.Fields.Values.SelectMany(messages => messages), .. errors.Summary];
+        SetStatus(status);
+    }
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+}

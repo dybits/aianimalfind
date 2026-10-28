@@ -13,7 +13,8 @@ public sealed class ContactProblemMapperTests
     private static MainFailure Unavailable() => MainFailure.Unavailable(MainUnavailableReason.Timeout);
 
     [Theory]
-    [Trait("AC", "FEAT-011/US-1/S7")]
+    [Trait("AC", "FEAT-011/US-1/S6")]
+    [Trait("AC", "FEAT-011/US-1/S11")]
     [InlineData(409, "listing-not-contactable", "This listing is no longer accepting contact")]
     [InlineData(409, "own-listing", "This is your own listing.")]
     [InlineData(409, "attachment-not-eligible", "One of the listings you chose cannot be attached any more. Please reload the page and choose again.")]
@@ -34,7 +35,7 @@ public sealed class ContactProblemMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/S9")]
+    [Trait("AC", "FEAT-011/US-1/S8")]
     public void Create_Cooldown_NamesTheTime()
     {
         var errors = MainProblemMapper.MapContactCreate(Failure(409, "contact-cooldown", again: _again));
@@ -49,7 +50,7 @@ public sealed class ContactProblemMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/S8")]
+    [Trait("AC", "FEAT-011/US-1/S9")]
     public void Create_DailyLimit_UsesTheStorySentenceWithTheTime()
     {
         var errors = MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit", TimeSpan.FromHours(1), _again));
@@ -82,7 +83,7 @@ public sealed class ContactProblemMapperTests
     [Theory]
     [Trait("AC", "FEAT-011/US-1/S3")]
     [Trait("AC", "FEAT-011/US-1/S4")]
-    [Trait("AC", "FEAT-011/US-1/S6")]
+    [Trait("AC", "FEAT-011/US-1/S7")]
     [InlineData("consent", "consent.required", "consent", "Please agree to share your e-mail if the author accepts")]
     [InlineData("consentVersion", "consentVersion.unknown", "consent", "The agreement text has changed. Please reload the page and try again.")]
     [InlineData("attachments", "attachments.required", "attachments", "Choose at least one of your listings so the author knows who is asking")]
@@ -158,7 +159,7 @@ public sealed class ContactProblemMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/S3")]
+    [Trait("AC", "FEAT-011/US-1/S1")]
     public void Texts_OfAnswerNotices_AreFixedAndUnknownNamesHaveNone()
     {
         ContactTexts.NoticeText("sent").ShouldBe("Request sent. The author has 7 days to answer.");

@@ -262,7 +262,7 @@ internal sealed record AuditEntryWire(
 /// The public fields of a listing, as Main sends them inside contact requests (<c>ListingCard</c>): no author, no exact point, no chip,
 /// no description. A listing that is not Active (or is deleted) arrives as its id and <c>available = false</c> only.
 /// </summary>
-internal sealed class ContactCardWire
+public sealed class ContactCardWire
 {
     public Guid Id { get; init; }
 

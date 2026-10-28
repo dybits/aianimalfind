@@ -73,7 +73,6 @@ public sealed class ContactRequestClientTests
     }
 
     [Theory]
-    [Trait("AC", "FEAT-011/US-2/S11")]
     [InlineData("received", 1)]
     [InlineData("sent", 3)]
     public async Task List_GetsTheBoxAndThePage(string box, int page)
@@ -166,7 +165,7 @@ public sealed class ContactRequestClientTests
     // ---- status mapping ----
 
     [Theory]
-    [Trait("AC", "FEAT-011/US-1/S12")]
+    [Trait("AC", "FEAT-011/US-1/S11")]
     [InlineData(409, "listing-not-contactable")]
     [InlineData(409, "own-listing")]
     [InlineData(409, "attachment-not-eligible")]
@@ -189,7 +188,7 @@ public sealed class ContactRequestClientTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/S9")]
+    [Trait("AC", "FEAT-011/US-1/S8")]
     public async Task Cooldown_ReadsTheAvailableAgainTimeOfTheProblem()
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.Conflict, Problem("contact-cooldown", 409, ",\"availableAgainAt\":\"2026-10-29T14:30:00+00:00\""));
@@ -201,7 +200,7 @@ public sealed class ContactRequestClientTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/S10")]
+    [Trait("AC", "FEAT-011/US-1/S9")]
     public async Task DailyLimit_ReadsTheTimeAndTheRetryAfter()
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.TooManyRequests, Problem("contact-daily-limit", 429, ",\"availableAgainAt\":\"2026-10-29T14:30:00Z\""), retryAfter: "3600");
