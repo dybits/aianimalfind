@@ -87,6 +87,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-011/US-2/S5")]
+    [Trait("AC", "FEAT-011/US-2/S6")]
     public void Author_SeesTheTargetAndTheAttachedCards_WithLinks_AndTheNothingSharedText()
     {
         DetailReturns(Author());
@@ -125,6 +126,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     }
 
     [Theory]
+    [Trait("AC", "FEAT-011/US-2/S4")]
     [Trait("AC", "FEAT-011/US-2/S7")]
     [InlineData("Accepted", "Accepted")]
     [InlineData("Declined", "Declined")]
@@ -166,6 +168,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     [Theory]
     [Trait("AC", "FEAT-011/US-2/S2")]
     [Trait("AC", "FEAT-011/US-2/S3")]
+    [Trait("AC", "FEAT-011/US-2/S4")]
     [InlineData("NotAccepted", "Not accepted")]
     [InlineData("Declined", "Not accepted")]
     [InlineData("Expired", "Not accepted")]

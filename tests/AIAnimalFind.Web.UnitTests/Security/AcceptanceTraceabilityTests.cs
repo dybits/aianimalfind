@@ -158,6 +158,15 @@ public sealed partial class AcceptanceTraceabilityTests
         [4] = 3,
     };
 
+    // FEAT-011 scenarios whose Web part has at least one unit test: US-1 all 13, US-2 all but "reopened" (a Main rule: a cancelled request never revives).
+    private static readonly string[] _feature011CoveredHere =
+    [
+        "FEAT-011/US-1/S1", "FEAT-011/US-1/S2", "FEAT-011/US-1/S3", "FEAT-011/US-1/S4", "FEAT-011/US-1/S5", "FEAT-011/US-1/S6", "FEAT-011/US-1/S7",
+        "FEAT-011/US-1/S8", "FEAT-011/US-1/S9", "FEAT-011/US-1/S10", "FEAT-011/US-1/S11", "FEAT-011/US-1/S12", "FEAT-011/US-1/S13",
+        "FEAT-011/US-2/S1", "FEAT-011/US-2/S2", "FEAT-011/US-2/S3", "FEAT-011/US-2/S4", "FEAT-011/US-2/S5", "FEAT-011/US-2/S6", "FEAT-011/US-2/S7",
+        "FEAT-011/US-2/S9", "FEAT-011/US-2/S10",
+    ];
+
     [GeneratedRegex(@"^FEAT-011/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature011ScenarioTag();
 
@@ -244,6 +253,15 @@ public sealed partial class AcceptanceTraceabilityTests
         {
             ValidateTag(tag);
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Traceability")]
+    public void Feature011Scenarios_ThatWebTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature011CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
     [Fact]
