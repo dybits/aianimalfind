@@ -47,9 +47,11 @@ public sealed class OperationResult<T>
         T? value = default,
         IReadOnlyDictionary<string, string[]>? errors = null,
         string? code = null,
-        TimeSpan? retryAfter = null)
+        TimeSpan? retryAfter = null,
+        DateTimeOffset? availableAgainAt = null)
     {
         Status = status;
+        AvailableAgainAt = availableAgainAt;
         _value = value;
         Errors = errors ?? _noErrors;
         Code = code;
@@ -73,6 +75,9 @@ public sealed class OperationResult<T>
     /// <summary>When the caller may try again (limits).</summary>
     public TimeSpan? RetryAfter { get; }
 
+    /// <summary>The time a refused action may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>); sent as the <c>availableAgainAt</c> problem member.</summary>
+    public DateTimeOffset? AvailableAgainAt { get; }
+
     public static OperationResult<T> Ok(T value) => new(ResultStatus.Ok, value);
 
     public static OperationResult<T> Created(T value) => new(ResultStatus.Created, value);
@@ -88,6 +93,9 @@ public sealed class OperationResult<T>
 
     public static OperationResult<T> NotFound() => new(ResultStatus.NotFound);
 
+    /// <summary>A 404 with a stable problem code (<c>contact-request-not-found</c>); still one answer for unknown, foreign and hidden.</summary>
+    public static OperationResult<T> NotFound(string code) => new(ResultStatus.NotFound, code: code);
+
     public static OperationResult<T> Gone() => new(ResultStatus.Gone);
 
     public static OperationResult<T> Unauthorized(string code) => new(ResultStatus.Unauthorized, code: code);
@@ -96,8 +104,16 @@ public sealed class OperationResult<T>
 
     public static OperationResult<T> Conflict(string code) => new(ResultStatus.Conflict, code: code);
 
+    /// <summary>A conflict that ends at a known time (the cool-down after a request ended).</summary>
+    public static OperationResult<T> Conflict(string code, DateTimeOffset availableAgainAt) =>
+        new(ResultStatus.Conflict, code: code, availableAgainAt: availableAgainAt);
+
     public static OperationResult<T> TooManyRequests(string code, TimeSpan retryAfter) =>
         new(ResultStatus.TooManyRequests, code: code, retryAfter: retryAfter);
+
+    /// <summary>A limit that frees at a known time: <paramref name="retryAfter"/> is the wait, <paramref name="availableAgainAt"/> the time it ends.</summary>
+    public static OperationResult<T> TooManyRequests(string code, TimeSpan retryAfter, DateTimeOffset availableAgainAt) =>
+        new(ResultStatus.TooManyRequests, code: code, retryAfter: retryAfter, availableAgainAt: availableAgainAt);
 
     public static OperationResult<T> Unavailable(string code) => new(ResultStatus.Unavailable, code: code);
 }

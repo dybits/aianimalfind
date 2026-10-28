@@ -95,3 +95,14 @@ public interface IEmailDispatchSignal
     /// <summary>Tells the dispatcher there is new work. Call it after the transaction that queued the mail committed. Never blocks.</summary>
     void Notify();
 }
+
+/// <summary>
+/// Queues e-mails inside the producer's own transaction (FEAT-011, ADR-0023): the row is written by the next unit-of-work save, together
+/// with the change that caused it. It holds ids only; the dispatcher reads the address when it sends. After the commit the producer calls
+/// <see cref="IEmailDispatchSignal.Notify"/>.
+/// </summary>
+public interface IEmailOutboxWriter
+{
+    /// <summary>Adds one row for the next save. <see cref="Main.Domain.Email.EmailKind.ContactAccepted"/> needs a counterpart; no other kind may have one.</summary>
+    void Queue(Main.Domain.Email.EmailKind kind, Guid recipientUserId, Guid? counterpartUserId, Guid? contactRequestId, DateTimeOffset now);
+}

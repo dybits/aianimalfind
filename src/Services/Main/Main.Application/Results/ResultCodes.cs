@@ -17,6 +17,17 @@ public static class ResultCodes
     public const string NoOpenReports = "no-open-reports";
     public const string RoleCheckUnavailable = "role-check-unavailable";
 
+    // Contact requests (FEAT-011, 02-architecture.md section 3).
+    public const string ListingNotContactable = "listing-not-contactable";
+    public const string AttachmentNotEligible = "attachment-not-eligible";
+    public const string ContactRequestOpen = "contact-request-open";
+    public const string ContactCooldown = "contact-cooldown";
+    public const string ContactAlreadyShared = "contact-already-shared";
+    public const string ContactDailyLimit = "contact-daily-limit";
+
+    /// <summary>The one answer for an unknown contact request and for one the caller is not a party of (404, identical).</summary>
+    public const string ContactRequestNotFound = "contact-request-not-found";
+
     // Account erasure (FEAT-010).
 
     /// <summary>The account behind the token was deleted: every write is refused with 401.</summary>
