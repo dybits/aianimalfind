@@ -188,6 +188,8 @@ else
         ContactTexts.AcceptedNotice => status == "Accepted",
         ContactTexts.DeclinedNotice => status == "Declined",
         ContactTexts.WithdrawnNotice => status == "Withdrawn",
+        ContactTexts.UnchangedNotice => status != "Open",
+        ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice => status == "Open",
         _ => true,
     };
 
