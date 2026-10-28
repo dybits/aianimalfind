@@ -798,8 +798,8 @@ extra rights, and anyone who is not a party of a request gets the same 404 `cont
 An Open request past its `ExpiresAt` is Expired for every reader (to the minute) without a write. The **expiry worker** (`ContactRequestExpiryWorker`, a hosted
 service like the e-mail dispatcher) stores the expiry and queues the "not accepted" e-mail: one scan at start-up, then it sleeps until the earliest expiry of an Open
 request plus `ContactRequests:ExpiryBatchDelay`, or until a new request is sent; with no open request it waits for the signal only (no timer, so a paused serverless
-database is not woken). Each pass also purges finished requests that were not accepted (declined, expired, cancelled) 30 days after they closed - with their
-attachments and e-mails - and e-mail rows that failed for good more than 30 days ago; Accepted requests (the consent record) are never purged by age. A write that
+database is not woken). A request that is answered or withdrawn keeps its earlier wake-up scheduled, so one extra empty pass can wake the database at the old expiry time; sleeps are capped at one day. Each pass also purges finished requests that were not accepted (declined, expired, cancelled) 30 days after they closed - with their
+attachments and e-mails - and e-mail rows (except `ContactAccepted` ones) that failed for good more than 30 days ago; Accepted requests (the consent record) are never purged by age. A write that
 meets an overdue request before the worker does stores the expiry itself. When a listing leaves Active (owner close or delete, moderator remove) the same transaction cancels its Open requests (and those whose
 attached listings are all gone) and queues that e-mail; an owner delete also removes the Accepted requests. Reopening never revives a request. The account
 erasure (FEAT-010) now also deletes every request, attachment and queued e-mail of the account and queues a neutral "not accepted" e-mail (no listing data) for

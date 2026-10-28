@@ -154,6 +154,25 @@ public sealed class ContactRequestExpiryWorkerTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public async Task Loop_AWakeUpSixtyDaysAway_DoesNotCrashTheWorker_ItSleepsInShortSteps()
+    {
+        _results.Enqueue(() => _now.AddDays(60));
+        _results.Enqueue(() => null);
+        var worker = Worker();
+
+        await worker.StartAsync(Ct);
+        (await WaitForPassAsync()).ShouldBeTrue();
+        await Task.Delay(100, Ct);
+        _calls.ShouldBe(1);
+
+        (await AdvanceUntilPassAsync(TimeSpan.FromHours(6))).ShouldBeTrue("the worker woke after at most the maximum wait and ran another pass");
+        (_time.GetUtcNow() - _now).ShouldBeLessThanOrEqualTo(ContactRequestExpiryWorker.MaximumWait + TimeSpan.FromHours(6));
+
+        await worker.StopAsync(Ct);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
     public async Task Loop_AFailingPass_IsLoggedByTypeOnly_RepeatedLater_AndTheLoopSurvives()
     {
         _results.Enqueue(() => throw new TimeoutException("server.database.windows.net secret author.private@example.org"));

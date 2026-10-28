@@ -192,6 +192,7 @@ public sealed class EfContactRepositoryShapeTests : IDisposable
 
         sql.ShouldContain("[e].[FailedAt] IS NOT NULL");
         sql.ShouldContain("[e].[FailedAt] <");
+        sql.ShouldContain("[e].[Kind] <> ");
         sql.ShouldContain("[main].[EmailOutbox]");
     }
 }

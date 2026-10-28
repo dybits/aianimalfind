@@ -28,7 +28,7 @@ public interface IContactRequestExpiryStore
     /// </summary>
     Task<int> PurgeFinishedAsync(DateTimeOffset closedBefore, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the e-mail rows that failed for good before <paramref name="failedBefore"/> (SEC-011-03: a failed row is a record, not an archive). Returns the number of rows.</summary>
+    /// <summary>Deletes the e-mail rows (not the ContactAccepted ones, so an accepted request keeps showing Failed) that failed for good before <paramref name="failedBefore"/> (SEC-011-03: a failed row is a record, not an archive). Returns the number of rows.</summary>
     Task<int> PurgeFailedMailsAsync(DateTimeOffset failedBefore, CancellationToken cancellationToken);
 }
 

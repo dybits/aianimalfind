@@ -52,6 +52,17 @@ public sealed class ContactRequestsOptionsTests
     }
 
     [Fact]
+    public void RetentionShorterThanTheCooldown_IsRefused_NamingOnlyTheKeys()
+    {
+        var result = _validator.Validate(null, new ContactRequestsOptions { RetentionDays = 1, CooldownHours = 48 });
+
+        result.Failed.ShouldBeTrue();
+        result.Failures.ShouldHaveSingleItem().ShouldContain(ContactRequestsOptions.RetentionDaysKey);
+        _validator.Validate(null, new ContactRequestsOptions { RetentionDays = 2, CooldownHours = 48 }).Succeeded.ShouldBeTrue();
+        _validator.Validate(null, new ContactRequestsOptions { RetentionDays = 30, CooldownHours = 720 }).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
     public void ZeroCooldown_IsAllowed()
     {
         _validator.Validate(null, new ContactRequestsOptions { CooldownHours = 0 }).Succeeded.ShouldBeTrue();

@@ -43,7 +43,8 @@ internal sealed class EfContactRequestExpiryStore(MainDbContext db) : IContactRe
             (request.Status == ContactRequestStatus.Declined || request.Status == ContactRequestStatus.Expired || request.Status == ContactRequestStatus.Cancelled)
             && request.ClosedAt < closedBefore);
 
-    /// <summary>E-mail rows that failed for good before the given time (with or without a request).</summary>
+    /// <summary>E-mail rows that failed for good before the given time, except ContactAccepted rows: they belong to Accepted requests, which are never purged by age, and a failed one must keep reading as Failed.</summary>
     internal IQueryable<Main.Domain.Email.EmailOutboxItem> FailedMails(DateTimeOffset failedBefore) =>
-        db.EmailOutbox.Where(mail => mail.FailedAt != null && mail.FailedAt < failedBefore);
+        db.EmailOutbox.Where(mail => mail.FailedAt != null && mail.FailedAt < failedBefore
+            && mail.Kind != Main.Domain.Email.EmailKind.ContactAccepted);
 }

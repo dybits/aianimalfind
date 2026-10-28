@@ -149,6 +149,7 @@ public sealed class AnswerContactRequestHandler(
                 if (!outcome.Changed)
                 {
                     // Nothing was changed by this call: report what the request is now (a race loser sees the winner's result).
+                    // Status is always set before the closure returns: by the winning branch, or here from the current header.
                     var current = await requests.GetHeaderAsync(requestId, token) ?? header;
                     outcome.Status = ContactRequestViewMapper.AuthorStatus(current.EffectiveStatus(now));
                     if (outcome.Status == ContactStatusView.Accepted)

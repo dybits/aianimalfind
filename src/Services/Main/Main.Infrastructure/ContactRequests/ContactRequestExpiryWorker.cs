@@ -46,6 +46,9 @@ public sealed class ContactRequestExpiryWorker(
     /// <summary>The wait before a failed pass is repeated.</summary>
     internal static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(1);
 
+    /// <summary>The longest single sleep (Task.Delay cannot wait more than about 49.7 days).</summary>
+    internal static readonly TimeSpan MaximumWait = TimeSpan.FromDays(1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Do not hold up the start of the host with the first scan.
@@ -100,6 +103,12 @@ public sealed class ContactRequestExpiryWorker(
         if (delay < MinimumGap)
         {
             delay = MinimumGap;
+        }
+
+        // Task.Delay refuses more than about 49.7 days and a lifetime may be up to 90 days: wake earlier; the pass is cheap and names the next time again.
+        if (delay > MaximumWait)
+        {
+            delay = MaximumWait;
         }
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

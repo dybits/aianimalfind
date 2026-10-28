@@ -94,6 +94,11 @@ public sealed class ContactRequestsOptionsValidator : IValidateOptions<ContactRe
             failures.Add($"{ContactRequestsOptions.RetentionDaysKey} must be at least 1.");
         }
 
+        if (options.RetentionDays >= 1 && options.CooldownHours > options.RetentionDays * 24L)
+        {
+            failures.Add($"{ContactRequestsOptions.RetentionDaysKey} must keep finished requests at least as long as {ContactRequestsOptions.CooldownHoursKey}, or the purge would end the wait early.");
+        }
+
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 }
