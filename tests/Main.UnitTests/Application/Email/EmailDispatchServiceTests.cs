@@ -25,6 +25,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
     private static readonly Guid _counterpart = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
     private static readonly Guid _request = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
     private static readonly DateTimeOffset _now = new(2026, 10, 28, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _lease = _now.AddMinutes(15);
 
     private readonly Mock<IEmailOutboxStore> _store = new(MockBehavior.Strict);
     private readonly Mock<IEmailAddressLookup> _addresses = new(MockBehavior.Strict);
@@ -71,7 +72,8 @@ public sealed class EmailDispatchServiceTests : IDisposable
             kind == EmailKind.ContactAccepted ? _counterpart : null,
             kind == EmailKind.ContactNotAcceptedNeutral ? null : _request,
             attempts,
-            _now.AddMinutes(-10 * id));
+            _now.AddMinutes(-10 * id),
+            _lease);
 
     private void Claims(params DueEmail[] rows) =>
         _store.Setup(s => s.ClaimDueAsync(It.IsAny<DateTimeOffset>(), It.IsAny<TimeSpan>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(rows);
@@ -84,7 +86,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
             .Callback<EmailMessage, CancellationToken>((message, _) => _sent.Add(message))
             .ReturnsAsync(result);
 
-    private void Completes() => _store.Setup(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+    private void Completes() => _store.Setup(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
     [Fact]
     [Trait("AC", "FEAT-011/NFR-Reliability")]
@@ -100,7 +102,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
         next.ShouldBeNull();
         _sent.ShouldHaveSingleItem().To.ShouldBe(RecipientAddress);
         _sent[0].Subject.ShouldBe(EmailTemplateRenderer.RequestedSubject);
-        _store.Verify(s => s.CompleteAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>()), Times.Once);
         sent.GetMeasurementSnapshot().Single().Tags["kind"].ShouldBe("ContactRequested");
         var log = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         log.Id.Id.ShouldBe(8801);
@@ -217,7 +219,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
     {
         Claims(Row(1), Row(2), Row(3));
         SenderReturns(EmailSendResult.Throttled(TimeSpan.FromSeconds(90)));
-        _store.Setup(s => s.PostponeAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.PostponeAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         using var throttled = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.throttled");
         using var failed = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.failed");
         Summary(3, _now.AddHours(-1), _now.AddSeconds(90));
@@ -228,10 +230,10 @@ public sealed class EmailDispatchServiceTests : IDisposable
         _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Once);
         foreach (var id in new long[] { 1, 2, 3 })
         {
-            _store.Verify(s => s.PostponeAsync(id, _now.AddSeconds(90), It.IsAny<CancellationToken>()), Times.Once);
+            _store.Verify(s => s.PostponeAsync(id, _lease, _now.AddSeconds(90), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        _store.Verify(s => s.RecordFailureAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _store.Verify(s => s.RecordFailureAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         throttled.GetMeasurementSnapshot().Count.ShouldBe(1);
         failed.GetMeasurementSnapshot().ShouldBeEmpty();
         next.ShouldBe(_now.AddSeconds(90));
@@ -258,14 +260,14 @@ public sealed class EmailDispatchServiceTests : IDisposable
     {
         Claims(Row(1, attempts: previousAttempts));
         SenderReturns(EmailSendResult.TransientFailure("http-503"));
-        _store.Setup(s => s.RecordFailureAsync(1, _now.AddMinutes(expectedMinutes), "http-503", It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.RecordFailureAsync(1, _lease, _now.AddMinutes(expectedMinutes), "http-503", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         Summary(1, _now.AddHours(-1), _now.AddMinutes(expectedMinutes));
         using var failed = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.failed");
 
         var next = await Service().RunPassAsync(Ct);
 
-        _store.Verify(s => s.RecordFailureAsync(1, _now.AddMinutes(expectedMinutes), "http-503", It.IsAny<CancellationToken>()), Times.Once);
-        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Never);
+        _store.Verify(s => s.RecordFailureAsync(1, _lease, _now.AddMinutes(expectedMinutes), "http-503", It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
         next.ShouldBe(_now.AddMinutes(expectedMinutes));
         var measurement = failed.GetMeasurementSnapshot().Single();
         measurement.Tags["permanent"].ShouldBe(false);
@@ -278,13 +280,13 @@ public sealed class EmailDispatchServiceTests : IDisposable
     {
         Claims(Row(1));
         SenderReturns(EmailSendResult.PermanentFailure("InvalidRecipient"));
-        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _now, "InvalidRecipient", It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "InvalidRecipient", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         using var failed = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.failed");
 
         await Service().RunPassAsync(Ct);
 
-        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _now, "InvalidRecipient", It.IsAny<CancellationToken>()), Times.Once);
-        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Never);
+        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "InvalidRecipient", It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
         failed.GetMeasurementSnapshot().Single().Tags["permanent"].ShouldBe(true);
         var error = _logger.Collector.GetSnapshot().Single(entry => entry.Level == LogLevel.Error);
         error.Id.Id.ShouldBe(8803);
@@ -304,7 +306,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
         await Service().RunPassAsync(Ct);
 
         _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-        _store.Verify(s => s.CompleteAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>()), Times.Once);
         dropped.GetMeasurementSnapshot().Single().Tags["reason"].ShouldBe("author-erased");
         sent.GetMeasurementSnapshot().ShouldBeEmpty();
         _logger.Collector.GetSnapshot().Single().Id.Id.ShouldBe(8805);
@@ -321,7 +323,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
         await Service().RunPassAsync(Ct);
 
         _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-        _store.Verify(s => s.CompleteAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -358,11 +360,11 @@ public sealed class EmailDispatchServiceTests : IDisposable
     {
         var broken = Row(1, EmailKind.ContactAccepted) with { CounterpartUserId = null };
         Claims(broken);
-        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _now, "invalid-row", It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "invalid-row", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await Service().RunPassAsync(Ct);
 
-        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _now, "invalid-row", It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "invalid-row", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -370,23 +372,23 @@ public sealed class EmailDispatchServiceTests : IDisposable
     {
         _addresses.Setup(a => a.FindAddressAsync(_recipient, It.IsAny<CancellationToken>())).ReturnsAsync("not-an-address");
         Claims(Row(1));
-        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _now, "invalid-message", It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "invalid-message", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await Service().RunPassAsync(Ct);
 
         _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
-        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _now, "invalid-message", It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "invalid-message", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Pass_UnknownKind_IsMarkedFailedForGood()
     {
         Claims(Row(1, (EmailKind)99));
-        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _now, "unsupported-kind", It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "unsupported-kind", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await Service().RunPassAsync(Ct);
 
-        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _now, "unsupported-kind", It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, _lease, _now, "unsupported-kind", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -394,11 +396,11 @@ public sealed class EmailDispatchServiceTests : IDisposable
     {
         Claims(Row(1));
         _sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("boom author.private@example.org"));
-        _store.Setup(s => s.RecordFailureAsync(1, _now.AddMinutes(1), "sender-exception", It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.RecordFailureAsync(1, _lease, _now.AddMinutes(1), "sender-exception", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await Service().RunPassAsync(Ct);
 
-        _store.Verify(s => s.RecordFailureAsync(1, _now.AddMinutes(1), "sender-exception", It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.RecordFailureAsync(1, _lease, _now.AddMinutes(1), "sender-exception", It.IsAny<CancellationToken>()), Times.Once);
         _logger.Collector.GetSnapshot().ShouldAllBe(entry => !entry.Message.Contains("boom") && !entry.Message.Contains('@'));
     }
 
@@ -417,7 +419,75 @@ public sealed class EmailDispatchServiceTests : IDisposable
 
         await Should.ThrowAsync<OperationCanceledException>(() => Service().RunPassAsync(source.Token));
 
-        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Never);
+        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public async Task Pass_FollowUpCalls_CarryTheLeaseThisDispatcherTook()
+    {
+        Claims(Row(1));
+        SenderReturns(EmailSendResult.Sent());
+        Completes();
+
+        await Service().RunPassAsync(Ct);
+
+        _store.Verify(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public async Task Pass_LostLease_IsLoggedNotThrown_AndTheNextRowIsStillHandled()
+    {
+        Claims(Row(1), Row(2));
+        SenderReturns(EmailSendResult.Sent());
+        _store.Setup(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _store.Setup(s => s.CompleteAsync(2, _lease, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        await Should.NotThrowAsync(() => Service().RunPassAsync(Ct));
+
+        _sent.Count.ShouldBe(2);
+        var lost = _logger.Collector.GetSnapshot().Single(entry => entry.Id.Id == 8807);
+        lost.Level.ShouldBe(LogLevel.Warning);
+        lost.Message.ShouldNotContain("@");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public async Task Pass_LostLeaseOnFailureAndPostpone_IsAlsoLoggedNotThrown()
+    {
+        Claims(Row(1), Row(2));
+        SenderReturns(EmailSendResult.Throttled(TimeSpan.FromSeconds(30)));
+        _store.Setup(s => s.PostponeAsync(It.IsAny<long>(), _lease, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        await Should.NotThrowAsync(() => Service().RunPassAsync(Ct));
+
+        _logger.Collector.GetSnapshot().Count(entry => entry.Id.Id == 8807).ShouldBe(2);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public async Task Pass_NeverRunsLongerThanTheCap_AndTheCapIsShorterThanTheLease()
+    {
+        EmailOptions.MaxPassDuration.ShouldBeLessThan(_options.LeaseDuration);
+        Claims(Row(1), Row(2));
+        var started = new SemaphoreSlim(0);
+        _sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .Returns<EmailMessage, CancellationToken>(async (_, token) =>
+            {
+                started.Release();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return EmailSendResult.Sent();
+            });
+        var pass = Service().RunPassAsync(Ct);
+        (await started.WaitAsync(TimeSpan.FromSeconds(5), Ct)).ShouldBeTrue();
+
+        _time.Advance(EmailOptions.MaxPassDuration);
+        await pass.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.CompleteAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _logger.Collector.GetSnapshot().ShouldContain(entry => entry.Id.Id == 8808);
     }
 
     [Fact]
@@ -500,8 +570,8 @@ public sealed class EmailDispatchServiceTests : IDisposable
         ]);
         _sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => results.Dequeue());
         Completes();
-        _store.Setup(s => s.RecordFailureAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        _store.Setup(s => s.MarkPermanentlyFailedAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.RecordFailureAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _store.Setup(s => s.MarkPermanentlyFailedAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         Summary(2, _now.AddMinutes(-5), _now.AddMinutes(1));
         using var all = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.sent");
 

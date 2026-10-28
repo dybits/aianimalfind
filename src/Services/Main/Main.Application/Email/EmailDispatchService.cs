@@ -50,20 +50,32 @@ public sealed class EmailDispatchService(
             ? await store.ClaimDueAsync(now, settings.LeaseDuration, Math.Min(allowance, BatchSize), cancellationToken)
             : [];
 
-        for (var index = 0; index < claimed.Count; index++)
+        // A pass never outlives the lease it took (the options guarantee LeaseDuration > MaxPassDuration): when the cap is reached the
+        // rest of the claimed rows is left to their leases and the next pass takes them.
+        using var cap = new CancellationTokenSource(EmailOptions.MaxPassDuration, time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cap.Token);
+
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (await ProcessAsync(claimed[index], settings, cancellationToken) is { } pausedUntil)
+            for (var index = 0; index < claimed.Count; index++)
             {
-                // The provider asked to slow down: give the rest of the claimed rows back for the same time.
-                for (var rest = index + 1; rest < claimed.Count; rest++)
-                {
-                    await store.PostponeAsync(claimed[rest].Id, pausedUntil, cancellationToken);
-                }
+                linked.Token.ThrowIfCancellationRequested();
 
-                break;
+                if (await ProcessAsync(claimed[index], settings, linked.Token) is { } pausedUntil)
+                {
+                    // The provider asked to slow down: give the rest of the claimed rows back for the same time.
+                    for (var rest = index + 1; rest < claimed.Count; rest++)
+                    {
+                        await PostponeAsync(claimed[rest], pausedUntil, linked.Token);
+                    }
+
+                    break;
+                }
             }
+        }
+        catch (OperationCanceledException) when (cap.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            MainLog.EmailPassCutOff(logger);
         }
 
         return await SummariseAsync(cancellationToken);
@@ -128,7 +140,7 @@ public sealed class EmailDispatchService(
         {
             case EmailSendOutcome.Sent:
                 throttle.Record(sentAt);
-                await store.CompleteAsync(email.Id, cancellationToken);
+                await CompleteAsync(email, cancellationToken);
                 metrics.EmailSent(kind);
                 MainLog.EmailSent(logger, email.MessageId, kind, attempt);
                 return null;
@@ -137,7 +149,7 @@ public sealed class EmailDispatchService(
                 var wait = result.RetryAfter ?? TimeSpan.FromMinutes(1);
                 var until = sentAt + wait;
                 throttle.PauseUntil(until);
-                await store.PostponeAsync(email.Id, until, cancellationToken);
+                await PostponeAsync(email, until, cancellationToken);
                 metrics.EmailThrottled();
                 var waitSeconds = (int)Math.Ceiling(wait.TotalSeconds);
                 MainLog.EmailThrottled(logger, waitSeconds);
@@ -152,7 +164,7 @@ public sealed class EmailDispatchService(
                 throttle.Record(sentAt);
                 var code = result.Code ?? "transient";
                 var retryIn = settings.BackoffAfter(attempt);
-                await store.RecordFailureAsync(email.Id, sentAt + retryIn, code, cancellationToken);
+                NoteLease(email, await store.RecordFailureAsync(email.Id, email.LeaseUntil, sentAt + retryIn, code, cancellationToken));
                 metrics.EmailFailed(kind, permanent: false);
                 var retrySeconds = (int)retryIn.TotalSeconds;
                 MainLog.EmailFailed(logger, email.MessageId, kind, code, attempt, retrySeconds);
@@ -174,9 +186,25 @@ public sealed class EmailDispatchService(
         }
     }
 
+    private async Task CompleteAsync(DueEmail email, CancellationToken cancellationToken) =>
+        NoteLease(email, await store.CompleteAsync(email.Id, email.LeaseUntil, cancellationToken));
+
+    private async Task PostponeAsync(DueEmail email, DateTimeOffset until, CancellationToken cancellationToken) =>
+        NoteLease(email, await store.PostponeAsync(email.Id, email.LeaseUntil, until, cancellationToken));
+
+    /// <summary>A store call that matched no row means this dispatcher no longer holds the lease: the result is not recorded and nothing throws.</summary>
+    private void NoteLease(DueEmail email, bool applied)
+    {
+        if (!applied)
+        {
+            var kind = email.Kind.ToString();
+            MainLog.EmailLeaseLost(logger, email.MessageId, kind);
+        }
+    }
+
     private async Task DropAsync(DueEmail email, string reason, CancellationToken cancellationToken)
     {
-        await store.CompleteAsync(email.Id, cancellationToken);
+        await CompleteAsync(email, cancellationToken);
         metrics.EmailDropped(reason);
         var kind = email.Kind.ToString();
         MainLog.EmailDropped(logger, email.MessageId, kind, reason);
@@ -185,7 +213,7 @@ public sealed class EmailDispatchService(
     private async Task FailPermanentlyAsync(DueEmail email, string code, CancellationToken cancellationToken)
     {
         var kind = email.Kind.ToString();
-        await store.MarkPermanentlyFailedAsync(email.Id, time.GetUtcNow(), code, cancellationToken);
+        NoteLease(email, await store.MarkPermanentlyFailedAsync(email.Id, email.LeaseUntil, time.GetUtcNow(), code, cancellationToken));
         metrics.EmailFailed(kind, permanent: true);
         MainLog.EmailFailedPermanently(logger, email.MessageId, kind, code);
     }

@@ -767,7 +767,7 @@ address from `main.Authors` when it sends, so an erased account is never mailed 
 | `Email:PickupDirectory` | optional | Absolute folder for the `.eml` files; default `%LOCALAPPDATA%/AIAnimalFind/mail` (outside the repository: the files hold real test addresses). |
 | `Email:MaxPerMinute` / `Email:MaxPerHour` | `5` / `10` | The send budget (the Azure-managed ACS domain allows exactly this for the whole subscription); the rest of the queue waits. |
 | `Email:Backoff` | `1 min, 5 min, 30 min, 2 h, 6 h, 12 h` | Wait after a failed attempt; the last step repeats. A 429 answer pauses all sending for the provider's `Retry-After`. |
-| `Email:LeaseDuration` | `00:05:00` | How long a claimed row stays hidden from another dispatcher. |
+| `Email:LeaseDuration` | `00:15:00` | How long a claimed row stays hidden from another dispatcher; must be longer than the 10-minute pass cap (2 h at most). |
 | `Email:PermanentFailureCodes` | optional | ACS error codes (HTTP 400) that mark a mail as never sendable; built-in list when empty. |
 
 A missing or invalid value stops the start with one line naming only the key. The dispatcher reads the database once at start-up and then

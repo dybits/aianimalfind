@@ -18,7 +18,8 @@ public sealed class EmailOptionsAndThrottleTests
 
         options.MaxPerMinute.ShouldBe(5);
         options.MaxPerHour.ShouldBe(10);
-        options.LeaseDuration.ShouldBe(TimeSpan.FromMinutes(5));
+        options.LeaseDuration.ShouldBe(TimeSpan.FromMinutes(15));
+        options.LeaseDuration.ShouldBeGreaterThan(EmailOptions.MaxPassDuration);
         options.BackoffSteps.ShouldBe([TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), TimeSpan.FromHours(6), TimeSpan.FromHours(12)]);
         new EmailOptionsValidator().Validate(null, options).Succeeded.ShouldBeTrue();
     }
@@ -55,7 +56,7 @@ public sealed class EmailOptionsAndThrottleTests
             MaxPerMinute = 0,
             MaxPerHour = 20_000,
             Backoff = [TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1)],
-            LeaseDuration = TimeSpan.FromSeconds(5),
+            LeaseDuration = EmailOptions.MaxPassDuration,
         };
 
         var result = new EmailOptionsValidator().Validate(null, options);
@@ -65,7 +66,7 @@ public sealed class EmailOptionsAndThrottleTests
             "Email:MaxPerMinute must be between 1 and 1000.",
             "Email:MaxPerHour must be between 1 and 10000.",
             "Email:Backoff steps must be ascending.",
-            "Email:LeaseDuration must be between 1 minute and 1 hour.",
+            "Email:LeaseDuration must be longer than the longest pass (10 minutes) and at most 2 hours.",
         ]);
     }
 

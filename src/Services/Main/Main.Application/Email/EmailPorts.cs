@@ -11,6 +11,7 @@ namespace Main.Application.Email;
 /// <param name="ContactRequestId">The contact request the e-mail is about, or <see langword="null"/>.</param>
 /// <param name="Attempts">How many sends failed so far.</param>
 /// <param name="CreatedAt">When the row was queued.</param>
+/// <param name="LeaseUntil">The end of the lease this dispatcher took; the follow-up calls only succeed while this is still the lease on the row.</param>
 public sealed record DueEmail(
     long Id,
     Guid MessageId,
@@ -19,7 +20,8 @@ public sealed record DueEmail(
     Guid? CounterpartUserId,
     Guid? ContactRequestId,
     int Attempts,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    DateTimeOffset LeaseUntil = default);
 
 /// <summary>How much e-mail work is waiting (for the gauges, the log line and the next wake-up).</summary>
 /// <param name="Pending">Rows still being retried (permanently failed rows are not counted).</param>
@@ -39,17 +41,20 @@ public interface IEmailOutboxStore
     /// </summary>
     Task<IReadOnlyList<DueEmail>> ClaimDueAsync(DateTimeOffset now, TimeSpan lease, int max, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the row (sent, or dropped because it can no longer be sent). A missing row is not an error.</summary>
-    Task CompleteAsync(long id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Deletes the row (sent, or dropped because it can no longer be sent) - but only while <paramref name="leaseUntil"/> is still the lease on the row.
+    /// <see langword="false"/> means the lease was lost (it ran out and the row was taken again, or an erasure removed it): nothing was changed. The same holds for the three calls below.
+    /// </summary>
+    Task<bool> CompleteAsync(long id, DateTimeOffset leaseUntil, CancellationToken cancellationToken);
 
     /// <summary>The provider asked to slow down: next attempt at <paramref name="nextAttemptAt"/>, no failure counted, lease released.</summary>
-    Task PostponeAsync(long id, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken);
+    Task<bool> PostponeAsync(long id, DateTimeOffset leaseUntil, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken);
 
     /// <summary>A send failed but may work later: counts the attempt, stores the code, next attempt at <paramref name="nextAttemptAt"/>, lease released.</summary>
-    Task RecordFailureAsync(long id, DateTimeOffset nextAttemptAt, string code, CancellationToken cancellationToken);
+    Task<bool> RecordFailureAsync(long id, DateTimeOffset leaseUntil, DateTimeOffset nextAttemptAt, string code, CancellationToken cancellationToken);
 
     /// <summary>The e-mail can never be sent: keeps the row as a record with <paramref name="code"/> and the time, never retried.</summary>
-    Task MarkPermanentlyFailedAsync(long id, DateTimeOffset now, string code, CancellationToken cancellationToken);
+    Task<bool> MarkPermanentlyFailedAsync(long id, DateTimeOffset leaseUntil, DateTimeOffset now, string code, CancellationToken cancellationToken);
 
     /// <summary>The pending count, the oldest queued row and the earliest time a row can be taken.</summary>
     Task<EmailOutboxSummary> GetSummaryAsync(CancellationToken cancellationToken);

@@ -30,8 +30,17 @@ public sealed class EmailOptions
     /// <summary>Waits between attempts, one step per failed attempt; the last step repeats. 1 to 10 steps, ascending. Empty or missing means <see cref="DefaultBackoff"/>.</summary>
     public TimeSpan[]? Backoff { get; set; }
 
-    /// <summary>How long a claimed row stays hidden from other dispatchers; a crashed dispatcher's claim simply runs out.</summary>
-    public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(5);
+    /// <summary>
+    /// How long a claimed row stays hidden from other dispatchers; a crashed dispatcher's claim simply runs out. Must be longer than a pass can
+    /// take (<see cref="MaxPassDuration"/>), otherwise another dispatcher could take a row that is still being sent.
+    /// </summary>
+    public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// The longest a pass may run: the dispatcher cancels the pass after this time and leaves the unsent rows to their leases. A batch of 10 sends
+    /// with the SDK's 2 retries and a 30 s timeout can take about 15 minutes in the worst case, so a pass is cut off at 10 minutes.
+    /// </summary>
+    public static readonly TimeSpan MaxPassDuration = TimeSpan.FromMinutes(10);
 
     /// <summary>The steps in use.</summary>
     public IReadOnlyList<TimeSpan> BackoffSteps => Backoff is { Length: > 0 } configured ? configured : DefaultBackoff;
@@ -87,9 +96,9 @@ public sealed class EmailOptionsValidator : IValidateOptions<EmailOptions>
             }
         }
 
-        if (options.LeaseDuration < TimeSpan.FromMinutes(1) || options.LeaseDuration > TimeSpan.FromHours(1))
+        if (options.LeaseDuration <= EmailOptions.MaxPassDuration || options.LeaseDuration > TimeSpan.FromHours(2))
         {
-            failures.Add($"{EmailOptions.LeaseDurationKey} must be between 1 minute and 1 hour.");
+            failures.Add($"{EmailOptions.LeaseDurationKey} must be longer than the longest pass (10 minutes) and at most 2 hours.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

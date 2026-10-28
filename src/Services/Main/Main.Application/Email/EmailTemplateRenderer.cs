@@ -178,10 +178,10 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
 
     private static string Enc(string value) => WebUtility.HtmlEncode(value);
 
-    /// <summary>The title without control characters (no line break can start a fake paragraph) and not longer than a title can be.</summary>
+    /// <summary>The title without control and format characters (no line break can start a fake paragraph, no bidi override or zero-width character hides text) and not longer than a title can be.</summary>
     private static string Clean(string title)
     {
-        var cleaned = new string([.. title.Where(character => !char.IsControl(character))]).Trim();
+        var cleaned = new string([.. title.Where(character => !char.IsControl(character) && char.GetUnicodeCategory(character) != UnicodeCategory.Format)]).Trim();
         return cleaned.Length <= MaxTitleLength ? cleaned : cleaned[..MaxTitleLength];
     }
 

@@ -115,7 +115,8 @@ public sealed class EmailConfigStartupTests
     [Trait("AC", "FEAT-011/NFR-Reliability")]
     [InlineData("Email:MaxPerMinute", "0", "Email:MaxPerMinute must be between 1 and 1000.")]
     [InlineData("Email:MaxPerHour", "0", "Email:MaxPerHour must be between 1 and 10000.")]
-    [InlineData("Email:LeaseDuration", "00:00:05", "Email:LeaseDuration must be between 1 minute and 1 hour.")]
+    [InlineData("Email:LeaseDuration", "00:00:05", "Email:LeaseDuration must be longer than the longest pass (10 minutes) and at most 2 hours.")]
+    [InlineData("Email:LeaseDuration", "00:10:00", "Email:LeaseDuration must be longer than the longest pass (10 minutes) and at most 2 hours.")]
     public void DispatcherOptions_AreValidatedOnStart(string key, string value, string expected)
     {
         using var provider = Build(TestHostEnvironment.Development(), (key, value));

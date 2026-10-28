@@ -87,6 +87,21 @@ public sealed partial class EmailTemplateRendererTests
 
     [Fact]
     [Trait("AC", "FEAT-011/BR-13")]
+    public void Title_FormatCharacters_BidiOverridesAndZeroWidth_AreStripped()
+    {
+        var message = Render(EmailKind.ContactNotAccepted, Context("Cat\u202Eabc\u200Bdef\u2066ghi\uFEFF"));
+
+        message.Text.ShouldContain("Catabcdefghi");
+        message.Html!.ShouldContain("Catabcdefghi");
+        foreach (var hidden in new[] { "\u202E", "\u200B", "\u2066", "\uFEFF" })
+        {
+            message.Text.ShouldNotContain(hidden);
+            message.Html!.ShouldNotContain(hidden);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-13")]
     public void LongTitle_IsCapped()
     {
         var message = Render(EmailKind.ContactNotAccepted, Context(new string('t', 5000)));

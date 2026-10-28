@@ -146,7 +146,8 @@ public sealed class EmailOutboxItem
         LastFailure = Capped(code);
     }
 
-    private static string Capped(string code)
+    /// <summary>The failure code as it is stored: trimmed and at most <see cref="MaxFailureLength"/> characters.</summary>
+    public static string Capped(string code)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
 

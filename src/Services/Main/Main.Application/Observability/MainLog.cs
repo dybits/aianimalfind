@@ -114,4 +114,12 @@ public static partial class MainLog
     /// <summary>E-mails wait in the outbox (count and the age of the oldest in minutes). Information while young, Warning after one hour.</summary>
     [LoggerMessage(EventId = 8806, Message = "{Count} e-mails are waiting in the outbox; the oldest was queued {OldestAgeMinutes} minutes ago.")]
     public static partial void EmailsPending(ILogger logger, LogLevel level, int count, long oldestAgeMinutes);
+
+    /// <summary>A dispatcher no longer held the lease of an e-mail when it wanted to record the result (the row was taken again or removed); nothing was changed.</summary>
+    [LoggerMessage(EventId = 8807, Level = LogLevel.Warning, Message = "E-mail {ItemId} of kind {Kind}: the lease was lost, the result was not recorded.")]
+    public static partial void EmailLeaseLost(ILogger logger, Guid itemId, string kind);
+
+    /// <summary>A dispatcher pass ran into its time cap; the rest of the claimed e-mails wait for their leases.</summary>
+    [LoggerMessage(EventId = 8808, Level = LogLevel.Warning, Message = "The e-mail dispatcher pass reached its time cap; the unsent e-mails wait for the next pass.")]
+    public static partial void EmailPassCutOff(ILogger logger);
 }

@@ -30,24 +30,46 @@ internal sealed class EfEmailOutboxStore(MainDbContext db) : IEmailOutboxStore
 
             if (taken == 1)
             {
-                claimed.Add(candidate);
+                claimed.Add(candidate with { LeaseUntil = leaseUntil });
             }
         }
 
         return claimed;
     }
 
-    public Task CompleteAsync(long id, CancellationToken cancellationToken) =>
-        db.EmailOutbox.Where(item => item.Id == id).ExecuteDeleteAsync(cancellationToken);
+    public async Task<bool> CompleteAsync(long id, DateTimeOffset leaseUntil, CancellationToken cancellationToken) =>
+        await Held(id, leaseUntil).ExecuteDeleteAsync(cancellationToken) == 1;
 
-    public Task PostponeAsync(long id, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken) =>
-        ChangeAsync(id, item => item.Postpone(nextAttemptAt), cancellationToken);
+    public async Task<bool> PostponeAsync(long id, DateTimeOffset leaseUntil, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken) =>
+        await Held(id, leaseUntil).ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(item => item.NextAttemptAt, nextAttemptAt)
+                .SetProperty(item => item.LockedUntil, (DateTimeOffset?)null),
+            cancellationToken) == 1;
 
-    public Task RecordFailureAsync(long id, DateTimeOffset nextAttemptAt, string code, CancellationToken cancellationToken) =>
-        ChangeAsync(id, item => item.MarkAttemptFailed(nextAttemptAt, code), cancellationToken);
+    public async Task<bool> RecordFailureAsync(long id, DateTimeOffset leaseUntil, DateTimeOffset nextAttemptAt, string code, CancellationToken cancellationToken)
+    {
+        var stored = EmailOutboxItem.Capped(code);
+        return await Held(id, leaseUntil).ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(item => item.Attempts, item => item.Attempts + 1)
+                .SetProperty(item => item.NextAttemptAt, nextAttemptAt)
+                .SetProperty(item => item.LockedUntil, (DateTimeOffset?)null)
+                .SetProperty(item => item.LastFailure, stored),
+            cancellationToken) == 1;
+    }
 
-    public Task MarkPermanentlyFailedAsync(long id, DateTimeOffset now, string code, CancellationToken cancellationToken) =>
-        ChangeAsync(id, item => item.MarkPermanentlyFailed(now, code), cancellationToken);
+    public async Task<bool> MarkPermanentlyFailedAsync(long id, DateTimeOffset leaseUntil, DateTimeOffset now, string code, CancellationToken cancellationToken)
+    {
+        var stored = EmailOutboxItem.Capped(code);
+        return await Held(id, leaseUntil).ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(item => item.Attempts, item => item.Attempts + 1)
+                .SetProperty(item => item.FailedAt, (DateTimeOffset?)now)
+                .SetProperty(item => item.LockedUntil, (DateTimeOffset?)null)
+                .SetProperty(item => item.LastFailure, stored),
+            cancellationToken) == 1;
+    }
 
     public async Task<EmailOutboxSummary> GetSummaryAsync(CancellationToken cancellationToken)
     {
@@ -90,18 +112,9 @@ internal sealed class EfEmailOutboxStore(MainDbContext db) : IEmailOutboxStore
                 group.Min(item => (DateTimeOffset?)item.CreatedAt),
                 group.Min(item => (DateTimeOffset?)(item.LockedUntil != null && item.LockedUntil > item.NextAttemptAt ? item.LockedUntil.Value : item.NextAttemptAt))));
 
-    private async Task ChangeAsync(long id, Action<EmailOutboxItem> change, CancellationToken cancellationToken)
-    {
-        var item = await db.EmailOutbox.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
-        if (item is null || item.FailedAt is not null)
-        {
-            // Gone (an erasure removed it) or already failed for good: nothing to change.
-            return;
-        }
-
-        change(item);
-        await db.SaveChangesAsync(cancellationToken);
-    }
+    /// <summary>The row, but only while it is not failed for good and <paramref name="leaseUntil"/> is still the lease on it.</summary>
+    internal IQueryable<EmailOutboxItem> Held(long id, DateTimeOffset leaseUntil) =>
+        db.EmailOutbox.Where(item => item.Id == id && item.FailedAt == null && item.LockedUntil == leaseUntil);
 
     /// <summary>The raw summary row.</summary>
     internal sealed record SummaryRow(int Pending, DateTimeOffset? Oldest, DateTimeOffset? EarliestWake);

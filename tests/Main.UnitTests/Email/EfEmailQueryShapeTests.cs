@@ -60,6 +60,17 @@ public sealed class EfEmailQueryShapeTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public void Held_MatchesOnlyWhileThisDispatchersLeaseIsStillOnTheRow()
+    {
+        var sql = new EfEmailOutboxStore(_db).Held(7, _now).ToQueryString();
+
+        sql.ShouldContain("[Id] =");
+        sql.ShouldContain("[FailedAt] IS NULL");
+        sql.ShouldContain("[LockedUntil] =");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-011/NFR-NoIdleDb")]
     public void Summary_CountsOnlyRowsThatAreStillRetried_AndWakesAtTheLaterOfNextAttemptAndLease()
     {
