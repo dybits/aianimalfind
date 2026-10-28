@@ -775,6 +775,43 @@ only when a mail is due or a producer signals new work (no timer while the outbo
 events 8801-8806 and metrics `main.emails.*` carry ids and codes, never an address, a title or a body. The checks that need the database or
 real mail are in the FEAT-011 manual-checks file (local only).
 
+### Contact requests (FEAT-011, request core)
+
+Main owns contact requests (`main.ContactRequests`, `main.ContactRequestListings`, migration `AddContactRequests`, additive). A signed-in person asks the
+author of an Active listing to exchange e-mail addresses; the request must attach one to three of their own Active listings and carry their consent
+(no free text). Nothing is shared before the author accepts (the answer endpoints and the expiry worker come in the next PR). The row is also the consent
+record. Six endpoints under the tag **ContactRequests** (OpenAPI 3.0 + Scalar), all `Authenticated`, all `Cache-Control: no-store`; Moderator and Admin have no
+extra rights, and anyone who is not a party of a request gets the same 404 `contact-request-not-found`:
+
+| Route | Rate limit | What it does |
+|---|---|---|
+| `GET /api/listings/{id}/contact-eligibility` | `read` | The button state: `Available` (+ own Active listings), `OwnListing`, `NotContactable`, `NoEligibleListing`, `RequestOpen`, `CoolDown`, `AlreadyShared`, `DailyLimit`. Never 404. |
+| `POST /api/contact-requests` | `contact` (20 / h per account, every attempt counts) | Sends a request. 4 KB body cap. 201 + `Location`; 400 field codes `consent.required`, `consentVersion.unknown`, `attachments.required\|too-many\|duplicate`; 409 `listing-not-contactable`, `own-listing`, `attachment-not-eligible`, `contact-request-open`, `contact-cooldown`, `contact-already-shared`, `try-again`; 429 `contact-daily-limit`. |
+| `GET /api/my/contact-requests?box=received\|sent&page=` | `read` | The caller's own list, 20 per page, `{ items, page, pageSize, total }`. The requester sees `Open`, `Accepted`, `Withdrawn` or `NotAccepted` and **no closing time**: a decline cannot be told from an expiry. |
+| `GET /api/my/contact-requests/summary` | `read` | `{ receivedOpen }` for the menu badge. |
+| `GET /api/my/contact-requests/{id}` | `read` | Author view (`box = received`, always `attached` cards, closing time) or requester view (`box = sent`, status only). |
+| `POST /api/my/contact-requests/{id}/withdraw` | `write` | The requester takes back an Open request (the author is not told); idempotent (`changed = false`). |
+
+`availableAgainAt` (409 `contact-cooldown`, 429 `contact-daily-limit`) is a problem member in ISO 8601 UTC (`2026-10-29T14:30:00Z`); `Retry-After` agrees with it.
+An Open request past its `ExpiresAt` is Expired for every reader (to the minute) without a write; the next write that meets it stores the expiry and queues the
+"not accepted" e-mail. When a listing leaves Active (owner close or delete, moderator remove) the same transaction cancels its Open requests (and those whose
+attached listings are all gone) and queues that e-mail; an owner delete also removes the Accepted requests. Reopening never revives a request. The account
+erasure (FEAT-010) now also deletes every request, attachment and queued e-mail of the account and queues a neutral "not accepted" e-mail (no listing data) for
+the people whose open requests asked it. The public listing detail gains `contactable` (false when the author's account is erased).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ContactRequests:LifetimeDays` | `7` | How long the author has to answer. |
+| `ContactRequests:DailyLimit` | `10` | Requests per rolling 24 hours per person, whatever became of them (the Web text "Daily limit reached (10)" follows this value). |
+| `ContactRequests:CooldownHours` | `24` | Wait after a request that was not accepted (decline, expiry, cancellation, withdrawal) before asking about the same listing again. |
+| `ContactRequests:MaxAttachments` | `3` | Own listings a request may attach. |
+| `ContactRequests:ConsentVersion` | `1` | The consent text version the form shows; another value is refused. |
+| `ContactRequests:ExpiryBatchDelay`, `:RetentionDays` | `00:15:00`, `30` | Used by the expiry worker and the purge of the next PR. |
+| `RateLimiting:Contact` | `20` per `01:00:00` | The send limiter. |
+
+Log events 8811-8818 and metrics `main.contact_requests.*` carry ids and codes only. The migration is **not applied** by any test; the checks that need the
+database are in the FEAT-011 manual-checks file (local only).
+
 ## Testing
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
