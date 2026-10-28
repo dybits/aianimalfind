@@ -4,7 +4,7 @@ namespace Main.Application.Erasure;
 /// The data steps of an account erasure (FEAT-010), a Main-owned port so the handler is unit-testable without a database. Every
 /// method works inside the open unit of work and is idempotent: a repeated or retried call finds nothing left to change. The
 /// implementation deletes with set-based statements, so the order the handler calls them in is the order the foreign keys need
-/// (reports, then listings).
+/// (contact requests, then reports, then listings).
 /// </summary>
 public interface IUserErasureStore
 {
@@ -13,6 +13,27 @@ public interface IUserErasureStore
 
     /// <summary>The ids of every listing of the author, soft-deleted ones included.</summary>
     Task<IReadOnlyList<Guid>> GetListingIdsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The distinct ids of the people whose Open contact requests ask this user (as author): they are told, without listing data, that the
+    /// request is not accepted (FEAT-011). Read before the requests are deleted.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetRequestersOfOpenRequestsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes every contact request in which the user is the requester or the author, or whose target is one of the user's listings; the
+    /// attachments and the e-mails queued for those requests go with them (FEAT-011). Returns the number of requests.
+    /// </summary>
+    Task<int> DeleteContactRequestsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Deletes every e-mail row with the user as recipient or counterpart, the permanently failed ones too (FEAT-011, SEC-011-03). Returns the number of rows.</summary>
+    Task<int> DeletePendingEmailsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Queues the neutral "not accepted" e-mail (no listing data) for each requester. Saved by the unit of work's save; call it after
+    /// <see cref="DeletePendingEmailsAsync"/> so the new rows are not removed with the old ones. Returns the number of rows.
+    /// </summary>
+    Task<int> QueueNeutralNotAcceptedAsync(IReadOnlyCollection<Guid> requesterIds, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>Deletes the reports (by anyone) about the author's listings. Returns the number of rows.</summary>
     Task<int> DeleteReportsOfAuthorListingsAsync(Guid userId, CancellationToken cancellationToken);

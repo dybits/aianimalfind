@@ -7,7 +7,8 @@ namespace Main.Api.Features.Internal;
 /// <summary>The answer of the erase call. Both counts are for this call only; a repeated call answers zeros.</summary>
 /// <param name="ListingsErased">Listings hard-deleted by this call.</param>
 /// <param name="PhotoFoldersPending">Photo folders this call could not delete from Blob; Main's retrier finishes them.</param>
-internal sealed record EraseUserResponse(int ListingsErased, int PhotoFoldersPending);
+/// <param name="ContactRequestsDeleted">Contact requests of the user deleted by this call (additive field, FEAT-011).</param>
+internal sealed record EraseUserResponse(int ListingsErased, int PhotoFoldersPending, int ContactRequestsDeleted = 0);
 
 /// <summary>
 /// <c>POST /internal/users/{userId}/erasure</c> (FEAT-010, ADR-0021): Auth tells Main that an account was deleted, and Main erases
@@ -57,7 +58,7 @@ internal static class UserErasureEndpoint
         var result = await handler.HandleAsync(userId, cancellationToken);
 
         return result.IsSuccess
-            ? TypedResults.Ok(new EraseUserResponse(result.Value.ListingsErased, result.Value.PhotoFoldersPending))
+            ? TypedResults.Ok(new EraseUserResponse(result.Value.ListingsErased, result.Value.PhotoFoldersPending, result.Value.ContactRequestsDeleted))
             : MainProblems.FromFailure(result);
     }
 }

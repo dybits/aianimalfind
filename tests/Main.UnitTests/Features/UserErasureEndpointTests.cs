@@ -2,6 +2,7 @@ using System.Text.Json;
 using Main.Api.Features.Internal;
 using Main.Api.Hosting;
 using Main.Application.Abstractions;
+using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.UnitTests.TestSupport;
 using Microsoft.AspNetCore.Authorization;
@@ -29,6 +30,7 @@ public sealed class UserErasureEndpointTests : IDisposable
     private readonly Mock<IUnitOfWork> _unitOfWork = new(MockBehavior.Strict);
     private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
     private readonly Mock<IPhotoFolderErasureSignal> _signal = new(MockBehavior.Strict);
+    private readonly Mock<IEmailDispatchSignal> _emailSignal = new(MockBehavior.Loose);
     private readonly TestMeterFactory _meters = new();
     private readonly WebApplication _app;
 
@@ -51,6 +53,7 @@ public sealed class UserErasureEndpointTests : IDisposable
         _unitOfWork.Object,
         _outbox.Object,
         _signal.Object,
+        _emailSignal.Object,
         new FakeTimeProvider(ListingBuilder.Now),
         new Main.Application.Observability.MainMetrics(_meters),
         new FakeLogger<EraseUserHandler>());
@@ -62,6 +65,10 @@ public sealed class UserErasureEndpointTests : IDisposable
         _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(lockGranted);
         _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _store.Setup(s => s.UpsertErasedAuthorAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _store.Setup(s => s.GetRequestersOfOpenRequestsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _store.Setup(s => s.DeleteContactRequestsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        _store.Setup(s => s.DeletePendingEmailsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        _store.Setup(s => s.QueueNeutralNotAcceptedAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
         _store.Setup(s => s.GetListingIdsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync([_listing]);
         _store.Setup(s => s.DeleteReportsOfAuthorListingsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(0);
         _store.Setup(s => s.DeletePhotoUploadedMessagesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);

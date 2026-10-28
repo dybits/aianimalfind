@@ -1,6 +1,9 @@
 using System.Linq.Expressions;
+using Main.Application.Abstractions;
 using Main.Application.Erasure;
 using Main.Domain.Authors;
+using Main.Domain.ContactRequests;
+using Main.Domain.Email;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +19,7 @@ namespace Main.Infrastructure.Erasure;
 /// (the outbox payload match) are unit-tested through <c>ToQueryString</c>.
 /// </para>
 /// </summary>
-internal sealed class EfUserErasureStore(MainDbContext db) : IUserErasureStore
+internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerator ids) : IUserErasureStore
 {
     /// <summary>How many listing ids one outbox statement matches (one <c>LIKE</c> per id).</summary>
     internal const int OutboxBatchSize = 50;
@@ -36,6 +39,30 @@ internal sealed class EfUserErasureStore(MainDbContext db) : IUserErasureStore
 
     public async Task<IReadOnlyList<Guid>> GetListingIdsAsync(Guid userId, CancellationToken cancellationToken) =>
         await ListingIds(userId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> GetRequestersOfOpenRequestsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await OpenRequestersAsking(userId).ToListAsync(cancellationToken);
+
+    public Task<int> DeleteContactRequestsAsync(Guid userId, CancellationToken cancellationToken) =>
+        ContactRequestsOf(userId).ExecuteDeleteAsync(cancellationToken);
+
+    public Task<int> DeletePendingEmailsAsync(Guid userId, CancellationToken cancellationToken) =>
+        EmailRowsOf(userId).ExecuteDeleteAsync(cancellationToken);
+
+    public Task<int> QueueNeutralNotAcceptedAsync(IReadOnlyCollection<Guid> requesterIds, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(requesterIds);
+
+        // Tracked on purpose: the rows are written by the unit of work's save, in the same transaction as the deletes. They name no request
+        // and no counterpart, so a mail carries no listing data (the listing is erased in the same step).
+        var distinct = requesterIds.Distinct().ToList();
+        foreach (var requesterId in distinct)
+        {
+            db.EmailOutbox.Add(EmailOutboxItem.Create(ids.NewId(), EmailKind.ContactNotAcceptedNeutral, requesterId, null, null, now));
+        }
+
+        return Task.FromResult(distinct.Count);
+    }
 
     public Task<int> DeleteReportsOfAuthorListingsAsync(Guid userId, CancellationToken cancellationToken) =>
         ReportsAboutListingsOf(userId).ExecuteDeleteAsync(cancellationToken);
@@ -90,6 +117,23 @@ internal sealed class EfUserErasureStore(MainDbContext db) : IUserErasureStore
     /// <summary>The ids of every listing of the author, soft-deleted ones included (no query filter exists).</summary>
     internal IQueryable<Guid> ListingIds(Guid userId) =>
         db.Listings.AsNoTracking().Where(listing => listing.AuthorId == userId).Select(listing => listing.Id);
+
+    /// <summary>The people whose Open requests ask the user as author (never the user themselves).</summary>
+    internal IQueryable<Guid> OpenRequestersAsking(Guid userId) =>
+        db.ContactRequests.AsNoTracking()
+            .Where(request => request.AuthorId == userId && request.Status == ContactRequestStatus.Open && request.RequesterId != userId)
+            .Select(request => request.RequesterId)
+            .Distinct();
+
+    /// <summary>Every request of the user as requester or author, or about one of the user's listings.</summary>
+    internal IQueryable<ContactRequest> ContactRequestsOf(Guid userId) =>
+        db.ContactRequests.Where(request => request.RequesterId == userId
+            || request.AuthorId == userId
+            || db.Listings.Any(listing => listing.Id == request.TargetListingId && listing.AuthorId == userId));
+
+    /// <summary>The queued e-mails that name the user as recipient or counterpart, failed ones included.</summary>
+    internal IQueryable<EmailOutboxItem> EmailRowsOf(Guid userId) =>
+        db.EmailOutbox.Where(item => item.RecipientUserId == userId || item.CounterpartUserId == userId);
 
     /// <summary>The reports (by anyone) about the author's listings.</summary>
     internal IQueryable<Main.Domain.Moderation.ListingReport> ReportsAboutListingsOf(Guid userId) =>

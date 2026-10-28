@@ -25,7 +25,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-010/US-2/S7")]
     public void PhotoUploadedMessages_MatchTheTypeAndEachListingIdInThePayload()
     {
-        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([_l1, _l2]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([_l1, _l2]).ToQueryString();
 
         sql.ShouldContain("[Type] = 'PhotoUploadedV1'");
         sql.ShouldContain("11111111-2222-3333-4444-555555555551");
@@ -40,7 +40,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-010/US-2/S7")]
     public void PhotoUploadedMessages_OneListing_HasNoOr()
     {
-        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([_l1]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([_l1]).ToQueryString();
 
         sql.ShouldContain("11111111-2222-3333-4444-555555555551");
         sql.ShouldNotContain(" OR ");
@@ -50,7 +50,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-010/US-2/S7")]
     public void PhotoUploadedMessages_NoIds_MatchesNothing()
     {
-        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([]).ToQueryString();
 
         sql.ShouldContain("WHERE 0 = 1");
     }
@@ -61,7 +61,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     {
         var upper = Guid.Parse("ABCDEF01-2345-6789-ABCD-EF0123456789");
 
-        var sql = new EfUserErasureStore(_db).PhotoUploadedMessages([upper]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([upper]).ToQueryString();
 
         sql.ShouldContain("abcdef01-2345-6789-abcd-ef0123456789");
     }
@@ -83,7 +83,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-010/US-2/S1")]
     public void ReportsAboutListingsOf_FollowTheListingOwner()
     {
-        var sql = new EfUserErasureStore(_db).ReportsAboutListingsOf(_user).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).ReportsAboutListingsOf(_user).ToQueryString();
 
         sql.ShouldContain("[main].[Listings]");
         sql.ShouldContain("[AuthorId]");
@@ -93,7 +93,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-010/US-2/S1")]
     public void ListingIds_AreTheOwnersListingsOfAnyStatus_SoSoftDeletedOnesAreIncluded()
     {
-        var sql = new EfUserErasureStore(_db).ListingIds(_user).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).ListingIds(_user).ToQueryString();
 
         sql.ShouldContain("[AuthorId] = @");
         sql.ShouldNotContain("IsDeleted");
@@ -114,7 +114,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     [Fact]
     public async Task AddFolderErasures_NoIds_TouchesNothing()
     {
-        await new EfUserErasureStore(_db).AddFolderErasuresAsync([], TestSupport.ListingBuilder.Now, TestContext.Current.CancellationToken);
+        await new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).AddFolderErasuresAsync([], TestSupport.ListingBuilder.Now, TestContext.Current.CancellationToken);
 
         _db.PhotoFolderErasures.Local.ShouldBeEmpty();
     }

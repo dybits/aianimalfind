@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Results;
 using Main.UnitTests.TestSupport;
@@ -20,6 +21,7 @@ public sealed class EraseUserHandlerTests : IDisposable
     private readonly Mock<IUnitOfWork> _unitOfWork = new(MockBehavior.Strict);
     private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
     private readonly Mock<IPhotoFolderErasureSignal> _signal = new(MockBehavior.Strict);
+    private readonly Mock<IEmailDispatchSignal> _emailSignal = new(MockBehavior.Strict);
     private readonly FakeTimeProvider _time = new(ListingBuilder.Now);
     private readonly TestMeterFactory _meters = new();
     private readonly FakeLogger<EraseUserHandler> _logger = new();
@@ -36,6 +38,7 @@ public sealed class EraseUserHandlerTests : IDisposable
         _unitOfWork.Object,
         _outbox.Object,
         _signal.Object,
+        _emailSignal.Object,
         _time,
         new Main.Application.Observability.MainMetrics(_meters),
         _logger);
@@ -69,8 +72,19 @@ public sealed class EraseUserHandlerTests : IDisposable
             });
     }
 
-    private void SetupStore(params Guid[] listingIds)
+    private void SetupStore(params Guid[] listingIds) => SetupStore(listingIds, requesters: [], requestsDeleted: 0, pendingMailsDeleted: 0);
+
+    private void SetupStore(Guid[] listingIds, Guid[] requesters, int requestsDeleted, int pendingMailsDeleted)
     {
+        _store.Setup(s => s.GetRequestersOfOpenRequestsAsync(_user, It.IsAny<CancellationToken>())).Returns(() =>
+        {
+            _journal.Add("open-requesters");
+            return Task.FromResult<IReadOnlyList<Guid>>(requesters);
+        });
+        _store.Setup(s => s.DeleteContactRequestsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Count("contact-requests", requestsDeleted));
+        _store.Setup(s => s.DeletePendingEmailsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Count("pending-mails", pendingMailsDeleted));
+        _store.Setup(s => s.QueueNeutralNotAcceptedAsync(It.IsAny<IReadOnlyCollection<Guid>>(), ListingBuilder.Now, It.IsAny<CancellationToken>()))
+            .Returns<IReadOnlyCollection<Guid>, DateTimeOffset, CancellationToken>((ids, _, _) => Count("neutral-mails", ids.Count));
         _store.Setup(s => s.UpsertErasedAuthorAsync(_user, ListingBuilder.Now, It.IsAny<CancellationToken>())).Returns(() => Step("author"));
         _store.Setup(s => s.GetListingIdsAsync(_user, It.IsAny<CancellationToken>()))
             .Returns(() =>
@@ -114,10 +128,10 @@ public sealed class EraseUserHandlerTests : IDisposable
         result.Value.ShouldBe(new EraseUserResult(2, 2));
         _journal.ShouldBe(
             [
-                "lock", "author", "ids", "reports", "outbox-photo", "listings", "comments", "actor-emails", "folders",
+                "lock", "author", "ids", "open-requesters", "contact-requests", "pending-mails", "neutral-mails", "reports", "outbox-photo", "listings", "comments", "actor-emails", "folders",
                 $"erased:{_listing1:N}", $"erased:{_listing2:N}", "save",
             ],
-            "reports go before listings (NO ACTION keys); the lock is first; one save at the end");
+            "contact requests and their mails go first, then reports before listings (NO ACTION keys); the lock is first; one save at the end");
         _commits.ShouldBe(1);
         _runs.ShouldBe(1);
     }
@@ -294,5 +308,109 @@ public sealed class EraseUserHandlerTests : IDisposable
 
         _outbox.Verify(o => o.AddListingErased(_listing1, ListingBuilder.Now), Times.Once);
         _outbox.VerifyNoOtherCalls();
+    }
+
+    // ---- FEAT-011: contact requests and queued e-mails ----
+
+    private static readonly Guid _requesterA = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000b1");
+    private static readonly Guid _requesterB = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000b2");
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_DeletesContactRequestsAndPendingMailsBeforeTheListings_AndQueuesTheNeutralMailsAfterThem()
+    {
+        SetupTransaction();
+        SetupStore([_listing1], [_requesterA], requestsDeleted: 3, pendingMailsDeleted: 2);
+        _signal.Setup(s => s.Notify());
+        _emailSignal.Setup(s => s.Notify());
+
+        var result = await Handler().HandleAsync(_user, Ct);
+
+        result.Value.ShouldBe(new EraseUserResult(1, 1, 3));
+        var steps = _journal;
+        steps.IndexOf("open-requesters").ShouldBeLessThan(steps.IndexOf("contact-requests"));
+        steps.IndexOf("contact-requests").ShouldBeLessThan(steps.IndexOf("pending-mails"));
+        steps.IndexOf("pending-mails").ShouldBeLessThan(steps.IndexOf("neutral-mails"), "the neutral mails must not be removed by the delete of the user's own mails");
+        steps.IndexOf("neutral-mails").ShouldBeLessThan(steps.IndexOf("listings"));
+        steps.IndexOf("contact-requests").ShouldBeLessThan(steps.IndexOf("reports"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_ThePeopleWhoseOpenRequestsAskedTheUser_GetTheNeutralMail_AndTheDispatcherIsWokenAfterTheCommit()
+    {
+        SetupTransaction();
+        SetupStore([_listing1], [_requesterA, _requesterB], requestsDeleted: 2, pendingMailsDeleted: 0);
+        _signal.Setup(s => s.Notify());
+        var commitsWhenWoken = -1;
+        _emailSignal.Setup(s => s.Notify()).Callback(() => commitsWhenWoken = _commits);
+
+        await Handler().HandleAsync(_user, Ct);
+
+        _store.Verify(
+            s => s.QueueNeutralNotAcceptedAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _requesterA, _requesterB })), ListingBuilder.Now, It.IsAny<CancellationToken>()),
+            Times.Once);
+        commitsWhenWoken.ShouldBe(1);
+        _emailSignal.Verify(s => s.Notify(), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_WhenTheUserOnlyRequested_NoOneIsMailed_AndTheDispatcherIsNotWoken()
+    {
+        SetupTransaction();
+        SetupStore([_listing1], [], requestsDeleted: 4, pendingMailsDeleted: 1);
+        _signal.Setup(s => s.Notify());
+
+        var result = await Handler().HandleAsync(_user, Ct);
+
+        result.Value.ContactRequestsDeleted.ShouldBe(4);
+        _emailSignal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_AgainWithNothingLeft_IsTheSameQuietResult_AndMailsNobody()
+    {
+        SetupTransaction();
+        SetupStore();
+
+        var first = await Handler().HandleAsync(_user, Ct);
+        var second = await Handler().HandleAsync(_user, Ct);
+
+        first.Value.ShouldBe(new EraseUserResult(0, 0, 0));
+        second.Value.ShouldBe(first.Value);
+        _emailSignal.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_WhenTheContactStepFails_RollsBack_AndAnswers503()
+    {
+        SetupTransaction();
+        SetupStore([_listing1], [], 0, 0);
+        _store.Setup(s => s.DeleteContactRequestsAsync(_user, It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException("server.database.windows.net"));
+
+        var result = await Handler().HandleAsync(_user, Ct);
+
+        result.Status.ShouldBe(ResultStatus.Unavailable);
+        _commits.ShouldBe(0);
+        _store.Verify(s => s.DeleteListingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _emailSignal.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-privacy")]
+    public async Task Erase_LogsTheContactCountsOnly()
+    {
+        SetupTransaction();
+        SetupStore([_listing1], [_requesterA], requestsDeleted: 2, pendingMailsDeleted: 1);
+        _signal.Setup(s => s.Notify());
+        _emailSignal.Setup(s => s.Notify());
+
+        await Handler().HandleAsync(_user, Ct);
+
+        var log = _logger.Collector.GetSnapshot().Single(r => r.Id.Id == 8818);
+        log.Message.ShouldBe($"User {_user} erased: 2 contact requests, 1 pending e-mails removed, 1 neutral e-mails queued.");
     }
 }
