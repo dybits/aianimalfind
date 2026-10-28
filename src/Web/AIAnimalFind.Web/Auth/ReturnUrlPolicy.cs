@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace AIAnimalFind.Web.Auth;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace AIAnimalFind.Web.Auth;
 /// this app, never an absolute URL, a protocol-relative URL or a script URL. Anything else, and any page that must not be a
 /// landing page (the sign-in pages and the BFF endpoints), becomes <see cref="DefaultPath"/>. Pure.
 /// </summary>
-internal static class ReturnUrlPolicy
+internal static partial class ReturnUrlPolicy
 {
     /// <summary>Where a person lands when there is no safe return URL.</summary>
     public const string DefaultPath = "/account";
@@ -22,6 +24,16 @@ internal static class ReturnUrlPolicy
         "/account/google",
         "/error",
     };
+
+    /// <summary>
+    /// The confirm POSTs of a contact request (FEAT-011): they exist only as POSTs, so a person coming back from sign-in by GET would meet a 405.
+    /// The page of the request (and its confirm step) is the way back instead.
+    /// </summary>
+    [GeneratedRegex(
+        @"^/my/contact-requests/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(accept|decline|withdraw)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 100)]
+    private static partial Regex ContactAnswerPath();
 
     /// <summary>Returns the candidate when it is a safe in-app path, otherwise <see cref="DefaultPath"/>.</summary>
     public static string Resolve(string? candidate) => IsAllowed(candidate) ? candidate! : DefaultPath;
@@ -96,6 +108,6 @@ internal static class ReturnUrlPolicy
             path = path[..^1];
         }
 
-        return DeniedPaths.Contains(path);
+        return DeniedPaths.Contains(path) || ContactAnswerPath().IsMatch(path);
     }
 }
