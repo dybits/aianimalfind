@@ -148,7 +148,7 @@
        state of the button comes from Main. *@
     @if (_listing.Viewer?.IsAuthor != true)
     {
-        <ContactBlock ListingId="_listing.Id" Status="@_listing.Status" SignedIn="_signedIn" />
+        <ContactBlock ListingId="_listing.Id" Status="@_listing.Status" SignedIn="_signedIn" Contactable="_listing.Contactable" />
     }
 
     @if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active")

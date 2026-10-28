@@ -854,10 +854,6 @@ a:hover {
   margin: 1rem 0;
 }
 
-.menu-count {
-  font-weight: 600;
-}
-
 @media (max-width: 30em) {
   .contact-actions .button,
   .contact-confirm .button {

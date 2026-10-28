@@ -66,6 +66,10 @@
     [Parameter]
     public bool SignedIn { get; set; }
 
+    /// <summary>The <c>contactable</c> flag of the public listing: <see langword="false"/> hides the button for everyone; absent (null) changes nothing.</summary>
+    [Parameter]
+    public bool? Contactable { get; set; }
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
@@ -74,6 +78,12 @@
     protected override async Task OnInitializedAsync()
     {
         var active = string.Equals(Status, "Active", StringComparison.Ordinal);
+        if (active && Contactable == false)
+        {
+            Say("NotContactable", ContactTexts.NoLongerAccepting);
+            return;
+        }
+
         if (!SignedIn)
         {
             _view = active ? View.SignIn : View.Hidden;

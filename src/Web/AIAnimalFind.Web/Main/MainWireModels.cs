@@ -46,6 +46,9 @@ internal sealed class ListingDetailsWire
 
     public ViewerWire? Viewer { get; init; }
 
+    /// <summary>FEAT-011: false when nobody can ask this listing's author for contact (imported, author erased, not Active). Absent means "unknown": the page behaves as before.</summary>
+    public bool? Contactable { get; init; }
+
     // Author-only members: absent from the public shape.
     public ExactLocationWire? ExactLocation { get; init; }
 
@@ -371,10 +374,16 @@ internal sealed class ContactRequestDetailWire
 
     public List<ContactCardWire>? Attached { get; init; }
 
+    /// <summary>"received" for the author's view, "sent" for the requester's (the words of the lists). Optional.</summary>
+    public string? Box { get; init; }
+
     public string? EmailDelivery { get; init; }
 
-    /// <summary>True for the author's view of the request.</summary>
-    public bool IsAuthorView => Attached is not null;
+    /// <summary>
+    /// True for the author's view. An explicit <see cref="Box"/> decides (an unknown value is the requester's view, which offers no accept or
+    /// decline); without it the presence of <see cref="Attached"/> does.
+    /// </summary>
+    public bool IsAuthorView => Box is null ? Attached is not null : string.Equals(Box, "received", StringComparison.Ordinal);
 }
 
 /// <summary>The 200 answer of accept, decline and withdraw. <c>changed = false</c> means the request had been answered already.</summary>

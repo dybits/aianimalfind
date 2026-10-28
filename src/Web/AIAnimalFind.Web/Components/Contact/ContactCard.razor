@@ -6,6 +6,9 @@
    checkbox choice (the contact form); otherwise the title links to the public page of the listing. *@
 @if (SelectName is not null)
 {
+    @* A choice is only offered for a listing that can still be attached. *@
+    @if (Card.Available)
+    {
     <li class="listing-row listing-card contact-card contact-card-choice" data-contact-card="@Card.Id.ToString("D")">
         <input type="checkbox" id="@InputId" name="@SelectName" value="@Card.Id.ToString("D")" checked="@Selected" />
         <label for="@InputId">
@@ -18,6 +21,7 @@
             </span>
         </label>
     </li>
+    }
 }
 else
 {

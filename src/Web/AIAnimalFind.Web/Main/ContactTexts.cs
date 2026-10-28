@@ -21,10 +21,10 @@ internal static class ContactTexts
     public const string ContactTheAuthor = "Contact the author";
     public const string SignInFirstHint = "You will be asked to sign in first.";
     public const string ShareHint = "Your e-mail address is shared only if the author accepts.";
-    public const string NoLongerAccepting = "This listing is no longer accepting contact";
-    public const string NoEligibleListing = "To contact the author, first publish your own listing";
+    public const string NoLongerAccepting = "This listing is no longer accepting contact.";
+    public const string NoEligibleListing = "To contact the author, first publish your own listing.";
     public const string CreateAListing = "Create a listing";
-    public const string AlreadyShared = "You already exchanged e-mails about this listing";
+    public const string AlreadyShared = "You already exchanged e-mails about this listing.";
     public const string ViewSentRequests = "View my sent requests";
     public const string ContactUnavailable = "Contact requests are temporarily unavailable. Please try again in a moment.";
 
@@ -39,10 +39,10 @@ internal static class ContactTexts
     public const string SendRequest = "Send request";
     public const string Cancel = "Cancel";
     public const string RequestSent = "Request sent. The author has 7 days to answer.";
-    public const string ChooseAtLeastOne = "Choose at least one of your listings so the author knows who is asking";
-    public const string TooManyAttached = "You can attach up to 3 listings";
+    public const string ChooseAtLeastOne = "Choose at least one of your listings so the author knows who is asking.";
+    public const string TooManyAttached = "You can attach up to 3 listings.";
     public const string AttachDuplicate = "Each listing can be attached only once.";
-    public const string ConsentRequired = "Please agree to share your e-mail if the author accepts";
+    public const string ConsentRequired = "Please agree to share your e-mail if the author accepts.";
     public const string ConsentChanged = "The agreement text has changed. Please reload the page and try again.";
     public const string AttachmentNotEligible = "One of the listings you chose cannot be attached any more. Please reload the page and choose again.";
     public const string OwnListing = "This is your own listing.";
@@ -52,7 +52,7 @@ internal static class ContactTexts
     public const string ListHeading = "Contact requests";
     public const string Received = "Received";
     public const string Sent = "Sent";
-    public const string NoRequestsYet = "No contact requests yet";
+    public const string NoRequestsYet = "No contact requests yet.";
     public const string PreviousPage = "Previous page";
     public const string NextPage = "Next page";
     public const string NoLongerAvailable = "No longer available";
@@ -60,7 +60,7 @@ internal static class ContactTexts
     public const string BackToRequests = "Back to contact requests";
     public const string ListingAsked = "Listing";
     public const string AttachedHeading = "The requester's listings";
-    public const string NothingSharedUntilAccept = "No e-mail or phone is shared until you accept";
+    public const string NothingSharedUntilAccept = "No e-mail or phone is shared until you accept.";
     public const string RequesterWaiting = "The author has not answered yet. Your e-mail address is shared only if they accept.";
     public const string AcceptButton = "Share my e-mail";
     public const string DeclineButton = "Decline";
@@ -109,18 +109,18 @@ internal static class ContactTexts
     };
 
     public static string RequestSentOn(DateTimeOffset sentAt) =>
-        string.Create(CultureInfo.InvariantCulture, $"Request sent on {sentAt.UtcDateTime:d MMMM yyyy}");
+        string.Create(CultureInfo.InvariantCulture, $"Request sent on {sentAt.UtcDateTime:d MMMM yyyy}.");
 
     public static string CoolDownUntil(DateTimeOffset? availableAgainAt) =>
         availableAgainAt is { } time
             ? $"You can send a new request for this listing after {Time(time)}."
             : "You can send a new request for this listing a little later.";
 
-    /// <summary>"Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC" (the story's sentence).</summary>
+    /// <summary>"Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC." (the story's sentence).</summary>
     public static string DailyLimit(DateTimeOffset? availableAgainAt) =>
         availableAgainAt is { } time
-            ? $"Daily limit reached (10). Try again after {Time(time)}"
-            : "Daily limit reached (10). Try again later";
+            ? $"Daily limit reached (10). Try again after {Time(time)}."
+            : "Daily limit reached (10). Try again later.";
 
     public static string AttachedCount(int count) => count == 1 ? "1 listing attached" : string.Create(CultureInfo.InvariantCulture, $"{count} listings attached");
 
@@ -141,7 +141,7 @@ internal static class ContactTexts
     public static string StatusText(string? status, bool authorView) => (status, authorView) switch
     {
         ("Open", true) => "Waiting for your answer",
-        ("Open", false) => "Waiting for the author's answer",
+        ("Open", false) => "Open",
         ("Accepted", _) => "Accepted",
         ("Declined", true) => "Declined",
         ("Expired", true) => "Expired",
