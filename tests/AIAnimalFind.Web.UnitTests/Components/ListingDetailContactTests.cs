@@ -78,7 +78,7 @@ public sealed class ListingDetailContactTests : WebTestContext
 
         var cut = RenderPage(Listing());
 
-        cut.Find("[data-contact-state=NoEligibleListing]").TextContent.ShouldBe("To contact the author, first publish your own listing");
+        cut.Find("[data-contact-state=NoEligibleListing]").TextContent.ShouldBe("To contact the author, first publish your own listing.");
         var link = cut.Find("a[data-create-listing]");
         link.TextContent.ShouldBe("Create a listing");
         link.GetAttribute("href").ShouldBe("/listings/new");
@@ -93,7 +93,7 @@ public sealed class ListingDetailContactTests : WebTestContext
 
         var cut = RenderPage(Listing());
 
-        cut.Find("[data-contact-state=RequestOpen]").TextContent.ShouldBe("Request sent on 28 October 2026");
+        cut.Find("[data-contact-state=RequestOpen]").TextContent.ShouldBe("Request sent on 28 October 2026.");
         cut.Find("a[href='/my/contact-requests?box=sent']").ShouldNotBeNull();
         cut.FindAll("a[data-contact-button]").ShouldBeEmpty();
     }
@@ -104,9 +104,9 @@ public sealed class ListingDetailContactTests : WebTestContext
     [Trait("AC", "FEAT-011/US-1/S11")]
     [Trait("AC", "FEAT-011/US-1/S13")]
     [InlineData("CoolDown", "You can send a new request for this listing after 29 October 2026, 14:30 UTC.")]
-    [InlineData("DailyLimit", "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC")]
-    [InlineData("AlreadyShared", "You already exchanged e-mails about this listing")]
-    [InlineData("NotContactable", "This listing is no longer accepting contact")]
+    [InlineData("DailyLimit", "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC.")]
+    [InlineData("AlreadyShared", "You already exchanged e-mails about this listing.")]
+    [InlineData("NotContactable", "This listing is no longer accepting contact.")]
     [InlineData("Brand-new-state", "Contact requests are temporarily unavailable. Please try again in a moment.")]
     public void OtherStates_ShowOneFixedSentence_AndNoButton(string state, string expected)
     {
@@ -117,6 +117,28 @@ public sealed class ListingDetailContactTests : WebTestContext
         cut.Find("[data-contact-section] p[data-contact-state]").TextContent.ShouldBe(expected);
         cut.FindAll("a[data-contact-button]").ShouldBeEmpty();
         cut.FindAll("a[data-contact-signin]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-011/US-1/S13")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ContactableFalse_HidesTheButtonForVisitorsAndSignedInPeople(bool signedIn)
+    {
+        Eligibility("Available");
+        var listing = Listing();
+
+        var cut = RenderPage(new ListingDetailsWire { Id = listing.Id, Title = listing.Title, Type = listing.Type, Species = listing.Species, Status = "Active", AreaText = listing.AreaText, OccurredOn = listing.OccurredOn, Viewer = listing.Viewer, Contactable = false }, signedIn);
+
+        cut.Find("[data-contact-state=NotContactable]").TextContent.ShouldBe("This listing is no longer accepting contact.");
+        cut.FindAll("a[data-contact-button], a[data-contact-signin]").ShouldBeEmpty();
+        VerifyNoEligibilityCall();
+    }
+
+    [Fact]
+    public void ContactableAbsent_KeepsTheVisitorButton()
+    {
+        RenderPage(Listing(), signedIn: false).Find("a[data-contact-signin]").ShouldNotBeNull();
     }
 
     [Fact]
@@ -160,7 +182,7 @@ public sealed class ListingDetailContactTests : WebTestContext
     {
         var cut = RenderPage(Listing(status: status, staff: true));
 
-        cut.Find("[data-contact-state=NotContactable]").TextContent.ShouldBe("This listing is no longer accepting contact");
+        cut.Find("[data-contact-state=NotContactable]").TextContent.ShouldBe("This listing is no longer accepting contact.");
         VerifyNoEligibilityCall();
     }
 

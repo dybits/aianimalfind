@@ -163,7 +163,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         var cut = RenderPage();
 
-        cut.Find("[data-no-eligible]").TextContent.ShouldBe("To contact the author, first publish your own listing");
+        cut.Find("[data-no-eligible]").TextContent.ShouldBe("To contact the author, first publish your own listing.");
         var link = cut.Find("a[data-create-listing]");
         link.TextContent.ShouldBe("Create a listing");
         link.GetAttribute("href").ShouldBe("/listings/new");
@@ -191,7 +191,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         var cut = RenderPage();
 
-        cut.Find("[data-request-open]").TextContent.ShouldBe("Request sent on 28 October 2026");
+        cut.Find("[data-request-open]").TextContent.ShouldBe("Request sent on 28 October 2026.");
         cut.Find("a[href='/my/contact-requests?box=sent']").ShouldNotBeNull();
         cut.FindAll("form").ShouldBeEmpty();
     }
@@ -201,11 +201,11 @@ public sealed class ContactAuthorPageTests : WebTestContext
     [Trait("AC", "FEAT-011/US-1/S9")]
     [Trait("AC", "FEAT-011/US-1/S10")]
     [Trait("AC", "FEAT-011/US-1/S11")]
-    [InlineData("NotContactable", "This listing is no longer accepting contact")]
+    [InlineData("NotContactable", "This listing is no longer accepting contact.")]
     [InlineData("OwnListing", "This is your own listing.")]
     [InlineData("CoolDown", "You can send a new request for this listing after 29 October 2026, 14:30 UTC.")]
-    [InlineData("AlreadyShared", "You already exchanged e-mails about this listing")]
-    [InlineData("DailyLimit", "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC")]
+    [InlineData("AlreadyShared", "You already exchanged e-mails about this listing.")]
+    [InlineData("DailyLimit", "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC.")]
     [InlineData("SomethingNew", "Contact requests are temporarily unavailable. Please try again in a moment.")]
     public void Get_OtherStates_ShowOneFixedSentenceAndNoForm(string state, string expected)
     {
@@ -255,7 +255,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         await SubmitAsync(cut, consent: true);
 
-        cut.Find("#attach-error").TextContent.ShouldContain("Choose at least one of your listings so the author knows who is asking");
+        cut.Find("#attach-error").TextContent.ShouldContain("Choose at least one of your listings so the author knows who is asking.");
         cut.Find("#contact-errors").TextContent.ShouldContain("Choose at least one of your listings");
         VerifyNoCreate();
         _http.Response.StatusCode.ShouldBe(400);
@@ -270,7 +270,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         await SubmitAsync(cut, consent: true);
 
-        cut.Find("#attach-error").TextContent.ShouldContain("You can attach up to 3 listings");
+        cut.Find("#attach-error").TextContent.ShouldContain("You can attach up to 3 listings.");
         VerifyNoCreate();
         cut.FindAll("input[name=attached][checked]").Count.ShouldBe(4);
     }
@@ -283,7 +283,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         await SubmitAsync(cut, consent: false);
 
-        cut.Find("#consent-error").TextContent.ShouldContain("Please agree to share your e-mail if the author accepts");
+        cut.Find("#consent-error").TextContent.ShouldContain("Please agree to share your e-mail if the author accepts.");
         cut.Find("#consent").GetAttribute("aria-invalid").ShouldBe("true");
         cut.Find("#consent").GetAttribute("aria-describedby").ShouldBe("consent-hint consent-error");
         cut.FindAll("input[name=attached][checked]").Select(b => b.GetAttribute("value")).ShouldBe([_m1.ToString("D"), _m2.ToString("D")]);
@@ -357,14 +357,14 @@ public sealed class ContactAuthorPageTests : WebTestContext
     [Trait("AC", "FEAT-011/US-1/S9")]
     [Trait("AC", "FEAT-011/US-1/S10")]
     [Trait("AC", "FEAT-011/US-1/S11")]
-    [InlineData(409, "listing-not-contactable", "This listing is no longer accepting contact", 409)]
+    [InlineData(409, "listing-not-contactable", "This listing is no longer accepting contact.", 409)]
     [InlineData(409, "own-listing", "This is your own listing.", 409)]
     [InlineData(409, "attachment-not-eligible", "One of the listings you chose cannot be attached any more.", 409)]
     [InlineData(409, "contact-request-open", "You already sent a request for this listing.", 409)]
     [InlineData(409, "contact-cooldown", "You can send a new request for this listing after 29 October 2026, 14:30 UTC.", 409)]
-    [InlineData(409, "contact-already-shared", "You already exchanged e-mails about this listing", 409)]
+    [InlineData(409, "contact-already-shared", "You already exchanged e-mails about this listing.", 409)]
     [InlineData(409, "try-again", "Your previous request is still being processed.", 409)]
-    [InlineData(429, "contact-daily-limit", "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC", 429)]
+    [InlineData(429, "contact-daily-limit", "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC.", 429)]
     [InlineData(503, "database-unavailable", "Contact requests are temporarily unavailable.", 503)]
     [InlineData(500, null, "Something went wrong. Please reload the page and try again.", 503)]
     public async Task Post_EveryRefusal_ShowsOneFixedSentence_AndTheMatchingStatus(int status, string? code, string expected, int pageStatus)
@@ -404,7 +404,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         await SubmitAsync(cut, consent: true);
 
-        cut.Find("#attach-error").TextContent.ShouldContain("You can attach up to 3 listings");
+        cut.Find("#attach-error").TextContent.ShouldContain("You can attach up to 3 listings.");
         _http.Response.StatusCode.ShouldBe(400);
     }
 
@@ -469,6 +469,25 @@ public sealed class ContactAuthorPageTests : WebTestContext
         var cut = RenderPage();
 
         cut.Find("p.notice").TextContent.ShouldBe("Contact requests are temporarily unavailable. Please try again in a moment.");
+        _http.Response.StatusCode.ShouldBe(503);
+    }
+
+    [Fact]
+    public void Get_AnUnavailableCardInTheEligibleList_IsNotOffered()
+    {
+        Eligibility("Available", Card(_m1, "Mine"), new ContactCardWire { Id = _m2, Available = false });
+
+        RenderPage().FindAll("input[name=attached]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Post_WhenTheEligibilityReadFailed_KeepsThe503()
+    {
+        EligibilityFails(new MainFailure(503, null, MainFailure.NoFieldErrors, null, null, null));
+        var cut = RenderPage(post: true, _m1);
+
+        await cut.Find("form[method=post]").SubmitAsync();
+
         _http.Response.StatusCode.ShouldBe(503);
     }
 

@@ -15,11 +15,11 @@ public sealed class ContactProblemMapperTests
     [Theory]
     [Trait("AC", "FEAT-011/US-1/S6")]
     [Trait("AC", "FEAT-011/US-1/S11")]
-    [InlineData(409, "listing-not-contactable", "This listing is no longer accepting contact")]
+    [InlineData(409, "listing-not-contactable", "This listing is no longer accepting contact.")]
     [InlineData(409, "own-listing", "This is your own listing.")]
     [InlineData(409, "attachment-not-eligible", "One of the listings you chose cannot be attached any more. Please reload the page and choose again.")]
     [InlineData(409, "contact-request-open", "You already sent a request for this listing.")]
-    [InlineData(409, "contact-already-shared", "You already exchanged e-mails about this listing")]
+    [InlineData(409, "contact-already-shared", "You already exchanged e-mails about this listing.")]
     [InlineData(409, "try-again", "Your previous request is still being processed. Please try again in a moment.")]
     [InlineData(409, "something-new", "Something went wrong. Please reload the page and try again.")]
     [InlineData(409, null, "Something went wrong. Please reload the page and try again.")]
@@ -55,14 +55,14 @@ public sealed class ContactProblemMapperTests
     {
         var errors = MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit", TimeSpan.FromHours(1), _again));
 
-        errors.Summary.ShouldBe(["Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC"]);
+        errors.Summary.ShouldBe(["Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC."]);
         errors.RetryAfter.ShouldBe(TimeSpan.FromHours(1));
     }
 
     [Fact]
     public void Create_DailyLimitWithoutATime_SaysTryAgainLater()
     {
-        MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit")).Summary.ShouldBe(["Daily limit reached (10). Try again later"]);
+        MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit")).Summary.ShouldBe(["Daily limit reached (10). Try again later."]);
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public sealed class ContactProblemMapperTests
     [Trait("AC", "FEAT-011/US-1/S3")]
     [Trait("AC", "FEAT-011/US-1/S4")]
     [Trait("AC", "FEAT-011/US-1/S7")]
-    [InlineData("consent", "consent.required", "consent", "Please agree to share your e-mail if the author accepts")]
+    [InlineData("consent", "consent.required", "consent", "Please agree to share your e-mail if the author accepts.")]
     [InlineData("consentVersion", "consentVersion.unknown", "consent", "The agreement text has changed. Please reload the page and try again.")]
-    [InlineData("attachments", "attachments.required", "attachments", "Choose at least one of your listings so the author knows who is asking")]
-    [InlineData("attachments", "attachments.too-many", "attachments", "You can attach up to 3 listings")]
+    [InlineData("attachments", "attachments.required", "attachments", "Choose at least one of your listings so the author knows who is asking.")]
+    [InlineData("attachments", "attachments.too-many", "attachments", "You can attach up to 3 listings.")]
     [InlineData("attachments", "attachments.duplicate", "attachments", "Each listing can be attached only once.")]
     public void Create_BadRequest_IsShownNextToTheField(string field, string code, string target, string expected)
     {
@@ -170,7 +170,7 @@ public sealed class ContactProblemMapperTests
 
     [Theory]
     [Trait("AC", "FEAT-011/US-2/S3")]
-    [InlineData("Open", false, "Waiting for the author's answer")]
+    [InlineData("Open", false, "Open")]
     [InlineData("Accepted", false, "Accepted")]
     [InlineData("Withdrawn", false, "Withdrawn")]
     [InlineData("NotAccepted", false, "Not accepted")]

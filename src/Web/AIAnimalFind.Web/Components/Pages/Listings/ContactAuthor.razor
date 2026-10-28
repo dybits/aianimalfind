@@ -153,7 +153,7 @@ else
         _state = ContactStates.Parse(result.Value.State);
         _openSentAt = result.Value.OpenRequestSentAt;
         _againAt = result.Value.AvailableAgainAt;
-        _eligible = [.. result.Value.EligibleListings ?? []];
+        _eligible = [.. (result.Value.EligibleListings ?? []).Where(card => card.Available)];
 
         if (_state == ContactState.Available && _eligible.Count == 0)
         {
@@ -182,7 +182,12 @@ else
         if (_state != ContactState.Available)
         {
             // Nothing can be sent in this state; the page already says why (a second submit, a listing that closed meanwhile).
-            SetStatus(StatusCodes.Status409Conflict);
+            // When the eligibility read itself failed, the 429/503 set then stays.
+            if (_state != ContactState.Unknown)
+            {
+                SetStatus(StatusCodes.Status409Conflict);
+            }
+
             return;
         }
 

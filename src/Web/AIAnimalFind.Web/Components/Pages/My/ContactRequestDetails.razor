@@ -176,10 +176,20 @@ else
         _detail = result.Value;
         _author = _detail.IsAuthorView;
         _open = string.Equals(_detail.Status, "Open", StringComparison.Ordinal);
-        _notice = ContactTexts.NoticeText(NoticeFromQuery);
+        _notice = NoticeFits(NoticeFromQuery, _detail.Status) ? ContactTexts.NoticeText(NoticeFromQuery) : null;
         _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice;
         _confirm = ConfirmStep();
     }
+
+    /// <summary>A notice only shows when it fits the status of the request, so a crafted link cannot claim an outcome that did not happen.</summary>
+    private static bool NoticeFits(string? notice, string? status) => notice switch
+    {
+        ContactTexts.SentNotice => status == "Open",
+        ContactTexts.AcceptedNotice => status == "Accepted",
+        ContactTexts.DeclinedNotice => status == "Declined",
+        ContactTexts.WithdrawnNotice => status == "Withdrawn",
+        _ => true,
+    };
 
     /// <summary>The confirm step asked for in the address, when it makes sense for this person and this status; any other value shows the plain page.</summary>
     private Confirm? ConfirmStep()

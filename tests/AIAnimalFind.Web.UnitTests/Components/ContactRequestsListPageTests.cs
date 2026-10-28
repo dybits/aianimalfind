@@ -68,8 +68,8 @@ public sealed class ContactRequestsListPageTests : WebTestContext
         ListReturns("received", 1, 0);
         ListReturns("sent", 1, 0);
 
-        RenderPage().Find("[data-empty]").TextContent.ShouldBe("No contact requests yet");
-        RenderPage("/my/contact-requests?box=sent").Find("[data-empty]").TextContent.ShouldBe("No contact requests yet");
+        RenderPage().Find("[data-empty]").TextContent.ShouldBe("No contact requests yet.");
+        RenderPage("/my/contact-requests?box=sent").Find("[data-empty]").TextContent.ShouldBe("No contact requests yet.");
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class ContactRequestsListPageTests : WebTestContext
 
         var row = RenderPage("/my/contact-requests?box=sent").Find($"[data-request='{_r1:D}']");
 
-        row.QuerySelector("[data-status]")!.TextContent.ShouldBe("Waiting for the author's answer");
+        row.QuerySelector("[data-status]")!.TextContent.ShouldBe("Open");
         row.QuerySelector("[data-withdraw]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=withdraw");
         row.QuerySelector("[data-withdraw]")!.TextContent.ShouldBe("Cancel request");
         row.QuerySelector("[data-accept]").ShouldBeNull();

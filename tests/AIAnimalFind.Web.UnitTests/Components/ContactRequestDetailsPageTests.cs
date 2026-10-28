@@ -102,7 +102,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
         attached[0].QuerySelector("a")!.TextContent.ShouldBe("My lost dog Rex");
         attached[1].TextContent.ShouldContain("No longer available");
         attached[1].QuerySelector("a").ShouldBeNull();
-        cut.Find("[data-nothing-shared]").TextContent.ShouldBe("No e-mail or phone is shared until you accept");
+        cut.Find("[data-nothing-shared]").TextContent.ShouldBe("No e-mail or phone is shared until you accept.");
         cut.Find("[data-status]").TextContent.ShouldBe("Waiting for your answer");
         cut.Find("[data-dates]").TextContent.ShouldBe("Received on 28 October 2026 - Answer by 4 November 2026, 09:00 UTC");
         VerifyNothingAnswered();
@@ -160,7 +160,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
         cut.Find("a[data-withdraw]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=withdraw");
         cut.Find("a[data-withdraw]").TextContent.ShouldBe("Cancel request");
         cut.Find("[data-waiting]").TextContent.ShouldContain("not answered yet");
-        cut.Find("[data-status]").TextContent.ShouldBe("Waiting for the author's answer");
+        cut.Find("[data-status]").TextContent.ShouldBe("Open");
         cut.Find("[data-dates]").TextContent.ShouldBe("Sent on 28 October 2026 - Expires on 4 November 2026");
         cut.Find("a[data-back]").GetAttribute("href").ShouldBe("/my/contact-requests?box=sent");
     }
@@ -264,13 +264,49 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     [InlineData("unavailable", "This is temporarily unavailable. Please try again in a moment.", true)]
     public void Notice_IsOneOfTheFixedSentences(string name, string expected, bool error)
     {
-        DetailReturns(Requester());
+        var status = name switch { "accepted" => "Accepted", "declined" => "Declined", "withdrawn" => "Withdrawn", _ => "Open" };
+        DetailReturns(name == "declined" ? Author(status) : Requester(status));
 
         var notice = RenderPage($"?notice={name}").Find("[data-notice]");
 
         notice.TextContent.ShouldBe(expected);
         notice.GetAttribute("role").ShouldBe("status");
         notice.ClassList.Contains("notice-error").ShouldBe(error);
+    }
+
+    [Theory]
+    [InlineData("sent", "Accepted")]
+    [InlineData("accepted", "Open")]
+    [InlineData("declined", "Expired")]
+    [InlineData("withdrawn", "Open")]
+    public void Notice_ThatDoesNotFitTheStatus_ShowsNothing(string name, string status)
+    {
+        DetailReturns(Requester(status));
+
+        RenderPage($"?notice={name}").FindAll("[data-notice]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("received", true)]
+    [InlineData("sent", false)]
+    [InlineData("whatever", false)]
+    public void ExplicitBox_DecidesTheView_OverTheAttachedMember(string box, bool author)
+    {
+        DetailReturns(new ContactRequestDetailWire
+        {
+            Id = _id,
+            Status = "Open",
+            CreatedAt = DateTimeOffset.UtcNow,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(7),
+            Target = Card(_target, "Found cat"),
+            Attached = box == "sent" ? [Card(_m1, "x")] : null,
+            Box = box,
+        });
+
+        var cut = RenderPage();
+
+        (cut.FindAll("a[data-accept]").Count == 1).ShouldBe(author);
+        (cut.FindAll("a[data-withdraw]").Count == 1).ShouldBe(!author);
     }
 
     [Theory]
