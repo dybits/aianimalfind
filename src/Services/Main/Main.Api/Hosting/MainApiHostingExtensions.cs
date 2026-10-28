@@ -7,6 +7,7 @@ using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
 using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Answer;
 using Main.Application.ContactRequests.Create;
 using Main.Application.ContactRequests.Queries;
 using Main.Application.ContactRequests.Withdraw;
@@ -169,6 +170,9 @@ internal static class MainApiHostingExtensions
         services.AddScoped<GetContactRequestHandler>();
         services.AddScoped<GetContactSummaryHandler>();
         services.AddScoped<WithdrawContactRequestHandler>();
+        services.AddScoped<AnswerContactRequestHandler>();
+        services.AddScoped<AcceptContactRequestHandler>();
+        services.AddScoped<DeclineContactRequestHandler>();
 
         return services;
     }

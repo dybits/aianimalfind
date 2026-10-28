@@ -1,5 +1,6 @@
 using Main.Api.Hosting;
 using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Answer;
 using Main.Application.ContactRequests.Create;
 using Main.Application.ContactRequests.Queries;
 using Main.Application.ContactRequests.Withdraw;
@@ -64,6 +65,8 @@ public sealed class ContactRequestsHostingTests
         services.GetRequiredService<GetContactRequestHandler>().ShouldNotBeNull();
         services.GetRequiredService<GetContactSummaryHandler>().ShouldNotBeNull();
         services.GetRequiredService<WithdrawContactRequestHandler>().ShouldNotBeNull();
+        services.GetRequiredService<AcceptContactRequestHandler>().ShouldNotBeNull();
+        services.GetRequiredService<DeclineContactRequestHandler>().ShouldNotBeNull();
         services.GetRequiredService<EraseUserHandler>().ShouldNotBeNull();
         services.GetRequiredService<IContactRequestLifecycle>().ShouldBeOfType<ContactRequestLifecycle>();
         services.GetRequiredService<IContactRequestRepository>().ShouldBeOfType<EfContactRequestRepository>();

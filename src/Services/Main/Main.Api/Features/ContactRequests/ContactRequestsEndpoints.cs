@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Main.Api.Hosting;
 using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Answer;
 using Main.Application.ContactRequests.Create;
 using Main.Application.ContactRequests.Queries;
 using Main.Application.ContactRequests.Withdraw;
@@ -33,6 +34,8 @@ internal static class ContactRequestsEndpoints
     public const string SummaryName = "GetMyContactRequestSummary";
     public const string DetailName = "GetMyContactRequest";
     public const string WithdrawName = "WithdrawContactRequest";
+    public const string AcceptName = "AcceptContactRequest";
+    public const string DeclineName = "DeclineContactRequest";
 
     public const string EligibilityRoute = "/listings/{id:guid}/contact-eligibility";
     public const string CreateRoute = "/contact-requests";
@@ -40,6 +43,8 @@ internal static class ContactRequestsEndpoints
     public const string SummaryRoute = "/my/contact-requests/summary";
     public const string DetailRoute = "/my/contact-requests/{id:guid}";
     public const string WithdrawRoute = "/my/contact-requests/{id:guid}/withdraw";
+    public const string AcceptRoute = "/my/contact-requests/{id:guid}/accept";
+    public const string DeclineRoute = "/my/contact-requests/{id:guid}/decline";
 
     /// <summary>The largest JSON body of these routes: a few identifiers.</summary>
     public const long MaxBodyBytes = 4 * 1024;
@@ -79,6 +84,20 @@ internal static class ContactRequestsEndpoints
         "The requester takes back an Open request. The author is not told. The 24 hour wait for the same listing starts. Idempotent: a " +
         "request that has ended already answers 200 with changed = false and its current status. Only the requester may withdraw; the author " +
         "and everyone else get the same 404 as for an unknown id.";
+
+    private const string AcceptDescription =
+        "The author of the request agrees to exchange e-mail addresses. Both people then receive an e-mail with the other person's address " +
+        "(it may arrive later than this answer: emailDelivery says Pending, Sent or Failed for the caller's own e-mail). The author's own " +
+        "address is refreshed from the token first. The answer is final and idempotent: a request that was answered or has ended already " +
+        "answers 200 with changed = false and its current status and nothing is sent again. An accept that finds the listing no longer " +
+        "Active, or none of the attached listings, cancels the request instead and answers changed = false with status Cancelled. A request " +
+        "past its 7 days is stored as Expired and answered the same way. Only the author may answer; the requester and everyone else get the " +
+        "same 404 as for an unknown id.";
+
+    private const string DeclineDescription =
+        "The author of the request says no. The requester receives the same \"not accepted\" notice as after an expiry and cannot tell the two " +
+        "apart; the same 24 hour wait starts. Final and idempotent like accept: an answered or ended request answers 200 with changed = false " +
+        "and its current status. Only the author may answer; the requester and everyone else get the same 404 as for an unknown id.";
 
     public static IEndpointRouteBuilder MapContactRequests(this IEndpointRouteBuilder endpoints)
     {
@@ -163,6 +182,38 @@ internal static class ContactRequestsEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Authenticated)
+            .RequireRateLimiting(RateLimitPolicies.Write)
+            .WithNoStore();
+
+        group.MapPost(AcceptRoute, AcceptAsync)
+            .WithName(AcceptName)
+            .WithSummary("Accept a contact request")
+            .WithDescription(AcceptDescription)
+            .WithMetadata(new UploadBodyLimitMetadata(MaxBodyBytes))
+            .Produces<ContactAnswer>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Authenticated)
+            .RequireRateLimiting(RateLimitPolicies.Write)
+            .WithNoStore();
+
+        group.MapPost(DeclineRoute, DeclineAsync)
+            .WithName(DeclineName)
+            .WithSummary("Decline a contact request")
+            .WithDescription(DeclineDescription)
+            .WithMetadata(new UploadBodyLimitMetadata(MaxBodyBytes))
+            .Produces<ContactAnswer>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(MainPolicies.Authenticated)
@@ -264,6 +315,37 @@ internal static class ContactRequestsEndpoints
         }
 
         var result = await handler.HandleAsync(user.Id, id, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : MainProblems.FromFailure(result);
+    }
+
+    internal static async Task<IResult> AcceptAsync(
+        Guid id,
+        ClaimsPrincipal principal,
+        [FromServices] AcceptContactRequestHandler handler,
+        CancellationToken cancellationToken)
+    {
+        // The author's address snapshot is refreshed from the token (A2), so a token without an e-mail cannot accept.
+        if (!CurrentUser.TryGet(principal, requireEmail: true, out var user))
+        {
+            return MainProblems.Unauthorized();
+        }
+
+        var result = await handler.HandleAsync(new AcceptContactRequestCommand(user.Id, user.Email!, id), cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : MainProblems.FromFailure(result);
+    }
+
+    internal static async Task<IResult> DeclineAsync(
+        Guid id,
+        ClaimsPrincipal principal,
+        [FromServices] DeclineContactRequestHandler handler,
+        CancellationToken cancellationToken)
+    {
+        if (!CurrentUser.TryGet(principal, requireEmail: false, out var user))
+        {
+            return MainProblems.Unauthorized();
+        }
+
+        var result = await handler.HandleAsync(new DeclineContactRequestCommand(user.Id, id), cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : MainProblems.FromFailure(result);
     }
 

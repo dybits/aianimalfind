@@ -143,6 +143,23 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     ("Withdrawn", "The request was open and is withdrawn now", new JsonObject { ["status"] = "Withdrawn", ["changed"] = true }),
                     ("AlreadyEnded", "The request had ended already: nothing changed, the current status is returned", new JsonObject { ["status"] = "NotAccepted", ["changed"] = false }));
                 break;
+
+            case ContactRequestsEndpoints.AcceptName:
+                AddExamples(
+                    operation,
+                    "200",
+                    ("Accepted", "The request was open and is accepted now; both e-mails are on their way", new JsonObject { ["status"] = "Accepted", ["changed"] = true, ["emailDelivery"] = "Pending" }),
+                    ("AlreadyAccepted", "Answered already (also by a second tab): nothing changed, nothing is sent again", new JsonObject { ["status"] = "Accepted", ["changed"] = false, ["emailDelivery"] = "Sent" }),
+                    ("NoLongerPossible", "The listing is no longer Active: the request was cancelled instead of accepted", new JsonObject { ["status"] = "Cancelled", ["changed"] = false }));
+                break;
+
+            case ContactRequestsEndpoints.DeclineName:
+                AddExamples(
+                    operation,
+                    "200",
+                    ("Declined", "The request was open and is declined now", new JsonObject { ["status"] = "Declined", ["changed"] = true }),
+                    ("AlreadyEnded", "The request had ended already: nothing changed, the current status is returned", new JsonObject { ["status"] = "Expired", ["changed"] = false }));
+                break;
         }
 
         return Task.CompletedTask;

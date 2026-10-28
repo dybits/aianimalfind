@@ -43,6 +43,8 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/my/contact-requests/summary", "GET", false, "read", true },
         { "/api/my/contact-requests/{id:guid}", "GET", false, "read", true },
         { "/api/my/contact-requests/{id:guid}/withdraw", "POST", false, "write", true },
+        { "/api/my/contact-requests/{id:guid}/accept", "POST", false, "write", true },
+        { "/api/my/contact-requests/{id:guid}/decline", "POST", false, "write", true },
     };
 
     private readonly WebApplication _app;
@@ -101,6 +103,8 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/my/contact-requests/summary", "GET"),
                 ("/api/my/contact-requests/{id:guid}", "GET"),
                 ("/api/my/contact-requests/{id:guid}/withdraw", "POST"),
+                ("/api/my/contact-requests/{id:guid}/accept", "POST"),
+                ("/api/my/contact-requests/{id:guid}/decline", "POST"),
             ],
             ignoreOrder: true);
     }

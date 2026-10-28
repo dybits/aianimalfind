@@ -24,7 +24,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         "/api/listings/{id}/reports", "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
         "/api/listings/{id}/contact-eligibility", "/api/contact-requests", "/api/my/contact-requests", "/api/my/contact-requests/summary",
-        "/api/my/contact-requests/{id}", "/api/my/contact-requests/{id}/withdraw",
+        "/api/my/contact-requests/{id}", "/api/my/contact-requests/{id}/withdraw", "/api/my/contact-requests/{id}/accept", "/api/my/contact-requests/{id}/decline",
     ];
 
     private JsonNode _document = null!;
@@ -76,6 +76,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/my/contact-requests/summary", "get" },
         { "/api/my/contact-requests/{id}", "get" },
         { "/api/my/contact-requests/{id}/withdraw", "post" },
+        { "/api/my/contact-requests/{id}/accept", "post" },
+        { "/api/my/contact-requests/{id}/decline", "post" },
     };
 
     [Fact]
@@ -154,6 +156,9 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/my/contact-requests/{id}", "get", "200", "AuthorView")]
     [InlineData("/api/my/contact-requests/{id}", "get", "200", "RequesterView")]
     [InlineData("/api/my/contact-requests/{id}/withdraw", "post", "200", "Withdrawn")]
+    [InlineData("/api/my/contact-requests/{id}/accept", "post", "200", "Accepted")]
+    [InlineData("/api/my/contact-requests/{id}/accept", "post", "200", "NoLongerPossible")]
+    [InlineData("/api/my/contact-requests/{id}/decline", "post", "200", "Declined")]
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void Operation_Succeeding_HasANamedResponseExample(string path, string method, string status, string example)
     {
@@ -296,6 +301,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/my/contact-requests/summary", "get", true)]
     [InlineData("/api/my/contact-requests/{id}", "get", true)]
     [InlineData("/api/my/contact-requests/{id}/withdraw", "post", true)]
+    [InlineData("/api/my/contact-requests/{id}/accept", "post", true)]
+    [InlineData("/api/my/contact-requests/{id}/decline", "post", true)]
     [Trait("AC", "FEAT-005/US-8/S4")]
     public void BearerSecurity_IsOnTheProtectedOperationsOnly(string path, string method, bool secured)
     {
@@ -404,13 +411,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Document_HasTwentyOneOperations_SixOfThemTheContactRequestApi_AndNoListingContactOperation()
+    public void Document_HasTwentyThreeOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
     {
         var operations = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
             .ToList();
 
-        operations.Count.ShouldBe(21);
+        operations.Count.ShouldBe(23);
         operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
         operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
     }

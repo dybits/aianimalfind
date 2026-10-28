@@ -57,6 +57,14 @@ internal sealed class QueryParameterDescriptionsOperationTransformer : IOpenApiO
             {
                 ["id"] = "The contact request id.",
             }.ToFrozenDictionary(),
+            [ContactRequestsEndpoints.AcceptName] = new Dictionary<string, string>
+            {
+                ["id"] = "The contact request id.",
+            }.ToFrozenDictionary(),
+            [ContactRequestsEndpoints.DeclineName] = new Dictionary<string, string>
+            {
+                ["id"] = "The contact request id.",
+            }.ToFrozenDictionary(),
             [MyListingsEndpoints.Name] = new Dictionary<string, string>
             {
                 ["page"] = "1-based page number, 1 to 1000 (default 1).",

@@ -229,7 +229,8 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
 
     private static bool IsContact(string? operationId) =>
         operationId is ContactRequestsEndpoints.EligibilityName or ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.ListName
-            or ContactRequestsEndpoints.SummaryName or ContactRequestsEndpoints.DetailName or ContactRequestsEndpoints.WithdrawName;
+            or ContactRequestsEndpoints.SummaryName or ContactRequestsEndpoints.DetailName or ContactRequestsEndpoints.WithdrawName
+            or ContactRequestsEndpoints.AcceptName or ContactRequestsEndpoints.DeclineName;
 
     private static IEnumerable<(string Name, string Summary, JsonObject Value)> ContactConflictExamples(string? operationId)
     {
@@ -250,7 +251,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             yield return ("TryAgain", "Another request of the same user held the quota lock for more than five seconds", Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
         }
 
-        if (operationId == ContactRequestsEndpoints.WithdrawName)
+        if (operationId is ContactRequestsEndpoints.WithdrawName or ContactRequestsEndpoints.AcceptName or ContactRequestsEndpoints.DeclineName)
         {
             yield return ("TryAgain", "The request was changed at the same moment; try again", Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
         }

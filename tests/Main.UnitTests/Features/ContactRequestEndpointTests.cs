@@ -3,6 +3,7 @@ using Main.Api.Features.ContactRequests;
 using Main.Api.Hosting;
 using Main.Application.Abstractions;
 using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Answer;
 using Main.Application.ContactRequests.Create;
 using Main.Application.ContactRequests.Queries;
 using Main.Application.ContactRequests.Withdraw;
@@ -80,6 +81,99 @@ public sealed class ContactRequestEndpointTests : IDisposable
         _fixture.Metrics,
         new FakeLogger<WithdrawContactRequestHandler>());
 
+    private AnswerContactRequestHandler Answer() => new(
+        _fixture.UnitOfWork.Object,
+        _fixture.Requests.Object,
+        _queries.Object,
+        _fixture.Authors.Object,
+        _fixture.Mails.Object,
+        _fixture.Signal.Object,
+        _fixture.Time,
+        _fixture.Metrics,
+        new FakeLogger<AnswerContactRequestHandler>());
+
+    private static ContactRequestHeader OpenHeader() =>
+        new(_requestId, ContactFixture.Author, ContactFixture.Requester, ContactFixture.Target, ContactRequestStatus.Open, null, ContactFixture.Now.AddDays(3), null);
+
+    private void StoredOpen()
+    {
+        _fixture.WithTransaction();
+        _queries.Setup(q => q.IsAccountErasedAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _fixture.Requests.Setup(r => r.GetHeaderAsync(_requestId, It.IsAny<CancellationToken>())).ReturnsAsync(OpenHeader());
+        _fixture.Requests.Setup(r => r.TryAcceptAsync(_requestId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _fixture.Requests.Setup(r => r.TryDeclineAsync(_requestId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+    }
+
+    [Theory]
+    [MemberData(nameof(Callers))]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task AcceptAndDecline_ByANonParty_AreTheSame404_AndWriteNothing(string kind)
+    {
+        StoredOpen();
+
+        var accept = Problem(await ContactRequestsEndpoints.AcceptAsync(_requestId, Caller(kind), new AcceptContactRequestHandler(Answer()), Ct));
+        var decline = Problem(await ContactRequestsEndpoints.DeclineAsync(_requestId, Caller(kind), new DeclineContactRequestHandler(Answer()), Ct));
+
+        foreach (var problem in new[] { accept, decline })
+        {
+            problem.StatusCode.ShouldBe(404);
+            problem.ProblemDetails.Type.ShouldBe("https://aianimalfind.dev/problems/contact-request-not-found");
+        }
+
+        _fixture.Queued.ShouldBeEmpty();
+        _fixture.Requests.Verify(r => r.TryAcceptAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fixture.Requests.Verify(r => r.TryDeclineAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task AcceptAndDecline_ByTheRequester_AreTheSame404()
+    {
+        StoredOpen();
+
+        var accept = Problem(await ContactRequestsEndpoints.AcceptAsync(_requestId, User(), new AcceptContactRequestHandler(Answer()), Ct));
+        var decline = Problem(await ContactRequestsEndpoints.DeclineAsync(_requestId, User(), new DeclineContactRequestHandler(Answer()), Ct));
+
+        accept.StatusCode.ShouldBe(404);
+        decline.StatusCode.ShouldBe(404);
+        accept.ProblemDetails.Type.ShouldBe(decline.ProblemDetails.Type);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task Accept_ByTheAuthor_Is200_WithTheAnswer_AndTheTokenAddressIsPassedOn()
+    {
+        StoredOpen();
+
+        var result = await ContactRequestsEndpoints.AcceptAsync(_requestId, User(ContactFixture.Author, "author@example.com"), new AcceptContactRequestHandler(Answer()), Ct);
+
+        result.ShouldBeOfType<Ok<ContactAnswer>>().Value!.ShouldBe(new ContactAnswer(ContactStatusView.Accepted, true, EmailDeliveryState.Pending));
+        _fixture.Authors.Verify(a => a.UpsertAsync(ContactFixture.Author, "author@example.com", It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+        _fixture.Queued.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task Accept_WithATokenWithoutAnEmail_Is401_ButDeclineNeedsNone()
+    {
+        StoredOpen();
+
+        (await ContactRequestsEndpoints.AcceptAsync(_requestId, User(ContactFixture.Author, email: null), new AcceptContactRequestHandler(Answer()), Ct))
+            .ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(401);
+        var declined = await ContactRequestsEndpoints.DeclineAsync(_requestId, User(ContactFixture.Author, email: null), new DeclineContactRequestHandler(Answer()), Ct);
+
+        declined.ShouldBeOfType<Ok<ContactAnswer>>().Value!.ShouldBe(new ContactAnswer(ContactStatusView.Declined, true, null));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void Decline_AndExpiry_GiveTheRequesterTheSameWords()
+    {
+        // The requester's vocabulary is decided by the one mapper: a decline and an expiry are both "NotAccepted".
+        ContactRequestViewMapper.RequesterStatus(ContactRequestStatus.Declined, null)
+            .ShouldBe(ContactRequestViewMapper.RequesterStatus(ContactRequestStatus.Expired, null));
+    }
+
     private static CreateContactRequestBody Body(Guid[]? attached = null, bool consent = true, int version = 1) =>
         new(ContactFixture.Target, attached ?? [ContactFixture.Own1], consent, version);
 
@@ -95,7 +189,7 @@ public sealed class ContactRequestEndpointTests : IDisposable
 
     // ---- 401 on every route ----
 
-    public static TheoryData<string> Routes => new() { "eligibility", "create", "list", "summary", "detail", "withdraw" };
+    public static TheoryData<string> Routes => new() { "eligibility", "create", "list", "summary", "detail", "withdraw", "accept", "decline" };
 
     private Task<IResult> Call(string route, ClaimsPrincipal principal) => route switch
     {
@@ -105,6 +199,8 @@ public sealed class ContactRequestEndpointTests : IDisposable
         "summary" => ContactRequestsEndpoints.SummaryAsync(principal, Summary(), Ct),
         "detail" => ContactRequestsEndpoints.DetailAsync(_requestId, principal, Detail(), Ct),
         "withdraw" => ContactRequestsEndpoints.WithdrawAsync(_requestId, principal, Withdraw(), Ct),
+        "accept" => ContactRequestsEndpoints.AcceptAsync(_requestId, principal, new AcceptContactRequestHandler(Answer()), Ct),
+        "decline" => ContactRequestsEndpoints.DeclineAsync(_requestId, principal, new DeclineContactRequestHandler(Answer()), Ct),
         _ => throw new ArgumentOutOfRangeException(nameof(route)),
     };
 
@@ -354,7 +450,7 @@ public sealed class ContactRequestEndpointTests : IDisposable
     {
         _queries.Setup(q => q.IsAccountErasedAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        foreach (var route in new[] { "eligibility", "list", "summary", "detail", "withdraw" })
+        foreach (var route in new[] { "eligibility", "list", "summary", "detail", "withdraw", "accept", "decline" })
         {
             var problem = Problem(await Call(route, User()));
             problem.StatusCode.ShouldBe(401, route);
