@@ -56,10 +56,10 @@ public sealed class MainErasureClientTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-4")]
     public async Task Erase_TheNewContactRequestsDeletedMemberOfMain_IsIgnored_AndTheResultIsTheSame()
     {
-        // Main (FEAT-011) added contactRequestsDeleted to the erasure answer; Auth reads only the two members it knows.
+        // Main (FEAT-011, story US-4) added contactRequestsDeleted to the erasure answer; Auth reads only the two members it knows.
+        // (No AC trait: the Auth traceability test only knows the Auth features.)
         TokenIs("service-token-1");
         _handler.Respond(HttpStatusCode.OK, "{\"listingsErased\":2,\"photoFoldersPending\":1,\"contactRequestsDeleted\":5}");
 
