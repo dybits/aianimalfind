@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Contracts/AIAnimalFind.Contracts.csproj" />
+    <Project Path="src/BuildingBlocks/Email/AIAnimalFind.Email.csproj" />
   </Folder>
   <Folder Name="/src/Services/Auth/">
     <Project Path="src/Services/Auth/Auth.Api/Auth.Api.csproj" />
@@ -24,6 +25,7 @@
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
+    <Project Path="tests/AIAnimalFind.Email.UnitTests/AIAnimalFind.Email.UnitTests.csproj" />
     <Project Path="tests/AIAnimalFind.Web.UnitTests/AIAnimalFind.Web.UnitTests.csproj" />
     <Project Path="tests/Auth.UnitTests/Auth.UnitTests.csproj" />
     <Project Path="tests/Main.UnitTests/Main.UnitTests.csproj" />

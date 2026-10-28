@@ -34,6 +34,9 @@
     <PackageVersion Include="SkiaSharp" Version="4.153.1" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.153.1" />
   </ItemGroup>
+  <ItemGroup Label="E-mail (FEAT-011, ADR-0023): Azure Communication Services Email, Entra ID only (no access key)">
+    <PackageVersion Include="Azure.Communication.Email" Version="1.1.0" />
+  </ItemGroup>
   <ItemGroup Label="MSAL family: one version for every package, direct and transitive">
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.90.1" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.90.1" />
