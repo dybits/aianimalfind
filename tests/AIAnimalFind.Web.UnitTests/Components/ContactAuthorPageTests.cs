@@ -345,6 +345,44 @@ public sealed class ContactAuthorPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-011/US-1/S3")]
+    public async Task Post_OneChosen_IsTheLowerBound_AndIsSent()
+    {
+        CreateReturns(Created());
+        var cut = RenderPage(post: true, _m1);
+
+        await SubmitAsync(cut, consent: true);
+
+        _main.Verify(m => m.CreateContactRequestAsync(It.Is<CreateContactRequestWire>(r => r.AttachedListingIds.SequenceEqual(new[] { _m1 })), Any), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/S4")]
+    public async Task Post_ThreeChosen_IsTheUpperBound_AndIsSent()
+    {
+        CreateReturns(Created());
+        var cut = RenderPage(post: true, _m1, _m2, _m3);
+
+        await SubmitAsync(cut, consent: true);
+
+        _main.Verify(m => m.CreateContactRequestAsync(It.Is<CreateContactRequestWire>(r => r.AttachedListingIds.Count == 3), Any), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/S6")]
+    public async Task Post_ADuplicateOrForeignId_IsForwardedUnchanged_SoMainDecides_AndTheRefusalIsShown()
+    {
+        var foreign = Guid.Parse("99999999-9999-4999-8999-999999999999");
+        CreateReturns(Fails(409, "attachment-not-eligible"));
+        var cut = RenderPage(post: true, _m1, _m1, foreign);
+
+        await SubmitAsync(cut, consent: true);
+
+        _main.Verify(m => m.CreateContactRequestAsync(It.Is<CreateContactRequestWire>(r => r.AttachedListingIds.SequenceEqual(new[] { _m1, _m1, foreign })), Any), Times.Once);
+        cut.Markup.ShouldContain("cannot be attached any more");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-011/US-1/S1")]
     public void SentNotice_IsTheStorySentence()
     {
