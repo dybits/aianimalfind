@@ -31,6 +31,8 @@ public sealed class ModerationPagesTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        _main.Setup(m => m.GetContactEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
         _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
         _http.Request.ContentType = "application/x-www-form-urlencoded";
         _http.Request.Form = new FormCollection([]);

@@ -1,6 +1,7 @@
 @page "/listings/{id:guid}"
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Contact
 @using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
@@ -143,11 +144,12 @@
         </section>
     }
 
-    @* Private contacts (US-5): no listing carries a phone or an email; contact requests are a later feature. *@
-    <section aria-label="Contact" class="contact-block" data-contact-coming-soon>
-        <h2>Contact</h2>
-        <p>@UiText.ContactRequestsComingSoon</p>
-    </section>
+    @* Private contacts (US-5): no listing carries a phone or an email. Anyone but the author can ask the author to get in touch (FEAT-011); the
+       state of the button comes from Main. *@
+    @if (_listing.Viewer?.IsAuthor != true)
+    {
+        <ContactBlock ListingId="_listing.Id" Status="@_listing.Status" SignedIn="_signedIn" />
+    }
 
     @if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active")
     {

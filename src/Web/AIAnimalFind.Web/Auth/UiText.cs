@@ -228,7 +228,6 @@ internal static class UiText
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total} {(total == 1 ? "listing" : "listings")} found");
 
     // Private contacts (US-5): a listing carries no contact details; contact requests are a later feature.
-    public const string ContactRequestsComingSoon = "Contact requests are coming soon";
 
     // Managing a listing (US-3).
     public const string ListingClosedNoEdit = "This listing is closed";

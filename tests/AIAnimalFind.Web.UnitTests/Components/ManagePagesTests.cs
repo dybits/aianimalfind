@@ -32,6 +32,8 @@ public sealed class ManagePagesTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        _main.Setup(m => m.GetContactEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
         Services.AddSingleton(new ListingInputValidator(time));
         Services.AddSingleton<TimeProvider>(time);
         _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
@@ -606,19 +608,21 @@ public sealed class ManagePagesTests : WebTestContext
     [InlineData(true)]
     [InlineData(false)]
     [Trait("AC", "FEAT-008/US-5/S1")]
-    [Trait("AC", "FEAT-008/US-5/S2")]
-    public void Details_SaysContactRequestsAreComingSoon_AndHasNoContactDetailOrCall(bool signedIn)
+    public void Details_ContactButton_HasNoContactDetailAndOnlyAsksMainForTheState(bool signedIn)
     {
         ListingReturns(Author(author: false));
+        _main.Setup(m => m.GetContactEligibilityAsync(_listingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
 
         var cut = RenderDetails(signedIn);
 
-        cut.Find("[data-contact-coming-soon]").TextContent.ShouldContain("Contact requests are coming soon");
+        cut.Markup.ShouldNotContain("coming soon", Case.Insensitive);
         cut.Markup.ShouldNotContain("mailto:", Case.Insensitive);
         cut.Markup.ShouldNotContain("tel:", Case.Insensitive);
-        cut.FindAll("[data-contact-block]").ShouldBeEmpty();
         cut.FindAll("[data-contact]").ShouldBeEmpty();
+        cut.Find("[data-contact-section]").ShouldNotBeNull();
         _main.Verify(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>()), Times.Once);
+        _main.Verify(m => m.GetContactEligibilityAsync(_listingId, It.IsAny<CancellationToken>()), signedIn ? Times.Once() : Times.Never());
         _main.VerifyNoOtherCalls();
     }
 
