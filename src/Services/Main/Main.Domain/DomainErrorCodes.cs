@@ -37,6 +37,13 @@ public static class DomainErrorCodes
     public const string WhereNowNameLength = "whereNowName.length";
     public const string WhereNowNameUnsafe = "whereNowName.unsafe-characters";
 
+    // Contact requests (FEAT-011, HTTP 400 field codes).
+    public const string ConsentRequired = "consent.required";
+    public const string ConsentVersionUnknown = "consentVersion.unknown";
+    public const string AttachmentsRequired = "attachments.required";
+    public const string AttachmentsTooMany = "attachments.too-many";
+    public const string AttachmentsDuplicate = "attachments.duplicate";
+
     /// <summary>The stable code of a write refused because the account was erased (HTTP 401, FEAT-010).</summary>
     public const string AccountDeleted = "account-deleted";
 
