@@ -1,0 +1,78 @@
+using Main.Domain.Email;
+
+namespace Main.Application.Email;
+
+/// <summary>An outbox row the dispatcher took (ids only).</summary>
+/// <param name="Id">The row key.</param>
+/// <param name="MessageId">The stable message id.</param>
+/// <param name="Kind">What the e-mail says.</param>
+/// <param name="RecipientUserId">The user the e-mail goes to.</param>
+/// <param name="CounterpartUserId">For <see cref="EmailKind.ContactAccepted"/>: the user whose address the e-mail names.</param>
+/// <param name="ContactRequestId">The contact request the e-mail is about, or <see langword="null"/>.</param>
+/// <param name="Attempts">How many sends failed so far.</param>
+/// <param name="CreatedAt">When the row was queued.</param>
+public sealed record DueEmail(
+    long Id,
+    Guid MessageId,
+    EmailKind Kind,
+    Guid RecipientUserId,
+    Guid? CounterpartUserId,
+    Guid? ContactRequestId,
+    int Attempts,
+    DateTimeOffset CreatedAt);
+
+/// <summary>How much e-mail work is waiting (for the gauges, the log line and the next wake-up).</summary>
+/// <param name="Pending">Rows still being retried (permanently failed rows are not counted).</param>
+/// <param name="Oldest">When the oldest pending row was queued, or <see langword="null"/>.</param>
+/// <param name="EarliestWake">The earliest time any pending row can be taken (its next attempt or the end of its lease, whichever is later), or <see langword="null"/>.</param>
+public sealed record EmailOutboxSummary(int Pending, DateTimeOffset? Oldest, DateTimeOffset? EarliestWake);
+
+/// <summary>
+/// The e-mail outbox (<c>main.EmailOutbox</c>), each call one short statement outside any unit of work. Rows hold ids only. Used by the
+/// dispatcher; the producers (contact requests, erasure) write the rows inside their own transactions.
+/// </summary>
+public interface IEmailOutboxStore
+{
+    /// <summary>
+    /// Takes up to <paramref name="max"/> due rows for <paramref name="lease"/>: ContactAccepted first, then oldest first. A row another
+    /// dispatcher holds, a row not yet due and a permanently failed row are not returned. Taking is a conditional update, so two dispatchers never get the same row.
+    /// </summary>
+    Task<IReadOnlyList<DueEmail>> ClaimDueAsync(DateTimeOffset now, TimeSpan lease, int max, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the row (sent, or dropped because it can no longer be sent). A missing row is not an error.</summary>
+    Task CompleteAsync(long id, CancellationToken cancellationToken);
+
+    /// <summary>The provider asked to slow down: next attempt at <paramref name="nextAttemptAt"/>, no failure counted, lease released.</summary>
+    Task PostponeAsync(long id, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken);
+
+    /// <summary>A send failed but may work later: counts the attempt, stores the code, next attempt at <paramref name="nextAttemptAt"/>, lease released.</summary>
+    Task RecordFailureAsync(long id, DateTimeOffset nextAttemptAt, string code, CancellationToken cancellationToken);
+
+    /// <summary>The e-mail can never be sent: keeps the row as a record with <paramref name="code"/> and the time, never retried.</summary>
+    Task MarkPermanentlyFailedAsync(long id, DateTimeOffset now, string code, CancellationToken cancellationToken);
+
+    /// <summary>The pending count, the oldest queued row and the earliest time a row can be taken.</summary>
+    Task<EmailOutboxSummary> GetSummaryAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Finds the e-mail address of a user at send time.</summary>
+public interface IEmailAddressLookup
+{
+    /// <summary>
+    /// The current address from <c>main.Authors</c>, or <see langword="null"/> when the author is unknown or erased (a tombstone has
+    /// no address) - the mail is then not sent.
+    /// </summary>
+    Task<string?> FindAddressAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>What an e-mail about a contact request says about its listing (read at send time, never stored in the outbox).</summary>
+/// <param name="ListingTitle">The public title of the target listing.</param>
+/// <param name="ExpiresAt">When the request expires (the author's deadline).</param>
+public sealed record EmailContext(string ListingTitle, DateTimeOffset ExpiresAt);
+
+/// <summary>Finds the listing data an e-mail about a contact request needs.</summary>
+public interface IEmailContextLookup
+{
+    /// <summary>The context of the request, or <see langword="null"/> when the request or its listing no longer exists - the mail is then not sent.</summary>
+    Task<EmailContext?> FindAsync(Guid contactRequestId, CancellationToken cancellationToken);
+}

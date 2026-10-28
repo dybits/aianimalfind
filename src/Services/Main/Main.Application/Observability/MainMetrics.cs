@@ -19,7 +19,13 @@ public sealed class MainMetrics
     private readonly Counter<long> _moderationActions;
     private readonly Counter<long> _reportsFiled;
     private readonly Counter<long> _usersErased;
+    private readonly Counter<long> _emailsSent;
+    private readonly Counter<long> _emailsFailed;
+    private readonly Counter<long> _emailsThrottled;
+    private readonly Counter<long> _emailsDropped;
     private int _photoFoldersPending;
+    private int _emailsPending;
+    private long _emailOldestAgeSeconds;
 
     public MainMetrics(IMeterFactory meterFactory)
     {
@@ -34,6 +40,20 @@ public sealed class MainMetrics
         _moderationActions = meter.CreateCounter<long>("main.moderation.actions", unit: "{action}", description: "Moderator actions, by action.");
         _reportsFiled = meter.CreateCounter<long>("main.reports.filed", unit: "{report}", description: "Listing reports filed.");
         _usersErased = meter.CreateCounter<long>("main.erasure.users", unit: "{user}", description: "Accounts erased in Main (FEAT-010).");
+        _emailsSent = meter.CreateCounter<long>("main.emails.sent", unit: "{email}", description: "E-mails handed to the provider, by kind.");
+        _emailsFailed = meter.CreateCounter<long>("main.emails.failed", unit: "{email}", description: "E-mail sends that failed, by kind and whether the failure is permanent.");
+        _emailsThrottled = meter.CreateCounter<long>("main.emails.throttled", unit: "{response}", description: "Times the e-mail provider asked to slow down.");
+        _emailsDropped = meter.CreateCounter<long>("main.emails.dropped", unit: "{email}", description: "E-mails dropped without sending, by reason code.");
+        meter.CreateObservableGauge(
+            "main.emails.pending",
+            () => Volatile.Read(ref _emailsPending),
+            unit: "{email}",
+            description: "E-mails waiting in the outbox.");
+        meter.CreateObservableGauge(
+            "main.emails.oldest_age",
+            () => Interlocked.Read(ref _emailOldestAgeSeconds),
+            unit: "s",
+            description: "Age of the oldest e-mail waiting in the outbox.");
         meter.CreateObservableGauge(
             "main.erasure.photo_folders.pending",
             () => Volatile.Read(ref _photoFoldersPending),
@@ -59,4 +79,20 @@ public sealed class MainMetrics
 
     /// <summary>Sets the value the pending-photo-folders gauge reports (set by the retrier after each pass).</summary>
     public void SetPhotoFoldersPending(int count) => Volatile.Write(ref _photoFoldersPending, count);
+
+    public void EmailSent(string kind) => _emailsSent.Add(1, new KeyValuePair<string, object?>("kind", kind));
+
+    public void EmailFailed(string kind, bool permanent) =>
+        _emailsFailed.Add(1, new KeyValuePair<string, object?>("kind", kind), new KeyValuePair<string, object?>("permanent", permanent));
+
+    public void EmailThrottled() => _emailsThrottled.Add(1);
+
+    public void EmailDropped(string reason) => _emailsDropped.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    /// <summary>Sets the values the e-mail outbox gauges report (set by the dispatcher after each pass).</summary>
+    public void SetEmailOutbox(int pending, TimeSpan oldestAge)
+    {
+        Volatile.Write(ref _emailsPending, pending);
+        Interlocked.Exchange(ref _emailOldestAgeSeconds, (long)oldestAge.TotalSeconds);
+    }
 }

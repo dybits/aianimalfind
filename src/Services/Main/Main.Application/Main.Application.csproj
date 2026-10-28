@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Main.Domain\Main.Domain.csproj" />
+    <!-- The sender port and the message model only (FEAT-011, ADR-0023); no template, no business rule lives in the block. -->
+    <ProjectReference Include="..\..\..\BuildingBlocks\Email\AIAnimalFind.Email.csproj" />
   </ItemGroup>
 
   <ItemGroup>

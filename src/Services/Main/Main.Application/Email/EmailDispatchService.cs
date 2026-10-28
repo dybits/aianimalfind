@@ -1,0 +1,213 @@
+using AIAnimalFind.Email;
+using Main.Application.Observability;
+using Main.Domain.Email;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Main.Application.Email;
+
+/// <summary>
+/// One pass of the e-mail dispatcher (FEAT-011, ADR-0023). Takes the due outbox rows within the send budget (<see cref="EmailSendThrottle"/>),
+/// reads the address from <c>Authors</c> <b>at send time</b>, renders, sends and records the outcome:
+/// <list type="bullet">
+/// <item>sent: the row is deleted - nothing is kept;</item>
+/// <item>the recipient (or the counterpart) was erased or the request is gone: the row is deleted <b>without sending</b>;</item>
+/// <item>the provider asked to slow down: sending pauses and the row is rescheduled at the provider's time, no failure counted;</item>
+/// <item>a temporary failure: the next attempt follows the backoff table, the last step repeats;</item>
+/// <item>a permanent failure: the row stays with a code and the time and is never retried.</item>
+/// </list>
+/// Order is ContactAccepted first, then oldest first. No address, subject, title or body is ever logged or used as a metric tag.
+/// </summary>
+public sealed class EmailDispatchService(
+    IEmailOutboxStore store,
+    IEmailAddressLookup addresses,
+    IEmailContextLookup contexts,
+    EmailTemplateRenderer renderer,
+    IEmailSender sender,
+    EmailSendThrottle throttle,
+    IOptions<EmailOptions> options,
+    TimeProvider time,
+    MainMetrics metrics,
+    ILogger<EmailDispatchService> logger)
+{
+    /// <summary>How many rows one pass takes at most (the send budget is usually lower).</summary>
+    internal const int BatchSize = 10;
+
+    /// <summary>A mail pending longer than this raises the pending log line to a warning.</summary>
+    internal static readonly TimeSpan WarnAfter = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Sends what is due and allowed, refreshes the gauges and the log line, and returns when the next pass is due
+    /// (<see langword="null"/> when nothing is pending: the dispatcher then sleeps until a signal).
+    /// </summary>
+    public async Task<DateTimeOffset?> RunPassAsync(CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+
+        var now = time.GetUtcNow();
+        var allowance = throttle.Allowance(now);
+        IReadOnlyList<DueEmail> claimed = allowance > 0
+            ? await store.ClaimDueAsync(now, settings.LeaseDuration, Math.Min(allowance, BatchSize), cancellationToken)
+            : [];
+
+        for (var index = 0; index < claimed.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (await ProcessAsync(claimed[index], settings, cancellationToken) is { } pausedUntil)
+            {
+                // The provider asked to slow down: give the rest of the claimed rows back for the same time.
+                for (var rest = index + 1; rest < claimed.Count; rest++)
+                {
+                    await store.PostponeAsync(claimed[rest].Id, pausedUntil, cancellationToken);
+                }
+
+                break;
+            }
+        }
+
+        return await SummariseAsync(cancellationToken);
+    }
+
+    /// <summary>Handles one row. Returns the time sending is paused until when the provider asked to slow down, otherwise <see langword="null"/>.</summary>
+    private async Task<DateTimeOffset?> ProcessAsync(DueEmail email, EmailOptions settings, CancellationToken cancellationToken)
+    {
+        var kind = email.Kind.ToString();
+
+        var recipient = await addresses.FindAddressAsync(email.RecipientUserId, cancellationToken);
+        if (recipient is null)
+        {
+            await DropAsync(email, "author-erased", cancellationToken);
+            return null;
+        }
+
+        string? counterpart = null;
+        if (email.Kind == EmailKind.ContactAccepted)
+        {
+            if (email.CounterpartUserId is not { } counterpartId)
+            {
+                await FailPermanentlyAsync(email, "invalid-row", cancellationToken);
+                return null;
+            }
+
+            counterpart = await addresses.FindAddressAsync(counterpartId, cancellationToken);
+            if (counterpart is null)
+            {
+                await DropAsync(email, "counterpart-erased", cancellationToken);
+                return null;
+            }
+        }
+
+        EmailContext? context = null;
+        if (email.Kind != EmailKind.ContactNotAcceptedNeutral)
+        {
+            context = email.ContactRequestId is { } requestId ? await contexts.FindAsync(requestId, cancellationToken) : null;
+            if (context is null)
+            {
+                await DropAsync(email, "request-missing", cancellationToken);
+                return null;
+            }
+        }
+
+        EmailMessage message;
+        try
+        {
+            message = renderer.Render(email, recipient, counterpart, context);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
+        {
+            await FailPermanentlyAsync(email, exception is NotSupportedException ? "unsupported-kind" : "invalid-message", cancellationToken);
+            return null;
+        }
+
+        var result = await SendAsync(message, cancellationToken);
+        var attempt = email.Attempts + 1;
+        var sentAt = time.GetUtcNow();
+
+        switch (result.Outcome)
+        {
+            case EmailSendOutcome.Sent:
+                throttle.Record(sentAt);
+                await store.CompleteAsync(email.Id, cancellationToken);
+                metrics.EmailSent(kind);
+                MainLog.EmailSent(logger, email.MessageId, kind, attempt);
+                return null;
+
+            case EmailSendOutcome.Throttled:
+                var wait = result.RetryAfter ?? TimeSpan.FromMinutes(1);
+                var until = sentAt + wait;
+                throttle.PauseUntil(until);
+                await store.PostponeAsync(email.Id, until, cancellationToken);
+                metrics.EmailThrottled();
+                var waitSeconds = (int)Math.Ceiling(wait.TotalSeconds);
+                MainLog.EmailThrottled(logger, waitSeconds);
+                return until;
+
+            case EmailSendOutcome.PermanentFailure:
+                throttle.Record(sentAt);
+                await FailPermanentlyAsync(email, result.Code ?? "permanent", cancellationToken);
+                return null;
+
+            default:
+                throttle.Record(sentAt);
+                var code = result.Code ?? "transient";
+                var retryIn = settings.BackoffAfter(attempt);
+                await store.RecordFailureAsync(email.Id, sentAt + retryIn, code, cancellationToken);
+                metrics.EmailFailed(kind, permanent: false);
+                var retrySeconds = (int)retryIn.TotalSeconds;
+                MainLog.EmailFailed(logger, email.MessageId, kind, code, attempt, retrySeconds);
+                return null;
+        }
+    }
+
+    /// <summary>The sender does not throw for a provider outcome; anything unexpected counts as a temporary failure (the cancellation of the host still stops the pass).</summary>
+    private async Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await sender.SendAsync(message, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // Nothing of the exception is logged: a custom sender could put an address in it.
+            return EmailSendResult.TransientFailure("sender-exception");
+        }
+    }
+
+    private async Task DropAsync(DueEmail email, string reason, CancellationToken cancellationToken)
+    {
+        await store.CompleteAsync(email.Id, cancellationToken);
+        metrics.EmailDropped(reason);
+        var kind = email.Kind.ToString();
+        MainLog.EmailDropped(logger, email.MessageId, kind, reason);
+    }
+
+    private async Task FailPermanentlyAsync(DueEmail email, string code, CancellationToken cancellationToken)
+    {
+        var kind = email.Kind.ToString();
+        await store.MarkPermanentlyFailedAsync(email.Id, time.GetUtcNow(), code, cancellationToken);
+        metrics.EmailFailed(kind, permanent: true);
+        MainLog.EmailFailedPermanently(logger, email.MessageId, kind, code);
+    }
+
+    private async Task<DateTimeOffset?> SummariseAsync(CancellationToken cancellationToken)
+    {
+        var summary = await store.GetSummaryAsync(cancellationToken);
+        var now = time.GetUtcNow();
+        var age = summary.Oldest is { } oldest && now > oldest ? now - oldest : TimeSpan.Zero;
+
+        metrics.SetEmailOutbox(summary.Pending, age);
+        if (summary.Pending == 0)
+        {
+            return null;
+        }
+
+        var level = age >= WarnAfter ? LogLevel.Warning : LogLevel.Information;
+        var ageMinutes = (long)age.TotalMinutes;
+        MainLog.EmailsPending(logger, level, summary.Pending, ageMinutes);
+
+        var due = summary.EarliestWake ?? now;
+        var available = throttle.NextAvailableAt(now);
+        return due >= available ? due : available;
+    }
+}

@@ -90,4 +90,28 @@ public static partial class MainLog
     /// <summary>A write with the still-valid token of an erased account was refused (user id and an operation code only).</summary>
     [LoggerMessage(EventId = 8704, Level = LogLevel.Warning, Message = "Write refused for erased account {UserId} ({Operation}).")]
     public static partial void ErasedAccountWriteRefused(ILogger logger, Guid userId, string operation);
+
+    /// <summary>An e-mail was handed to the provider (message id, kind and attempt number; never the address).</summary>
+    [LoggerMessage(EventId = 8801, Level = LogLevel.Information, Message = "E-mail {MessageId} of kind {Kind} sent (attempt {Attempt}).")]
+    public static partial void EmailSent(ILogger logger, Guid messageId, string kind, int attempt);
+
+    /// <summary>A send failed for now; it is retried (message id, kind, a failure code and the wait in seconds).</summary>
+    [LoggerMessage(EventId = 8802, Level = LogLevel.Warning, Message = "E-mail {MessageId} of kind {Kind} failed ({Code}) at attempt {Attempt}; next attempt in {RetryInSeconds} s.")]
+    public static partial void EmailFailed(ILogger logger, Guid messageId, string kind, string code, int attempt, int retryInSeconds);
+
+    /// <summary>A send failed for good; the row is kept as a record (message id, kind and a failure code).</summary>
+    [LoggerMessage(EventId = 8803, Level = LogLevel.Error, Message = "E-mail {MessageId} of kind {Kind} failed permanently ({Code}).")]
+    public static partial void EmailFailedPermanently(ILogger logger, Guid messageId, string kind, string code);
+
+    /// <summary>The provider asked to slow down; all sending pauses (the wait in seconds).</summary>
+    [LoggerMessage(EventId = 8804, Level = LogLevel.Warning, Message = "The e-mail provider asked to slow down; sending pauses for {RetryInSeconds} s.")]
+    public static partial void EmailThrottled(ILogger logger, int retryInSeconds);
+
+    /// <summary>An e-mail was dropped without sending because it can no longer be sent (a reason code: author-erased, counterpart-erased, request-missing, unsupported-kind).</summary>
+    [LoggerMessage(EventId = 8805, Level = LogLevel.Information, Message = "E-mail {MessageId} of kind {Kind} dropped ({Reason}).")]
+    public static partial void EmailDropped(ILogger logger, Guid messageId, string kind, string reason);
+
+    /// <summary>E-mails wait in the outbox (count and the age of the oldest in minutes). Information while young, Warning after one hour.</summary>
+    [LoggerMessage(EventId = 8806, Message = "{Count} e-mails are waiting in the outbox; the oldest was queued {OldestAgeMinutes} minutes ago.")]
+    public static partial void EmailsPending(ILogger logger, LogLevel level, int count, long oldestAgeMinutes);
 }

@@ -547,6 +547,12 @@
       "aianimalfind.contracts": {
         "type": "Project"
       },
+      "aianimalfind.email": {
+        "type": "Project",
+        "dependencies": {
+          "Azure.Communication.Email": "[1.1.0, )"
+        }
+      },
       "main.api": {
         "type": "Project",
         "dependencies": {
@@ -562,6 +568,7 @@
       "main.application": {
         "type": "Project",
         "dependencies": {
+          "AIAnimalFind.Email": "[1.0.0, )",
           "FluentValidation": "[12.1.1, )",
           "Main.Domain": "[1.0.0, )"
         }
@@ -582,6 +589,15 @@
           "Microsoft.IdentityModel.Tokens": "[8.23.0, )",
           "SkiaSharp": "[4.153.1, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.153.1, )"
+        }
+      },
+      "Azure.Communication.Email": {
+        "type": "CentralTransitive",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "yR0QWbrvM/RvOxrkFWaPqzltAiF/MGoVhjm++UkEpXvN00Brc/LevJXeg2BUVbIucoxx+kKW7HTAzGKspFh8Vg==",
+        "dependencies": {
+          "Azure.Core": "1.49.0"
         }
       },
       "Azure.Core": {
