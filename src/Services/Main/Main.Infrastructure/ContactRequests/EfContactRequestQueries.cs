@@ -1,5 +1,6 @@
 using Main.Application.ContactRequests;
 using Main.Domain.ContactRequests;
+using Main.Domain.Email;
 using Main.Domain.Listings;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +74,35 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
             .ToListAsync(cancellationToken);
         return available.ToHashSet();
     }
+
+    public async Task<IReadOnlyDictionary<Guid, EmailDeliveryState>> GetEmailDeliveryAsync(IReadOnlyCollection<Guid> acceptedRequestIds, Guid recipientUserId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(acceptedRequestIds);
+
+        var states = acceptedRequestIds.ToDictionary(id => id, _ => EmailDeliveryState.Sent);
+        if (states.Count == 0)
+        {
+            return states;
+        }
+
+        var rows = await DeliveryRows([.. states.Keys], recipientUserId).ToListAsync(cancellationToken);
+        foreach (var group in rows.GroupBy(row => row.RequestId))
+        {
+            // A row that is still being retried wins over a failed one; no row at all means the mail was sent.
+            states[group.Key] = group.Any(row => !row.Failed) ? EmailDeliveryState.Pending : EmailDeliveryState.Failed;
+        }
+
+        return states;
+    }
+
+    /// <summary>One person's own <c>ContactAccepted</c> rows for the given requests (ids and whether it failed for good; nothing else).</summary>
+    internal IQueryable<DeliveryRow> DeliveryRows(Guid[] requestIds, Guid recipientUserId) =>
+        db.EmailOutbox.AsNoTracking()
+            .Where(mail => mail.Kind == EmailKind.ContactAccepted
+                && mail.RecipientUserId == recipientUserId
+                && mail.ContactRequestId != null
+                && requestIds.Contains(mail.ContactRequestId.Value))
+            .Select(mail => new DeliveryRow(mail.ContactRequestId!.Value, mail.FailedAt != null));
 
     /// <summary>The facts of the listings that exist, with whether their author is a tombstone.</summary>
     internal IQueryable<ContactListingFacts> ListingFacts(Guid[] listingIds) =>
@@ -195,3 +225,6 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
             listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
             listing.Status == ListingStatus.Active && !listing.IsDeleted);
 }
+
+/// <summary>One of a person's own accepted-mail rows: the request and whether it failed for good.</summary>
+internal sealed record DeliveryRow(Guid RequestId, bool Failed);

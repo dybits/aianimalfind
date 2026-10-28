@@ -34,6 +34,22 @@ public sealed record ContactRequestPageRows(IReadOnlyList<ContactRequestRow> Ite
 /// <summary>One request with the requester's attached listings in the order they chose.</summary>
 public sealed record ContactRequestDetailRow(ContactRequestRow Request, IReadOnlyList<ContactCardRow> Attached);
 
+/// <summary>The few columns of a request an answer needs (not tracked): who may answer, and what it is now.</summary>
+public sealed record ContactRequestHeader(
+    Guid Id,
+    Guid AuthorId,
+    Guid RequesterId,
+    Guid TargetListingId,
+    ContactRequestStatus Status,
+    CancelReason? CancelReason,
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset? ClosedAt)
+{
+    /// <summary>The stored status, with an overdue Open request taken as Expired.</summary>
+    public ContactRequestStatus EffectiveStatus(DateTimeOffset now) =>
+        Status == ContactRequestStatus.Open && now >= ExpiresAt ? ContactRequestStatus.Expired : Status;
+}
+
 /// <summary>What the checks of a request need to know about a listing.</summary>
 /// <param name="Id">The listing id.</param>
 /// <param name="AuthorId">Its author.</param>
@@ -85,6 +101,13 @@ public interface IContactRequestQueries
     /// <summary>The author's requests that are Open and not past their expiry at <paramref name="now"/>.</summary>
     Task<int> CountReceivedOpenAsync(Guid authorId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Per Accepted request, whether the e-mail <b>to this person</b> with the other party's address is still waiting (<c>Pending</c>), was
+    /// sent (<c>Sent</c>: no row is left) or failed for good (<c>Failed</c>). Only the person's own rows are looked at, so it never says
+    /// anything about the other party's e-mail. Every id asked for is in the answer.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, EmailDeliveryState>> GetEmailDeliveryAsync(IReadOnlyCollection<Guid> acceptedRequestIds, Guid recipientUserId, CancellationToken cancellationToken);
+
     /// <summary>Of the given listing ids, those that are Active and not deleted.</summary>
     Task<IReadOnlySet<Guid>> GetAvailableListingIdsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
 }
@@ -109,6 +132,28 @@ public interface IContactRequestRepository
 
     /// <summary>The tracked requests stored as Open that attach the listing (and do not ask about it), with all their attachments.</summary>
     Task<IReadOnlyList<ContactRequest>> GetOpenWithAttachmentAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>The request's header (not tracked), or <see langword="null"/> when the id is unknown. The caller decides whether the person may see it.</summary>
+    Task<ContactRequestHeader?> GetHeaderAsync(Guid requestId, CancellationToken cancellationToken);
+
+    /// <summary>The listings the request attaches, in the order the requester chose.</summary>
+    Task<IReadOnlyList<Guid>> GetAttachedListingIdsAsync(Guid requestId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One conditional statement (inside the caller's transaction): the request becomes Accepted (consent time <paramref name="now"/>) only if
+    /// it is still Open, not past its expiry, its target listing is Active and not deleted and at least one attached listing is. The
+    /// statement does not track the row. <see langword="false"/>: nothing changed (the caller reads the header again).
+    /// </summary>
+    Task<bool> TryAcceptAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Conditional: the request becomes Declined only if it is still Open and not past its expiry.</summary>
+    Task<bool> TryDeclineAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Conditional: the request becomes Cancelled with <paramref name="reason"/> only if it is still Open and not past its expiry.</summary>
+    Task<bool> TryCancelAsync(Guid requestId, CancelReason reason, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Conditional: an Open request whose expiry time has come becomes Expired (closing time = its expiry time).</summary>
+    Task<bool> TryExpireAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>Deletes the Accepted requests about the listing (the owner deleted it, BR-8); their attachments and mails go with them. Returns the number of rows.</summary>
     Task<int> DeleteAcceptedForTargetAsync(Guid listingId, CancellationToken cancellationToken);

@@ -150,4 +150,17 @@ public sealed class EfContactQueryShapeTests : IDisposable
         Queries().Box(_user, ContactBox.Sent).ToQueryString().ShouldContain("[main].[ContactRequests]");
         typeof(ContactRequest).ShouldNotBeNull();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void DeliveryRows_AreOnlyTheCallersOwnAcceptedMails_IdsAndTheFailedFlagOnly()
+    {
+        var sql = Queries().DeliveryRows([_request], _user).ToQueryString();
+
+        sql.ShouldContain("[e].[RecipientUserId] =");
+        sql.ShouldContain("[e].[Kind] =");
+        sql.ShouldContain("[main].[EmailOutbox]");
+        sql.ShouldNotContain("CounterpartUserId");
+        sql.ShouldNotContain("[main].[Authors]");
+    }
 }

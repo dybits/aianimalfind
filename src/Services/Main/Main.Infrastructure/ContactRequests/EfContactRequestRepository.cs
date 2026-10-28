@@ -1,5 +1,6 @@
 using Main.Application.ContactRequests;
 using Main.Domain.ContactRequests;
+using Main.Domain.Listings;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +33,77 @@ internal sealed class EfContactRequestRepository(MainDbContext db) : IContactReq
 
     public Task<int> DeleteAcceptedForTargetAsync(Guid listingId, CancellationToken cancellationToken) =>
         AcceptedForTarget(listingId).ExecuteDeleteAsync(cancellationToken);
+
+    public Task<ContactRequestHeader?> GetHeaderAsync(Guid requestId, CancellationToken cancellationToken) =>
+        Header(requestId).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> GetAttachedListingIdsAsync(Guid requestId, CancellationToken cancellationToken) =>
+        await AttachedIds(requestId).ToListAsync(cancellationToken);
+
+    public async Task<bool> TryAcceptAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await AcceptableOpen(requestId, now).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(request => request.Status, ContactRequestStatus.Accepted)
+                .SetProperty(request => request.AcceptedAt, (DateTimeOffset?)now)
+                .SetProperty(request => request.ClosedAt, (DateTimeOffset?)now),
+            cancellationToken) == 1;
+
+    public async Task<bool> TryDeclineAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await StillOpen(requestId, now).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(request => request.Status, ContactRequestStatus.Declined)
+                .SetProperty(request => request.ClosedAt, (DateTimeOffset?)now),
+            cancellationToken) == 1;
+
+    public async Task<bool> TryCancelAsync(Guid requestId, CancelReason reason, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await StillOpen(requestId, now).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(request => request.Status, ContactRequestStatus.Cancelled)
+                .SetProperty(request => request.CancelReason, (CancelReason?)reason)
+                .SetProperty(request => request.ClosedAt, (DateTimeOffset?)now),
+            cancellationToken) == 1;
+
+    public async Task<bool> TryExpireAsync(Guid requestId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await OverdueOpen(requestId, now).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(request => request.Status, ContactRequestStatus.Expired)
+                .SetProperty(request => request.ClosedAt, request => (DateTimeOffset?)request.ExpiresAt),
+            cancellationToken) == 1;
+
+    /// <summary>The header of one request (not tracked).</summary>
+    internal IQueryable<ContactRequestHeader> Header(Guid requestId) =>
+        db.ContactRequests.AsNoTracking()
+            .Where(request => request.Id == requestId)
+            .Select(request => new ContactRequestHeader(
+                request.Id,
+                request.AuthorId,
+                request.RequesterId,
+                request.TargetListingId,
+                request.Status,
+                request.CancelReason,
+                request.ExpiresAt,
+                request.ClosedAt));
+
+    /// <summary>The ids of the listings a request attaches, in the requester's order.</summary>
+    internal IQueryable<Guid> AttachedIds(Guid requestId) =>
+        db.Set<ContactRequestListing>().AsNoTracking()
+            .Where(attachment => attachment.ContactRequestId == requestId)
+            .OrderBy(attachment => attachment.Position)
+            .Select(attachment => attachment.ListingId);
+
+    /// <summary>The request when it is still Open and not past its expiry at <paramref name="now"/> (the condition of decline and cancel).</summary>
+    internal IQueryable<ContactRequest> StillOpen(Guid requestId, DateTimeOffset now) =>
+        db.ContactRequests.Where(request => request.Id == requestId && request.Status == ContactRequestStatus.Open && request.ExpiresAt > now);
+
+    /// <summary>The request when it may be accepted: still Open, not past its expiry, target Active and not deleted, and at least one attached listing Active and not deleted.</summary>
+    internal IQueryable<ContactRequest> AcceptableOpen(Guid requestId, DateTimeOffset now) =>
+        StillOpen(requestId, now)
+            .Where(request => db.Listings.Any(listing => listing.Id == request.TargetListingId && listing.Status == ListingStatus.Active && !listing.IsDeleted)
+                && request.Attachments.Any(attachment => db.Listings.Any(listing => listing.Id == attachment.ListingId && listing.Status == ListingStatus.Active && !listing.IsDeleted)));
+
+    /// <summary>The request when it is stored as Open and its expiry time has come.</summary>
+    internal IQueryable<ContactRequest> OverdueOpen(Guid requestId, DateTimeOffset now) =>
+        db.ContactRequests.Where(request => request.Id == requestId && request.Status == ContactRequestStatus.Open && request.ExpiresAt <= now);
 
     /// <summary>The tracked requests of one requester about one listing that are Open or Accepted, or ended at or after the given time.</summary>
     internal IQueryable<ContactRequest> PairRequests(Guid requesterId, Guid targetListingId, DateTimeOffset endedSince) =>

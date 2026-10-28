@@ -26,6 +26,9 @@ public sealed class MainMetrics
     private readonly Counter<long> _contactRequestsCreated;
     private readonly Counter<long> _contactRequestsCancelled;
     private readonly Counter<long> _contactRequestsRefused;
+    private readonly Counter<long> _contactRequestsAccepted;
+    private readonly Counter<long> _contactRequestsDeclined;
+    private readonly Counter<long> _contactRequestsExpired;
     private int _photoFoldersPending;
     private int _emailsPending;
     private long _emailOldestAgeSeconds;
@@ -50,6 +53,9 @@ public sealed class MainMetrics
         _contactRequestsCreated = meter.CreateCounter<long>("main.contact_requests.created", unit: "{request}", description: "Contact requests sent.");
         _contactRequestsCancelled = meter.CreateCounter<long>("main.contact_requests.cancelled", unit: "{request}", description: "Contact requests cancelled, by cancel reason.");
         _contactRequestsRefused = meter.CreateCounter<long>("main.contact_requests.refused", unit: "{request}", description: "Contact requests refused by a rule, by problem code.");
+        _contactRequestsAccepted = meter.CreateCounter<long>("main.contact_requests.accepted", unit: "{request}", description: "Contact requests accepted by their author.");
+        _contactRequestsDeclined = meter.CreateCounter<long>("main.contact_requests.declined", unit: "{request}", description: "Contact requests declined by their author.");
+        _contactRequestsExpired = meter.CreateCounter<long>("main.contact_requests.expired", unit: "{request}", description: "Contact requests stored as expired.");
         meter.CreateObservableGauge(
             "main.emails.pending",
             () => Volatile.Read(ref _emailsPending),
@@ -92,6 +98,12 @@ public sealed class MainMetrics
         _contactRequestsCancelled.Add(count, new KeyValuePair<string, object?>("reason", cancelReason));
 
     public void ContactRequestRefused(string code) => _contactRequestsRefused.Add(1, new KeyValuePair<string, object?>("code", code));
+
+    public void ContactRequestAccepted() => _contactRequestsAccepted.Add(1);
+
+    public void ContactRequestDeclined() => _contactRequestsDeclined.Add(1);
+
+    public void ContactRequestExpired(int count = 1) => _contactRequestsExpired.Add(count);
 
     public void EmailSent(string kind) => _emailsSent.Add(1, new KeyValuePair<string, object?>("kind", kind));
 

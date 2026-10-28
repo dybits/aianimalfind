@@ -156,4 +156,24 @@ public static partial class MainLog
     /// <summary>An account erasure removed contact requests and pending e-mails (counts only).</summary>
     [LoggerMessage(EventId = 8818, Level = LogLevel.Information, Message = "User {UserId} erased: {Requests} contact requests, {PendingMails} pending e-mails removed, {NeutralMails} neutral e-mails queued.")]
     public static partial void ContactDataErased(ILogger logger, Guid userId, int requests, int pendingMails, int neutralMails);
+
+    /// <summary>The author accepted a request (consent time stored, two e-mails queued).</summary>
+    [LoggerMessage(EventId = 8819, Level = LogLevel.Information, Message = "Contact request {RequestId} accepted by {UserId}.")]
+    public static partial void ContactRequestAccepted(ILogger logger, Guid requestId, Guid userId);
+
+    /// <summary>The author declined a request (the requester is told only that it was not accepted).</summary>
+    [LoggerMessage(EventId = 8820, Level = LogLevel.Information, Message = "Contact request {RequestId} declined by {UserId}.")]
+    public static partial void ContactRequestDeclined(ILogger logger, Guid requestId, Guid userId);
+
+    /// <summary>An accept found the target or every attached listing no longer Active: the request was cancelled instead (safety net).</summary>
+    [LoggerMessage(EventId = 8821, Level = LogLevel.Information, Message = "Contact request {RequestId} cancelled at the answer of its author ({CancelReason}).")]
+    public static partial void ContactRequestCancelledAtAnswer(ILogger logger, Guid requestId, Main.Domain.ContactRequests.CancelReason cancelReason);
+
+    /// <summary>The expiry worker stored overdue requests as Expired (count only).</summary>
+    [LoggerMessage(EventId = 8822, Level = LogLevel.Information, Message = "{Count} contact requests expired by the expiry worker.")]
+    public static partial void ContactRequestsExpiredByWorker(ILogger logger, int count);
+
+    /// <summary>The expiry worker purged finished requests that were not accepted and permanently failed e-mail rows (counts only).</summary>
+    [LoggerMessage(EventId = 8823, Level = LogLevel.Information, Message = "Purged {Requests} finished contact requests and {FailedMails} failed e-mail rows older than the retention period.")]
+    public static partial void ContactDataPurged(ILogger logger, int requests, int failedMails);
 }

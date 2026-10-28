@@ -106,4 +106,52 @@ public sealed class EfContactRepositoryShapeTests : IDisposable
         sql.ShouldNotContain("[l].[Status]");
         sql.ShouldContain("[main].[Listings]");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void AcceptableOpen_ChecksOpenNotOverdueTargetActiveAndAnActiveAttachment_InOneStatement()
+    {
+        var sql = new EfContactRequestRepository(_db).AcceptableOpen(Guid.NewGuid(), _now).ToQueryString();
+
+        sql.ShouldContain("[c].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[c].[ExpiresAt] >");
+        sql.ShouldContain("[main].[Listings]");
+        sql.ShouldContain("[main].[ContactRequestListings]");
+        sql.Split("EXISTS").Length.ShouldBeGreaterThanOrEqualTo(3);
+        sql.ShouldContain("[l].[IsDeleted] = CAST(0 AS bit)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void DeclineAndCancel_NeedOpenAndNotOverdue()
+    {
+        var sql = new EfContactRequestRepository(_db).StillOpen(Guid.NewGuid(), _now).ToQueryString();
+
+        sql.ShouldContain("[c].[Id] =");
+        sql.ShouldContain("[c].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[c].[ExpiresAt] >");
+        sql.ShouldNotContain("[main].[Listings]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-5")]
+    public void Expire_NeedsStoredOpenAndTheExpiryTimeReached()
+    {
+        var sql = new EfContactRequestRepository(_db).OverdueOpen(Guid.NewGuid(), _now).ToQueryString();
+
+        sql.ShouldContain("[c].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[c].[ExpiresAt] <=");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void Header_ReadsOnlyTheColumnsAnAnswerNeeds_NoAddress()
+    {
+        var sql = new EfContactRequestRepository(_db).Header(Guid.NewGuid()).ToQueryString();
+
+        sql.ShouldContain("[c].[AuthorId]");
+        sql.ShouldContain("[c].[RequesterId]");
+        sql.ShouldNotContain("Email");
+        sql.ShouldNotContain("[main].[Authors]");
+    }
 }
