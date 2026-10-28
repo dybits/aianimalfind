@@ -32,8 +32,3 @@ public sealed class ContactAuthorInput
         return ids;
     }
 }
-
-/// <summary>The form of the confirm step of a contact request (accept, decline, withdraw): the antiforgery token and nothing else.</summary>
-public sealed class ContactAnswerInput
-{
-}

@@ -128,6 +128,8 @@ internal static class ContactTexts
 
     public static string Deadline(DateTimeOffset value) => $"Answer by {Time(value)}";
 
+    public static string ExpiresOn(DateTimeOffset value) => $"Expires on {Date(value)}";
+
     /// <summary>A time in words and in UTC (the pages know no time zone of the person).</summary>
     public static string Time(DateTimeOffset value) => value.UtcDateTime.ToString("d MMMM yyyy, HH:mm 'UTC'", CultureInfo.InvariantCulture);
 

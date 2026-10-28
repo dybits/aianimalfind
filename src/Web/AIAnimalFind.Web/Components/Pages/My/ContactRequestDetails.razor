@@ -1,0 +1,227 @@
+@page "/my/contact-requests/{id:guid}"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Contact
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor (for example one who followed the link of the e-mail) is sent to /login first and comes back here. Opening this
+   page never changes anything: the e-mail link, a mail scanner or a forwarded mail can only look. Answering is a POST of the confirm form below
+   (antiforgery, /my/contact-requests/{id}/{accept|decline|withdraw}). Main decides who is a party of the request; everyone else, staff included,
+   gets "Not found". The author sees the requester's attached listings (public fields) and never an address; the requester sees only a status. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+@if (_notFound)
+{
+    <NotFound />
+}
+else if (_detail is not null)
+{
+    <PageTitle>@ContactTexts.DetailHeading</PageTitle>
+
+    <h1>@ContactTexts.DetailHeading</h1>
+
+    @if (_notice is not null)
+    {
+        <p class="notice@(_noticeIsError ? " notice-error" : string.Empty)" role="status" data-notice>@_notice</p>
+    }
+
+    <p>
+        <span class="badge" data-status>@ContactTexts.StatusText(_detail.Status, _author)</span>
+        <span class="hint" data-dates>@Dates()</span>
+    </p>
+
+    <section aria-labelledby="target-heading" data-target-section>
+        <h2 id="target-heading">@ContactTexts.ListingAsked</h2>
+        <ul class="listing-list">
+            @if (_detail.Target is { } target)
+            {
+                <ContactCard Card="target" />
+            }
+        </ul>
+    </section>
+
+    @if (_author)
+    {
+        <section aria-labelledby="attached-heading" data-attached-section>
+            <h2 id="attached-heading">@ContactTexts.AttachedHeading</h2>
+            <ul class="listing-list">
+                @foreach (var card in _detail.Attached ?? [])
+                {
+                    <ContactCard Card="card" />
+                }
+            </ul>
+        </section>
+    }
+
+    @if (_open)
+    {
+        @if (_author)
+        {
+            <p class="notice" role="note" data-nothing-shared>@ContactTexts.NothingSharedUntilAccept</p>
+        }
+        else
+        {
+            <p class="hint" data-waiting>@ContactTexts.RequesterWaiting</p>
+        }
+    }
+
+    @if (_confirm is { } confirm)
+    {
+        <section class="contact-confirm" aria-labelledby="confirm-heading" data-confirm="@confirm.Action">
+            <h2 id="confirm-heading">@confirm.Heading</h2>
+            <p>@confirm.Text</p>
+            <form method="post" action="/my/contact-requests/@Id.ToString("D")/@confirm.Action" data-submit-once>
+                <AntiforgeryToken />
+                <button type="submit" class="@(confirm.Action == "accept" ? "button" : "button secondary")">@confirm.Button</button>
+                <a class="button secondary" href="/my/contact-requests/@Id.ToString("D")" data-keep>@ContactTexts.KeepRequest</a>
+            </form>
+        </section>
+    }
+    else if (_open)
+    {
+        <div class="contact-actions" data-actions>
+            @if (_author)
+            {
+                <a class="button" href="@ConfirmPath("accept")" data-accept>@ContactTexts.AcceptButton</a>
+                <a class="button secondary" href="@ConfirmPath("decline")" data-decline>@ContactTexts.DeclineButton</a>
+            }
+            else
+            {
+                <a class="button secondary" href="@ConfirmPath("withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
+            }
+        </div>
+    }
+
+    @if (_detail.Status == "Accepted")
+    {
+        <section aria-label="E-mail" data-email-section>
+            @if (ContactTexts.DeliveryText(_detail.Status, _detail.EmailDelivery) is { } delivery)
+            {
+                <p class="notice" role="status" data-delivery>@delivery</p>
+            }
+
+            <p class="hint" data-spam-hint>@ContactTexts.SpamHint</p>
+        </section>
+    }
+
+    <p><a href="@ListPath" data-back>@ContactTexts.BackToRequests</a></p>
+}
+else
+{
+    <PageTitle>@ContactTexts.DetailHeading</PageTitle>
+
+    <h1>@ContactTexts.DetailHeading</h1>
+    <p class="notice" role="status" data-unavailable>@_message</p>
+    <p><a href="/my/contact-requests">@ContactTexts.BackToRequests</a></p>
+}
+
+@code {
+    private sealed record Confirm(string Action, string Heading, string Text, string Button);
+
+    private ContactRequestDetailWire? _detail;
+    private bool _author;
+    private bool _open;
+    private bool _notFound;
+    private bool _noticeIsError;
+    private string? _notice;
+    private string _message = ContactTexts.ContactUnavailable;
+    private Confirm? _confirm;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "confirm")]
+    private string? ConfirmFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "notice")]
+    private string? NoticeFromQuery { get; set; }
+
+    private string ListPath => _author ? "/my/contact-requests?box=received" : "/my/contact-requests?box=sent";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MainApi.GetContactRequestAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/my/contact-requests/{Id:D}"))
+            {
+                return;
+            }
+
+            switch (MainProblemMapper.ClassifyRead(result.Failure))
+            {
+                case MainReadOutcome.NotFound:
+                    // A stranger, the wrong account and an unknown id all look the same.
+                    _notFound = true;
+                    SetStatus(StatusCodes.Status404NotFound);
+                    break;
+
+                case MainReadOutcome.Throttled:
+                    _message = UiText.TooManyRequestsWithoutWait;
+                    SetStatus(StatusCodes.Status429TooManyRequests);
+                    break;
+
+                default:
+                    _message = ContactTexts.ContactUnavailable;
+                    SetStatus(StatusCodes.Status503ServiceUnavailable);
+                    break;
+            }
+
+            return;
+        }
+
+        _detail = result.Value;
+        _author = _detail.IsAuthorView;
+        _open = string.Equals(_detail.Status, "Open", StringComparison.Ordinal);
+        _notice = ContactTexts.NoticeText(NoticeFromQuery);
+        _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice;
+        _confirm = ConfirmStep();
+    }
+
+    /// <summary>The confirm step asked for in the address, when it makes sense for this person and this status; any other value shows the plain page.</summary>
+    private Confirm? ConfirmStep()
+    {
+        if (!_open)
+        {
+            return null;
+        }
+
+        return (ConfirmFromQuery, _author) switch
+        {
+            ("accept", true) => new Confirm("accept", ContactTexts.ConfirmAcceptHeading, ContactTexts.ConfirmAcceptText, ContactTexts.AcceptButton),
+            ("decline", true) => new Confirm("decline", ContactTexts.ConfirmDeclineHeading, ContactTexts.ConfirmDeclineText, ContactTexts.DeclineButton),
+            ("withdraw", false) => new Confirm("withdraw", ContactTexts.ConfirmWithdrawHeading, ContactTexts.ConfirmWithdrawText, ContactTexts.WithdrawButton),
+            _ => null,
+        };
+    }
+
+    private string ConfirmPath(string action) => $"/my/contact-requests/{Id:D}?confirm={action}";
+
+    private string Dates()
+    {
+        if (_detail is null)
+        {
+            return string.Empty;
+        }
+
+        var made = (_author ? "Received on " : "Sent on ") + ContactTexts.Date(_detail.CreatedAt);
+        if (_open && _detail.ExpiresAt is { } expires)
+        {
+            return made + " - " + (_author ? ContactTexts.Deadline(expires) : ContactTexts.ExpiresOn(expires));
+        }
+
+        // The requester is never told when or why the request ended (A6): only the author sees the closing date.
+        return _author && _detail.ClosedAt is { } closed ? made + " - Closed on " + ContactTexts.Date(closed) : made;
+    }
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+}
