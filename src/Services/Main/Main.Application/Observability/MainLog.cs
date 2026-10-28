@@ -122,4 +122,38 @@ public static partial class MainLog
     /// <summary>A dispatcher pass ran into its time cap; the rest of the claimed e-mails wait for their leases.</summary>
     [LoggerMessage(EventId = 8808, Level = LogLevel.Warning, Message = "The e-mail dispatcher pass reached its time cap; the unsent e-mails wait for the next pass.")]
     public static partial void EmailPassCutOff(ILogger logger);
+
+    // Contact requests (FEAT-011, EventIds 8811-8830). Ids, counts and codes only: never an address, a listing title or a body.
+
+    /// <summary>A contact request was sent (request id, requester, target listing; the author is not logged next to the requester).</summary>
+    [LoggerMessage(EventId = 8811, Level = LogLevel.Information, Message = "Contact request {RequestId} sent by {UserId} about listing {ListingId} with {AttachmentCount} attached listings.")]
+    public static partial void ContactRequestCreated(ILogger logger, Guid requestId, Guid userId, Guid listingId, int attachmentCount);
+
+    /// <summary>A contact request was refused by a rule (the stable problem code).</summary>
+    [LoggerMessage(EventId = 8812, Level = LogLevel.Information, Message = "Contact request by {UserId} refused ({Code}).")]
+    public static partial void ContactRequestRefused(ILogger logger, Guid userId, string code);
+
+    /// <summary>A contact request operation failed because a dependency was unavailable (exception type only).</summary>
+    [LoggerMessage(EventId = 8813, Level = LogLevel.Error, Message = "A contact request operation for {UserId} failed ({ExceptionType}).")]
+    public static partial void ContactRequestFailed(ILogger logger, Guid userId, string exceptionType);
+
+    /// <summary>An Open request past its expiry was stored as Expired by a write that met it.</summary>
+    [LoggerMessage(EventId = 8814, Level = LogLevel.Information, Message = "Contact request {RequestId} stored as expired.")]
+    public static partial void ContactRequestExpired(ILogger logger, Guid requestId);
+
+    /// <summary>The requester withdrew an Open request (the author is not told, A5).</summary>
+    [LoggerMessage(EventId = 8815, Level = LogLevel.Information, Message = "Contact request {RequestId} withdrawn by {UserId}.")]
+    public static partial void ContactRequestWithdrawn(ILogger logger, Guid requestId, Guid userId);
+
+    /// <summary>Open requests were cancelled because a listing left Active (listing id, why as a code, how many).</summary>
+    [LoggerMessage(EventId = 8816, Level = LogLevel.Information, Message = "Listing {ListingId} left Active: {Count} contact requests cancelled ({CancelReason}).")]
+    public static partial void ContactRequestsCancelled(ILogger logger, Guid listingId, int count, Main.Domain.ContactRequests.CancelReason cancelReason);
+
+    /// <summary>Accepted contact requests about a listing were deleted because its owner deleted the listing (BR-8).</summary>
+    [LoggerMessage(EventId = 8817, Level = LogLevel.Information, Message = "Listing {ListingId} deleted: {Count} accepted contact requests removed.")]
+    public static partial void AcceptedContactRequestsRemoved(ILogger logger, Guid listingId, int count);
+
+    /// <summary>An account erasure removed contact requests and pending e-mails (counts only).</summary>
+    [LoggerMessage(EventId = 8818, Level = LogLevel.Information, Message = "User {UserId} erased: {Requests} contact requests, {PendingEmails} pending e-mails removed, {NeutralEmails} neutral e-mails queued.")]
+    public static partial void ContactDataErased(ILogger logger, Guid userId, int requests, int pendingEmails, int neutralEmails);
 }

@@ -23,6 +23,9 @@ public sealed class MainMetrics
     private readonly Counter<long> _emailsFailed;
     private readonly Counter<long> _emailsThrottled;
     private readonly Counter<long> _emailsDropped;
+    private readonly Counter<long> _contactRequestsCreated;
+    private readonly Counter<long> _contactRequestsCancelled;
+    private readonly Counter<long> _contactRequestsRefused;
     private int _photoFoldersPending;
     private int _emailsPending;
     private long _emailOldestAgeSeconds;
@@ -44,6 +47,9 @@ public sealed class MainMetrics
         _emailsFailed = meter.CreateCounter<long>("main.emails.failed", unit: "{email}", description: "E-mail sends that failed, by kind and whether the failure is permanent.");
         _emailsThrottled = meter.CreateCounter<long>("main.emails.throttled", unit: "{response}", description: "Times the e-mail provider asked to slow down.");
         _emailsDropped = meter.CreateCounter<long>("main.emails.dropped", unit: "{email}", description: "E-mails dropped without sending, by reason code.");
+        _contactRequestsCreated = meter.CreateCounter<long>("main.contact_requests.created", unit: "{request}", description: "Contact requests sent.");
+        _contactRequestsCancelled = meter.CreateCounter<long>("main.contact_requests.cancelled", unit: "{request}", description: "Contact requests cancelled, by cancel reason.");
+        _contactRequestsRefused = meter.CreateCounter<long>("main.contact_requests.refused", unit: "{request}", description: "Contact requests refused by a rule, by problem code.");
         meter.CreateObservableGauge(
             "main.emails.pending",
             () => Volatile.Read(ref _emailsPending),
@@ -79,6 +85,13 @@ public sealed class MainMetrics
 
     /// <summary>Sets the value the pending-photo-folders gauge reports (set by the retrier after each pass).</summary>
     public void SetPhotoFoldersPending(int count) => Volatile.Write(ref _photoFoldersPending, count);
+
+    public void ContactRequestCreated() => _contactRequestsCreated.Add(1);
+
+    public void ContactRequestCancelled(string cancelReason, int count = 1) =>
+        _contactRequestsCancelled.Add(count, new KeyValuePair<string, object?>("reason", cancelReason));
+
+    public void ContactRequestRefused(string code) => _contactRequestsRefused.Add(1, new KeyValuePair<string, object?>("code", code));
 
     public void EmailSent(string kind) => _emailsSent.Add(1, new KeyValuePair<string, object?>("kind", kind));
 
