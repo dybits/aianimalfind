@@ -89,4 +89,18 @@ public sealed class EfErasureContactShapeTests : IDisposable
 
         _db.EmailOutbox.Local.ShouldBeEmpty();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public void TheCounterparts_AlsoIncludeRequestersWhoseNotAcceptedMailIsStillUnsent_ButNotThoseAlreadyTold()
+    {
+        var sql = Store().OpenRequestersAsking(_user).ToQueryString();
+
+        sql.ShouldContain("[main].[EmailOutbox]");
+        sql.ShouldContain("[e].[ContactRequestId] = [c].[Id]");
+        sql.ShouldContain("[e].[Kind] = CAST(3 AS tinyint)");
+        sql.ShouldContain("[e].[RecipientUserId] = [c].[RequesterId]");
+        sql.ShouldContain("[e].[FailedAt] IS NULL");
+        sql.ShouldContain("SELECT DISTINCT [c].[RequesterId]");
+    }
 }

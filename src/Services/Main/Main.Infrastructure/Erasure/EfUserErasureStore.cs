@@ -118,10 +118,20 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
     internal IQueryable<Guid> ListingIds(Guid userId) =>
         db.Listings.AsNoTracking().Where(listing => listing.AuthorId == userId).Select(listing => listing.Id);
 
-    /// <summary>The people whose Open requests ask the user as author (never the user themselves).</summary>
+    /// <summary>
+    /// The people who must still be told that a request to the user is not accepted: the requesters of the user's Open requests, and those
+    /// whose request already ended but whose <c>ContactNotAccepted</c> mail is still unsent (the erasure deletes that mail with the request).
+    /// Never the user themselves; a requester whose mail was sent already is not told twice.
+    /// </summary>
     internal IQueryable<Guid> OpenRequestersAsking(Guid userId) =>
         db.ContactRequests.AsNoTracking()
-            .Where(request => request.AuthorId == userId && request.Status == ContactRequestStatus.Open && request.RequesterId != userId)
+            .Where(request => request.AuthorId == userId
+                && request.RequesterId != userId
+                && (request.Status == ContactRequestStatus.Open
+                    || db.EmailOutbox.Any(mail => mail.ContactRequestId == request.Id
+                        && mail.Kind == EmailKind.ContactNotAccepted
+                        && mail.RecipientUserId == request.RequesterId
+                        && mail.FailedAt == null)))
             .Select(request => request.RequesterId)
             .Distinct();
 

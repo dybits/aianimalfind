@@ -413,4 +413,34 @@ public sealed class EraseUserHandlerTests : IDisposable
         var log = _logger.Collector.GetSnapshot().Single(r => r.Id.Id == 8818);
         log.Message.ShouldBe($"User {_user} erased: 2 contact requests, 1 pending e-mails removed, 1 neutral e-mails queued.");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_QueuesTheNeutralMailForEveryRequesterTheStoreReports_OpenOrWithAnUnsentNotice_OncePerRequester()
+    {
+        // The store reports requesters of open requests and of ended ones whose not-accepted mail is unsent (distinct); the handler mails each once.
+        SetupTransaction();
+        SetupStore([_listing1], [_requesterA, _requesterB], requestsDeleted: 3, pendingMailsDeleted: 1);
+        _signal.Setup(s => s.Notify());
+        _emailSignal.Setup(s => s.Notify());
+
+        await Handler().HandleAsync(_user, Ct);
+        var second = await Handler().HandleAsync(_user, Ct);
+
+        _store.Verify(s => s.QueueNeutralNotAcceptedAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2), ListingBuilder.Now, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        second.Status.ShouldBe(ResultStatus.Ok);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_ASecondCallAfterTheDelete_FindsNoRequestersAndQueuesNothingNew()
+    {
+        SetupTransaction();
+        SetupStore([_listing1], [], requestsDeleted: 0, pendingMailsDeleted: 0);
+        _signal.Setup(s => s.Notify());
+
+        await Handler().HandleAsync(_user, Ct);
+
+        _emailSignal.Verify(s => s.Notify(), Times.Never);
+    }
 }
