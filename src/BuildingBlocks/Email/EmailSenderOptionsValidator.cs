@@ -45,6 +45,12 @@ public sealed class EmailSenderOptionsValidator(IHostEnvironment environment) : 
                 break;
         }
 
+        if (options.PermanentFailureCodes is { } codes
+            && codes.Any(code => string.IsNullOrWhiteSpace(code) || code.Length > EmailSendResult.MaxCodeLength || !code.All(char.IsAsciiLetterOrDigit)))
+        {
+            failures.Add($"{EmailSenderOptions.PermanentFailureCodesKey} must contain short codes of letters and digits only.");
+        }
+
         ValidateSenderAddress(options, failures);
         ValidateDisplayName(options, failures);
         ValidateWebBaseUrl(options, isDevelopment, failures);

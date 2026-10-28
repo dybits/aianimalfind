@@ -37,6 +37,9 @@ public sealed class EmailSenderOptions
     /// <summary>The key of <see cref="WebBaseUrl"/>.</summary>
     public const string WebBaseUrlKey = SectionName + ":WebBaseUrl";
 
+    /// <summary>The key of <see cref="PermanentFailureCodes"/>.</summary>
+    public const string PermanentFailureCodesKey = SectionName + ":PermanentFailureCodes";
+
     /// <summary>The longest display name.</summary>
     public const int MaxDisplayNameLength = 100;
 
@@ -57,6 +60,12 @@ public sealed class EmailSenderOptions
 
     /// <summary>The https origin of the public web site; every link in an e-mail is built from it and nothing else.</summary>
     public string? WebBaseUrl { get; set; }
+
+    /// <summary>
+    /// For <c>Acs</c>: the provider error codes (HTTP 400) that mark a message as never sendable. Optional; when empty the built-in list
+    /// applies. Each code is a short token of letters and digits.
+    /// </summary>
+    public string[]? PermanentFailureCodes { get; set; }
 
     /// <summary>The configured provider, or <see langword="null"/> when it is missing or unknown.</summary>
     public EmailProvider? ParsedProvider =>
