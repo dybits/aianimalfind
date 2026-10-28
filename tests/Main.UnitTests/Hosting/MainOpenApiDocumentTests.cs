@@ -23,6 +23,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         "/api/listings/{id}/close", "/api/listings/{id}/reopen",
         "/api/listings/{id}/reports", "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
+        "/api/listings/{id}/contact-eligibility", "/api/contact-requests", "/api/my/contact-requests", "/api/my/contact-requests/summary",
+        "/api/my/contact-requests/{id}", "/api/my/contact-requests/{id}/withdraw",
     ];
 
     private JsonNode _document = null!;
@@ -68,6 +70,12 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/moderation/listings/{id}/remove", "post" },
         { "/api/moderation/listings/{id}/restore", "post" },
         { "/api/moderation/listings/{id}/dismiss-reports", "post" },
+        { "/api/listings/{id}/contact-eligibility", "get" },
+        { "/api/contact-requests", "post" },
+        { "/api/my/contact-requests", "get" },
+        { "/api/my/contact-requests/summary", "get" },
+        { "/api/my/contact-requests/{id}", "get" },
+        { "/api/my/contact-requests/{id}/withdraw", "post" },
     };
 
     [Fact]
@@ -139,6 +147,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/moderation/listings/{id}/remove", "post", "200", "StaffView")]
     [InlineData("/api/moderation/listings/{id}/restore", "post", "200", "StaffView")]
     [InlineData("/api/moderation/listings/{id}/dismiss-reports", "post", "200", "StaffView")]
+    [InlineData("/api/listings/{id}/contact-eligibility", "get", "200", "Available")]
+    [InlineData("/api/contact-requests", "post", "201", "Created")]
+    [InlineData("/api/my/contact-requests", "get", "200", "Page")]
+    [InlineData("/api/my/contact-requests/summary", "get", "200", "Summary")]
+    [InlineData("/api/my/contact-requests/{id}", "get", "200", "AuthorView")]
+    [InlineData("/api/my/contact-requests/{id}", "get", "200", "RequesterView")]
+    [InlineData("/api/my/contact-requests/{id}/withdraw", "post", "200", "Withdrawn")]
     [Trait("AC", "FEAT-005/NFR-Docs")]
     public void Operation_Succeeding_HasANamedResponseExample(string path, string method, string status, string example)
     {
@@ -275,6 +290,12 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings/{id}/reopen", "post", true)]
     [InlineData("/api/listings/{id}", "get", false)]
     [InlineData("/api/listings/{id}/photos/{photoId}", "get", false)]
+    [InlineData("/api/listings/{id}/contact-eligibility", "get", true)]
+    [InlineData("/api/contact-requests", "post", true)]
+    [InlineData("/api/my/contact-requests", "get", true)]
+    [InlineData("/api/my/contact-requests/summary", "get", true)]
+    [InlineData("/api/my/contact-requests/{id}", "get", true)]
+    [InlineData("/api/my/contact-requests/{id}/withdraw", "post", true)]
     [Trait("AC", "FEAT-005/US-8/S4")]
     public void BearerSecurity_IsOnTheProtectedOperationsOnly(string path, string method, bool secured)
     {
@@ -383,13 +404,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Document_HasFifteenOperations_AndNoContactOperation()
+    public void Document_HasTwentyOneOperations_SixOfThemTheContactRequestApi_AndNoListingContactOperation()
     {
         var operations = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
             .ToList();
 
-        operations.Count.ShouldBe(15);
+        operations.Count.ShouldBe(21);
         operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
         operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
     }
@@ -398,7 +419,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [Trait("AC", "FEAT-008/US-5/S1")]
     public void Schemas_HaveNoPhoneOrEmailProperty_ExceptTheStaffAccountEmails()
     {
-        string[] allowed = ["authorEmail", "reporterEmail", "actorEmail"];
+        // emailDelivery is the state of a mail (Pending, Sent, Failed), not an address (FEAT-011).
+        string[] allowed = ["authorEmail", "reporterEmail", "actorEmail", "emailDelivery"];
         var names = new List<string>();
         void Walk(JsonNode? node)
         {

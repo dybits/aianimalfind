@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
@@ -87,6 +88,61 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
             case MyListingsEndpoints.Name:
                 AddExamples(operation, "200", (ListExampleName, "One page of the caller's listings", ListPage()));
                 break;
+
+            case ContactRequestsEndpoints.EligibilityName:
+                AddExamples(
+                    operation,
+                    "200",
+                    ("Available", "The caller may ask; these are their own Active listings to attach", ContactEligibilityAvailable()),
+                    ("CoolDown", "An earlier request ended without acceptance less than 24 hours ago", new JsonObject
+                    {
+                        ["state"] = "CoolDown",
+                        ["availableAgainAt"] = "2026-10-29T14:30:00Z",
+                        ["eligibleListings"] = new JsonArray(),
+                    }));
+                break;
+
+            case ContactRequestsEndpoints.CreateName:
+                AddExamples(operation, "201", ("Created", "The request was sent; the author has 7 days to answer", new JsonObject
+                {
+                    ["id"] = ContactRequestId,
+                    ["status"] = "Open",
+                    ["createdAt"] = "2026-10-28T10:00:00+00:00",
+                    ["expiresAt"] = "2026-11-04T10:00:00+00:00",
+                }));
+                break;
+
+            case ContactRequestsEndpoints.ListName:
+                AddExamples(operation, "200", (ListExampleName, "One page of received requests, newest first", ContactListPage()));
+                break;
+
+            case ContactRequestsEndpoints.SummaryName:
+                AddExamples(operation, "200", ("Summary", "Two requests wait for the caller's answer", new JsonObject { ["receivedOpen"] = 2 }));
+                break;
+
+            case ContactRequestsEndpoints.DetailName:
+                AddExamples(
+                    operation,
+                    "200",
+                    ("AuthorView", "What the author sees: the requester's attached listings as cards", ContactDetailAuthor()),
+                    ("RequesterView", "What the requester sees: the status in their own words, no closing time, no attached listings", new JsonObject
+                    {
+                        ["id"] = ContactRequestId,
+                        ["box"] = "sent",
+                        ["status"] = "NotAccepted",
+                        ["createdAt"] = "2026-10-28T10:00:00+00:00",
+                        ["expiresAt"] = "2026-11-04T10:00:00+00:00",
+                        ["target"] = ContactCard(),
+                    }));
+                break;
+
+            case ContactRequestsEndpoints.WithdrawName:
+                AddExamples(
+                    operation,
+                    "200",
+                    ("Withdrawn", "The request was open and is withdrawn now", new JsonObject { ["status"] = "Withdrawn", ["changed"] = true }),
+                    ("AlreadyEnded", "The request had ended already: nothing changed, the current status is returned", new JsonObject { ["status"] = "NotAccepted", ["changed"] = false }));
+                break;
         }
 
         return Task.CompletedTask;
@@ -108,6 +164,78 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
             mediaType.Examples[name] = new OpenApiExample { Summary = summary, Value = value };
         }
     }
+
+    private const string ContactRequestId = "c7b2a5d0-1e4f-4b8a-9d3c-6f0e8a2b4c19";
+    private const string OwnListingId = "8d1e5b3a-2c7f-4a90-b6d4-0e9f1a3c5b72";
+
+    private static JsonObject ContactCard() => new()
+    {
+        ["id"] = ListingId,
+        ["title"] = "Found cat - Antakalnis",
+        ["type"] = "Found",
+        ["species"] = "Cat",
+        ["areaText"] = "Vilnius, Antakalnis",
+        ["occurredOn"] = "2026-10-14",
+        ["sightingOnly"] = false,
+        ["thumbnailPhotoId"] = PhotoId,
+        ["available"] = true,
+    };
+
+    private static JsonObject ContactEligibilityAvailable() => new()
+    {
+        ["state"] = "Available",
+        ["eligibleListings"] = new JsonArray(new JsonObject
+        {
+            ["id"] = OwnListingId,
+            ["title"] = "Lost cat - Zirmunai",
+            ["type"] = "Lost",
+            ["species"] = "Cat",
+            ["areaText"] = "Vilnius, Zirmunai",
+            ["occurredOn"] = "2026-10-12",
+            ["sightingOnly"] = false,
+            ["available"] = true,
+        }),
+    };
+
+    private static JsonObject ContactListPage() => new()
+    {
+        ["items"] = new JsonArray(new JsonObject
+        {
+            ["id"] = ContactRequestId,
+            ["box"] = "received",
+            ["status"] = "Open",
+            ["createdAt"] = "2026-10-28T10:00:00+00:00",
+            ["expiresAt"] = "2026-11-04T10:00:00+00:00",
+            ["target"] = ContactCard(),
+            ["attachedCount"] = 2,
+        }),
+        ["page"] = 1,
+        ["pageSize"] = 20,
+        ["total"] = 1,
+    };
+
+    private static JsonObject ContactDetailAuthor() => new()
+    {
+        ["id"] = ContactRequestId,
+        ["box"] = "received",
+        ["status"] = "Open",
+        ["createdAt"] = "2026-10-28T10:00:00+00:00",
+        ["expiresAt"] = "2026-11-04T10:00:00+00:00",
+        ["target"] = ContactCard(),
+        ["attached"] = new JsonArray(
+            new JsonObject
+            {
+                ["id"] = OwnListingId,
+                ["title"] = "Lost cat - Zirmunai",
+                ["type"] = "Lost",
+                ["species"] = "Cat",
+                ["areaText"] = "Vilnius, Zirmunai",
+                ["occurredOn"] = "2026-10-12",
+                ["sightingOnly"] = false,
+                ["available"] = true,
+            },
+            new JsonObject { ["id"] = "0b6f3d8e-9a41-4c27-8e55-7d2a1c4f9b03", ["available"] = false }),
+    };
 
     private static JsonObject PublicListing() => new()
     {

@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
 using Main.Api.Features.MyListings;
 using Microsoft.AspNetCore.OpenApi;
@@ -38,6 +39,23 @@ internal sealed class QueryParameterDescriptionsOperationTransformer : IOpenApiO
                 ["sort"] = "`newest` (default) or `distance` (needs the origin).",
                 ["page"] = "1-based page number, 1 to 100 (default 1).",
                 ["pageSize"] = "Listings per page, 1 to 50 (default 20).",
+            }.ToFrozenDictionary(),
+            [ContactRequestsEndpoints.EligibilityName] = new Dictionary<string, string>
+            {
+                ["id"] = "The listing whose author could be asked.",
+            }.ToFrozenDictionary(),
+            [ContactRequestsEndpoints.ListName] = new Dictionary<string, string>
+            {
+                ["box"] = "`received` (requests about your listings) or `sent` (requests you made).",
+                ["page"] = "1-based page number, 1 to 1000 (default 1); a page holds 20 requests.",
+            }.ToFrozenDictionary(),
+            [ContactRequestsEndpoints.DetailName] = new Dictionary<string, string>
+            {
+                ["id"] = "The contact request id.",
+            }.ToFrozenDictionary(),
+            [ContactRequestsEndpoints.WithdrawName] = new Dictionary<string, string>
+            {
+                ["id"] = "The contact request id.",
             }.ToFrozenDictionary(),
             [MyListingsEndpoints.Name] = new Dictionary<string, string>
             {

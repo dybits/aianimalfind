@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
@@ -62,6 +63,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
 
             case "401":
                 yield return ("Unauthorized", "Missing, invalid or expired access token", Problem(401, "Unauthorized", Rfc9110 + "15.5.2"));
+                if (IsContact(operationId))
+                {
+                    yield return (
+                        "AccountDeleted",
+                        "The token belongs to an account that was deleted; every call with it is refused",
+                        Problem(401, "Unauthorized", MainProblems.TypeOf("account-deleted")));
+                }
+
                 break;
 
             case "403":
@@ -83,7 +92,18 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "404":
-                yield return ("NotFound", "Unknown, deleted or hidden: one answer for all three", Problem(404, "Not Found", Rfc9110 + "15.5.5"));
+                if (IsContact(operationId))
+                {
+                    yield return (
+                        "ContactRequestNotFound",
+                        "Unknown, or the caller is not a party of the request (also a Moderator or an Admin): one answer for all",
+                        Problem(404, "Not Found", MainProblems.TypeOf("contact-request-not-found")));
+                }
+                else
+                {
+                    yield return ("NotFound", "Unknown, deleted or hidden: one answer for all three", Problem(404, "Not Found", Rfc9110 + "15.5.5"));
+                }
+
                 break;
 
             case "409":
@@ -102,6 +122,15 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "413":
+                if (operationId == ContactRequestsEndpoints.CreateName)
+                {
+                    yield return (
+                        "PayloadTooLarge",
+                        "The body is larger than 4 KB",
+                        Problem(413, "Payload Too Large", Rfc9110 + "15.5.14", BadRequestExceptionHandler.TooLargeDetail));
+                    break;
+                }
+
                 yield return (
                     "PayloadTooLarge",
                     "The body is larger than 30 MB",
@@ -122,6 +151,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "DailyListingLimit",
                         "5 new listings in the last 24 hours; Retry-After says when the oldest one leaves the window",
                         Problem(429, "Too Many Requests", MainProblems.TypeOf("daily-listing-limit")));
+                }
+
+                if (operationId == ContactRequestsEndpoints.CreateName)
+                {
+                    yield return (
+                        "ContactDailyLimit",
+                        "10 requests in the last 24 hours; availableAgainAt (and Retry-After) says when the oldest one leaves the window",
+                        Problem(429, "Too Many Requests", MainProblems.TypeOf("contact-daily-limit"), availableAgainAt: "2026-10-29T14:30:00Z"));
                 }
 
                 if (operationId == ReportListingEndpoint.Name)
@@ -190,8 +227,42 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         operationId is ModerationEndpoints.QueueName or ModerationEndpoints.StaffListingName or ModerationEndpoints.RemoveName
             or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName;
 
+    private static bool IsContact(string? operationId) =>
+        operationId is ContactRequestsEndpoints.EligibilityName or ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.ListName
+            or ContactRequestsEndpoints.SummaryName or ContactRequestsEndpoints.DetailName or ContactRequestsEndpoints.WithdrawName;
+
+    private static IEnumerable<(string Name, string Summary, JsonObject Value)> ContactConflictExamples(string? operationId)
+    {
+        if (operationId == ContactRequestsEndpoints.CreateName)
+        {
+            yield return ("ListingNotContactable", "The listing is unknown, not Active, deleted, or its author's account is gone", Problem(409, "Conflict", MainProblems.TypeOf("listing-not-contactable")));
+            yield return ("OwnListing", "The listing is the caller's own", Problem(409, "Conflict", MainProblems.TypeOf("own-listing")));
+            yield return (
+                "AttachmentNotEligible",
+                "An attached listing is not the caller's, not Active, deleted or unknown - one code, it never says which",
+                Problem(409, "Conflict", MainProblems.TypeOf("attachment-not-eligible")));
+            yield return ("ContactRequestOpen", "A request for this listing is still waiting for an answer", Problem(409, "Conflict", MainProblems.TypeOf("contact-request-open")));
+            yield return (
+                "ContactCooldown",
+                "An earlier request for this listing ended without acceptance less than 24 hours ago (a decline, an expiry and a withdrawal look the same)",
+                Problem(409, "Conflict", MainProblems.TypeOf("contact-cooldown"), availableAgainAt: "2026-10-29T14:30:00Z"));
+            yield return ("ContactAlreadyShared", "An earlier request for this listing was accepted: the addresses were exchanged already", Problem(409, "Conflict", MainProblems.TypeOf("contact-already-shared")));
+            yield return ("TryAgain", "Another request of the same user held the quota lock for more than five seconds", Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
+        }
+
+        if (operationId == ContactRequestsEndpoints.WithdrawName)
+        {
+            yield return ("TryAgain", "The request was changed at the same moment; try again", Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
+        }
+    }
+
     private static IEnumerable<(string Name, string Summary, JsonObject Value)> ConflictExamples(string? operationId)
     {
+        foreach (var example in ContactConflictExamples(operationId))
+        {
+            yield return example;
+        }
+
         if (operationId == ReportListingEndpoint.Name)
         {
             yield return ("AlreadyReported", "The caller already reported this listing", Problem(409, "Conflict", MainProblems.TypeOf("already-reported")));
@@ -308,6 +379,28 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["radiusMetres"] = new JsonArray("radius.out-of-range"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
+        ContactRequestsEndpoints.CreateName => (
+            "ValidationFailed",
+            "Fields are invalid; the values are stable codes (consent.required, consentVersion.unknown, attachments.required, attachments.too-many, attachments.duplicate)",
+            Problem(
+                400,
+                "One or more validation errors occurred.",
+                Rfc9110 + "15.5.1",
+                detail: null,
+                new JsonObject
+                {
+                    ["consent"] = new JsonArray("consent.required"),
+                    ["attachments"] = new JsonArray("attachments.too-many"),
+                })),
+        ContactRequestsEndpoints.ListName => (
+            "InvalidList",
+            "The box is neither received nor sent, or the page is outside 1 to 1000",
+            Problem(
+                400,
+                "One or more validation errors occurred.",
+                Rfc9110 + "15.5.1",
+                detail: null,
+                new JsonObject { ["box"] = new JsonArray("box.invalid"), ["page"] = new JsonArray("page.invalid") })),
         ReportListingEndpoint.Name => (
             "InvalidReport",
             "The reason is not one of OffensiveContent, SpamOrScam, WrongOrFake, Other, or the comment is longer than 500 characters",
@@ -340,7 +433,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject { ["pageSize"] = new JsonArray("pageSize.out-of-range") })),
     };
 
-    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null)
+    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null, string? availableAgainAt = null)
     {
         var problem = new JsonObject
         {
@@ -357,6 +450,11 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         if (errors is not null)
         {
             problem["errors"] = errors;
+        }
+
+        if (availableAgainAt is not null)
+        {
+            problem[MainProblems.AvailableAgainAtKey] = availableAgainAt;
         }
 
         problem["traceId"] = TraceId;

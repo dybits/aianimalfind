@@ -1,3 +1,4 @@
+using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -43,6 +44,11 @@ internal sealed class ResponseHeadersOperationTransformer : IOpenApiOperationTra
         if (operation.OperationId == CreateListingEndpoint.Name && operation.Responses.TryGetValue("201", out var created))
         {
             AddHeader(created, Location, StringOrInteger("The URL of the new listing: /api/listings/{id}.", integer: false));
+        }
+
+        if (operation.OperationId == ContactRequestsEndpoints.CreateName && operation.Responses.TryGetValue("201", out var requested))
+        {
+            AddHeader(requested, Location, StringOrInteger("The URL of the new request: /api/my/contact-requests/{id}.", integer: false));
         }
 
         if (operation.OperationId == GetListingPhotoEndpoint.Name && operation.Responses.TryGetValue("200", out var photo))
