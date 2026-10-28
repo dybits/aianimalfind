@@ -41,7 +41,7 @@ public sealed class WithdrawHandlerTests : IDisposable
         Handler().HandleAsync(new WithdrawContactRequestCommand(user ?? ContactFixture.Requester, ContactFixture.NewRequestId), TestContext.Current.CancellationToken);
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A5")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Withdraw_ByTheRequester_CancelsAnOpenRequest_AndStartsTheCooldown()
     {
         var request = Stored();
@@ -57,7 +57,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A5")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Withdraw_SendsNoMailToTheAuthor_AndDoesNotWakeTheDispatcher()
     {
         Stored();
@@ -69,7 +69,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A5")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Withdraw_ASecondCall_IsAQuietNoOp_WithTheCurrentStatus()
     {
         Stored(end: (request, _) => request.Withdraw(ContactFixture.Now.AddMinutes(-1)));
@@ -84,7 +84,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     [Theory]
     [InlineData("accepted", ContactStatusView.Accepted)]
     [InlineData("declined", ContactStatusView.NotAccepted)]
-    [Trait("AC", "FEAT-011/US-2/final")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Withdraw_AnAnsweredRequest_ChangesNothing_AndTheRequesterSeesHisWords(string how, ContactStatusView expected)
     {
         var request = Stored(end: (r, created) =>
@@ -106,7 +106,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Withdraw_ByTheAuthor_Is404_AndNothingChanges()
     {
         var request = Stored();
@@ -119,7 +119,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Withdraw_ByAnyoneElse_IsTheSame404()
     {
         Stored();
@@ -130,7 +130,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Withdraw_AnUnknownRequest_IsTheSame404()
     {
         _fixture.WithTransaction();
@@ -143,7 +143,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/BR-5")]
+    [Trait("AC", "FEAT-011/BR-5")]
     public async Task Withdraw_AnOverdueRequest_IsStoredAsExpiredWithItsMail_AndReportedAsNotAccepted()
     {
         var request = Stored(age: TimeSpan.FromDays(8));
@@ -158,7 +158,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-4/erased-token")]
+    [Trait("AC", "FEAT-011/US-4")]
     public async Task Withdraw_ByAnErasedAccount_Is401()
     {
         Stored();
@@ -171,7 +171,7 @@ public sealed class WithdrawHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/final")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Withdraw_WhenTheSaveLosesARace_ReadsAgainAndReportsTheFinalState()
     {
         Stored();

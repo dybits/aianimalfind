@@ -44,7 +44,7 @@ public sealed class ContactRequestViewMapperTests
     [InlineData(ContactRequestStatus.Declined)]
     [InlineData(ContactRequestStatus.Expired)]
     [InlineData(ContactRequestStatus.Cancelled)]
-    [Trait("AC", "FEAT-011/US-2/A6")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void Requester_SeesNotAccepted_ForDeclinedExpiredAndForeignCancellations(ContactRequestStatus status)
     {
         var row = Row(status, status == ContactRequestStatus.Cancelled ? CancelReason.TargetUnavailable : null, closedAt: _now.AddHours(-3));
@@ -53,7 +53,7 @@ public sealed class ContactRequestViewMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/A6")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void Requester_SeesAttachmentsUnavailableAsNotAccepted_AndOwnWithdrawalAsWithdrawn()
     {
         ContactRequestViewMapper.StatusFor(ContactBox.Sent, Row(ContactRequestStatus.Cancelled, CancelReason.AttachmentsUnavailable, _now), _now)
@@ -70,7 +70,7 @@ public sealed class ContactRequestViewMapperTests
     [InlineData(ContactRequestStatus.Declined, ContactStatusView.Declined)]
     [InlineData(ContactRequestStatus.Expired, ContactStatusView.Expired)]
     [InlineData(ContactRequestStatus.Cancelled, ContactStatusView.Cancelled)]
-    [Trait("AC", "FEAT-011/US-2/A6")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void Author_SeesTheStoredStatus(ContactRequestStatus status, ContactStatusView expected)
     {
         var row = Row(status, status == ContactRequestStatus.Cancelled ? CancelReason.Withdrawn : null, closedAt: status == ContactRequestStatus.Open ? null : _now.AddHours(-1));
@@ -79,7 +79,7 @@ public sealed class ContactRequestViewMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/BR-5")]
+    [Trait("AC", "FEAT-011/BR-5")]
     public void AnOverdueOpenRequest_IsExpiredForTheAuthor_AndNotAcceptedForTheRequester_AtTheExpiryMinute()
     {
         var row = Row(expiresAt: _now);
@@ -92,7 +92,7 @@ public sealed class ContactRequestViewMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/A6")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void TheRequesterShapes_NeverCarryClosedAtOrAttachedCount()
     {
         var closed = Row(ContactRequestStatus.Declined, closedAt: _now.AddHours(-2));
@@ -110,7 +110,7 @@ public sealed class ContactRequestViewMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/A6")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void TheRequesterDetail_HasNoClosedAtAndNoAttached_TheAuthorDetailAlwaysHasAttached()
     {
         var row = new ContactRequestDetailRow(Row(ContactRequestStatus.Expired, closedAt: _now.AddDays(-1)), []);
@@ -133,7 +133,7 @@ public sealed class ContactRequestViewMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-9")]
+    [Trait("AC", "FEAT-011/BR-9")]
     public void ACard_HoldsPublicFieldsOnly()
     {
         var view = ContactRequestViewMapper.Card(Card());
@@ -150,7 +150,7 @@ public sealed class ContactRequestViewMapperTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/BR-16")]
+    [Trait("AC", "FEAT-011/BR-16")]
     public void AnUnavailableListing_IsOnlyItsIdAndAvailableFalse()
     {
         var id = Guid.NewGuid();

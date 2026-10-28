@@ -1,5 +1,6 @@
 using FluentValidation;
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings;
 using Main.Application.Observability;
 using Main.Application.Results;
@@ -26,6 +27,7 @@ public sealed class ModerationActionRunner(
     IListingQueries listingQueries,
     IModerationQueries moderationQueries,
     IQuotaCounter quota,
+    IContactRequestLifecycle contactRequests,
     IOptions<ListingsOptions> options,
     TimeProvider time,
     MainMetrics metrics,
@@ -66,6 +68,7 @@ public sealed class ModerationActionRunner(
         var resolved = 0;
         var done = false;
         RestoreOutcome? outcome = null;
+        var contactOutcome = default(ContactLifecycleOutcome);
         OperationResult<StaffListingView>? denied = null;
 
         try
@@ -78,6 +81,7 @@ public sealed class ModerationActionRunner(
                     denied = null;
                     resolved = 0;
                     outcome = null;
+                    contactOutcome = default;
 
                     var listing = await listings.GetForUpdateAsync(command.ListingId, token);
                     if (listing is null || listing.IsDeleted)
@@ -120,6 +124,13 @@ public sealed class ModerationActionRunner(
                     var limitReached = plan.UsesAuthorQuota && listing.RestoresAsActive
                         && (await quota.GetAsync(listing.AuthorId, now - _dailyWindow, token)).ActiveCount >= options.Value.ActiveLimit;
                     outcome = plan.Apply?.Invoke(listing, reason, now, limitReached);
+
+                    // A removed listing leaves Active: its open contact requests are cancelled, silently for its author (A9). Restoring never revives them.
+                    if (plan.Kind == ModerationActionKind.Removed)
+                    {
+                        contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: false, token);
+                    }
+
                     foreach (var report in open)
                     {
                         report.Resolve(plan.Resolution, now);
@@ -160,6 +171,8 @@ public sealed class ModerationActionRunner(
         {
             return denied ?? OperationResult<StaffListingView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
+
+        contactRequests.Committed(contactOutcome);
 
         var view = await StaffListingLoader.LoadAsync(listingQueries, moderationQueries, command.ListingId, cancellationToken);
 

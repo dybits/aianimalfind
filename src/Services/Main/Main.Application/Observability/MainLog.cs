@@ -154,6 +154,6 @@ public static partial class MainLog
     public static partial void AcceptedContactRequestsRemoved(ILogger logger, Guid listingId, int count);
 
     /// <summary>An account erasure removed contact requests and pending e-mails (counts only).</summary>
-    [LoggerMessage(EventId = 8818, Level = LogLevel.Information, Message = "User {UserId} erased: {Requests} contact requests, {PendingEmails} pending e-mails removed, {NeutralEmails} neutral e-mails queued.")]
-    public static partial void ContactDataErased(ILogger logger, Guid userId, int requests, int pendingEmails, int neutralEmails);
+    [LoggerMessage(EventId = 8818, Level = LogLevel.Information, Message = "User {UserId} erased: {Requests} contact requests, {PendingMails} pending e-mails removed, {NeutralMails} neutral e-mails queued.")]
+    public static partial void ContactDataErased(ILogger logger, Guid userId, int requests, int pendingMails, int neutralMails);
 }

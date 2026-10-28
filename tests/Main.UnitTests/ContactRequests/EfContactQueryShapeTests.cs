@@ -23,7 +23,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     private EfContactRequestQueries Queries() => new(_db);
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void Detail_IsFilteredByTheCallerAsRequesterOrAuthor()
     {
         var sql = Queries().DetailRow(_request, _user).ToQueryString();
@@ -37,7 +37,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     [Theory]
     [InlineData(ContactBox.Received, "AuthorId")]
     [InlineData(ContactBox.Sent, "RequesterId")]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void Box_IsAlwaysTheCallersOwn_OneColumnOnly(ContactBox box, string column)
     {
         var sql = Queries().PageRows(_user, box, 1, 20).ToQueryString();
@@ -49,14 +49,14 @@ public sealed class EfContactQueryShapeTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/list")]
+    [Trait("AC", "FEAT-011/US-2")]
     public void Page_SkipsByThePageNumber()
     {
         Queries().PageRows(_user, ContactBox.Sent, 3, 20).ToQueryString().ShouldContain("DECLARE @p int = 40;");
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-9")]
+    [Trait("AC", "FEAT-011/BR-9")]
     public void Cards_SelectPublicColumnsOnly_NoAuthorNoExactPointNoChipNoDescriptionNoEmail()
     {
         var sqls = new[]
@@ -78,7 +78,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/BR-16")]
+    [Trait("AC", "FEAT-011/BR-16")]
     public void AttachedCards_KeepTheChosenOrder_AndTheUnavailableOnesToo()
     {
         var sql = Queries().AttachedCards(_request).ToQueryString();
@@ -88,7 +88,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    [Trait("AC", "FEAT-011/BR-2")]
     public void Usage_CountsTheRequestersRowsInTheWindow_WhateverTheirStatus()
     {
         var sql = Queries().Usage(_user, _now.AddHours(-24)).ToQueryString();
@@ -101,7 +101,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A3")]
+    [Trait("AC", "FEAT-011/US-1")]
     public void PairEntries_AreTheOpenAcceptedAndRecentlyEndedOnesOfOnePair()
     {
         var sql = Queries().PairEntries(_user, Guid.NewGuid(), _now.AddHours(-24)).ToQueryString();
@@ -113,7 +113,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/not-contactable")]
+    [Trait("AC", "FEAT-011/US-1")]
     public void ListingFacts_AskWhetherTheAuthorIsATombstone_WithoutReadingTheAddress()
     {
         var sql = Queries().ListingFacts([Guid.NewGuid()]).ToQueryString();
@@ -124,7 +124,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/no-listing")]
+    [Trait("AC", "FEAT-011/US-1")]
     public void OwnActiveCards_AreActiveNotDeletedAndCapped()
     {
         var sql = Queries().OwnActiveCards(_user, 50).ToQueryString();

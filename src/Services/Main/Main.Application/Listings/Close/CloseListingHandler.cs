@@ -1,5 +1,6 @@
 using FluentValidation;
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings.Details;
 using Main.Application.Observability;
 using Main.Application.Results;
@@ -26,12 +27,13 @@ public sealed class CloseListingValidator : AbstractValidator<CloseListingComman
 
 /// <summary>
 /// Closes the listing inside one transaction. Someone else's, a deleted and an unknown listing all answer 404; a listing that is not
-/// Active answers 409 <c>listing-not-active</c>; a stale concurrent change is retried by the caller (409 <c>listing-modified</c>).
+/// Active answers 409 <c>listing-not-active</c>; the Open contact requests about the listing (and those that attached it) are cancelled in the same transaction (FEAT-011); a stale concurrent change is retried by the caller (409 <c>listing-modified</c>).
 /// </summary>
 public sealed class CloseListingHandler(
     IValidator<CloseListingCommand> validator,
     IUnitOfWork unitOfWork,
     IListingRepository listings,
+    IContactRequestLifecycle contactRequests,
     TimeProvider time,
     ILogger<CloseListingHandler> logger)
 {
@@ -49,6 +51,7 @@ public sealed class CloseListingHandler(
         Listing? closed = null;
         OperationResult<ListingDetailsView>? denied = null;
         var attempts = 0;
+        var contactOutcome = default(ContactLifecycleOutcome);
 
         try
         {
@@ -58,6 +61,7 @@ public sealed class CloseListingHandler(
                     attempts++;
                     closed = null;
                     denied = null;
+                    contactOutcome = default;
 
                     var listing = await listings.GetForUpdateAsync(command.ListingId, token);
                     if (listing is null || listing.IsDeleted || listing.AuthorId != command.UserId)
@@ -74,6 +78,7 @@ public sealed class CloseListingHandler(
                     }
 
                     listing.Close(command.Reason, now);
+                    contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: false, token);
                     await unitOfWork.SaveChangesAsync(token);
                     closed = listing;
                     return true;
@@ -99,6 +104,7 @@ public sealed class CloseListingHandler(
             return denied ?? OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
+        contactRequests.Committed(contactOutcome);
         MainLog.ListingChanged(logger, closed.Id, command.UserId, "closed");
         return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(closed));
     }

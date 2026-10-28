@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings;
 using Main.Application.Listings.Create;
 using Main.Application.Listings.Edit;
@@ -36,6 +37,9 @@ internal sealed class ManageListingFixture : IDisposable
     public Mock<ISequentialIdGenerator> Ids { get; } = new(MockBehavior.Strict);
 
     public Mock<IQuotaCounter> Quota { get; } = new(MockBehavior.Strict);
+
+    /// <summary>The contact request lifecycle hook (FEAT-011); loose, so the older tests need not know about it. Tests about the hook set it up and verify it.</summary>
+    public Mock<IContactRequestLifecycle> Lifecycle { get; } = new();
 
     public FakeTimeProvider Time { get; } = new(ListingBuilder.Now);
 

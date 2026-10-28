@@ -19,7 +19,7 @@ public sealed class PairRulesTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public void AnAcceptedRequest_MeansAlreadyShared_EvenWithOthers()
     {
         var entries = new[] { Ended(ContactRequestStatus.Declined, TimeSpan.FromHours(1)), Ended(ContactRequestStatus.Accepted, TimeSpan.FromDays(40)) };
@@ -28,7 +28,7 @@ public sealed class PairRulesTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public void AnOpenRequest_MeansRequestOpen_WithItsSendingTime()
     {
         var open = new PairEntry(ContactRequestStatus.Open, _now.AddDays(-2), _now.AddDays(5), null);
@@ -43,7 +43,7 @@ public sealed class PairRulesTests
     [InlineData(ContactRequestStatus.Declined)]
     [InlineData(ContactRequestStatus.Expired)]
     [InlineData(ContactRequestStatus.Cancelled)]
-    [Trait("AC", "FEAT-011/US-1/A3")]
+    [Trait("AC", "FEAT-011/US-1")]
     public void AnEndedRequest_StartsTheSameCooldown_WhateverEndedIt(ContactRequestStatus status)
     {
         var decision = PairRules.Evaluate([Ended(status, TimeSpan.FromHours(23))], _now, _cooldown);
@@ -53,7 +53,7 @@ public sealed class PairRulesTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A3")]
+    [Trait("AC", "FEAT-011/US-1")]
     public void TheCooldown_Is23HoursRefused_And25HoursAllowed()
     {
         PairRules.Evaluate([Ended(ContactRequestStatus.Declined, TimeSpan.FromHours(23))], _now, _cooldown).Outcome.ShouldBe(PairOutcome.CoolDown);
@@ -62,7 +62,7 @@ public sealed class PairRulesTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A3")]
+    [Trait("AC", "FEAT-011/US-1")]
     public void AnOverdueOpenRequest_CountsAsExpired_AndStartsTheCooldownFromItsExpiry()
     {
         var overdue = new PairEntry(ContactRequestStatus.Open, _now.AddDays(-8), _now.AddHours(-2), null);

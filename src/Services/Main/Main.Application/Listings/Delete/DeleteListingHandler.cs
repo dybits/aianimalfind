@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Application.Results;
@@ -21,6 +22,7 @@ public sealed record DeleteListingCommand(Guid UserId, Guid ListingId);
 public sealed class DeleteListingHandler(
     IUnitOfWork unitOfWork,
     IListingRepository listings,
+    IContactRequestLifecycle contactRequests,
     IPhotoStore store,
     TimeProvider time,
     ILogger<DeleteListingHandler> logger)
@@ -33,6 +35,7 @@ public sealed class DeleteListingHandler(
         var photoIds = new List<Guid>();
         var deleted = false;
         var attempts = 0;
+        var contactOutcome = default(ContactLifecycleOutcome);
         OperationResult<bool>? denied = null;
 
         try
@@ -43,6 +46,7 @@ public sealed class DeleteListingHandler(
                     attempts++;
                     deleted = false;
                     denied = null;
+                    contactOutcome = default;
 
                     var listing = await listings.GetForUpdateAsync(command.ListingId, token);
                     if (listing is null || listing.AuthorId != command.UserId || (listing.IsDeleted && attempts == 1))
@@ -61,6 +65,9 @@ public sealed class DeleteListingHandler(
                     }
 
                     listing.Delete(now);
+
+                    // The requests about the listing end with it, and its Accepted ones (the consent record) are erased (BR-8, FEAT-011).
+                    contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: true, token);
                     await unitOfWork.SaveChangesAsync(token);
                     deleted = true;
                     return true;
@@ -85,6 +92,8 @@ public sealed class DeleteListingHandler(
         {
             return denied ?? OperationResult<bool>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
+
+        contactRequests.Committed(contactOutcome);
 
         // Committed: the blobs go now, best effort and independent of the request's cancellation.
         foreach (var photoId in photoIds)

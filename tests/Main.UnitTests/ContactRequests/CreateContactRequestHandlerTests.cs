@@ -101,7 +101,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     // ---- validation ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/consent")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_WithoutConsent_Is400AndNothingRuns()
     {
         var result = await RunAsync(Command(consent: false));
@@ -112,7 +112,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/consent")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_UnknownConsentVersion_Is400()
     {
         var result = await RunAsync(Command(version: 2));
@@ -122,7 +122,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/attachments")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_NoAttachment_Is400AttachmentsRequired()
     {
         var result = await RunAsync(Command(attached: []));
@@ -132,7 +132,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/attachments")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_FourAttachments_Is400TooMany()
     {
         var result = await RunAsync(Command(attached: [ContactFixture.Own1, ContactFixture.Own2, ContactFixture.Own3, Guid.NewGuid()]));
@@ -141,7 +141,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/attachments")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_ADuplicateAttachment_Is400Duplicate()
     {
         var result = await RunAsync(Command(attached: [ContactFixture.Own1, ContactFixture.Own1]));
@@ -159,7 +159,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     // ---- target and attachments ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/own-listing")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_ToYourOwnListing_Is409OwnListing()
     {
         Ready();
@@ -177,7 +177,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     [InlineData(ListingStatus.Removed, false, false)]
     [InlineData(ListingStatus.Active, true, false)]
     [InlineData(ListingStatus.Active, false, true)]
-    [Trait("AC", "FEAT-011/US-1/not-contactable")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_ToAListingThatIsNotActiveDeletedOrWhoseAuthorIsErased_Is409NotContactable(ListingStatus status, bool deleted, bool erased)
     {
         Ready();
@@ -190,7 +190,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/not-contactable")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_ToAnUnknownListing_IsTheSame409()
     {
         Ready();
@@ -207,7 +207,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     [InlineData("deleted")]
     [InlineData("removed")]
     [InlineData("unknown")]
-    [Trait("AC", "FEAT-011/US-1/attachments")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_AnAttachmentThatIsNotYoursNotActiveDeletedOrUnknown_IsOneAndTheSameCode(string problem)
     {
         Ready();
@@ -232,7 +232,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     // ---- repeat rules ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Send_WhileARequestIsOpen_Is409ContactRequestOpen()
     {
         Ready(pair: ContactFixture.PairRequest(TimeSpan.FromDays(1)));
@@ -245,7 +245,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Send_AfterTheOpenRequestExpired_ItIsStoredAsExpiredWithOneMail_AndNoNewRequestIsAllowedDuringTheCooldown()
     {
         // Expired 2 hours ago: stored as Expired now (mail), and the 24 h cool-down from its expiry still applies.
@@ -262,7 +262,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Send_ALongOverdueRequest_IsExpiredFirst_ThenTheNewRequestIsInserted()
     {
         var overdue = ContactFixture.PairRequest(TimeSpan.FromDays(10));
@@ -279,7 +279,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     [Theory]
     [InlineData(23, false)]
     [InlineData(25, true)]
-    [Trait("AC", "FEAT-011/US-1/A3")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_AfterADeclinedRequest_IsRefusedAt23HoursAndAllowedAt25(int hoursSinceDecline, bool allowed)
     {
         Ready(pair: ContactFixture.PairRequest(TimeSpan.FromHours(hoursSinceDecline + 2), (request, created) => request.Decline(ContactFixture.Now.AddHours(-hoursSinceDecline))));
@@ -295,7 +295,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A5")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Send_RightAfterAWithdrawal_StartsTheSameCooldown()
     {
         Ready(pair: ContactFixture.PairRequest(TimeSpan.FromHours(3), (request, _) => request.Withdraw(ContactFixture.Now.AddHours(-1))));
@@ -307,7 +307,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Send_AfterAnAcceptedRequest_Is409AlreadyShared()
     {
         Ready(pair: ContactFixture.PairRequest(TimeSpan.FromDays(30), (request, created) => request.Accept(created.AddHours(1))));
@@ -320,7 +320,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     // ---- daily limit ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    [Trait("AC", "FEAT-011/BR-2")]
     public async Task Send_TheTenthRequestOfTheDay_IsAllowed()
     {
         Ready(usedToday: 9, oldest: ContactFixture.Now.AddHours(-5));
@@ -329,7 +329,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    [Trait("AC", "FEAT-011/BR-2")]
     public async Task Send_TheEleventhRequest_Is429WithTheTimeTheOldestFreesASlot()
     {
         Ready(usedToday: 10, oldest: ContactFixture.Now.AddHours(-5));
@@ -344,7 +344,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    [Trait("AC", "FEAT-011/BR-2")]
     public async Task Send_TheUsageIsCountedOverTheRollingDay_WhateverBecameOfTheRequests()
     {
         Ready();
@@ -357,7 +357,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     // ---- account, lock, database ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-4/erased-token")]
+    [Trait("AC", "FEAT-011/US-4")]
     public async Task Send_WithATokenOfAnErasedAccount_Is401AccountDeleted_AndNothingIsWritten()
     {
         Ready();
@@ -372,7 +372,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    [Trait("AC", "FEAT-011/BR-2")]
     public async Task Send_WhenTheLockIsNotGranted_Is409TryAgain_AndNothingElseRuns()
     {
         Ready();
@@ -385,7 +385,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Send_WhenTheUniqueIndexRefusesTheRow_Is409ContactRequestOpen()
     {
         Ready();

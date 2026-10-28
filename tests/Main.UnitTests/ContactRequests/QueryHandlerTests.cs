@@ -78,7 +78,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/own-listing")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Eligibility_OwnListing()
     {
         Ready();
@@ -93,7 +93,7 @@ public sealed class QueryHandlerTests
     [InlineData(false, ListingStatus.Active, true, false)]
     [InlineData(false, ListingStatus.Active, false, true)]
     [InlineData(true, ListingStatus.Active, false, false)]
-    [Trait("AC", "FEAT-011/US-1/not-contactable")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Eligibility_NotContactable_ForUnknownClosedDeletedOrErasedAuthor_AndNeverA404(bool unknown, ListingStatus status, bool deleted, bool erased)
     {
         Ready();
@@ -107,7 +107,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/no-listing")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Eligibility_NoEligibleListing_WhenThePersonHasNoActiveListing()
     {
         Ready();
@@ -117,7 +117,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Eligibility_RequestOpen_CarriesTheSendingTime()
     {
         Ready();
@@ -131,7 +131,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/A3")]
+    [Trait("AC", "FEAT-011/US-1")]
     public async Task Eligibility_CoolDown_CarriesTheTimeItEnds()
     {
         Ready();
@@ -144,7 +144,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public async Task Eligibility_AlreadyShared()
     {
         Ready();
@@ -154,7 +154,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    [Trait("AC", "FEAT-011/BR-2")]
     public async Task Eligibility_DailyLimit_CarriesTheTimeASlotFrees()
     {
         Ready();
@@ -167,7 +167,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-4/erased-token")]
+    [Trait("AC", "FEAT-011/US-4")]
     public async Task Eligibility_ByAnErasedAccount_Is401()
     {
         Ready();
@@ -194,7 +194,7 @@ public sealed class QueryHandlerTests
         _requestId, ContactFixture.Author, ContactFixture.Requester, status, reason, _now.AddDays(-1), _now.AddDays(6), closedAt, Card(), 2);
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/list")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Received_ShowsStoredStatusClosedAtAndAttachedCount()
     {
         _queries.Setup(q => q.GetPageAsync(ContactFixture.Author, ContactBox.Received, 1, 20, It.IsAny<CancellationToken>()))
@@ -209,7 +209,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/A6")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Sent_ShowsNotAccepted_WithoutClosedAtOrCount()
     {
         _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 2, 20, It.IsAny<CancellationToken>()))
@@ -224,7 +224,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/empty")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Empty_IsAnEmptyPage()
     {
         _queries.Setup(q => q.GetPageAsync(It.IsAny<Guid>(), It.IsAny<ContactBox>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -241,7 +241,7 @@ public sealed class QueryHandlerTests
     [InlineData("")]
     [InlineData("all")]
     [InlineData("received,sent")]
-    [Trait("AC", "FEAT-011/US-2/validation")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task List_InvalidBox_Is400(string? box)
     {
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, box, 1), TestContext.Current.CancellationToken);
@@ -255,7 +255,7 @@ public sealed class QueryHandlerTests
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(1001)]
-    [Trait("AC", "FEAT-011/US-2/validation")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task List_InvalidPage_Is400(int page)
     {
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, "sent", page), TestContext.Current.CancellationToken);
@@ -277,7 +277,7 @@ public sealed class QueryHandlerTests
     // ---- detail ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/author-view")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Detail_Author_GetsAttachedCardsAndTheClosingTime_WithNoRequesterData()
     {
         var attached = Card(available: false);
@@ -293,7 +293,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/requester-view")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Detail_Requester_GetsStatusOnly()
     {
         _queries.Setup(q => q.GetDetailAsync(_requestId, ContactFixture.Requester, It.IsAny<CancellationToken>()))
@@ -310,7 +310,7 @@ public sealed class QueryHandlerTests
     [InlineData("moderator")]
     [InlineData("admin")]
     [InlineData("unknown-request")]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Detail_ForAnyoneWhoIsNotAParty_IsTheSame404(string who)
     {
         // The query filters by the caller, so a non-party gets no row; staff have no other path (the handler takes no role).
@@ -324,7 +324,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/authz")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Detail_IfTheQueryEverReturnedAForeignRow_TheHandlerStillAnswers404()
     {
         var foreign = Row(ContactRequestStatus.Open) with { AuthorId = Guid.NewGuid(), RequesterId = Guid.NewGuid() };
@@ -336,7 +336,7 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/BR-5")]
+    [Trait("AC", "FEAT-011/BR-5")]
     public async Task Detail_AnOverdueOpenRequest_IsShownAsExpiredToTheAuthorAndNotAcceptedToTheRequester()
     {
         var overdue = Row(ContactRequestStatus.Open) with { ExpiresAt = _now };
@@ -358,7 +358,7 @@ public sealed class QueryHandlerTests
     // ---- summary ----
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-2/badge")]
+    [Trait("AC", "FEAT-011/US-2")]
     public async Task Summary_CountsTheOpenRequestsReceived()
     {
         _queries.Setup(q => q.CountReceivedOpenAsync(ContactFixture.Author, _now, It.IsAny<CancellationToken>())).ReturnsAsync(3);

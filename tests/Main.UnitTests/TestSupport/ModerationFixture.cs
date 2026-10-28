@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings;
 using Main.Application.Moderation;
 using Main.Application.Observability;
@@ -37,6 +38,9 @@ internal sealed class ModerationFixture : IDisposable
 
     public Mock<IQuotaCounter> Quota { get; } = new(MockBehavior.Strict);
 
+    /// <summary>The contact request lifecycle hook (FEAT-011); loose.</summary>
+    public Mock<IContactRequestLifecycle> Lifecycle { get; } = new();
+
     public ListingsOptions Options { get; } = new();
 
     /// <summary>The author's Active listings as the quota counter reports them.</summary>
@@ -72,6 +76,7 @@ internal sealed class ModerationFixture : IDisposable
         ListingQueries.Object,
         ModerationQueries.Object,
         Quota.Object,
+        Lifecycle.Object,
         Microsoft.Extensions.Options.Options.Create(Options),
         Time,
         new MainMetrics(Meters),

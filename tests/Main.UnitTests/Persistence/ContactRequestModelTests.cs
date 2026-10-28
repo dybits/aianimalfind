@@ -77,7 +77,7 @@ public sealed class ContactRequestModelTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/US-1/BR-3")]
+    [Trait("AC", "FEAT-011/BR-3")]
     public void OneOpenRequestPerRequesterAndListing_IsAFilteredUniqueIndex()
     {
         var index = Requests().GetIndexes().Single(candidate => candidate.GetDatabaseName() == "UX_ContactRequests_OpenPerRequesterListing");

@@ -32,6 +32,7 @@ public sealed class ManageHandlersTests : IDisposable
         new CloseListingValidator(),
         _fixture.UnitOfWork.Object,
         _fixture.Listings.Object,
+        _fixture.Lifecycle.Object,
         _fixture.Time,
         logger ?? new FakeLogger<CloseListingHandler>());
 
@@ -46,6 +47,7 @@ public sealed class ManageHandlersTests : IDisposable
     private DeleteListingHandler Delete(FakeLogger<DeleteListingHandler>? logger = null) => new(
         _fixture.UnitOfWork.Object,
         _fixture.Listings.Object,
+        _fixture.Lifecycle.Object,
         _fixture.Store.Object,
         _fixture.Time,
         logger ?? new FakeLogger<DeleteListingHandler>());
