@@ -99,9 +99,13 @@ public sealed class WithdrawHandlerTests : IDisposable
             }
         });
 
+        _fixture.Queries.Setup(q => q.GetEmailDeliveryAsync(It.IsAny<IReadOnlyCollection<Guid>>(), ContactFixture.Requester, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids, Guid _, CancellationToken _) => ids.ToDictionary(id => id, _ => EmailDeliveryState.Failed));
+
         var result = await WithdrawAsync();
 
-        result.Value.ShouldBe(new ContactAnswer(expected, false, null));
+        // An accepted request cannot be withdrawn; the answer says how the caller's own e-mail is doing (and nothing about the other party's).
+        result.Value.ShouldBe(new ContactAnswer(expected, false, how == "accepted" ? EmailDeliveryState.Failed : null));
         request.Status.ShouldBe(how == "accepted" ? ContactRequestStatus.Accepted : ContactRequestStatus.Declined);
     }
 

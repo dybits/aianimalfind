@@ -67,7 +67,7 @@ public static class ContactRequestViewMapper
         return row.ClosedAt ?? (now >= row.ExpiresAt && row.Status == ContactRequestStatus.Open ? row.ExpiresAt : null);
     }
 
-    public static ContactRequestListItem ListItem(ContactRequestRow row, ContactBox box, DateTimeOffset now)
+    public static ContactRequestListItem ListItem(ContactRequestRow row, ContactBox box, DateTimeOffset now, EmailDeliveryState? emailDelivery = null)
     {
         ArgumentNullException.ThrowIfNull(row);
 
@@ -81,10 +81,10 @@ public static class ContactRequestViewMapper
             received ? AuthorClosedAt(row, now) : null,
             Card(row.Target),
             received ? row.AttachedCount : null,
-            EmailDelivery: null);
+            AcceptedOnly(emailDelivery, StatusFor(box, row, now)));
     }
 
-    public static ContactRequestDetail Detail(ContactRequestDetailRow row, ContactBox box, DateTimeOffset now)
+    public static ContactRequestDetail Detail(ContactRequestDetailRow row, ContactBox box, DateTimeOffset now, EmailDeliveryState? emailDelivery = null)
     {
         ArgumentNullException.ThrowIfNull(row);
 
@@ -99,6 +99,14 @@ public static class ContactRequestViewMapper
             received ? AuthorClosedAt(request, now) : null,
             Card(request.Target),
             received ? [.. row.Attached.Select(Card)] : null,
-            EmailDelivery: null);
+            AcceptedOnly(emailDelivery, StatusFor(box, request, now)));
     }
+
+    /// <summary>The delivery state is only ever part of an Accepted request (§3.1 item 7).</summary>
+    private static EmailDeliveryState? AcceptedOnly(EmailDeliveryState? state, ContactStatusView status) =>
+        status == ContactStatusView.Accepted ? state : null;
+
+    /// <summary>The state of one request from the answer of <see cref="IContactRequestQueries.GetEmailDeliveryAsync"/> (<see langword="null"/> when none was asked for).</summary>
+    public static EmailDeliveryState? DeliveryOf(IReadOnlyDictionary<Guid, EmailDeliveryState>? delivery, Guid requestId) =>
+        delivery is not null && delivery.TryGetValue(requestId, out var state) ? state : null;
 }

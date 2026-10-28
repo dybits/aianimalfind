@@ -1,5 +1,6 @@
 using Main.Application.Observability;
 using Main.Application.Results;
+using Main.Domain.ContactRequests;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -35,39 +36,40 @@ public sealed class GetContactEligibilityHandler(
             var target = found.Count > 0 ? found[0] : null;
             if (target is null || !target.IsAvailable || target.AuthorErased)
             {
-                return State(ContactEligibilityState.NotContactable);
+                return State(limits.DailyLimit, ContactEligibilityState.NotContactable);
             }
 
             if (target.AuthorId == userId)
             {
-                return State(ContactEligibilityState.OwnListing);
+                return State(limits.DailyLimit, ContactEligibilityState.OwnListing);
             }
 
             var pair = PairRules.Evaluate(await queries.GetPairEntriesAsync(userId, listingId, now - limits.Cooldown, cancellationToken), now, limits.Cooldown);
             switch (pair.Outcome)
             {
                 case PairOutcome.AlreadyShared:
-                    return State(ContactEligibilityState.AlreadyShared);
+                    return State(limits.DailyLimit, ContactEligibilityState.AlreadyShared);
                 case PairOutcome.RequestOpen:
-                    return State(ContactEligibilityState.RequestOpen, openSentAt: pair.OpenSentAt);
+                    return State(limits.DailyLimit, ContactEligibilityState.RequestOpen, openSentAt: pair.OpenSentAt);
                 case PairOutcome.CoolDown:
-                    return State(ContactEligibilityState.CoolDown, availableAgainAt: pair.AvailableAgainAt);
+                    return State(limits.DailyLimit, ContactEligibilityState.CoolDown, availableAgainAt: pair.AvailableAgainAt);
             }
 
             var usage = await queries.GetUsageAsync(userId, now - ContactRequestsOptions.DailyWindow, cancellationToken);
             if (usage.Count >= limits.DailyLimit)
             {
-                return State(ContactEligibilityState.DailyLimit, availableAgainAt: (usage.Oldest ?? now) + ContactRequestsOptions.DailyWindow);
+                return State(limits.DailyLimit, ContactEligibilityState.DailyLimit, availableAgainAt: (usage.Oldest ?? now) + ContactRequestsOptions.DailyWindow);
             }
 
             var cards = await queries.GetOwnActiveCardsAsync(userId, MaxEligibleListings, cancellationToken);
             return cards.Count == 0
-                ? State(ContactEligibilityState.NoEligibleListing)
+                ? State(limits.DailyLimit, ContactEligibilityState.NoEligibleListing)
                 : OperationResult<ContactEligibility>.Ok(new ContactEligibility(
                     ContactEligibilityState.Available,
                     null,
                     null,
-                    [.. cards.Select(ContactRequestViewMapper.Card)]));
+                    [.. cards.Select(ContactRequestViewMapper.Card)],
+                    limits.DailyLimit));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -77,10 +79,11 @@ public sealed class GetContactEligibilityHandler(
     }
 
     private static OperationResult<ContactEligibility> State(
+        int dailyLimit,
         ContactEligibilityState state,
         DateTimeOffset? openSentAt = null,
         DateTimeOffset? availableAgainAt = null) =>
-        OperationResult<ContactEligibility>.Ok(new ContactEligibility(state, openSentAt, availableAgainAt, []));
+        OperationResult<ContactEligibility>.Ok(new ContactEligibility(state, openSentAt, availableAgainAt, [], dailyLimit));
 }
 
 /// <summary>The list of the caller's received or sent requests.</summary>
@@ -122,8 +125,10 @@ public sealed class ListMyContactRequestsHandler(
 
             var now = time.GetUtcNow();
             var rows = await queries.GetPageAsync(query.UserId, box, page, PageSize, cancellationToken);
+            var accepted = rows.Items.Where(row => ContactRequestViewMapper.Effective(row.Status, row.ExpiresAt, now) == ContactRequestStatus.Accepted).Select(row => row.Id).ToList();
+            var delivery = accepted.Count == 0 ? null : await queries.GetEmailDeliveryAsync(accepted, query.UserId, cancellationToken);
             return OperationResult<ContactRequestPage>.Ok(new ContactRequestPage(
-                [.. rows.Items.Select(row => ContactRequestViewMapper.ListItem(row, box, now))],
+                [.. rows.Items.Select(row => ContactRequestViewMapper.ListItem(row, box, now, ContactRequestViewMapper.DeliveryOf(delivery, row.Id)))],
                 page,
                 PageSize,
                 rows.Total));
@@ -180,7 +185,10 @@ public sealed class GetContactRequestHandler(
             }
 
             var box = row.Request.AuthorId == userId ? ContactBox.Received : ContactBox.Sent;
-            return OperationResult<ContactRequestDetail>.Ok(ContactRequestViewMapper.Detail(row, box, time.GetUtcNow()));
+            var now = time.GetUtcNow();
+            var accepted = ContactRequestViewMapper.Effective(row.Request.Status, row.Request.ExpiresAt, now) == ContactRequestStatus.Accepted;
+            var delivery = accepted ? await queries.GetEmailDeliveryAsync([requestId], userId, cancellationToken) : null;
+            return OperationResult<ContactRequestDetail>.Ok(ContactRequestViewMapper.Detail(row, box, now, ContactRequestViewMapper.DeliveryOf(delivery, requestId)));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

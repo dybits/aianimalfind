@@ -95,10 +95,13 @@ public sealed class WithdrawContactRequestHandler(
                     await unitOfWork.SaveChangesAsync(token);
                 }
 
-                answer = new ContactAnswer(
-                    ContactRequestViewMapper.RequesterStatus(request.EffectiveStatus(now), request.CancelReason),
-                    changed,
-                    EmailDelivery: null);
+                var status = ContactRequestViewMapper.RequesterStatus(request.EffectiveStatus(now), request.CancelReason);
+
+                // A request that was accepted cannot be withdrawn; say how the caller's own e-mail is doing (the counterpart's is never reported).
+                var delivery = status == ContactStatusView.Accepted
+                    ? ContactRequestViewMapper.DeliveryOf(await queries.GetEmailDeliveryAsync([request.Id], command.UserId, token), request.Id)
+                    : null;
+                answer = new ContactAnswer(status, changed, delivery);
                 return changed || expiredId is not null;
             },
             cancellationToken);

@@ -294,6 +294,69 @@ public sealed class ContactWireCompatibilityTests
         Read<ContactAnswer, WireAnswer>(new ContactAnswer(ContactStatusView.Accepted, true, state)).EmailDelivery.ShouldBe(expected);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void AcceptAnswer_IsReadByWeb_AsAcceptedChangedWithPendingDelivery()
+    {
+        var wire = Read<ContactAnswer, WireAnswer>(new ContactAnswer(ContactStatusView.Accepted, true, EmailDeliveryState.Pending));
+
+        (wire.Status, wire.Changed, wire.EmailDelivery).ShouldBe(("Accepted", true, "Pending"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void DeclineAnswer_IsReadByWeb_AndHasNoDeliveryMember()
+    {
+        var answer = new ContactAnswer(ContactStatusView.Declined, true, null);
+        var wire = Read<ContactAnswer, WireAnswer>(answer);
+
+        (wire.Status, wire.Changed, wire.EmailDelivery).ShouldBe(("Declined", true, null));
+        Json(answer).ShouldNotContain("emailDelivery");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-011/US-2")]
+    [InlineData(ContactStatusView.Accepted, "Accepted")]
+    [InlineData(ContactStatusView.Declined, "Declined")]
+    [InlineData(ContactStatusView.Expired, "Expired")]
+    [InlineData(ContactStatusView.Cancelled, "Cancelled")]
+    public void AnAnswerThatChangedNothing_CarriesTheAuthorsCurrentStatusName(ContactStatusView status, string name)
+    {
+        var wire = Read<ContactAnswer, WireAnswer>(new ContactAnswer(status, false, null));
+
+        (wire.Status, wire.Changed).ShouldBe((name, false));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void AcceptedAuthorList_IsReadByWeb_WithTheDeliveryStateOfTheCaller()
+    {
+        var item = ContactRequestViewMapper.ListItem(Row(ContactRequestStatus.Accepted, closedAt: _now.AddHours(-1)), ContactBox.Received, _now, EmailDeliveryState.Failed);
+        var wire = Read<ContactRequestListItem, WireItem>(item);
+
+        (wire.Status, wire.EmailDelivery).ShouldBe(("Accepted", "Failed"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public void ADeliveryStateIsNeverShownForARequestThatIsNotAccepted()
+    {
+        var item = ContactRequestViewMapper.ListItem(Row(ContactRequestStatus.Declined, closedAt: _now.AddHours(-1)), ContactBox.Received, _now, EmailDeliveryState.Pending);
+
+        item.EmailDelivery.ShouldBeNull();
+        Json(item).ShouldNotContain("emailDelivery");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1")]
+    public void Eligibility_CarriesTheDailyLimit_AndWebIgnoresTheUnknownMember()
+    {
+        var eligibility = new ContactEligibility(ContactEligibilityState.DailyLimit, null, _now, [], 10);
+
+        Json(eligibility).ShouldContain("\"dailyLimit\":10");
+        Read<ContactEligibility, WireEligibility>(eligibility).State.ShouldBe("DailyLimit");
+    }
+
     // ---- problems ----
 
     private static async Task<(string Type, JsonElement? AvailableAgainAt, Dictionary<string, string[]?>? Errors, int Status, string? RetryAfter)> RunAsync(IResult result)

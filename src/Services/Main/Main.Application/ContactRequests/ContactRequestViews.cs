@@ -109,9 +109,10 @@ public sealed record ContactAnswer(
     bool Changed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EmailDeliveryState? EmailDelivery);
 
-/// <summary><c>GET /api/listings/{id}/contact-eligibility</c>: the state, its times and the caller's own Active listings that could be attached.</summary>
+/// <summary><c>GET /api/listings/{id}/contact-eligibility</c>: the state, its times, the caller's own Active listings that could be attached and the daily limit (<c>ContactRequests:DailyLimit</c>, so a client can word the limit text without a constant; QA D2).</summary>
 public sealed record ContactEligibility(
     ContactEligibilityState State,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? OpenRequestSentAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? AvailableAgainAt,
-    IReadOnlyList<ContactCardView> EligibleListings);
+    IReadOnlyList<ContactCardView> EligibleListings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DailyLimit = null);

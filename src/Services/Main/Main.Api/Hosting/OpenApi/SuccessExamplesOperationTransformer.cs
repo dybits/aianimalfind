@@ -201,6 +201,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     private static JsonObject ContactEligibilityAvailable() => new()
     {
         ["state"] = "Available",
+        ["dailyLimit"] = 10,
         ["eligibleListings"] = new JsonArray(new JsonObject
         {
             ["id"] = OwnListingId,

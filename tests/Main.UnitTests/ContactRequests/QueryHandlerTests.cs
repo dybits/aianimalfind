@@ -377,4 +377,92 @@ public sealed class QueryHandlerTests
         _queries.Setup(q => q.IsAccountErasedAsync(ContactFixture.Requester, It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException());
         (await Summary().HandleAsync(ContactFixture.Requester, TestContext.Current.CancellationToken)).Status.ShouldBe(ResultStatus.Unavailable);
     }
+
+    // ---- emailDelivery (T24) and the daily limit (QA D2) ----
+
+    private void Delivery(Guid recipient, EmailDeliveryState state) =>
+        _queries.Setup(q => q.GetEmailDeliveryAsync(It.IsAny<IReadOnlyCollection<Guid>>(), recipient, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids, Guid _, CancellationToken _) => ids.ToDictionary(id => id, _ => state));
+
+    [Theory]
+    [InlineData(EmailDeliveryState.Pending)]
+    [InlineData(EmailDeliveryState.Sent)]
+    [InlineData(EmailDeliveryState.Failed)]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task List_Accepted_CarriesTheCallersOwnDeliveryState_ForBothBoxes(EmailDeliveryState state)
+    {
+        Delivery(ContactFixture.Author, state);
+        Delivery(ContactFixture.Requester, EmailDeliveryState.Failed == state ? EmailDeliveryState.Sent : EmailDeliveryState.Failed);
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Author, ContactBox.Received, 1, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactRequestPageRows([Row(ContactRequestStatus.Accepted, closedAt: _now.AddHours(-1))], 1));
+
+        var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Author, "received", null), TestContext.Current.CancellationToken);
+
+        result.Value.Items.ShouldHaveSingleItem().EmailDelivery.ShouldBe(state);
+        _queries.Verify(q => q.GetEmailDeliveryAsync(It.IsAny<IReadOnlyCollection<Guid>>(), ContactFixture.Requester, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task List_NotAccepted_HasNoDeliveryState_AndNoLookupIsMade()
+    {
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 1, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactRequestPageRows([Row(ContactRequestStatus.Declined, closedAt: _now.AddHours(-2)), Row(ContactRequestStatus.Open)], 2));
+
+        var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, "sent", null), TestContext.Current.CancellationToken);
+
+        result.Value.Items.ShouldAllBe(item => item.EmailDelivery == null);
+        _queries.Verify(q => q.GetEmailDeliveryAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("author")]
+    [InlineData("requester")]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task Detail_Accepted_CarriesTheViewersOwnDeliveryState_NeverTheOtherPartys(string viewer)
+    {
+        var user = viewer == "author" ? ContactFixture.Author : ContactFixture.Requester;
+        Delivery(ContactFixture.Author, EmailDeliveryState.Pending);
+        Delivery(ContactFixture.Requester, EmailDeliveryState.Failed);
+        _queries.Setup(q => q.GetDetailAsync(_requestId, user, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactRequestDetailRow(Row(ContactRequestStatus.Accepted, closedAt: _now.AddHours(-1)), [Card()]));
+
+        var result = await Detail().HandleAsync(user, _requestId, TestContext.Current.CancellationToken);
+
+        result.Value.EmailDelivery.ShouldBe(viewer == "author" ? EmailDeliveryState.Pending : EmailDeliveryState.Failed);
+        _queries.Verify(q => q.GetEmailDeliveryAsync(It.IsAny<IReadOnlyCollection<Guid>>(), user == ContactFixture.Author ? ContactFixture.Requester : ContactFixture.Author, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2")]
+    public async Task Detail_NotAccepted_HasNoDeliveryState()
+    {
+        _queries.Setup(q => q.GetDetailAsync(_requestId, ContactFixture.Author, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ContactRequestDetailRow(Row(ContactRequestStatus.Open), [Card()]));
+
+        var result = await Detail().HandleAsync(ContactFixture.Author, _requestId, TestContext.Current.CancellationToken);
+
+        result.Value.EmailDelivery.ShouldBeNull();
+        _queries.Verify(q => q.GetEmailDeliveryAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1")]
+    public async Task Eligibility_EveryState_CarriesTheConfiguredDailyLimit()
+    {
+        _options.DailyLimit = 7;
+        Ready();
+        (await AskAsync()).Value.DailyLimit.ShouldBe(7);
+
+        Listing(ContactFixture.Facts(ContactFixture.Target, ContactFixture.Requester));
+        (await AskAsync()).Value.DailyLimit.ShouldBe(7);
+
+        Listing(null);
+        (await AskAsync()).Value.DailyLimit.ShouldBe(7);
+
+        Ready();
+        Usage(7, _now.AddHours(-3));
+        var limited = (await AskAsync()).Value;
+        (limited.State, limited.DailyLimit).ShouldBe((ContactEligibilityState.DailyLimit, 7));
+    }
 }
