@@ -20,11 +20,30 @@ internal sealed class EfContactRequestExpiryStore(MainDbContext db) : IContactRe
             .Where(request => request.Status == ContactRequestStatus.Open)
             .MinAsync(request => (DateTimeOffset?)request.ExpiresAt, cancellationToken);
 
+    public async Task<DateTimeOffset?> GetOldestPurgeableAsync(CancellationToken cancellationToken)
+    {
+        var closed = await OldestClosed().MinAsync(closedAt => closedAt, cancellationToken);
+        var failed = await OldestFailed().MinAsync(failedAt => failedAt, cancellationToken);
+        return closed is null ? failed : failed is null ? closed : closed < failed ? closed : failed;
+    }
+
     public Task<int> PurgeFinishedAsync(DateTimeOffset closedBefore, CancellationToken cancellationToken) =>
         FinishedNotAccepted(closedBefore).ExecuteDeleteAsync(cancellationToken);
 
     public Task<int> PurgeFailedMailsAsync(DateTimeOffset failedBefore, CancellationToken cancellationToken) =>
         FailedMails(failedBefore).ExecuteDeleteAsync(cancellationToken);
+
+    /// <summary>The closing times of Declined, Expired and Cancelled requests (what the purge removes by age).</summary>
+    internal IQueryable<DateTimeOffset?> OldestClosed() =>
+        db.ContactRequests.AsNoTracking()
+            .Where(request => request.Status == ContactRequestStatus.Declined || request.Status == ContactRequestStatus.Expired || request.Status == ContactRequestStatus.Cancelled)
+            .Select(request => request.ClosedAt);
+
+    /// <summary>The failure times of failed e-mail rows other than ContactAccepted.</summary>
+    internal IQueryable<DateTimeOffset?> OldestFailed() =>
+        db.EmailOutbox.AsNoTracking()
+            .Where(mail => mail.FailedAt != null && mail.Kind != Main.Domain.Email.EmailKind.ContactAccepted)
+            .Select(mail => mail.FailedAt);
 
     /// <summary>Requests stored as Open whose expiry time has come, oldest expiry first.</summary>
     internal IQueryable<DueRequest> Due(DateTimeOffset now, int max) =>

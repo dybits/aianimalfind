@@ -89,9 +89,9 @@ public sealed class ContactRequestsOptionsValidator : IValidateOptions<ContactRe
             failures.Add($"{ContactRequestsOptions.ConsentVersionKey} must be between 1 and 255.");
         }
 
-        if (options.RetentionDays < 1)
+        if (options.RetentionDays is < 1 or > 365)
         {
-            failures.Add($"{ContactRequestsOptions.RetentionDaysKey} must be at least 1.");
+            failures.Add($"{ContactRequestsOptions.RetentionDaysKey} must be between 1 and 365.");
         }
 
         if (options.RetentionDays >= 1 && options.CooldownHours > options.RetentionDays * 24L)

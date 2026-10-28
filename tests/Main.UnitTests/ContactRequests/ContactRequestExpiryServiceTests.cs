@@ -20,6 +20,7 @@ public sealed class ContactRequestExpiryServiceTests : IDisposable
     private readonly List<DateTimeOffset> _purgeCutoffs = [];
     private readonly List<DateTimeOffset> _failedCutoffs = [];
     private readonly FakeLogger<ContactRequestExpiryService> _logger = new();
+    private DateTimeOffset? _oldestPurgeable;
     private int _purged;
     private int _purgedMails;
 
@@ -31,6 +32,7 @@ public sealed class ContactRequestExpiryServiceTests : IDisposable
                 Task.FromResult<IReadOnlyList<DueRequest>>([.. _open.Where(r => r.Status == ContactRequestStatus.Open && r.ExpiresAt <= now).OrderBy(r => r.ExpiresAt).Take(max).Select(r => new DueRequest(r.Id, r.RequesterId))]));
         _store.Setup(s => s.GetEarliestOpenExpiryAsync(It.IsAny<CancellationToken>()))
             .Returns(() => Task.FromResult(_open.Where(r => r.Status == ContactRequestStatus.Open).Select(r => (DateTimeOffset?)r.ExpiresAt).Min()));
+        _store.Setup(s => s.GetOldestPurgeableAsync(It.IsAny<CancellationToken>())).Returns(() => Task.FromResult(_oldestPurgeable));
         _store.Setup(s => s.PurgeFinishedAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .Returns<DateTimeOffset, CancellationToken>((cutoff, _) =>
             {
@@ -219,7 +221,7 @@ public sealed class ContactRequestExpiryServiceTests : IDisposable
         await PassAsync();
 
         _store.Invocations.Select(i => i.Method.Name).ToList()
-            .ShouldBe(["GetDueAsync", "PurgeFinishedAsync", "PurgeFailedMailsAsync", "GetEarliestOpenExpiryAsync"]);
+            .ShouldBe(["GetDueAsync", "PurgeFinishedAsync", "PurgeFailedMailsAsync", "GetEarliestOpenExpiryAsync", "GetOldestPurgeableAsync"]);
         _logger.Collector.GetSnapshot().ShouldNotContain(record => record.Id.Id == 8823);
         _logger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 8822);
     }
@@ -266,6 +268,34 @@ public sealed class ContactRequestExpiryServiceTests : IDisposable
         _store.Setup(s => s.GetEarliestOpenExpiryAsync(It.IsAny<CancellationToken>())).ReturnsAsync((DateTimeOffset?)(ContactFixture.Now - TimeSpan.FromDays(1)));
 
         (await PassAsync()).ShouldBe(ContactFixture.Now);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task AQuietSystem_WithOnlyPurgeableRows_WakesWhenTheOldestPassesRetention()
+    {
+        _oldestPurgeable = ContactFixture.Now.AddDays(-10);
+
+        (await PassAsync()).ShouldBe(ContactFixture.Now.AddDays(20));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task TheNextWakeUp_IsTheEarlierOfTheExpiryAndThePurge()
+    {
+        Add(TimeSpan.FromDays(3));
+        _oldestPurgeable = ContactFixture.Now.AddDays(-29);
+        (await PassAsync()).ShouldBe(ContactFixture.Now.AddDays(1));
+
+        _oldestPurgeable = ContactFixture.Now.AddDays(-1);
+        (await PassAsync()).ShouldBe(ContactFixture.Now.AddDays(3) + _fixture.Options.ExpiryBatchDelay);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/NFR-cost")]
+    public async Task NothingOpenAndNothingPurgeable_MeansNoTimer()
+    {
+        (await PassAsync()).ShouldBeNull();
     }
 
     // ---- failures and metrics ----

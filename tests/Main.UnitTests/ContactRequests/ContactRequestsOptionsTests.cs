@@ -30,6 +30,7 @@ public sealed class ContactRequestsOptionsTests
     [InlineData(nameof(ContactRequestsOptions.ConsentVersion), 0, ContactRequestsOptions.ConsentVersionKey)]
     [InlineData(nameof(ContactRequestsOptions.ConsentVersion), 256, ContactRequestsOptions.ConsentVersionKey)]
     [InlineData(nameof(ContactRequestsOptions.RetentionDays), 0, ContactRequestsOptions.RetentionDaysKey)]
+    [InlineData(nameof(ContactRequestsOptions.RetentionDays), 366, ContactRequestsOptions.RetentionDaysKey)]
     public void AnInvalidValue_FailsNamingOnlyTheKey(string property, int value, string key)
     {
         var options = new ContactRequestsOptions();

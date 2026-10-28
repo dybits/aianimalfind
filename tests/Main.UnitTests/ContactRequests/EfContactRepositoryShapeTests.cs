@@ -186,6 +186,21 @@ public sealed class EfContactRepositoryShapeTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-011/US-4")]
+    public void OldestPurgeable_ReadsTheClosingTimesOfNotAcceptedRequests_AndFailedNonAcceptedMails()
+    {
+        var store = new EfContactRequestExpiryStore(_db);
+        var closed = store.OldestClosed().ToQueryString();
+        var failed = store.OldestFailed().ToQueryString();
+
+        closed.ShouldContain("CAST(3 AS tinyint)");
+        closed.ShouldNotContain("CAST(2 AS tinyint)");
+        closed.ShouldNotContain("CAST(1 AS tinyint)");
+        failed.ShouldContain("[e].[FailedAt] IS NOT NULL");
+        failed.ShouldContain("[e].[Kind] <> ");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
     public void PurgeOfFailedMails_IsByTheFailureTime_OfRowsThatFailedForGood()
     {
         var sql = new EfContactRequestExpiryStore(_db).FailedMails(_now.AddDays(-30)).ToQueryString();

@@ -23,6 +23,13 @@ public interface IContactRequestExpiryStore
     Task<DateTimeOffset?> GetEarliestOpenExpiryAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// The oldest time at which something the purge removes came into being: the earliest <c>ClosedAt</c> of a Declined / Expired / Cancelled
+    /// request or the earliest <c>FailedAt</c> of a failed e-mail row that is not a ContactAccepted one; <see langword="null"/> when there is none.
+    /// The pass uses it to wake up when that row passes retention, so the purge also happens on an otherwise idle system.
+    /// </summary>
+    Task<DateTimeOffset?> GetOldestPurgeableAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Deletes the finished requests that were not accepted (Declined, Expired, Cancelled) and closed before <paramref name="closedBefore"/>.
     /// Their attachments and e-mail rows go with them (cascade). Accepted requests are never touched. Returns the number of requests.
     /// </summary>
@@ -55,7 +62,7 @@ public interface IContactRequestExpirySignal
 /// <item>then, while the database is awake anyway, finished requests that were not accepted and closed more than the retention period ago
 /// (30 days) are deleted with their attachments and e-mails, and so are e-mail rows that failed for good before that time. Accepted
 /// requests (the consent record) are never purged by age. The purge never schedules a wake-up of its own;</item>
-/// <item>the next wake-up is the earliest expiry of an Open request plus <see cref="ContactRequestsOptions.ExpiryBatchDelay"/>, so a burst
+/// <item>the next wake-up is the earliest expiry of an Open request plus <see cref="ContactRequestsOptions.ExpiryBatchDelay"/> or the moment the oldest purgeable row passes retention (whichever is first; SEC-011P3-01), so a burst
 /// of expiries is one pass; with no open request there is none.</item>
 /// </list>
 /// </summary>
@@ -115,14 +122,23 @@ public sealed class ContactRequestExpiryService(
             MainLog.ContactDataPurged(logger, purged, failedMails);
         }
 
+        // The next wake-up is the earlier of: the first expiry of an Open request (plus the batch delay) and the moment the oldest purgeable
+        // row passes retention. Nothing of either kind: no timer at all.
+        DateTimeOffset? next = null;
         var earliest = await store.GetEarliestOpenExpiryAsync(cancellationToken);
-        if (earliest is null)
+        if (earliest is not null)
         {
-            return null;
+            next = earliest.Value + limits.ExpiryBatchDelay;
         }
 
-        var next = earliest.Value + limits.ExpiryBatchDelay;
-        return next > now ? next : now;
+        var oldest = await store.GetOldestPurgeableAsync(cancellationToken);
+        if (oldest is not null)
+        {
+            var purgeDue = oldest.Value + TimeSpan.FromDays(limits.RetentionDays);
+            next = next is null || purgeDue < next ? purgeDue : next;
+        }
+
+        return next is null ? null : next > now ? next : now;
     }
 
     private async Task<int> ExpireBatchAsync(IReadOnlyList<DueRequest> due, DateTimeOffset now, CancellationToken cancellationToken)
