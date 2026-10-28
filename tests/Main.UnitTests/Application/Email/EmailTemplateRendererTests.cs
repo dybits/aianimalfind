@@ -62,6 +62,8 @@ public sealed partial class EmailTemplateRendererTests
         message.Text.ShouldContain("2026-11-04 08:00 UTC");
         message.Text.ShouldContain($"{WebBase}/my/contact-requests/{_request}");
         message.Html!.ShouldContain("Lost grey cat near the park");
+        message.Text.ShouldContain("No e-mail address or phone number is shared until you accept");
+        message.Text.ShouldNotContain("you see who asked");
         foreach (var body in new[] { message.Text, message.Html!, message.Subject })
         {
             body.ShouldNotContain(Counterpart);

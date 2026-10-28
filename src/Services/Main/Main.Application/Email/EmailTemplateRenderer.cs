@@ -76,7 +76,7 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
             "Hello,",
             "",
             $"A signed-in {ProductName} user would like to exchange e-mail addresses with you about your listing \"{title}\".",
-            "Nothing is shared until you accept: you see who asked only after you have decided, and your address stays private if you decline or do nothing.",
+            "No e-mail address or phone number is shared until you accept, and your address stays private if you decline or do nothing.",
             "",
             $"You can answer until {deadline}:",
             link,
@@ -88,7 +88,7 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
         var html = Html(
             "<p>Hello,</p>",
             $"<p>A signed-in {Enc(ProductName)} user would like to exchange e-mail addresses with you about your listing &quot;{Enc(title)}&quot;.</p>",
-            "<p>Nothing is shared until you accept: you see who asked only after you have decided, and your address stays private if you decline or do nothing.</p>",
+            "<p>No e-mail address or phone number is shared until you accept, and your address stays private if you decline or do nothing.</p>",
             $"<p>You can answer until {Enc(deadline)}: <a href=\"{Enc(link)}\">review the request</a></p>",
             "<p>Opening the link never answers the request for you.</p>",
             $"<p>{Enc(Footer())}</p>");
