@@ -28,7 +28,7 @@ public sealed class EmailDispatchService(
     IOptions<EmailOptions> options,
     TimeProvider time,
     MainMetrics metrics,
-    ILogger<EmailDispatchService> logger)
+    ILogger<EmailDispatchService> logger) : IEmailDispatchPass
 {
     /// <summary>How many rows one pass takes at most (the send budget is usually lower).</summary>
     internal const int BatchSize = 10;

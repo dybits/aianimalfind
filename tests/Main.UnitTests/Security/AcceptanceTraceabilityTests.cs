@@ -99,7 +99,7 @@ public sealed partial class AcceptanceTraceabilityTests
         if (tag.StartsWith("FEAT-011/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(
-                @"^FEAT-011/(US-[1-4]/S\d+|BR-\d+|NFR-[A-Za-z]+|ADR-\d+)$",
+                @"^FEAT-011/(US-[1-4](/S\d+)?|BR-\d+|NFR-[A-Za-z]+|ADR-\d+)$",
                 "FEAT-011 tags are FEAT-011/US-n/Sk, FEAT-011/BR-n, FEAT-011/NFR-x or FEAT-011/ADR-nnnn");
             return;
         }

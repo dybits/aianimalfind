@@ -1,11 +1,15 @@
+using AIAnimalFind.Email;
 using Main.Application.Abstractions;
+using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Listings;
 using Main.Application.Listings.Search;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Infrastructure.Auth;
+using Main.Infrastructure.Email;
 using Main.Infrastructure.Erasure;
+using Main.Infrastructure.Identity;
 using Main.Infrastructure.Imaging;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
@@ -26,12 +30,13 @@ public static class DependencyInjection
     /// <summary>
     /// Adds the Main database context, the persistence ports, the photo store, the image pipeline, the Auth key retrieval and the
     /// validated options. Application start fails when a required setting is missing or carries a credential. Nothing connects to
-    /// the database, to Blob Storage or to Auth here.
+    /// the database, to Blob Storage, to Auth or to the e-mail provider here.
     /// </summary>
-    public static IServiceCollection AddMainInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddMainInfrastructure(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddMetrics();
@@ -96,6 +101,7 @@ public static class DependencyInjection
         services.AddSingleton<PhotoFolderErasureSignal>();
         services.AddSingleton<IPhotoFolderErasureSignal>(provider => provider.GetRequiredService<PhotoFolderErasureSignal>());
         services.AddHostedService<PhotoFolderErasureRetrier>();
+        services.AddEmailDispatch(configuration, environment);
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();
         services.AddScoped<MigrationRunner>();
 
@@ -128,6 +134,34 @@ public static class DependencyInjection
             });
         services.AddScoped<IAuthMeClient, AuthMeClient>();
         services.AddScoped<ICurrentStaffRoleChecker, CurrentStaffRoleChecker>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// The outgoing e-mail of Main (FEAT-011, ADR-0023): the sender of the building block (ACS with the ADR-0008 credential chain, or the
+    /// Pickup folder in Development - which never touches the credential), the dispatcher options, the outbox store, the address lookup, the
+    /// templates, the send budget and the in-process dispatcher that sleeps while the outbox is empty. Nothing connects to Azure here.
+    /// </summary>
+    private static IServiceCollection AddEmailDispatch(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+    {
+        services.AddEmailSender(configuration, AzureCredentialFactory.Create(environment), environment);
+
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>());
+
+        services.AddScoped<IEmailOutboxStore, EfEmailOutboxStore>();
+        services.AddScoped<IEmailAddressLookup, EfEmailAddressLookup>();
+        services.AddScoped<IEmailContextLookup, NoContactRequestEmailContextLookup>();
+        services.AddSingleton<EmailTemplateRenderer>();
+        services.AddSingleton<EmailSendThrottle>();
+        services.AddScoped<EmailDispatchService>();
+        services.AddScoped<IEmailDispatchPass>(provider => provider.GetRequiredService<EmailDispatchService>());
+        services.AddSingleton<EmailDispatchSignal>();
+        services.AddSingleton<IEmailDispatchSignal>(provider => provider.GetRequiredService<EmailDispatchSignal>());
+        services.AddHostedService<EmailDispatcher>();
 
         return services;
     }

@@ -76,3 +76,17 @@ public interface IEmailContextLookup
     /// <summary>The context of the request, or <see langword="null"/> when the request or its listing no longer exists - the mail is then not sent.</summary>
     Task<EmailContext?> FindAsync(Guid contactRequestId, CancellationToken cancellationToken);
 }
+
+/// <summary>One pass of the e-mail dispatcher: sends what is due and allowed, and says when the next pass is due.</summary>
+public interface IEmailDispatchPass
+{
+    /// <summary>Runs one pass. Returns when the next pass is due, or <see langword="null"/> when nothing is pending (the dispatcher then waits for a signal only).</summary>
+    Task<DateTimeOffset?> RunPassAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Wakes the e-mail dispatcher when a producer has queued a mail (the dispatcher sleeps while nothing is pending, so a paused database is not woken).</summary>
+public interface IEmailDispatchSignal
+{
+    /// <summary>Tells the dispatcher there is new work. Call it after the transaction that queued the mail committed. Never blocks.</summary>
+    void Notify();
+}

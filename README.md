@@ -751,6 +751,30 @@ the database only while something is pending). A still-valid access token of an 
 with 401 `account-deleted`. New migration `AccountErasure` (additive except that `ModerationActions` loses its foreign key to
 `Listings`; `Down` works only before the first erasure). The manual checks are part of the FEAT-010 session and are not repeated here.
 
+### Outgoing e-mail (FEAT-011, foundation)
+
+Main sends e-mail through the `AIAnimalFind.Email` building block (`src/BuildingBlocks/Email`, ADR-0023). Nothing queues a mail yet: the
+`main.EmailOutbox` table (migration `AddEmailOutbox`, additive) and the in-process dispatcher are the foundation for the contact requests
+that follow in later PRs. The outbox holds **ids only** (kind, recipient user id, counterpart user id, request id); the dispatcher reads the
+address from `main.Authors` when it sends, so an erased account is never mailed and no address sits in a queue.
+
+| Key | Where | Meaning |
+|---|---|---|
+| `Email:Provider` | `appsettings.json` = `Acs`; `appsettings.Development.json` = `Pickup` | `Acs` sends through Azure Communication Services with Entra ID (no key, no secret); `Pickup` writes `.eml` files and needs no Azure. **`Pickup` is refused outside Development.** |
+| `Email:AcsEndpoint` | not set yet | For `Acs`: `https://<name>.communication.azure.com`, no port, path, query or credentials. Set it after the INFRA change request for ACS Email is deployed. |
+| `Email:SenderAddress`, `Email:SenderDisplayName` | Development file / hosting | The sender (`DoNotReply@<guid>.azurecomm.net` for the Azure-managed domain). A service address, not a person's. |
+| `Email:WebBaseUrl` | Development file = `https://localhost:7201` | The https origin of Web; every link in a mail is built from it. `http` only for localhost in Development. |
+| `Email:PickupDirectory` | optional | Absolute folder for the `.eml` files; default `%LOCALAPPDATA%/AIAnimalFind/mail` (outside the repository: the files hold real test addresses). |
+| `Email:MaxPerMinute` / `Email:MaxPerHour` | `5` / `10` | The send budget (the Azure-managed ACS domain allows exactly this for the whole subscription); the rest of the queue waits. |
+| `Email:Backoff` | `1 min, 5 min, 30 min, 2 h, 6 h, 12 h` | Wait after a failed attempt; the last step repeats. A 429 answer pauses all sending for the provider's `Retry-After`. |
+| `Email:LeaseDuration` | `00:05:00` | How long a claimed row stays hidden from another dispatcher. |
+| `Email:PermanentFailureCodes` | optional | ACS error codes (HTTP 400) that mark a mail as never sendable; built-in list when empty. |
+
+A missing or invalid value stops the start with one line naming only the key. The dispatcher reads the database once at start-up and then
+only when a mail is due or a producer signals new work (no timer while the outbox is empty, so the serverless database can pause). New log
+events 8801-8806 and metrics `main.emails.*` carry ids and codes, never an address, a title or a body. The checks that need the database or
+real mail are in the FEAT-011 manual-checks file (local only).
+
 ## Testing
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a

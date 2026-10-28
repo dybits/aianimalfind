@@ -15,7 +15,7 @@ public sealed class InternalConfigTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(Mock.Of<Microsoft.Extensions.Hosting.IHostEnvironment>(e => e.EnvironmentName == "Development"));
-        services.AddMainApi(TestConfiguration.Build(overrides));
+        services.AddMainApi(TestConfiguration.Build(overrides), TestHostEnvironment.Development());
         return services.BuildServiceProvider();
     }
 

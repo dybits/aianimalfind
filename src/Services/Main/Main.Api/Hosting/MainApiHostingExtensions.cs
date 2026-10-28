@@ -1,9 +1,11 @@
+using AIAnimalFind.Email;
 using FluentValidation;
 using Main.Api.Features.Internal;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
+using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Listings;
 using Main.Application.Listings.Close;
@@ -30,12 +32,13 @@ namespace Main.Api.Hosting;
 /// <summary>Composition of the Main API: service registration, the middleware pipeline and the start-up checks. <c>Program</c> only calls these.</summary>
 internal static class MainApiHostingExtensions
 {
-    public static IServiceCollection AddMainApi(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddMainApi(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
 
-        services.AddMainInfrastructure(configuration);
+        services.AddMainInfrastructure(configuration, environment);
         services.AddMainJson();
         services.AddMainProblemDetails();
         services.AddMainHealthChecks();
@@ -124,6 +127,8 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<MainJwtOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ListingsOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ErasureOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<EmailSenderOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<EmailOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 

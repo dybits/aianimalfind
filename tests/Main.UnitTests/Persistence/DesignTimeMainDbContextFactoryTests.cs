@@ -50,7 +50,7 @@ public sealed class DesignTimeMainDbContextFactoryTests
     public void CreateDbContext_Model_EqualsTheRuntimeModelAndHasNoPendingChanges()
     {
         using var design = new DesignTimeMainDbContextFactory().CreateDbContext([]);
-        using var provider = new ServiceCollection().AddLogging().AddMainInfrastructure(TestConfiguration.Build()).BuildServiceProvider();
+        using var provider = new ServiceCollection().AddLogging().AddMainInfrastructure(TestConfiguration.Build(), TestHostEnvironment.Development()).BuildServiceProvider();
         using var scope = provider.CreateScope();
         using var runtime = scope.ServiceProvider.GetRequiredService<MainDbContext>();
 
@@ -69,7 +69,7 @@ public sealed class DesignTimeMainDbContextFactoryTests
     public void CreateDbContext_MigrationsHistoryTable_IsInTheServiceSchemaLikeAtRuntime()
     {
         using var design = new DesignTimeMainDbContextFactory().CreateDbContext([]);
-        using var provider = new ServiceCollection().AddLogging().AddMainInfrastructure(TestConfiguration.Build()).BuildServiceProvider();
+        using var provider = new ServiceCollection().AddLogging().AddMainInfrastructure(TestConfiguration.Build(), TestHostEnvironment.Development()).BuildServiceProvider();
         using var scope = provider.CreateScope();
         using var runtime = scope.ServiceProvider.GetRequiredService<MainDbContext>();
 
@@ -97,7 +97,7 @@ public sealed class DesignTimeMainDbContextFactoryTests
     [Trait("AC", "FEAT-005/NFR-Migrations")]
     public void Registration_Resolves_WithoutOpeningAConnection()
     {
-        using var provider = new ServiceCollection().AddLogging().AddMainInfrastructure(TestConfiguration.Build()).BuildServiceProvider();
+        using var provider = new ServiceCollection().AddLogging().AddMainInfrastructure(TestConfiguration.Build(), TestHostEnvironment.Development()).BuildServiceProvider();
         using var scope = provider.CreateScope();
 
         var context = scope.ServiceProvider.GetRequiredService<MainDbContext>();

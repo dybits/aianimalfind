@@ -32,11 +32,15 @@ public sealed partial class ConfigurationHygieneTests
         "AuthApi:BaseUrl",
         "Listings:",
         "Erasure:",
+        "Email:",
         "RateLimiting:",
         "ForwardedHeaders:",
     ];
 
     private static readonly string[] _forbiddenKeyWords = ["KeyVault", "Secret", "Password", "ApiKey", "PrivateKey", "Certificate", "AccountKey", "SharedAccessSignature", "SasToken"];
+
+    [GeneratedRegex(@"""SenderAddress""\s*:\s*""[^""]*""")]
+    private static partial Regex SenderAddress();
 
     [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+")]
     private static partial Regex EmailAddress();
@@ -154,7 +158,9 @@ public sealed partial class ConfigurationHygieneTests
     {
         foreach (var file in Directory.EnumerateFiles(SourceTree.MainApi, "appsettings*.json"))
         {
-            EmailAddress().Matches(File.ReadAllText(file)).ShouldBeEmpty(file);
+            // The only address a settings file may hold is the sender of the system e-mails (Email:SenderAddress, FEAT-011): a service
+            // address such as DoNotReply@..., not a person's. Every other address is still refused.
+            EmailAddress().Matches(SenderAddress().Replace(File.ReadAllText(file), string.Empty)).ShouldBeEmpty(file);
         }
     }
 

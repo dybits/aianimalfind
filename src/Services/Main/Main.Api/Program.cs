@@ -15,7 +15,7 @@ try
     });
 
     builder.WebHost.ConfigureKestrel(MainApiHostingExtensions.ConfigureKestrel);
-    builder.Services.AddMainApi(builder.Configuration);
+    builder.Services.AddMainApi(builder.Configuration, builder.Environment);
 
     var app = builder.Build();
 

@@ -21,7 +21,7 @@ public sealed class MainApiHostingExtensionsTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(Mock.Of<Microsoft.Extensions.Hosting.IHostEnvironment>(e => e.EnvironmentName == "Development"));
-        services.AddMainApi(configuration);
+        services.AddMainApi(configuration, TestHostEnvironment.Development());
         return services.BuildServiceProvider();
     }
 
@@ -123,8 +123,8 @@ public sealed class MainApiHostingExtensionsTests
     [Fact]
     public void Arguments_AreChecked()
     {
-        Should.Throw<ArgumentNullException>(() => new ServiceCollection().AddMainApi(null!));
-        Should.Throw<ArgumentNullException>(() => MainApiHostingExtensions.AddMainApi(null!, new ConfigurationBuilder().Build()));
+        Should.Throw<ArgumentNullException>(() => new ServiceCollection().AddMainApi(null!, TestHostEnvironment.Development()));
+        Should.Throw<ArgumentNullException>(() => MainApiHostingExtensions.AddMainApi(null!, new ConfigurationBuilder().Build(), TestHostEnvironment.Development()));
         Should.Throw<ArgumentNullException>(() => MainApiHostingExtensions.EnsureOptionsAreValid(null!));
     }
 
