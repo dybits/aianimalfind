@@ -23,12 +23,12 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Tables_AreTheEightTablesInSchemaMain()
+    public void Model_Tables_AreTheTenTablesInSchemaMain()
     {
         var tables = DesignModel.GetRelationalModel().Tables.Where(table => !table.IsExcludedFromMigrations).Select(table => (table.Schema, table.Name)).ToList();
 
         tables.ShouldAllBe(table => table.Schema == "main");
-        tables.Select(table => table.Name).ShouldBe(["Authors", "EmailOutbox", "ListingPhotos", "ListingReports", "Listings", "ModerationActions", "OutboxMessages", "PhotoFolderErasures"], ignoreOrder: true);
+        tables.Select(table => table.Name).ShouldBe(["Authors", "ContactRequestListings", "ContactRequests", "EmailOutbox", "ListingPhotos", "ListingReports", "Listings", "ModerationActions", "OutboxMessages", "PhotoFolderErasures"], ignoreOrder: true);
     }
 
     [Fact]
@@ -240,10 +240,10 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Entities_AreTheEightTablesAndTheKeylessSearchView()
+    public void Model_Entities_AreTheTenTablesAndTheKeylessSearchView()
     {
         DesignModel.GetEntityTypes().Select(type => type.ClrType).ShouldBe(
-            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(Main.Infrastructure.Erasure.PhotoFolderErasure), typeof(Main.Domain.Email.EmailOutboxItem), typeof(ListingSearchRow)],
+            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(Main.Infrastructure.Erasure.PhotoFolderErasure), typeof(Main.Domain.Email.EmailOutboxItem), typeof(Main.Domain.ContactRequests.ContactRequest), typeof(Main.Domain.ContactRequests.ContactRequestListing), typeof(ListingSearchRow)],
             ignoreOrder: true);
     }
 }

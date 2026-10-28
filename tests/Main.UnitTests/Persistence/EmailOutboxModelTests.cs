@@ -11,7 +11,7 @@ namespace Main.UnitTests.Persistence;
 
 /// <summary>
 /// The model and the <c>AddEmailOutbox</c> migration of FEAT-011 T7, read without a database: key, unique and filtered indexes, column
-/// types and lengths, no foreign key yet. Applying the migration is a manual check (<c>manual-checks.md</c>).
+/// types and lengths, and (since AddContactRequests) the cascading key to the request and the de-duplication index. Applying the migration is a manual check (<c>manual-checks.md</c>).
 /// </summary>
 public sealed class EmailOutboxModelTests
 {
@@ -65,7 +65,7 @@ public sealed class EmailOutboxModelTests
 
         indexes["IX_EmailOutbox_RecipientUserId"].ShouldBe([nameof(EmailOutboxItem.RecipientUserId)]);
         indexes["IX_EmailOutbox_CounterpartUserId"].ShouldBe([nameof(EmailOutboxItem.CounterpartUserId)]);
-        indexes.Count.ShouldBe(4);
+        indexes.Count.ShouldBe(6); // + the de-duplication index and the index of the request key (AddContactRequests)
     }
 
     [Fact]
@@ -96,14 +96,17 @@ public sealed class EmailOutboxModelTests
 
     [Fact]
     [Trait("AC", "FEAT-011/ADR-0023")]
-    public void TheTable_HasNoColumnForAnAddressOrText_AndNoForeignKeyYet()
+    public void TheTable_HasNoColumnForAnAddressOrText_AndOnlyTheRequestForeignKey()
     {
         var entity = Entity();
 
         entity.GetProperties().Select(property => property.Name).ShouldBe(
             ["Id", "MessageId", "Kind", "RecipientUserId", "CounterpartUserId", "ContactRequestId", "CreatedAt", "Attempts", "NextAttemptAt", "LockedUntil", "FailedAt", "LastFailure"],
             ignoreOrder: true);
-        entity.GetForeignKeys().ShouldBeEmpty();
+        var key = entity.GetForeignKeys().Single();
+        key.PrincipalEntityType.ClrType.ShouldBe(typeof(Main.Domain.ContactRequests.ContactRequest));
+        key.DeleteBehavior.ShouldBe(DeleteBehavior.Cascade);
+        key.Properties.Select(property => property.Name).ShouldBe([nameof(EmailOutboxItem.ContactRequestId)]);
         entity.GetNavigations().ShouldBeEmpty();
     }
 

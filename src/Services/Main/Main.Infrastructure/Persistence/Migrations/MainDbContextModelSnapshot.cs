@@ -50,6 +50,106 @@ namespace Main.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Main.Domain.ContactRequests.ContactRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("CancelReason")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("Origin")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("RequesterConsentVersion")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TargetListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "AuthorId", "CreatedAt" }, "IX_ContactRequests_AuthorId_CreatedAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "AuthorId", "CreatedAt" }, "IX_ContactRequests_AuthorId_CreatedAt"), new[] { "Status" });
+
+                    b.HasIndex(new[] { "ExpiresAt" }, "IX_ContactRequests_Open_ExpiresAt")
+                        .HasFilter("[Status] = 1");
+
+                    b.HasIndex(new[] { "RequesterId", "CreatedAt" }, "IX_ContactRequests_RequesterId_CreatedAt");
+
+                    b.HasIndex(new[] { "TargetListingId", "Status" }, "IX_ContactRequests_TargetListingId_Status");
+
+                    b.HasIndex(new[] { "RequesterId", "TargetListingId" }, "UX_ContactRequests_OpenPerRequesterListing")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
+
+                    b.ToTable("ContactRequests", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_ContactRequests_Accepted", "([Status] = 2 AND [AcceptedAt] IS NOT NULL) OR ([Status] <> 2 AND [AcceptedAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ContactRequests_CancelReason", "([Status] = 5 AND [CancelReason] IN (1, 2, 3)) OR ([Status] <> 5 AND [CancelReason] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ContactRequests_Expiry", "[ExpiresAt] > [CreatedAt]");
+
+                            t.HasCheckConstraint("CK_ContactRequests_Open", "([Status] = 1 AND [ClosedAt] IS NULL) OR ([Status] <> 1 AND [ClosedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ContactRequests_Origin", "[Origin] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ContactRequests_Parties", "[RequesterId] <> [AuthorId]");
+
+                            t.HasCheckConstraint("CK_ContactRequests_Status", "[Status] IN (1, 2, 3, 4, 5)");
+                        });
+                });
+
+            modelBuilder.Entity("Main.Domain.ContactRequests.ContactRequestListing", b =>
+                {
+                    b.Property<Guid>("ContactRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Position")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("ContactRequestId", "ListingId");
+
+                    b.HasIndex(new[] { "ListingId" }, "IX_ContactRequestListings_ListingId");
+
+                    b.ToTable("ContactRequestListings", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_ContactRequestListings_Position", "[Position] BETWEEN 0 AND 2");
+                        });
+                });
+
             modelBuilder.Entity("Main.Domain.Email.EmailOutboxItem", b =>
                 {
                     b.Property<long>("Id")
@@ -95,12 +195,18 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ContactRequestId");
+
                     b.HasIndex(new[] { "CounterpartUserId" }, "IX_EmailOutbox_CounterpartUserId");
 
                     b.HasIndex(new[] { "NextAttemptAt" }, "IX_EmailOutbox_NextAttemptAt")
                         .HasFilter("[FailedAt] IS NULL");
 
                     b.HasIndex(new[] { "RecipientUserId" }, "IX_EmailOutbox_RecipientUserId");
+
+                    b.HasIndex(new[] { "Kind", "ContactRequestId", "RecipientUserId" }, "UX_EmailOutbox_Dedup")
+                        .IsUnique()
+                        .HasFilter("[ContactRequestId] IS NOT NULL");
 
                     b.HasIndex(new[] { "MessageId" }, "UX_EmailOutbox_MessageId")
                         .IsUnique();
@@ -503,6 +609,50 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.ToSqlQuery("SELECT [Id], [Type], [Species], [Status], [IsDeleted], [Title], [AreaText], [PublicLocation], [OccurredOn], [Description], [Breed], [Colour], [SightingOnly], [CreatedAt] FROM [main].[Listings]");
                 });
 
+            modelBuilder.Entity("Main.Domain.ContactRequests.ContactRequest", b =>
+                {
+                    b.HasOne("Main.Domain.Authors.Author", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Main.Domain.Authors.Author", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("TargetListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.ContactRequests.ContactRequestListing", b =>
+                {
+                    b.HasOne("Main.Domain.ContactRequests.ContactRequest", null)
+                        .WithMany("Attachments")
+                        .HasForeignKey("ContactRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Email.EmailOutboxItem", b =>
+                {
+                    b.HasOne("Main.Domain.ContactRequests.ContactRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ContactRequestId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
                 {
                     b.HasOne("Main.Domain.Authors.Author", null)
@@ -534,6 +684,11 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ReporterId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.ContactRequests.ContactRequest", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>

@@ -1,4 +1,5 @@
 using Main.Domain.Authors;
+using Main.Domain.ContactRequests;
 using Main.Domain.Email;
 using Main.Domain.Listings;
 using Main.Domain.Moderation;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Main.Infrastructure.Persistence;
 
 /// <summary>
-/// EF Core context of the Main database (schema <c>main</c>): authors, listings with their photos, reports, the moderation audit trail, the outbox, the e-mails still to send and the photo folders still to erase. All primary keys
+/// EF Core context of the Main database (schema <c>main</c>): authors, listings with their photos, reports, the moderation audit trail, the outbox, the contact requests, the e-mails still to send and the photo folders still to erase. All primary keys
 /// are EF Core sequential GUIDs; the <c>geography</c> columns are NetTopologySuite points mapped from the domain's plain coordinates.
 /// </summary>
 public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbContext(options)
@@ -39,6 +40,9 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
     /// <summary>E-mails still to send: ids only, the dispatcher resolves the address at send time (FEAT-011).</summary>
     public DbSet<EmailOutboxItem> EmailOutbox => Set<EmailOutboxItem>();
 
+    /// <summary>Requests to share e-mail addresses about a listing; each row is also the consent record (FEAT-011).</summary>
+    public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
+
     /// <summary>The keyless, read-only public view of listings for the search (a SQL query, not a table).</summary>
     internal DbSet<ListingSearchRow> ListingSearch => Set<ListingSearchRow>();
 
@@ -56,6 +60,8 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new ListingReportConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationActionConfiguration());
         modelBuilder.ApplyConfiguration(new PhotoFolderErasureConfiguration());
+        modelBuilder.ApplyConfiguration(new ContactRequestConfiguration());
+        modelBuilder.ApplyConfiguration(new ContactRequestListingConfiguration());
         modelBuilder.ApplyConfiguration(new EmailOutboxConfiguration());
         modelBuilder.ApplyConfiguration(new ListingSearchRowConfiguration());
     }

@@ -1,3 +1,4 @@
+using Main.Domain.ContactRequests;
 using Main.Domain.Email;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -6,8 +7,9 @@ namespace Main.Infrastructure.Persistence.Configurations;
 
 /// <summary>
 /// The <c>main.EmailOutbox</c> table (FEAT-011, ADR-0023): e-mails still to send, ids only - never an address or a text. The key is a
-/// <c>bigint</c> identity (rows are short-lived and nothing refers to them). There is deliberately no foreign key to the contact
-/// requests yet: that table arrives with the next migration, which adds the key and the de-duplication index.
+/// <c>bigint</c> identity (rows are short-lived and nothing refers to them). A row about a contact request has a foreign key to it that
+/// cascades (deleting a request drops its unsent mails) and a filtered unique index that allows one mail per kind, request and recipient
+/// (BR-13); a mail without a request (the neutral "not accepted") is not covered by it.
 /// </summary>
 internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailOutboxItem>
 {
@@ -15,6 +17,7 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
     internal const string NextAttemptIndex = "IX_EmailOutbox_NextAttemptAt";
     internal const string RecipientIndex = "IX_EmailOutbox_RecipientUserId";
     internal const string CounterpartIndex = "IX_EmailOutbox_CounterpartUserId";
+    internal const string DedupIndex = "UX_EmailOutbox_Dedup";
 
     public void Configure(EntityTypeBuilder<EmailOutboxItem> builder)
     {
@@ -43,5 +46,15 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
         // The erasure of an account removes the rows where the user is the recipient or the counterpart.
         builder.HasIndex(item => item.RecipientUserId, RecipientIndex);
         builder.HasIndex(item => item.CounterpartUserId, CounterpartIndex);
+
+        // BR-13: at most one e-mail per event and recipient. A second insert is refused by the database; the producers never surface it.
+        builder.HasIndex(item => new { item.Kind, item.ContactRequestId, item.RecipientUserId }, DedupIndex)
+            .IsUnique()
+            .HasFilter("[ContactRequestId] IS NOT NULL");
+
+        builder.HasOne<ContactRequest>()
+            .WithMany()
+            .HasForeignKey(item => item.ContactRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
