@@ -5,6 +5,10 @@ using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
+using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Create;
+using Main.Application.ContactRequests.Queries;
+using Main.Application.ContactRequests.Withdraw;
 using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Listings;
@@ -129,6 +133,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<ErasureOptions>>().Value;
         _ = services.GetRequiredService<IOptions<EmailSenderOptions>>().Value;
         _ = services.GetRequiredService<IOptions<EmailOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<ContactRequestsOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 
@@ -153,6 +158,15 @@ internal static class MainApiHostingExtensions
         services.AddScoped<RestoreListingHandler>();
         services.AddScoped<DismissReportsHandler>();
         services.AddScoped<EraseUserHandler>();
+
+        // Contact requests (FEAT-011).
+        services.AddScoped<IContactRequestLifecycle, ContactRequestLifecycle>();
+        services.AddScoped<CreateContactRequestHandler>();
+        services.AddScoped<GetContactEligibilityHandler>();
+        services.AddScoped<ListMyContactRequestsHandler>();
+        services.AddScoped<GetContactRequestHandler>();
+        services.AddScoped<GetContactSummaryHandler>();
+        services.AddScoped<WithdrawContactRequestHandler>();
 
         return services;
     }

@@ -1,5 +1,6 @@
 using AIAnimalFind.Email;
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Listings;
@@ -7,6 +8,7 @@ using Main.Application.Listings.Search;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Infrastructure.Auth;
+using Main.Infrastructure.ContactRequests;
 using Main.Infrastructure.Email;
 using Main.Infrastructure.Erasure;
 using Main.Infrastructure.Identity;
@@ -75,6 +77,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ErasureOptions>, ErasureOptionsValidator>());
 
+        services.AddOptions<ContactRequestsOptions>()
+            .Bind(configuration.GetSection(ContactRequestsOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ContactRequestsOptions>, ContactRequestsOptionsValidator>());
+
         services.AddDbContext<MainDbContext>((serviceProvider, options) =>
         {
             var database = serviceProvider.GetRequiredService<IOptions<MainDatabaseOptions>>().Value;
@@ -92,6 +99,8 @@ public static class DependencyInjection
         services.AddScoped<IModerationAuditWriter, EfModerationAuditWriter>();
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
+        services.AddScoped<IContactRequestRepository, EfContactRequestRepository>();
+        services.AddScoped<IContactRequestQueries, EfContactRequestQueries>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // Account erasure (FEAT-010): the data steps, the pending photo folders and the in-process retrier that finishes them.
@@ -154,7 +163,8 @@ public static class DependencyInjection
 
         services.AddScoped<IEmailOutboxStore, EfEmailOutboxStore>();
         services.AddScoped<IEmailAddressLookup, EfEmailAddressLookup>();
-        services.AddScoped<IEmailContextLookup, NoContactRequestEmailContextLookup>();
+        services.AddScoped<IEmailContextLookup, EfEmailContextLookup>();
+        services.AddScoped<IEmailOutboxWriter, EfEmailOutboxWriter>();
         services.AddSingleton<EmailTemplateRenderer>();
         services.AddSingleton<EmailSendThrottle>();
         services.AddScoped<EmailDispatchService>();

@@ -149,6 +149,7 @@ public sealed class EmailConfigStartupTests
         // Resolving the whole e-mail graph neither connects to the database nor to Azure.
         scope.ServiceProvider.GetRequiredService<IEmailOutboxStore>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IEmailAddressLookup>().ShouldNotBeNull();
-        scope.ServiceProvider.GetRequiredService<IEmailContextLookup>().ShouldBeOfType<NoContactRequestEmailContextLookup>();
+        scope.ServiceProvider.GetRequiredService<IEmailContextLookup>().ShouldBeOfType<EfEmailContextLookup>();
+        scope.ServiceProvider.GetRequiredService<IEmailOutboxWriter>().ShouldBeOfType<EfEmailOutboxWriter>();
     }
 }
