@@ -68,6 +68,13 @@ public interface IEmailAddressLookup
     /// no address) - the mail is then not sent.
     /// </summary>
     Task<string?> FindAddressAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when <b>every</b> given user is a live account with an address right now. Asked once more just before a
+    /// <see cref="Main.Domain.Email.EmailKind.ContactAccepted"/> mail is handed to the provider (it names the other person's address), so an
+    /// erasure that committed after the addresses were read still stops the mail. The remaining window is the provider round-trip (ADR-0023).
+    /// </summary>
+    Task<bool> AreAllLiveAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 }
 
 /// <summary>What an e-mail about a contact request says about its listing (read at send time, never stored in the outbox).</summary>

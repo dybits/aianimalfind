@@ -13,6 +13,21 @@ internal sealed class EfEmailAddressLookup(MainDbContext db) : IEmailAddressLook
     public Task<string?> FindAddressAsync(Guid userId, CancellationToken cancellationToken) =>
         Address(userId).FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<bool> AreAllLiveAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+
+        var ids = userIds.Distinct().ToArray();
+        return ids.Length > 0 && await LiveCount(ids).CountAsync(cancellationToken) == ids.Length;
+    }
+
+    /// <summary>The live accounts (with an address) among the given users.</summary>
+    internal IQueryable<Guid> LiveCount(Guid[] userIds) =>
+        db.Authors
+            .AsNoTracking()
+            .Where(author => userIds.Contains(author.UserId) && author.ErasedAt == null && author.Email != null)
+            .Select(author => author.UserId);
+
     /// <summary>The address of a live author; no row for an unknown or erased one.</summary>
     internal IQueryable<string?> Address(Guid userId) =>
         db.Authors

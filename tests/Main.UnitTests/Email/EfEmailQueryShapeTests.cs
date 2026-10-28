@@ -95,4 +95,16 @@ public sealed class EfEmailQueryShapeTests : IDisposable
         sql.ShouldContain("[Email] IS NOT NULL");
         sql.ShouldContain("[UserId] =");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public void LiveAccounts_AreCountedFromAuthorsWithoutErasureAndWithAnAddress_ForTheRecheckBeforeSending()
+    {
+        var sql = new EfEmailAddressLookup(_db).LiveCount([_user, Guid.NewGuid()]).ToQueryString();
+
+        sql.ShouldContain("[main].[Authors]");
+        sql.ShouldContain("[ErasedAt] IS NULL");
+        sql.ShouldContain("[Email] IS NOT NULL");
+        sql.ShouldContain("IN (");
+    }
 }

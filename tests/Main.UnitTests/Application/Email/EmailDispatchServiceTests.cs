@@ -43,6 +43,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
         _throttle = new EmailSendThrottle(Options.Create(_options));
         _addresses.Setup(a => a.FindAddressAsync(_recipient, It.IsAny<CancellationToken>())).ReturnsAsync(RecipientAddress);
         _addresses.Setup(a => a.FindAddressAsync(_counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(CounterpartAddress);
+        _addresses.Setup(a => a.AreAllLiveAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _contexts.Setup(c => c.FindAsync(_request, It.IsAny<EmailKind>(), It.IsAny<CancellationToken>())).ReturnsAsync(new EmailContext("Lost grey cat", _now.AddDays(7)));
         Summary(0, null, null);
     }
@@ -324,6 +325,60 @@ public sealed class EmailDispatchServiceTests : IDisposable
 
         _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
         _store.Verify(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Pass_AcceptedMail_AsksOnceMoreThatBothPartiesAreLive_RightBeforeSending()
+    {
+        var order = new List<string>();
+        _addresses.Setup(a => a.AreAllLiveAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("recheck"))
+            .ReturnsAsync(true);
+        _sender.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("send"))
+            .ReturnsAsync(EmailSendResult.Sent());
+        Claims(Row(1, EmailKind.ContactAccepted));
+        Completes();
+
+        await Service().RunPassAsync(Ct);
+
+        order.ShouldBe(["recheck", "send"]);
+        _addresses.Verify(a => a.AreAllLiveAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(_recipient) && ids.Contains(_counterpart)), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Pass_AcceptedMail_WhenAPartyWasErasedAfterTheAddressesWereRead_IsDroppedNotSent()
+    {
+        _addresses.Setup(a => a.AreAllLiveAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        Claims(Row(1, EmailKind.ContactAccepted));
+        Completes();
+        using var dropped = new MetricCollector<long>(_meters, "AIAnimalFind.Main", "main.emails.dropped");
+
+        await Service().RunPassAsync(Ct);
+
+        _sender.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _store.Verify(s => s.CompleteAsync(1, _lease, It.IsAny<CancellationToken>()), Times.Once);
+        dropped.GetMeasurementSnapshot().Single().Tags["reason"].ShouldBe("party-erased");
+        _logger.Collector.GetSnapshot().Single().Id.Id.ShouldBe(8805);
+    }
+
+    [Theory]
+    [InlineData(EmailKind.ContactRequested)]
+    [InlineData(EmailKind.ContactNotAccepted)]
+    [InlineData(EmailKind.ContactNotAcceptedNeutral)]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Pass_OtherKinds_NeedNoSecondErasureCheck_TheyNameNoOneElsesAddress(EmailKind kind)
+    {
+        SenderReturns(EmailSendResult.Sent());
+        Claims(Row(1, kind));
+        Completes();
+
+        await Service().RunPassAsync(Ct);
+
+        _addresses.Verify(a => a.AreAllLiveAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _sent.ShouldHaveSingleItem();
     }
 
     [Fact]

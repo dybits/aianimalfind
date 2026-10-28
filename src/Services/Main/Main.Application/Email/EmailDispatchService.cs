@@ -132,6 +132,14 @@ public sealed class EmailDispatchService(
             return null;
         }
 
+        if (email.Kind == EmailKind.ContactAccepted && email.CounterpartUserId is { } counterpartUser
+            && !await addresses.AreAllLiveAsync([email.RecipientUserId, counterpartUser], cancellationToken))
+        {
+            // One of the two accounts was erased after the addresses were read: the mail names the other person's address, so it must not leave.
+            await DropAsync(email, "party-erased", cancellationToken);
+            return null;
+        }
+
         var result = await SendAsync(message, cancellationToken);
         var attempt = email.Attempts + 1;
         var sentAt = time.GetUtcNow();
