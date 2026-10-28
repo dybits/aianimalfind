@@ -28,7 +28,10 @@ public interface IListingQueries
 /// <summary>A photo of a listing as the gallery needs it.</summary>
 public sealed record PhotoRef(Guid Id, int Position);
 
-/// <summary>The columns every viewer may see (plus the ones the visibility policy needs). Note: no exact location, no chip number.</summary>
+/// <summary>
+/// The columns every viewer may see (plus the ones the visibility policy needs). Note: no exact location, no chip number.
+/// <c>AuthorContactable</c> is false when the author's account is erased (FEAT-011): nobody can ask them for contact.
+/// </summary>
 public sealed record PublicListingRow(
     Guid Id,
     Guid AuthorId,
@@ -53,7 +56,8 @@ public sealed record PublicListingRow(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<PhotoRef> Photos,
     WhereNowKind? WhereNow = null,
-    string? WhereNowName = null);
+    string? WhereNowName = null,
+    bool AuthorContactable = true);
 
 /// <summary>The extra columns of the author's own view.</summary>
 public sealed record AuthorOnlyRow(

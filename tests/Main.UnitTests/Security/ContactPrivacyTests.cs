@@ -24,8 +24,12 @@ public sealed class ContactPrivacyTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private static void ShouldCarryNoContact(string json)
+    /// <summary>FEAT-011 adds one public flag, <c>contactable</c> (can the author be asked for contact at all); it is a yes/no, not a contact detail.</summary>
+    private static string WithoutTheContactableFlag(string json) => json.Replace("\"contactable\":true", string.Empty, StringComparison.Ordinal).Replace("\"contactable\":false", string.Empty, StringComparison.Ordinal);
+
+    private static void ShouldCarryNoContact(string rawJson)
     {
+        var json = WithoutTheContactableFlag(rawJson);
         json.ShouldNotContain("contact", Case.Insensitive);
         json.ShouldNotContain("phone", Case.Insensitive);
         json.ShouldNotContain("showEmail", Case.Insensitive);
@@ -69,7 +73,7 @@ public sealed class ContactPrivacyTests : IDisposable
         var json = JsonSerializer.Serialize(ListingResponseMapper.ToResponse(view), JsonForTests.Options);
 
         JsonNode.Parse(json)!["authorEmail"]!.GetValue<string>().ShouldBe("author@example.com");
-        json.ShouldNotContain("contact", Case.Insensitive);
+        WithoutTheContactableFlag(json).ShouldNotContain("contact", Case.Insensitive);
         json.ShouldNotContain("phone", Case.Insensitive);
     }
 

@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.Http.Features;
 namespace Main.Api.Hosting;
 
 /// <summary>
-/// Marks the endpoints that accept an upload and so a request body above the default limit (the multipart create and, later,
-/// edit endpoints). Every other endpoint accepts at most <see cref="RequestBodyLimitMiddleware.DefaultMaxBodyBytes"/>.
+/// Sets the largest request body an endpoint accepts. Above the default for the endpoints that accept an upload (the multipart create and
+/// edit endpoints), below it for the small JSON bodies of FEAT-011 (4 KB). Every other endpoint accepts at most
+/// <see cref="RequestBodyLimitMiddleware.DefaultMaxBodyBytes"/>.
 /// </summary>
 /// <param name="MaxBytes">The largest accepted request body in bytes.</param>
 internal sealed record UploadBodyLimitMetadata(long MaxBytes);
@@ -31,6 +32,13 @@ internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, IProblemD
             // anonymous request that is about to be answered 401.
             var feature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (limit > DefaultMaxBodyBytes && context.User.Identity?.IsAuthenticated == true && feature is { IsReadOnly: false })
+            {
+                feature.MaxRequestBodySize = limit;
+            }
+
+            // A smaller limit than Kestrel's 64 KB (a JSON body of a few bytes) also holds for a body sent without a Content-Length, and for
+            // anyone, signed in or not: lowering the limit costs nothing.
+            if (limit < DefaultMaxBodyBytes && feature is { IsReadOnly: false })
             {
                 feature.MaxRequestBodySize = limit;
             }

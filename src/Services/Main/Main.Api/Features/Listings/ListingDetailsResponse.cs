@@ -35,6 +35,7 @@ namespace Main.Api.Features.Listings;
 /// <param name="Removal">Author only: the moderator's reason, when the listing was removed.</param>
 /// <param name="Version">Author only: the row version (base64) that an edit sends back.</param>
 /// <param name="AuthorEmail">Staff only: the author's account email. Personal data.</param>
+/// <param name="Contactable">False when nobody can ask the author for contact (the author's account is erased); the page then shows no contact button. True does not promise the listing accepts requests: <c>GET /api/listings/{id}/contact-eligibility</c> says that.</param>
 internal sealed record ListingDetailsResponse(
     Guid Id,
     string Title,
@@ -62,7 +63,8 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RemovalResponse? Removal = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null,
+    bool Contactable = true);
 
 /// <summary>Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).</summary>
 /// <param name="Kind">WithFinder, Shelter or VetClinic.</param>

@@ -49,6 +49,7 @@ internal static class ListingResponseMapper
             author?.ClosedAt ?? staff?.ClosedAt,
             removalReason is { } reason ? new RemovalResponse(reason, removedAt) : null,
             author is null ? null : Convert.ToBase64String(author.Version),
-            staff?.AuthorEmail);
+            staff?.AuthorEmail,
+            view.Contactable);
     }
 }

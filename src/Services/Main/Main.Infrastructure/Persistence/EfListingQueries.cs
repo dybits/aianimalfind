@@ -63,7 +63,8 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.UpdatedAt,
                 listing.Photos.OrderBy(photo => photo.Position).Select(photo => new PhotoRef(photo.Id, photo.Position)).ToList(),
                 listing.WhereNow,
-                listing.WhereNowName));
+                listing.WhereNowName,
+                db.Authors.Any(author => author.UserId == listing.AuthorId && author.ErasedAt == null)));
 
     /// <summary>The author-only columns of one listing of the given author.</summary>
     internal IQueryable<AuthorOnlyRow> AuthorOnlyRowOf(Guid id, Guid authorId) =>

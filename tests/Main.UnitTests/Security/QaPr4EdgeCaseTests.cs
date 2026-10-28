@@ -69,24 +69,28 @@ public sealed class QaPr4EdgeCaseTests : IDisposable
     public void NoEndpointHasACatchAllSegment_SoAnUnknownApiPathCannotBeServedByAnotherHandler()
     {
         TestApp.Endpoints(_app).Where(e => e.RoutePattern.RawText!.StartsWith("/api/", StringComparison.Ordinal))
-            .ShouldAllBe(e => !e.RoutePattern.RawText!.Contains("{*", StringComparison.Ordinal) && !e.RoutePattern.RawText.Contains("contact", StringComparison.OrdinalIgnoreCase));
+            .ShouldAllBe(e => !e.RoutePattern.RawText!.Contains("{*", StringComparison.Ordinal) && !WithoutTheContactRequestRoutes(e.RoutePattern.RawText).Contains("contact", StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>FEAT-011 routes (<c>contact-eligibility</c>, <c>contact-requests</c>) are the contact request API, not a listing contact detail.</summary>
+    private static string WithoutTheContactRequestRoutes(string route) =>
+        route.Replace("contact-eligibility", string.Empty, StringComparison.Ordinal).Replace("contact-requests", string.Empty, StringComparison.Ordinal);
 
     // ---- rate limits that remain ----------------------------------------------------------------------------------------------------------
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S8")]
-    public void RateLimitPolicyNames_AreExactlyTheSixThatRemain_NoneMentionsContact()
+    public void RateLimitPolicyNames_AreTheSixThatRemainPlusTheContactRequestPolicy()
     {
         var names = typeof(RateLimitPolicies).GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic)
             .Where(f => f.IsLiteral && f.FieldType == typeof(string) && !((string)f.GetRawConstantValue()!).EndsWith(':'))
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToArray();
 
-        names.ShouldBe(["write", "upload", "read", "search", "photos", "moderation"], ignoreOrder: true);
-        names.ShouldNotContain(n => n.Contains("contact", StringComparison.OrdinalIgnoreCase));
+        names.ShouldBe(["write", "upload", "read", "search", "photos", "moderation", "contact"], ignoreOrder: true);
+        names.Where(n => n.Contains("contact", StringComparison.OrdinalIgnoreCase)).ShouldBe(["contact"]);
         typeof(RateLimitPolicies).GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic)
-            .ShouldNotContain(m => m.Name.Contains("Contact", StringComparison.Ordinal));
+            .ShouldNotContain(m => m.Name.Contains("Contact", StringComparison.Ordinal) && m.Name != "Contact" && m.Name != "CreateContact");
     }
 
     [Fact]
@@ -99,7 +103,7 @@ public sealed class QaPr4EdgeCaseTests : IDisposable
             .ToList();
 
         used.ShouldAllBe(p => p != null, "every API endpoint keeps a named rate-limit policy");
-        used.Distinct().ShouldBe(["write", "upload", "read", "search", "photos", "moderation"], ignoreOrder: true);
+        used.Distinct().ShouldBe(["write", "upload", "read", "search", "photos", "moderation", "contact"], ignoreOrder: true);
     }
 
     [Fact]
@@ -120,13 +124,12 @@ public sealed class QaPr4EdgeCaseTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S8")]
-    public void RateLimitingOptions_HaveNoContactMember_AndAnOldConfigKeyIsIgnoredByTheBinder()
+    public void RateLimitingOptions_HaveOnlyTheContactRequestRule_AndAnOldConfigKeyIsIgnoredByTheBinder()
     {
-        typeof(RateLimitingOptions).GetProperties().ShouldNotContain(p => p.Name.Contains("Contact", StringComparison.Ordinal));
+        typeof(RateLimitingOptions).GetProperties().ShouldNotContain(p => p.Name.Contains("Contact", StringComparison.Ordinal) && p.Name != "Contact");
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["RateLimiting:Contact:PermitLimit"] = "1",
             ["RateLimiting:ContactPerIp:PermitLimit"] = "1",
             ["RateLimiting:Write:PermitLimit"] = "7",
         }).Build();

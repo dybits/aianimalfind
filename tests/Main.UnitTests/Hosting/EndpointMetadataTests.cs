@@ -37,6 +37,12 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/moderation/listings/{id:guid}/remove", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/restore", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/dismiss-reports", "POST", false, "moderation", true },
+        { "/api/listings/{id:guid}/contact-eligibility", "GET", false, "read", true },
+        { "/api/contact-requests", "POST", false, "contact", true },
+        { "/api/my/contact-requests", "GET", false, "read", true },
+        { "/api/my/contact-requests/summary", "GET", false, "read", true },
+        { "/api/my/contact-requests/{id:guid}", "GET", false, "read", true },
+        { "/api/my/contact-requests/{id:guid}/withdraw", "POST", false, "write", true },
     };
 
     private readonly WebApplication _app;
@@ -89,6 +95,12 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/moderation/listings/{id:guid}/remove", "POST"),
                 ("/api/moderation/listings/{id:guid}/restore", "POST"),
                 ("/api/moderation/listings/{id:guid}/dismiss-reports", "POST"),
+                ("/api/listings/{id:guid}/contact-eligibility", "GET"),
+                ("/api/contact-requests", "POST"),
+                ("/api/my/contact-requests", "GET"),
+                ("/api/my/contact-requests/summary", "GET"),
+                ("/api/my/contact-requests/{id:guid}", "GET"),
+                ("/api/my/contact-requests/{id:guid}/withdraw", "POST"),
             ],
             ignoreOrder: true);
     }
@@ -175,7 +187,9 @@ public sealed class EndpointMetadataTests : IDisposable
     [Trait("AC", "FEAT-005/US-8/S3")]
     public void OnlyTheCreateAndEditEndpoints_RaiseTheBodyLimit_ToTheConfiguredRequestSize()
     {
-        var withLimit = ApiEndpoints().Where(endpoint => endpoint.Metadata.GetMetadata<UploadBodyLimitMetadata>() is not null).ToList();
+        var withLimit = ApiEndpoints()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<UploadBodyLimitMetadata>() is { MaxBytes: > RequestBodyLimitMiddleware.DefaultMaxBodyBytes })
+            .ToList();
 
         withLimit.Select(endpoint => (Route(endpoint), endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single()))
             .ShouldBe([("/api/listings", "POST"), ("/api/listings/{id:guid}", "PUT")], ignoreOrder: true);

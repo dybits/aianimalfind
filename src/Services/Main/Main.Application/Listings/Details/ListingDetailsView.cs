@@ -34,7 +34,8 @@ public sealed record ListingDetailsView(
     bool IsStaff = false,
     StaffOnlyView? StaffOnly = null,
     WhereNowKind? WhereNow = null,
-    string? WhereNowName = null);
+    string? WhereNowName = null,
+    bool Contactable = true);
 
 /// <summary>What only the author sees of a listing.</summary>
 public sealed record AuthorOnlyView(
@@ -181,5 +182,6 @@ public static class ListingViews
         isAuthor,
         authorOnly,
         WhereNow: row.WhereNow,
-        WhereNowName: row.WhereNowName);
+        WhereNowName: row.WhereNowName,
+        Contactable: row.AuthorContactable);
 }

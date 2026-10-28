@@ -27,6 +27,9 @@ internal static class RateLimitPolicies
     /// <summary>Moderation endpoints: per authenticated caller.</summary>
     public const string Moderation = "moderation";
 
+    /// <summary>Sending a contact request (FEAT-011): per authenticated caller, every attempt counts whatever the outcome.</summary>
+    public const string Contact = "contact";
+
     /// <summary>Prefix of a partition key made from the access token subject.</summary>
     internal const string SubjectKeyPrefix = "sub:";
 
@@ -37,6 +40,9 @@ internal static class RateLimitPolicies
 
     public static RateLimitPartition<string> CreateWrite(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Write);
+
+    public static RateLimitPartition<string> CreateContact(HttpContext context, RateLimitingOptions options) =>
+        BySubject(context, options, options.Contact);
 
     public static RateLimitPartition<string> CreateModeration(HttpContext context, RateLimitingOptions options) =>
         BySubject(context, options, options.Moderation);
@@ -84,6 +90,7 @@ internal static class RateLimitPolicies
         Search => options.Search,
         Photos => options.Photos,
         Moderation => options.Moderation,
+        Contact => options.Contact,
         _ => options.Write,
     };
 

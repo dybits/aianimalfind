@@ -96,9 +96,11 @@ public sealed class PrivacyResponsesTests
         typeof(RateLimitPolicies).GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic)
             .Where(field => field.IsLiteral && field.FieldType == typeof(string) && field.IsPublic)
             .Select(field => (string)field.GetRawConstantValue()!)
-            .ShouldBe(["write", "upload", "read", "search", "photos", "moderation"], ignoreOrder: true);
-        typeof(RateLimitPolicies).GetMethods().Select(method => method.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal));
-        typeof(RateLimitingOptions).GetProperties().Select(property => property.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal));
+            .ShouldBe(["write", "upload", "read", "search", "photos", "moderation", "contact"], ignoreOrder: true);
+
+        // FEAT-011 adds exactly one: the policy of sending a contact request (never a listing contact detail).
+        typeof(RateLimitPolicies).GetMethods().Select(method => method.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal) && name != nameof(RateLimitPolicies.CreateContact));
+        typeof(RateLimitingOptions).GetProperties().Select(property => property.Name).ShouldNotContain(name => name.Contains("Contact", StringComparison.Ordinal) && name != nameof(RateLimitingOptions.Contact));
     }
 
     [Fact]
@@ -111,7 +113,7 @@ public sealed class PrivacyResponsesTests
 
         var limits = document.RootElement.GetProperty("RateLimiting").EnumerateObject().Select(property => property.Name).ToList();
 
-        limits.ShouldBe(["Write", "Upload", "Read", "Search", "Photos", "Moderation"], ignoreOrder: true);
+        limits.ShouldBe(["Write", "Upload", "Read", "Search", "Photos", "Moderation", "Contact"], ignoreOrder: true);
         document.RootElement.GetProperty("RateLimiting").GetProperty("Search").GetProperty("PermitLimit").GetInt32().ShouldBe(60);
     }
 }

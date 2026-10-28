@@ -1,5 +1,6 @@
 using AIAnimalFind.Email;
 using FluentValidation;
+using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Internal;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
@@ -110,6 +111,7 @@ internal static class MainApiHostingExtensions
         endpoints.MapListings();
         endpoints.MapMyListings();
         endpoints.MapReports();
+        endpoints.MapContactRequests();
         endpoints.MapModeration();
         endpoints.MapInternalErasure();
 

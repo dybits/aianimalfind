@@ -13,6 +13,9 @@ public sealed class NoContactShapeTests
 {
     private static readonly string[] _allowed = ["Email", "AuthorEmail", "ReporterEmail", "ActorEmail"];
 
+    /// <summary>FEAT-011: a yes/no on the public listing (can the author be asked for contact), never a contact detail.</summary>
+    private static readonly string[] _contactRequestMembers = ["Contactable", "AuthorContactable"];
+
     private static IEnumerable<Type> ShapeTypes() =>
         typeof(CreateListingCommand).Assembly.GetTypes()
             .Concat(typeof(IListingQueries).Assembly.GetTypes())
@@ -34,7 +37,7 @@ public sealed class NoContactShapeTests
         var offenders = shapes
             .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => (Type: type.Name, property.Name)))
             .Where(member => member.Name.Contains("Phone", StringComparison.OrdinalIgnoreCase)
-                             || member.Name.Contains("Contact", StringComparison.OrdinalIgnoreCase)
+                             || (member.Name.Contains("Contact", StringComparison.OrdinalIgnoreCase) && !_contactRequestMembers.Contains(member.Name))
                              || member.Name.StartsWith("ShowEmail", StringComparison.Ordinal)
                              || (member.Name.Contains("Email", StringComparison.OrdinalIgnoreCase) && !_allowed.Contains(member.Name)))
             .Select(member => $"{member.Type}.{member.Name}")

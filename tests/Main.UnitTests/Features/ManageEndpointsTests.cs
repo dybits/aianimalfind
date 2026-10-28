@@ -83,7 +83,7 @@ public sealed class ManageEndpointsTests : IDisposable
 
         var body = result.ShouldBeOfType<Ok<ListingDetailsResponse>>().Value.ShouldNotBeNull();
         var json = System.Text.Json.JsonSerializer.Serialize(body, _web);
-        json.ShouldNotContain("contact", Case.Insensitive);
+        json.Replace("\"contactable\":true", string.Empty, StringComparison.Ordinal).ShouldNotContain("contact", Case.Insensitive);
         json.ShouldNotContain("phone", Case.Insensitive);
         json.ShouldNotContain("showEmail", Case.Insensitive);
     }

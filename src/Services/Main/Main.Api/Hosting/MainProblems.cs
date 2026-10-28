@@ -1,3 +1,4 @@
+using System.Globalization;
 using Main.Application.Results;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -29,7 +30,26 @@ internal static class MainProblems
     /// <summary>How long a client should wait before retrying after an outage of a dependency.</summary>
     internal static readonly TimeSpan UnavailableRetryAfter = TimeSpan.FromSeconds(30);
 
+    /// <summary>The name of the problem member that tells when a refused action may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>).</summary>
+    internal const string AvailableAgainAtKey = "availableAgainAt";
+
     internal static string TypeOf(string code) => TypePrefix + code;
+
+    /// <summary>A time as ISO 8601 UTC with whole seconds, rounded up so it is never earlier than the real time (<c>2026-10-29T14:30:00Z</c>).</summary>
+    internal static string FormatUtc(DateTimeOffset time)
+    {
+        var utc = time.UtcDateTime;
+        var remainder = utc.Ticks % TimeSpan.TicksPerSecond;
+        if (remainder != 0)
+        {
+            utc = utc.AddTicks(TimeSpan.TicksPerSecond - remainder);
+        }
+
+        return utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+    }
+
+    private static Dictionary<string, object?>? AvailableAgainAt(DateTimeOffset? time) =>
+        time is { } value ? new Dictionary<string, object?> { [AvailableAgainAtKey] = FormatUtc(value) } : null;
 
     /// <summary>The one answer for unknown, deleted and hidden resources. No detail: it must not say which of the three it is.</summary>
     public static ProblemHttpResult NotFound() => TypedResults.Problem(
@@ -58,16 +78,24 @@ internal static class MainProblems
         title: "Forbidden",
         type: code is null ? ForbiddenType : TypeOf(code));
 
-    public static ProblemHttpResult Conflict(string code) => TypedResults.Problem(
-        statusCode: StatusCodes.Status409Conflict,
-        title: "Conflict",
+    /// <summary>The 404 of a resource that is hidden by a stable code (<c>contact-request-not-found</c>); the same body for unknown and foreign.</summary>
+    public static ProblemHttpResult NotFound(string code) => TypedResults.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Not Found",
         type: TypeOf(code));
 
-    public static ProblemWithRetryAfter TooManyRequests(string code, TimeSpan retryAfter) => new(
+    public static ProblemHttpResult Conflict(string code, DateTimeOffset? availableAgainAt = null) => TypedResults.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Conflict",
+        type: TypeOf(code),
+        extensions: AvailableAgainAt(availableAgainAt));
+
+    public static ProblemWithRetryAfter TooManyRequests(string code, TimeSpan retryAfter, DateTimeOffset? availableAgainAt = null) => new(
         TypedResults.Problem(
             statusCode: StatusCodes.Status429TooManyRequests,
             title: "Too Many Requests",
-            type: TypeOf(code)),
+            type: TypeOf(code),
+            extensions: AvailableAgainAt(availableAgainAt)),
         retryAfter);
 
     public static ProblemWithRetryAfter Unavailable(string code) => new(
@@ -115,12 +143,12 @@ internal static class MainProblems
         return result.Status switch
         {
             ResultStatus.Invalid => Validation(result.Errors),
-            ResultStatus.NotFound => NotFound(),
+            ResultStatus.NotFound => result.Code is null ? NotFound() : NotFound(result.Code),
             ResultStatus.Gone => Gone(),
             ResultStatus.Unauthorized => Unauthorized(result.Code),
             ResultStatus.Forbidden => Forbidden(result.Code),
-            ResultStatus.Conflict => Conflict(result.Code ?? "conflict"),
-            ResultStatus.TooManyRequests => TooManyRequests(result.Code ?? "rate-limit", result.RetryAfter ?? TimeSpan.FromSeconds(60)),
+            ResultStatus.Conflict => Conflict(result.Code ?? "conflict", result.AvailableAgainAt),
+            ResultStatus.TooManyRequests => TooManyRequests(result.Code ?? "rate-limit", result.RetryAfter ?? TimeSpan.FromSeconds(60), result.AvailableAgainAt),
             ResultStatus.Unavailable => Unavailable(result.Code ?? "unavailable"),
             _ => throw new InvalidOperationException("A successful result has no problem response."),
         };

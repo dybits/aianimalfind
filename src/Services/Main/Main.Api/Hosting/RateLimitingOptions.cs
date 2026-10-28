@@ -4,7 +4,7 @@ namespace Main.Api.Hosting;
 
 /// <summary>
 /// Rate limits of the Main API (in-memory, per instance, sliding windows), bound from the <c>RateLimiting</c> section. The defaults
-/// are the story values (BR-9 and the architect's additions); PR 2 adds the contact policy and PR 3 the search policy.
+/// are the story values (BR-9 and the architect's additions); the contact policy belongs to FEAT-011.
 /// </summary>
 internal sealed class RateLimitingOptions
 {
@@ -30,6 +30,12 @@ internal sealed class RateLimitingOptions
 
     /// <summary>Moderation endpoints (queue, staff view, actions): 60 per minute per authenticated caller (US-7, ADR-0012: also bounds the Auth role checks).</summary>
     public RateLimitRule Moderation { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), Segments = 6 };
+
+    /// <summary>
+    /// Sending a contact request (FEAT-011): 20 per hour per authenticated caller, counted whatever the outcome (a refused attempt costs a
+    /// transaction too). The daily cap of 10 sent requests is a separate rule in the database.
+    /// </summary>
+    public RateLimitRule Contact { get; set; } = new() { PermitLimit = 20, Window = TimeSpan.FromHours(1), Segments = 6 };
 }
 
 /// <summary>One sliding-window rule.</summary>
@@ -59,6 +65,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
         Check("Search", options.Search, failures);
         Check("Photos", options.Photos, failures);
         Check("Moderation", options.Moderation, failures);
+        Check("Contact", options.Contact, failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
