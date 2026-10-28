@@ -5,6 +5,7 @@ using Main.Application.Abstractions;
 using Main.Application.ContactRequests;
 using Main.Application.ContactRequests.Answer;
 using Main.Application.ContactRequests.Create;
+using Main.Application.ContactRequests.Expiry;
 using Main.Application.ContactRequests.Queries;
 using Main.Application.ContactRequests.Withdraw;
 using Main.Domain.ContactRequests;
@@ -57,6 +58,7 @@ public sealed class ContactRequestEndpointTests : IDisposable
         _fixture.Authors.Object,
         _fixture.Mails.Object,
         _fixture.Signal.Object,
+        _fixture.ExpirySignal.Object,
         _fixture.Ids.Object,
         _fixture.Time,
         Options.Create(_fixture.Options),

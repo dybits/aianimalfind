@@ -136,6 +136,9 @@ public sealed class EmailConfigStartupTests
         provider.GetServices<IHostedService>().OfType<EmailDispatcher>().ShouldHaveSingleItem();
         provider.GetRequiredService<IEmailDispatchSignal>().ShouldBeSameAs(provider.GetRequiredService<EmailDispatchSignal>());
         scope.ServiceProvider.GetRequiredService<IEmailDispatchPass>().ShouldBeOfType<EmailDispatchService>();
+        provider.GetServices<IHostedService>().OfType<Main.Infrastructure.ContactRequests.ContactRequestExpiryWorker>().ShouldHaveSingleItem();
+        provider.GetRequiredService<Main.Application.ContactRequests.Expiry.IContactRequestExpirySignal>().ShouldBeSameAs(provider.GetRequiredService<Main.Infrastructure.ContactRequests.ContactRequestExpirySignal>());
+        scope.ServiceProvider.GetRequiredService<Main.Application.ContactRequests.Expiry.IContactRequestExpiryPass>().ShouldBeOfType<Main.Application.ContactRequests.Expiry.ContactRequestExpiryService>();
         provider.GetRequiredService<EmailSendThrottle>().ShouldBeSameAs(provider.GetRequiredService<EmailSendThrottle>());
     }
 

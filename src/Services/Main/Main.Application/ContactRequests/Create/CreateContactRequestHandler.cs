@@ -1,5 +1,6 @@
 using FluentValidation;
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests.Expiry;
 using Main.Application.Email;
 using Main.Application.Observability;
 using Main.Application.Results;
@@ -27,6 +28,7 @@ public sealed class CreateContactRequestHandler(
     IAuthorDirectory authors,
     IEmailOutboxWriter mails,
     IEmailDispatchSignal signal,
+    IContactRequestExpirySignal expirySignal,
     ISequentialIdGenerator ids,
     TimeProvider time,
     IOptions<ContactRequestsOptions> options,
@@ -207,8 +209,9 @@ public sealed class CreateContactRequestHandler(
             return denied ?? OperationResult<ContactRequestCreated>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
-        // Committed: wake the dispatcher (it sleeps while the outbox is empty) and report.
+        // Committed: wake the dispatcher and the expiry worker (both sleep while they have nothing to do) and report.
         signal.Notify();
+        expirySignal.Notify();
         metrics.ContactRequestCreated();
         MainLog.ContactRequestCreated(logger, created.Id, command.UserId, created.TargetListingId, created.Attachments.Count);
         return OperationResult<ContactRequestCreated>.Created(new ContactRequestCreated(created.Id, ContactStatusView.Open, created.CreatedAt, created.ExpiresAt));

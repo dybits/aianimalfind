@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Expiry;
 using Main.Application.Email;
 using Main.Application.Observability;
 using Main.Domain.ContactRequests;
@@ -41,6 +42,10 @@ internal sealed class ContactFixture : IDisposable
     public Mock<IEmailDispatchSignal> Signal { get; } = new(MockBehavior.Strict);
 
     public Mock<ISequentialIdGenerator> Ids { get; } = new(MockBehavior.Strict);
+
+    public Mock<IContactRequestExpirySignal> ExpirySignal { get; } = new(MockBehavior.Loose);
+
+    public int ExpiryNotifications { get; private set; }
 
     public FakeTimeProvider Time { get; } = new(Now);
 
@@ -122,6 +127,7 @@ internal sealed class ContactFixture : IDisposable
                 Queued.Add((kind, recipient, counterpart, request, at));
             });
         Signal.Setup(s => s.Notify()).Callback(() => Notifications++);
+        ExpirySignal.Setup(s => s.Notify()).Callback(() => ExpiryNotifications++);
         Ids.Setup(i => i.NewId()).Returns(NewRequestId);
         Requests.Setup(r => r.Add(It.IsAny<ContactRequest>())).Callback<ContactRequest>(request =>
         {

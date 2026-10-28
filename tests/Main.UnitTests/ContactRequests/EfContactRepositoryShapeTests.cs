@@ -154,4 +154,44 @@ public sealed class EfContactRepositoryShapeTests : IDisposable
         sql.ShouldNotContain("Email");
         sql.ShouldNotContain("[main].[Authors]");
     }
+
+    // ---- expiry store (T26) ----
+
+    [Fact]
+    [Trait("AC", "FEAT-011/BR-5")]
+    public void Due_AreStoredOpenRequestsWhoseTimeHasCome_OldestFirst_AtMostTheBatch()
+    {
+        var sql = new EfContactRequestExpiryStore(_db).Due(_now, 100).ToQueryString();
+
+        sql.ShouldContain("[c].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[c].[ExpiresAt] <=");
+        sql.ShouldContain("ORDER BY [c].[ExpiresAt]");
+        sql.ShouldContain("TOP(");
+        sql.ShouldNotContain("Email");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public void Purge_TouchesDeclinedExpiredAndCancelledRequestsOnly_NeverAccepted_NeverOpen()
+    {
+        var sql = new EfContactRequestExpiryStore(_db).FinishedNotAccepted(_now.AddDays(-30)).ToQueryString();
+
+        sql.ShouldContain("CAST(3 AS tinyint)");
+        sql.ShouldContain("CAST(4 AS tinyint)");
+        sql.ShouldContain("CAST(5 AS tinyint)");
+        sql.ShouldNotContain("CAST(2 AS tinyint)");
+        sql.ShouldNotContain("CAST(1 AS tinyint)");
+        sql.ShouldContain("[c].[ClosedAt] <");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public void PurgeOfFailedMails_IsByTheFailureTime_OfRowsThatFailedForGood()
+    {
+        var sql = new EfContactRequestExpiryStore(_db).FailedMails(_now.AddDays(-30)).ToQueryString();
+
+        sql.ShouldContain("[e].[FailedAt] IS NOT NULL");
+        sql.ShouldContain("[e].[FailedAt] <");
+        sql.ShouldContain("[main].[EmailOutbox]");
+    }
 }

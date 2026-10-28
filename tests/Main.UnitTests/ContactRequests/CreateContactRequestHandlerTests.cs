@@ -29,6 +29,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
         _fixture.Authors.Object,
         _fixture.Mails.Object,
         _fixture.Signal.Object,
+        _fixture.ExpirySignal.Object,
         _fixture.Ids.Object,
         _fixture.Time,
         Options.Create(_fixture.Options),
@@ -74,6 +75,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
         _fixture.Queued.ShouldHaveSingleItem().ShouldBe((EmailKind.ContactRequested, ContactFixture.Author, null, ContactFixture.NewRequestId, ContactFixture.Now));
         _fixture.Commits.ShouldBe(1);
         _fixture.Notifications.ShouldBe(1);
+        _fixture.ExpiryNotifications.ShouldBe(1);
     }
 
     [Fact]
@@ -262,6 +264,7 @@ public sealed class CreateContactRequestHandlerTests : IDisposable
         _fixture.Journal.ShouldBe(["lock", "upsert", "listing-lock", "listing-lock", "facts", "pair", "mail:ContactNotAccepted", "save", "commit"]);
         _fixture.Added.ShouldBeEmpty();
         _fixture.Notifications.ShouldBe(1);
+        _fixture.ExpiryNotifications.ShouldBe(0);
     }
 
     [Fact]

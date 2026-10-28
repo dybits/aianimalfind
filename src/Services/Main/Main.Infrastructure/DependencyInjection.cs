@@ -1,6 +1,7 @@
 using AIAnimalFind.Email;
 using Main.Application.Abstractions;
 using Main.Application.ContactRequests;
+using Main.Application.ContactRequests.Expiry;
 using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Listings;
@@ -111,6 +112,14 @@ public static class DependencyInjection
         services.AddSingleton<IPhotoFolderErasureSignal>(provider => provider.GetRequiredService<PhotoFolderErasureSignal>());
         services.AddHostedService<PhotoFolderErasureRetrier>();
         services.AddEmailDispatch(configuration, environment);
+
+        // Contact request expiry (FEAT-011): stores overdue requests, purges old ones, sleeps without a timer while nothing is open.
+        services.AddScoped<IContactRequestExpiryStore, EfContactRequestExpiryStore>();
+        services.AddScoped<ContactRequestExpiryService>();
+        services.AddScoped<IContactRequestExpiryPass>(provider => provider.GetRequiredService<ContactRequestExpiryService>());
+        services.AddSingleton<ContactRequestExpirySignal>();
+        services.AddSingleton<IContactRequestExpirySignal>(provider => provider.GetRequiredService<ContactRequestExpirySignal>());
+        services.AddHostedService<ContactRequestExpiryWorker>();
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();
         services.AddScoped<MigrationRunner>();
 
