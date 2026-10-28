@@ -56,6 +56,19 @@ public sealed class MainErasureClientTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-011/US-4")]
+    public async Task Erase_TheNewContactRequestsDeletedMemberOfMain_IsIgnored_AndTheResultIsTheSame()
+    {
+        // Main (FEAT-011) added contactRequestsDeleted to the erasure answer; Auth reads only the two members it knows.
+        TokenIs("service-token-1");
+        _handler.Respond(HttpStatusCode.OK, "{\"listingsErased\":2,\"photoFoldersPending\":1,\"contactRequestsDeleted\":5}");
+
+        var result = await Client().EraseAsync(_user, Ct);
+
+        result.ShouldBe(MainErasureResult.Ok(2, 1));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-010/US-2/S8")]
     public async Task Erase_EveryCallMintsItsOwnFreshToken()
     {
