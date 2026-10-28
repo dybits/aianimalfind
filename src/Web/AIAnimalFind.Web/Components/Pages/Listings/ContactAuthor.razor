@@ -79,7 +79,17 @@ else
     <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
 }
 
+@if (_formPending)
+{
+    @* A POST renders before its handler runs. When the page cannot show the form any more (the request was sent already, a second submit; the
+       listing closed meanwhile) Blazor still needs the named form in the tree to dispatch the submit. It is dropped again as soon as the handler
+       starts, and the handler sends nothing because the state is no longer Available. *@
+    <EditForm Model="_input" FormName="contact-author" OnSubmit="SendAsync" method="post" novalidate></EditForm>
+}
+
 @code {
+    private bool _formPending;
+    private bool _isPost;
     private ContactState _state = ContactState.Unknown;
     private ContactAuthorInput _input = new();
     private IReadOnlyList<ContactCardWire> _eligible = [];
@@ -119,7 +129,9 @@ else
     protected override async Task OnInitializedAsync()
     {
         _input = Input ??= new ContactAuthorInput();
-        if (HttpContext is not null && HttpMethods.IsPost(HttpContext.Request.Method) && HttpContext.Request.HasFormContentType)
+        _isPost = HttpContext is not null && HttpMethods.IsPost(HttpContext.Request.Method);
+        _formPending = _isPost;
+        if (HttpContext is not null && _isPost && HttpContext.Request.HasFormContentType)
         {
             _input.Attached = ContactAuthorInput.ParseSelected(HttpContext.Request.Form[ContactAuthorInput.AttachedField].AsEnumerable());
             _selected = [.. _input.Attached];
@@ -155,12 +167,22 @@ else
             var listing = await MainApi.GetListingAsync(Id, Aborted);
             _title = listing.IsSuccess ? listing.Value.Title : null;
         }
+
+        _formPending = _isPost && _state != ContactState.Available;
     }
 
     private async Task SendAsync()
     {
-        if (HttpContext is null || _state != ContactState.Available)
+        _formPending = false;
+        if (HttpContext is null)
         {
+            return;
+        }
+
+        if (_state != ContactState.Available)
+        {
+            // Nothing can be sent in this state; the page already says why (a second submit, a listing that closed meanwhile).
+            SetStatus(StatusCodes.Status409Conflict);
             return;
         }
 

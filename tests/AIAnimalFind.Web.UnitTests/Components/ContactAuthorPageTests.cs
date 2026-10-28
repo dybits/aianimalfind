@@ -218,6 +218,33 @@ public sealed class ContactAuthorPageTests : WebTestContext
         cut.Find($"a[href='/listings/{_listing:D}']").TextContent.ShouldBe("Back to the listing");
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-011/US-1/S8")]
+    [InlineData("RequestOpen")]
+    [InlineData("NotContactable")]
+    [InlineData("NoEligibleListing")]
+    [InlineData("DailyLimit")]
+    public async Task Post_WhenTheFormCannotBeShownAnyMore_SendsNothing_AndStillAnswers(string state)
+    {
+        Eligibility(state);
+        var cut = RenderPage(post: true, _m1);
+
+        await cut.Find("form[method=post]").SubmitAsync();
+
+        VerifyNoCreate();
+        cut.FindAll("form").ShouldBeEmpty();
+        cut.Find("p.notice").ShouldNotBeNull();
+        _http.Response.StatusCode.ShouldBe(409);
+    }
+
+    [Fact]
+    public void Get_WhenTheFormCannotBeShown_HasNoHiddenFormEither()
+    {
+        Eligibility("RequestOpen");
+
+        RenderPage().FindAll("form").ShouldBeEmpty();
+    }
+
     // ---- refusing the form before Main ----
 
     [Fact]
