@@ -1,0 +1,197 @@
+using Main.Application.ContactRequests;
+using Main.Domain.ContactRequests;
+using Main.Domain.Listings;
+using Main.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Main.Infrastructure.ContactRequests;
+
+/// <summary>
+/// The read side of contact requests over EF Core: <c>AsNoTracking</c> projections to plain rows. The query builders are internal so
+/// unit tests can translate them to SQL text (never executed) and pin their shape: the participant filter is part of the detail query,
+/// the card selects public columns only, and no query touches an e-mail address. The SQL itself is verified by the manual checks.
+/// </summary>
+internal sealed class EfContactRequestQueries(MainDbContext db) : IContactRequestQueries
+{
+    public Task<bool> IsAccountErasedAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Authors.AsNoTracking().AnyAsync(author => author.UserId == userId && author.ErasedAt != null, cancellationToken);
+
+    public async Task<IReadOnlyList<ContactListingFacts>> GetListingFactsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(listingIds);
+        return await ListingFacts([.. listingIds]).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PairEntry>> GetPairEntriesAsync(Guid requesterId, Guid targetListingId, DateTimeOffset endedSince, CancellationToken cancellationToken) =>
+        await PairEntries(requesterId, targetListingId, endedSince).ToListAsync(cancellationToken);
+
+    public async Task<RequestUsage> GetUsageAsync(Guid requesterId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var usage = await Usage(requesterId, since).FirstOrDefaultAsync(cancellationToken);
+        return usage ?? new RequestUsage(0, null);
+    }
+
+    public async Task<IReadOnlyList<ContactCardRow>> GetOwnActiveCardsAsync(Guid userId, int max, CancellationToken cancellationToken) =>
+        await OwnActiveCards(userId, max).ToListAsync(cancellationToken);
+
+    public async Task<ContactRequestPageRows> GetPageAsync(Guid userId, ContactBox box, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var total = await Box(userId, box).CountAsync(cancellationToken);
+        if (total == 0)
+        {
+            return new ContactRequestPageRows([], 0);
+        }
+
+        return new ContactRequestPageRows(await PageRows(userId, box, page, pageSize).ToListAsync(cancellationToken), total);
+    }
+
+    public async Task<ContactRequestDetailRow?> GetDetailAsync(Guid requestId, Guid userId, CancellationToken cancellationToken)
+    {
+        var request = await DetailRow(requestId, userId).FirstOrDefaultAsync(cancellationToken);
+        if (request is null)
+        {
+            return null;
+        }
+
+        // The attached cards go only to the author; the requester's view drops them in the mapper, so they are read for the author only.
+        var attached = request.AuthorId == userId ? await AttachedCards(requestId).ToListAsync(cancellationToken) : [];
+        return new ContactRequestDetailRow(request, attached);
+    }
+
+    public Task<int> CountReceivedOpenAsync(Guid authorId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        db.ContactRequests.AsNoTracking()
+            .CountAsync(request => request.AuthorId == authorId && request.Status == ContactRequestStatus.Open && request.ExpiresAt > now, cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> GetAvailableListingIdsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(listingIds);
+
+        var ids = listingIds.ToArray();
+        var available = await db.Listings.AsNoTracking()
+            .Where(listing => ids.Contains(listing.Id) && listing.Status == ListingStatus.Active && !listing.IsDeleted)
+            .Select(listing => listing.Id)
+            .ToListAsync(cancellationToken);
+        return available.ToHashSet();
+    }
+
+    /// <summary>The facts of the listings that exist, with whether their author is a tombstone.</summary>
+    internal IQueryable<ContactListingFacts> ListingFacts(Guid[] listingIds) =>
+        db.Listings.AsNoTracking()
+            .Where(listing => listingIds.Contains(listing.Id))
+            .Select(listing => new ContactListingFacts(
+                listing.Id,
+                listing.AuthorId,
+                listing.Status,
+                listing.IsDeleted,
+                db.Authors.Any(author => author.UserId == listing.AuthorId && author.ErasedAt != null)));
+
+    /// <summary>The pair's requests that are Open or Accepted, or ended at or after the given time.</summary>
+    internal IQueryable<PairEntry> PairEntries(Guid requesterId, Guid targetListingId, DateTimeOffset endedSince) =>
+        db.ContactRequests.AsNoTracking()
+            .Where(request => request.RequesterId == requesterId
+                && request.TargetListingId == targetListingId
+                && (request.Status == ContactRequestStatus.Open || request.Status == ContactRequestStatus.Accepted || request.ClosedAt >= endedSince))
+            .Select(request => new PairEntry(request.Status, request.CreatedAt, request.ExpiresAt, request.ClosedAt));
+
+    /// <summary>How many requests the person sent since the given time (whatever became of them) and when the oldest was sent.</summary>
+    internal IQueryable<RequestUsage> Usage(Guid requesterId, DateTimeOffset since) =>
+        db.ContactRequests.AsNoTracking()
+            .Where(request => request.RequesterId == requesterId && request.CreatedAt >= since)
+            .GroupBy(_ => 1)
+            .Select(group => new RequestUsage(group.Count(), group.Min(request => (DateTimeOffset?)request.CreatedAt)));
+
+    /// <summary>The person's own Active, not deleted listings, newest first. Public columns only.</summary>
+    internal IQueryable<ContactCardRow> OwnActiveCards(Guid userId, int max) =>
+        db.Listings.AsNoTracking()
+            .Where(listing => listing.AuthorId == userId && listing.Status == ListingStatus.Active && !listing.IsDeleted)
+            .OrderByDescending(listing => listing.CreatedAt)
+            .ThenByDescending(listing => listing.Id)
+            .Take(max)
+            .Select(listing => new ContactCardRow(
+                listing.Id,
+                listing.Title,
+                listing.Type,
+                listing.Species,
+                listing.AreaText,
+                listing.OccurredOn,
+                listing.SightingOnly,
+                listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
+                true));
+
+    /// <summary>The requests in the person's box (the identity filter is the caller's, never a parameter of the request).</summary>
+    internal IQueryable<ContactRequest> Box(Guid userId, ContactBox box) =>
+        box == ContactBox.Received
+            ? db.ContactRequests.AsNoTracking().Where(request => request.AuthorId == userId)
+            : db.ContactRequests.AsNoTracking().Where(request => request.RequesterId == userId);
+
+    /// <summary>One page of the box, newest first with the id as tie-break, with the target card.</summary>
+    internal IQueryable<ContactRequestRow> PageRows(Guid userId, ContactBox box, int page, int pageSize) =>
+        (from request in Box(userId, box)
+         join listing in db.Listings.AsNoTracking() on request.TargetListingId equals listing.Id
+         orderby request.CreatedAt descending, request.Id descending
+         select new ContactRequestRow(
+             request.Id,
+             request.AuthorId,
+             request.RequesterId,
+             request.Status,
+             request.CancelReason,
+             request.CreatedAt,
+             request.ExpiresAt,
+             request.ClosedAt,
+             new ContactCardRow(
+                 listing.Id,
+                 listing.Title,
+                 listing.Type,
+                 listing.Species,
+                 listing.AreaText,
+                 listing.OccurredOn,
+                 listing.SightingOnly,
+                 listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
+                 listing.Status == ListingStatus.Active && !listing.IsDeleted),
+             request.Attachments.Count))
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize);
+
+    /// <summary>One request, only when the person is its requester or its author.</summary>
+    internal IQueryable<ContactRequestRow> DetailRow(Guid requestId, Guid userId) =>
+        from request in db.ContactRequests.AsNoTracking()
+        where request.Id == requestId && (request.AuthorId == userId || request.RequesterId == userId)
+        join listing in db.Listings.AsNoTracking() on request.TargetListingId equals listing.Id
+        select new ContactRequestRow(
+            request.Id,
+            request.AuthorId,
+            request.RequesterId,
+            request.Status,
+            request.CancelReason,
+            request.CreatedAt,
+            request.ExpiresAt,
+            request.ClosedAt,
+            new ContactCardRow(
+                listing.Id,
+                listing.Title,
+                listing.Type,
+                listing.Species,
+                listing.AreaText,
+                listing.OccurredOn,
+                listing.SightingOnly,
+                listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
+                listing.Status == ListingStatus.Active && !listing.IsDeleted),
+            request.Attachments.Count);
+
+    /// <summary>The requester's attached listings in the order they chose, as cards (the mapper strips an unavailable one to its id).</summary>
+    internal IQueryable<ContactCardRow> AttachedCards(Guid requestId) =>
+        from attachment in db.Set<ContactRequestListing>().AsNoTracking()
+        where attachment.ContactRequestId == requestId
+        join listing in db.Listings.AsNoTracking() on attachment.ListingId equals listing.Id
+        orderby attachment.Position
+        select new ContactCardRow(
+            listing.Id,
+            listing.Title,
+            listing.Type,
+            listing.Species,
+            listing.AreaText,
+            listing.OccurredOn,
+            listing.SightingOnly,
+            listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
+            listing.Status == ListingStatus.Active && !listing.IsDeleted);
+}

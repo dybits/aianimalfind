@@ -1,0 +1,153 @@
+using Main.Application.ContactRequests;
+using Main.Domain.ContactRequests;
+using Main.Infrastructure.ContactRequests;
+using Main.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Main.UnitTests.ContactRequests;
+
+/// <summary>
+/// The shape of the contact request queries, read from <c>ToQueryString</c> without a database (FEAT-011 T14): the participant filter,
+/// the box identity, public card columns only, the window of the daily counter. Running them is the manual check.
+/// </summary>
+public sealed class EfContactQueryShapeTests : IDisposable
+{
+    private static readonly DateTimeOffset _now = new(2026, 10, 28, 10, 0, 0, TimeSpan.Zero);
+    private static readonly Guid _user = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000aa");
+    private static readonly Guid _request = Guid.Parse("cccccccc-0000-0000-0000-000000000001");
+
+    private readonly MainDbContext _db = new DesignTimeMainDbContextFactory().CreateDbContext([]);
+
+    public void Dispose() => _db.Dispose();
+
+    private EfContactRequestQueries Queries() => new(_db);
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2/authz")]
+    public void Detail_IsFilteredByTheCallerAsRequesterOrAuthor()
+    {
+        var sql = Queries().DetailRow(_request, _user).ToQueryString();
+
+        sql.ShouldContain("[c].[Id] =");
+        sql.ShouldContain("[c].[AuthorId] =");
+        sql.ShouldContain("[c].[RequesterId] =");
+        sql.ShouldContain(" OR ");
+    }
+
+    [Theory]
+    [InlineData(ContactBox.Received, "AuthorId")]
+    [InlineData(ContactBox.Sent, "RequesterId")]
+    [Trait("AC", "FEAT-011/US-2/authz")]
+    public void Box_IsAlwaysTheCallersOwn_OneColumnOnly(ContactBox box, string column)
+    {
+        var sql = Queries().PageRows(_user, box, 1, 20).ToQueryString();
+
+        sql.ShouldContain($"WHERE [c].[{column}] =");
+        sql.ShouldContain("ORDER BY [c].[CreatedAt] DESC, [c].[Id] DESC");
+        sql.ShouldContain("OFFSET");
+        sql.ShouldContain("FETCH NEXT");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2/list")]
+    public void Page_SkipsByThePageNumber()
+    {
+        Queries().PageRows(_user, ContactBox.Sent, 3, 20).ToQueryString().ShouldContain("DECLARE @p int = 40;");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/BR-9")]
+    public void Cards_SelectPublicColumnsOnly_NoAuthorNoExactPointNoChipNoDescriptionNoEmail()
+    {
+        var sqls = new[]
+        {
+            Queries().PageRows(_user, ContactBox.Received, 1, 20).ToQueryString(),
+            Queries().DetailRow(_request, _user).ToQueryString(),
+            Queries().AttachedCards(_request).ToQueryString(),
+            Queries().OwnActiveCards(_user, 50).ToQueryString(),
+        };
+
+        foreach (var sql in sqls)
+        {
+            sql.ShouldContain("[l].[Title]");
+            foreach (var forbidden in new[] { "[l].[Location]", "[l].[ChipNumber]", "[l].[Description]", "[l].[Breed]", "[l].[Colour]", "[Email]", "[Authors]" })
+            {
+                sql.ShouldNotContain(forbidden);
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2/BR-16")]
+    public void AttachedCards_KeepTheChosenOrder_AndTheUnavailableOnesToo()
+    {
+        var sql = Queries().AttachedCards(_request).ToQueryString();
+
+        sql.ShouldContain("ORDER BY [c].[Position]");
+        sql.ShouldNotContain("[l].[Status] = CAST(1 AS tinyint)\nAND");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/BR-2")]
+    public void Usage_CountsTheRequestersRowsInTheWindow_WhateverTheirStatus()
+    {
+        var sql = Queries().Usage(_user, _now.AddHours(-24)).ToQueryString();
+
+        sql.ShouldContain("[c].[RequesterId] =");
+        sql.ShouldContain("[c].[CreatedAt] >=");
+        sql.ShouldContain("COUNT(*)");
+        sql.ShouldContain("MIN([c0].[CreatedAt])");
+        sql.ShouldNotContain("[Status]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/A3")]
+    public void PairEntries_AreTheOpenAcceptedAndRecentlyEndedOnesOfOnePair()
+    {
+        var sql = Queries().PairEntries(_user, Guid.NewGuid(), _now.AddHours(-24)).ToQueryString();
+
+        sql.ShouldContain("[c].[RequesterId] =");
+        sql.ShouldContain("[c].[TargetListingId] =");
+        sql.ShouldContain("[c].[Status] IN (CAST(1 AS tinyint), CAST(2 AS tinyint))");
+        sql.ShouldContain("[c].[ClosedAt] >=");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/not-contactable")]
+    public void ListingFacts_AskWhetherTheAuthorIsATombstone_WithoutReadingTheAddress()
+    {
+        var sql = Queries().ListingFacts([Guid.NewGuid()]).ToQueryString();
+
+        sql.ShouldContain("[main].[Authors]");
+        sql.ShouldContain("[a].[ErasedAt] IS NOT NULL");
+        sql.ShouldNotContain("[a].[Email]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/no-listing")]
+    public void OwnActiveCards_AreActiveNotDeletedAndCapped()
+    {
+        var sql = Queries().OwnActiveCards(_user, 50).ToQueryString();
+
+        sql.ShouldContain("[l].[AuthorId] =");
+        sql.ShouldContain("[l].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[l].[IsDeleted] = CAST(0 AS bit)");
+        sql.ShouldContain("TOP(@");
+    }
+
+    [Fact]
+    public void ThePageProjection_ReadsTheAttachmentCountAsASubquery_NotTheRows()
+    {
+        var sql = Queries().PageRows(_user, ContactBox.Received, 1, 20).ToQueryString();
+
+        sql.ShouldContain("[main].[ContactRequestListings]");
+        sql.ShouldContain("COUNT(*)");
+    }
+
+    [Fact]
+    public void ContactRequestsAreReadFromTheRequestTable()
+    {
+        Queries().Box(_user, ContactBox.Sent).ToQueryString().ShouldContain("[main].[ContactRequests]");
+        typeof(ContactRequest).ShouldNotBeNull();
+    }
+}
