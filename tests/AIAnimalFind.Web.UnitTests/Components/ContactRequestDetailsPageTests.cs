@@ -264,7 +264,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     [InlineData("unavailable", "This is temporarily unavailable. Please try again in a moment.", true)]
     public void Notice_IsOneOfTheFixedSentences(string name, string expected, bool error)
     {
-        var status = name switch { "accepted" => "Accepted", "declined" => "Declined", "withdrawn" => "Withdrawn", _ => "Open" };
+        var status = name switch { "accepted" or "unchanged" => "Accepted", "declined" => "Declined", "withdrawn" => "Withdrawn", _ => "Open" };
         DetailReturns(name == "declined" ? Author(status) : Requester(status));
 
         var notice = RenderPage($"?notice={name}").Find("[data-notice]");
@@ -279,6 +279,9 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     [InlineData("accepted", "Open")]
     [InlineData("declined", "Expired")]
     [InlineData("withdrawn", "Open")]
+    [InlineData("unchanged", "Open")]
+    [InlineData("throttled", "Accepted")]
+    [InlineData("unavailable", "NotAccepted")]
     public void Notice_ThatDoesNotFitTheStatus_ShowsNothing(string name, string status)
     {
         DetailReturns(Requester(status));
