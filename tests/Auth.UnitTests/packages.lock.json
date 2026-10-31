@@ -546,6 +546,12 @@
           "xunit.v3.runner.common": "[3.2.2]"
         }
       },
+      "aianimalfind.email": {
+        "type": "Project",
+        "dependencies": {
+          "Azure.Communication.Email": "[1.1.0, )"
+        }
+      },
       "auth.api": {
         "type": "Project",
         "dependencies": {
@@ -562,11 +568,21 @@
       "auth.infrastructure": {
         "type": "Project",
         "dependencies": {
+          "AIAnimalFind.Email": "[1.0.0, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.12, )",
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.12, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )",
           "Microsoft.IdentityModel.Protocols.OpenIdConnect": "[8.23.0, )",
           "Microsoft.IdentityModel.Tokens": "[8.23.0, )"
+        }
+      },
+      "Azure.Communication.Email": {
+        "type": "CentralTransitive",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "yR0QWbrvM/RvOxrkFWaPqzltAiF/MGoVhjm++UkEpXvN00Brc/LevJXeg2BUVbIucoxx+kKW7HTAzGKspFh8Vg==",
+        "dependencies": {
+          "Azure.Core": "1.49.0"
         }
       },
       "Azure.Core": {

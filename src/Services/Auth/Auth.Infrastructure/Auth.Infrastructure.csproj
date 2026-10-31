@@ -13,7 +13,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The e-mail port, message model and send budget (FEAT-012, ADR-0024); the same block Main uses. -->
+    <ProjectReference Include="..\..\..\BuildingBlocks\Email\AIAnimalFind.Email.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Auth.UnitTests" />
+    <!-- Moq (Castle DynamicProxy) must be able to mock the internal ports. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
 </Project>
