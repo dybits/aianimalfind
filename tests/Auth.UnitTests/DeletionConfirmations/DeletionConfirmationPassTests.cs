@@ -536,6 +536,24 @@ public sealed class DeletionConfirmationPassTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-012/US-1/S11")]
+    public async Task Pass_AProviderCodeWithAnAddressInIt_ReachesTheLogAndTheStoreOnlyCleaned()
+    {
+        var row = Row(_a);
+        NothingExpired();
+        Claims(row);
+        SenderReturns(EmailSendResult.TransientFailure($"Rejected {Address}"));
+        _store.Setup(s => s.RecordFailureAsync(_a, row.LeaseUntil, Now.AddMinutes(1), "Rejected_secret.person_example.test", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        SummaryIs(due: 1, oldest: Now.AddMinutes(-2), earliestDue: Now.AddMinutes(1), earliestStop: row.DeleteBy);
+
+        await Pass().RunPassAsync(Ct);
+
+        var log = _audit.Logs.GetSnapshot().Single(record => record.Id.Id == 3702);
+        log.Message.ShouldNotContain("@");
+        log.Message.ShouldContain("Code=Rejected_secret.person_example.test");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S11")]
     public void DueConfirmation_ToString_PrintsNoAddress()
     {
         Row(_a).ToString().ShouldNotContain("secret");

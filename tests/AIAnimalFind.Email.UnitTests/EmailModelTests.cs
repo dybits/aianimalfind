@@ -174,4 +174,24 @@ public sealed class EmailModelTests
         Should.Throw<ArgumentException>(() => EmailSendResult.TransientFailure(code));
         Should.Throw<ArgumentException>(() => EmailSendResult.PermanentFailure(code));
     }
+
+    [Theory]
+    [Trait("AC", "FEAT-012/US-1/S11")]
+    [InlineData("InvalidRecipient", "InvalidRecipient")]
+    [InlineData("http-503", "http-503")]
+    [InlineData("bad code@example.test", "bad_code_example.test")]
+    [InlineData("  padded  ", "padded")]
+    [InlineData("a/b:c", "a_b_c")]
+    public void FailureCodes_KeepOnlyLettersDigitsDotUnderscoreAndHyphen(string code, string expected)
+    {
+        EmailSendResult.TransientFailure(code).Code.ShouldBe(expected);
+        EmailSendResult.PermanentFailure(code).Code.ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S11")]
+    public void FailureCodes_AreCappedAfterCleaning()
+    {
+        EmailSendResult.TransientFailure(new string('x', 100) + "@").Code!.Length.ShouldBe(EmailSendResult.MaxCodeLength);
+    }
 }

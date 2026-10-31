@@ -63,7 +63,17 @@ public sealed record EmailSendResult
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
 
+        // Only [A-Za-z0-9._-] survives, everything else becomes "_" (so no free text, address or line break from a provider reaches a log or
+        // a database column), then the length cap. The same rule for every service that uses the block.
         var trimmed = code.Trim();
-        return trimmed.Length <= MaxCodeLength ? trimmed : trimmed[..MaxCodeLength];
+        var clean = string.Create(trimmed.Length, trimmed, static (span, source) =>
+        {
+            for (var index = 0; index < span.Length; index++)
+            {
+                var c = source[index];
+                span[index] = char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' ? c : '_';
+            }
+        });
+        return clean.Length <= MaxCodeLength ? clean : clean[..MaxCodeLength];
     }
 }
