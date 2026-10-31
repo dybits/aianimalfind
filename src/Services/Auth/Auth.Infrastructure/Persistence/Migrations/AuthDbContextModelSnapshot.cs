@@ -23,6 +23,64 @@ namespace Auth.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Auth.Infrastructure.DeletionConfirmations.DeletionConfirmation", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTimeOffset>("DeleteBy")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTimeOffset?>("ErasureCompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LastFailure")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("DeleteBy")
+                        .HasDatabaseName("IX_DeletionConfirmations_DeleteBy");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_DeletionConfirmations_MessageId");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("IX_DeletionConfirmations_NextAttemptAt")
+                        .HasFilter("[NextAttemptAt] IS NOT NULL");
+
+                    b.ToTable("DeletionConfirmations", "auth", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeletionConfirmations_Attempts", "[Attempts] >= 0");
+
+                            t.HasCheckConstraint("CK_DeletionConfirmations_DeleteBy", "[ErasureCompletedAt] IS NULL OR [DeleteBy] <= DATEADD(hour, 24, [ErasureCompletedAt])");
+
+                            t.HasCheckConstraint("CK_DeletionConfirmations_Due", "([ErasureCompletedAt] IS NULL AND [NextAttemptAt] IS NULL) OR ([ErasureCompletedAt] IS NOT NULL AND [NextAttemptAt] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Auth.Infrastructure.Erasure.UserErasure", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -357,6 +415,15 @@ namespace Auth.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("UserTokens", "auth");
+                });
+
+            modelBuilder.Entity("Auth.Infrastructure.DeletionConfirmations.DeletionConfirmation", b =>
+                {
+                    b.HasOne("Auth.Infrastructure.Erasure.UserErasure", null)
+                        .WithOne()
+                        .HasForeignKey("Auth.Infrastructure.DeletionConfirmations.DeletionConfirmation", "UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Auth.Infrastructure.Tokens.RefreshSession", b =>
