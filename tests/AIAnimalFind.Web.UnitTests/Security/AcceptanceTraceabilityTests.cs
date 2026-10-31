@@ -146,6 +146,18 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-010/US-4/S1", "FEAT-010/US-4/S2", "FEAT-010/US-4/S3",
     ];
 
+    // FEAT-012 (01-story.md): US-1 12 scenarios, US-2 2. The Web part is the spam-folder sentence and the "What is kept" item (US-1/S12).
+    private static readonly Dictionary<int, int> _feature012ScenarioCounts = new()
+    {
+        [1] = 12,
+        [2] = 2,
+    };
+
+    private static readonly string[] _feature012CoveredHere = ["FEAT-012/US-1/S12"];
+
+    [GeneratedRegex(@"^FEAT-012/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature012ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-010/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature010ScenarioTag();
 
@@ -163,6 +175,12 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-012/", StringComparison.Ordinal))
+        {
+            ValidateTag(tag, Feature012ScenarioTag(), @"^FEAT-012/(BR-\d+|NFR-[A-Za-z]+)$", _feature012ScenarioCounts);
+            return;
+        }
+
         if (tag.StartsWith("FEAT-010/", StringComparison.Ordinal))
         {
             ValidateTag(tag, Feature010ScenarioTag(), @"^FEAT-010/(BR-\d+|NFR-[A-Za-z]+)$", _feature010ScenarioCounts);
@@ -235,6 +253,24 @@ public sealed partial class AcceptanceTraceabilityTests
         var tags = AllTags().ToHashSet();
 
         _feature010CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/NFR-Traceability")]
+    public void Feature012Scenarios_ThatWebTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature012CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("FEAT-012/US-1/S13")]
+    [InlineData("FEAT-012/US-2/S3")]
+    [InlineData("FEAT-012/US-3/S1")]
+    public void Feature012Validation_RejectsOutOfRangeTags(string tag)
+    {
+        Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
     }
 
     [Fact]

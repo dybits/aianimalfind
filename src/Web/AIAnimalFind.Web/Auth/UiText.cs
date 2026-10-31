@@ -400,6 +400,7 @@ internal static class UiText
     public const string AccountDeleteDeletedPhotos = "All photos of your listings";
     public const string AccountDeleteDeletedReportTexts = "The comments of the reports you filed";
     public const string AccountDeleteKeptAudit = "Moderation and audit entries, which carry only an anonymous id and no name or email";
+    public const string AccountDeleteKeptEmail = "Your email address, only to send you one confirmation email. It is deleted when the email is sent, at the latest 24 hours after your data is erased.";
     public const string AccountDeleteKeptReports = "Reports you filed on other people's listings stay in the moderation queue, shown as from a deleted user";
     public const string AccountDeletePasswordLabel = "Your current password";
     public const string AccountDeleteWordLabel = "Type DELETE to confirm";
@@ -421,6 +422,7 @@ internal static class UiText
 
     public const string AccountDeletedHeading = "Your account and data were deleted";
     public const string AccountDeletedNoLongerSignedIn = "You are signed out everywhere and cannot sign in with this account any more.";
+    public const string AccountDeletedMailNote = "If your account had a confirmed email address, you will also get one short confirmation email. It can take a while and may land in your spam folder. Your account and data are deleted either way.";
     public const string AccountDeletedHome = "Back to the home page";
     public const string AccountDeletedRegister = "Create a new account";
 

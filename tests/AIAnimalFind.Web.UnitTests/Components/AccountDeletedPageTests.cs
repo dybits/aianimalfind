@@ -77,13 +77,14 @@ public sealed class AccountDeletedPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-010/US-4/S2")]
-    public void Page_PromisesNoEmail_AndShowsNoPersonalData()
+    public void Page_ShowsNoPersonalData_AndTheOnlyMentionOfEmailIsTheGenericConfirmationSentence()
     {
         var cut = RenderPage("2026-10-27T10:15Z");
 
         cut.Markup.ShouldNotContain("@");
-        cut.Markup.ShouldNotContain("email", Case.Insensitive);
         cut.Markup.ShouldNotContain("confirmation message", Case.Insensitive);
+        cut.Find("[data-mail-note]").TextContent.ShouldContain("email", Case.Insensitive);
+        cut.FindAll("h1, p:not([data-mail-note]), a").Select(element => element.TextContent).ShouldAllBe(text => !text.Contains("email", StringComparison.OrdinalIgnoreCase));
         cut.FindAll("form").ShouldBeEmpty();
         cut.FindAll("input").ShouldBeEmpty();
     }
@@ -140,5 +141,35 @@ public sealed class AccountDeletedPageTests : WebTestContext
     public void Link_FormatsTheUtcMinuteAndEscapesTheColon()
     {
         DeletionConfirmation.Link(new DateTimeOffset(2026, 10, 27, 12, 15, 59, TimeSpan.FromHours(2))).ShouldBe("/account/deleted?at=2026-10-27T10%3A15Z");
+    }
+
+    [Theory]
+    [InlineData("2026-10-27T10:15Z")]
+    [InlineData("garbage")]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("2027-10-27T10:15Z")]
+    [Trait("AC", "FEAT-012/US-1/S12")]
+    public void MailNote_IsTheSameGenericSentenceWithTheSpamHint_ForEveryAtValue(string? at)
+    {
+        var cut = RenderPage(at);
+
+        cut.Find("[data-mail-note]").TextContent.ShouldBe(
+            "If your account had a confirmed email address, you will also get one short confirmation email. It can take a while and may land in your spam folder. Your account and data are deleted either way.");
+        cut.Find("[data-mail-note]").TextContent.ShouldContain("spam folder");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S12")]
+    public void MailNote_NeverSaysWhetherThisPersonGetsAMail_AndIsStableOnReload()
+    {
+        var first = RenderPage("2026-10-27T10:15Z");
+        var note = first.Find("[data-mail-note]").TextContent;
+
+        note.ShouldNotContain("will be sent", Case.Insensitive);
+        note.ShouldNotContain("was sent", Case.Insensitive);
+        note.ShouldNotContain("@");
+        RenderPage("2026-10-27T10:15Z").Find("[data-mail-note]").TextContent.ShouldBe(note);
+        RenderPage(null).Find("[data-mail-note]").TextContent.ShouldBe(note);
     }
 }

@@ -4,7 +4,8 @@
 @attribute [AllowAnonymous]
 @* Public on purpose: the person has just been signed out and the account is gone, so there is nobody to sign in. The page holds no personal data: only the
    deletion minute (UTC) from the redirect, and only when it is exactly "yyyy-MM-ddTHH:mmZ" and not in the future. A reload or another device shows the
-   same static text. No email is sent and none is promised. *@
+   same static text. The text about the confirmation email is the same sentence for every visitor (FEAT-012): it never says whether *this* person has an
+   address on file or will get a mail, because the page cannot know and must not reveal it. *@
 @inject TimeProvider Time
 
 <PageTitle>@UiText.AccountDeletedHeading</PageTitle>
@@ -17,6 +18,7 @@
 }
 
 <p>@UiText.AccountDeletedNoLongerSignedIn</p>
+<p data-mail-note>@UiText.AccountDeletedMailNote</p>
 <p class="hint" data-backup-note>@UiText.AccountDeleteBackupNote</p>
 
 <p>
