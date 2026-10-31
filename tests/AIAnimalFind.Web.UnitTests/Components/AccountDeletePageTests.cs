@@ -127,7 +127,7 @@ public sealed class AccountDeletePageTests : WebTestContext
             "All photos of your listings",
             "The comments of the reports you filed",
         ]);
-        cut.FindAll("[data-kept] li").Count.ShouldBe(2);
+        cut.FindAll("[data-kept] li").Count.ShouldBe(3);
         cut.Find("[data-backup-note]").TextContent.ShouldBe("Backups may keep copies for up to 7 days.");
         var button = cut.Find("button[type=submit]");
         button.TextContent.ShouldBe("Delete my account permanently");
@@ -507,5 +507,17 @@ public sealed class AccountDeletePageTests : WebTestContext
         css.ShouldContain("background: var(--danger);");
         css.ShouldContain("min-height: 44px;");
         css.ShouldContain(".deletion-lists");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S12")]
+    public void Get_WhatIsKept_NamesTheTemporaryAddressAndTheTwentyFourHourLimit()
+    {
+        var cut = RenderPage();
+
+        var item = cut.Find("[data-kept] li[data-kept-email]");
+        item.TextContent.ShouldBe(
+            "Your email address, only to send you one confirmation email. It is deleted when the email is sent, at the latest 24 hours after your data is erased.");
+        cut.Find("[data-backup-note]").TextContent.ShouldBe("Backups may keep copies for up to 7 days.");
     }
 }
