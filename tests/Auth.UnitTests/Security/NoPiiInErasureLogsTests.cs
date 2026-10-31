@@ -90,7 +90,17 @@ public sealed partial class NoPiiInErasureLogsTests
         {
             var text = File.ReadAllText(path);
 
-            text.ShouldNotMatch(@"\.Email\b", $"{Path.GetFileName(path)} reads an Email member");
+            if (Path.GetFileName(path) == "EfAccountErasureStore.cs")
+            {
+                // The one deliberate exception (FEAT-012, ADR-0024): the confirmed address is copied inside the deletion transaction, in the
+                // projection and in the row builder only. Any further read of an Email member in this file fails the scan.
+                Regex.Count(text, @"\.Email\b").ShouldBe(2, "EfAccountErasureStore.cs may read the address only in ConfirmationSourceQuery and BuildConfirmation");
+            }
+            else
+            {
+                text.ShouldNotMatch(@"\.Email\b", $"{Path.GetFileName(path)} reads an Email member");
+            }
+
             text.ShouldNotContain("MaskedEmail", Case.Sensitive, Path.GetFileName(path));
             text.ShouldNotContain("EmailMasker", Case.Sensitive, Path.GetFileName(path));
         }

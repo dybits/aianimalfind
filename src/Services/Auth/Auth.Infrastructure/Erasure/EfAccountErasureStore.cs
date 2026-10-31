@@ -1,5 +1,7 @@
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Auth.Infrastructure.Erasure;
 
@@ -7,7 +9,10 @@ namespace Auth.Infrastructure.Erasure;
 /// EF Core implementation of <see cref="IAccountErasureStore"/>. The SQL (the cascades behind the user delete, the primary key
 /// violation) is verified by the manual session; the shape of the statements is pinned without a database.
 /// </summary>
-internal sealed class EfAccountErasureStore(AuthDbContext db, IUniqueConstraintDetector uniqueConstraints) : IAccountErasureStore
+internal sealed class EfAccountErasureStore(
+    AuthDbContext db,
+    IUniqueConstraintDetector uniqueConstraints,
+    IOptions<DeletionConfirmationOptions> confirmation) : IAccountErasureStore
 {
     public Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken) =>
         db.UserErasures.AsNoTracking().AnyAsync(erasure => erasure.UserId == userId, cancellationToken);
@@ -30,9 +35,46 @@ internal sealed class EfAccountErasureStore(AuthDbContext db, IUniqueConstraintD
         }
     }
 
+    public async Task<bool> TryAddConfirmationAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // A projection of two columns, read inside the deletion transaction before the user row is deleted. Nothing is tracked.
+        var source = await ConfirmationSourceQuery(userId).SingleOrDefaultAsync(cancellationToken);
+        var row = BuildConfirmation(userId, source, now);
+        if (row is null)
+        {
+            return false;
+        }
+
+        db.DeletionConfirmations.Add(row);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// The row to store, or <see langword="null"/> when there is nothing to send to: no user, an address that is not confirmed, empty or longer than
+    /// the column. A new random message id; the hard stop is the request time plus <c>DeletionConfirmation:MaxWaitForErasure</c>.
+    /// </summary>
+    internal DeletionConfirmation? BuildConfirmation(Guid userId, ConfirmationSource? source, DateTimeOffset now)
+    {
+        var address = source?.Email?.Trim();
+        if (source is not { EmailConfirmed: true } || string.IsNullOrEmpty(address) || address.Length > DeletionConfirmation.MaxEmailLength)
+        {
+            return null;
+        }
+
+        return DeletionConfirmation.Waiting(userId, address, Guid.NewGuid(), now + confirmation.Value.MaxWaitForErasure);
+    }
+
     public Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken) =>
         DeleteUserQuery(userId).ExecuteDeleteAsync(cancellationToken);
+
+    /// <summary>The address and its confirmation flag of exactly the one user (a projection; no entity is loaded or tracked).</summary>
+    internal IQueryable<ConfirmationSource> ConfirmationSourceQuery(Guid userId) =>
+        db.Users.AsNoTracking().Where(user => user.Id == userId).Select(user => new ConfirmationSource(user.Email, user.EmailConfirmed));
 
     /// <summary>The users to delete: exactly the one row with this id (no tracked entity is loaded).</summary>
     internal IQueryable<Identity.AppUser> DeleteUserQuery(Guid userId) => db.Users.Where(user => user.Id == userId);
 }
+
+/// <summary>The two columns read to decide whether a confirmation e-mail is possible. Personal data - never log it.</summary>
+internal sealed record ConfirmationSource(string? Email, bool EmailConfirmed);

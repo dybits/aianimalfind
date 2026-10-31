@@ -43,6 +43,8 @@ internal static class AccountDeletionEndpoints
         "Main then erases the listings, photos and report texts of the account: 'dataErasure' is 'Completed' when Main confirmed during the " +
         "request and 'Pending' when it could not be reached; the erasure is then repeated automatically (at the latest within 30 days). " +
         "Deleted: the account, its listings of every status, their photos and the comments of its reports. Kept: pseudonymous audit entries. " +
+        "If the account has a confirmed e-mail address, one confirmation e-mail is sent after Main confirms the erasure; the address is kept " +
+        "only for that send (at most 24 hours after the erasure completed). " +
         "A second submit gets 410 'account-deleted'; a role change in progress gets 409 'role-change-in-progress' (nothing changed, try again). " +
         "The request body is limited to 4 KB. " + Shared;
 

@@ -1,9 +1,10 @@
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Roles;
 using Auth.UnitTests.TestSupport;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -25,6 +26,8 @@ public sealed class AccountDeletionServiceTests : IDisposable
     private readonly InMemoryAccountErasureStore _store;
     private readonly InMemoryRoleMembershipRepository _roles;
     private readonly RecordingTransactionRunner _transactions = new();
+    private readonly AuditHarness _audit = new();
+    private readonly DeletionConfirmationOptions _confirmation = new();
 
     public AccountDeletionServiceTests()
     {
@@ -34,7 +37,11 @@ public sealed class AccountDeletionServiceTests : IDisposable
         _roles = new InMemoryRoleMembershipRepository(_identity.UserManager, _identity.Store);
     }
 
-    public void Dispose() => _identity.Dispose();
+    public void Dispose()
+    {
+        _audit.Dispose();
+        _identity.Dispose();
+    }
 
     private AccountDeletionService Service(IRoleMembershipRepository? roles = null) => new(
         _identity.UserManager,
@@ -46,8 +53,10 @@ public sealed class AccountDeletionServiceTests : IDisposable
         _delivery.Object,
         _signal.Object,
         Options.Create(new AuthLockoutOptions()),
+        Options.Create(_confirmation),
+        _audit.Audit,
         _time,
-        NullLogger<AccountDeletionService>.Instance);
+        _audit.LoggerFactory.CreateLogger<AccountDeletionService>());
 
     private void GateGrants(bool clearSucceeds = true)
     {
@@ -96,7 +105,7 @@ public sealed class AccountDeletionServiceTests : IDisposable
         deleted.Method.ShouldBe(ReauthenticationMethod.Password);
         deleted.WasAdmin.ShouldBeFalse();
         deleted.DeletedAt.ShouldBe(_time.GetUtcNow());
-        _journal.ShouldBe(["reserve", "clear", "add-pending", "delete-user", "deliver"], "delivery happens after the commit only");
+        _journal.ShouldBe(["reserve", "clear", "add-pending", "add-confirmation", "delete-user", "deliver"], "delivery happens after the commit only");
         _transactions.Commits.ShouldBe(1);
         _store.Rows.ShouldContainKey(user.Id);
         _store.Rows[user.Id].MainErasedAt.ShouldBeNull("the delivery component marks the row, not the service");
@@ -492,5 +501,177 @@ public sealed class AccountDeletionServiceTests : IDisposable
 
         (await Service().GetInfoAsync(gone, TestContext.Current.CancellationToken)).ShouldBeOfType<DeletionInfoOutcome.AlreadyDeleted>();
         (await Service().GetInfoAsync(Guid.NewGuid(), TestContext.Current.CancellationToken)).ShouldBeOfType<DeletionInfoOutcome.Unauthorized>();
+    }
+
+    // ---- FEAT-012: the address is captured inside the deletion transaction ----
+
+    private async Task<AppUser> ConfirmedGoogleAsync(string email)
+    {
+        var user = await GoogleOnlyAsync(email);
+        user.EmailConfirmed = true;
+        (await _identity.UserManager.UpdateAsync(user)).Succeeded.ShouldBeTrue();
+        _identity.Detacher.Detach(user);
+        return user;
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S2")]
+    public async Task Delete_GoogleAccountWithAConfirmedAddress_CapturesItBetweenThePendingRecordAndTheUserDeleteInOneTransaction()
+    {
+        var user = await ConfirmedGoogleAsync("gina@gmail.com");
+        DeliveryAnswers(delivered: true);
+        using var captured = _audit.Collect("auth.deletion_confirmation.captured");
+
+        var outcome = await Service().DeleteAsync(user.Id, null, "DELETE", TestContext.Current.CancellationToken);
+
+        outcome.ShouldBeOfType<AccountDeletionOutcome.Deleted>();
+        _journal.ShouldBe(["add-pending", "add-confirmation", "delete-user", "deliver"]);
+        _transactions.Commits.ShouldBe(1, "the capture is part of the one deletion transaction");
+        _transactions.Rollbacks.ShouldBe(0);
+        _store.Confirmations.ShouldContainKeyAndValue(user.Id, "gina@gmail.com");
+        captured.GetMeasurementSnapshot().ShouldHaveSingleItem().Value.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S1")]
+    public async Task Delete_PasswordAccountWithAConfirmedAddress_CapturesIt()
+    {
+        var user = await _identity.AddUserAsync("anna@example.com", Password);
+        user.EmailConfirmed = true;
+        (await _identity.UserManager.UpdateAsync(user)).Succeeded.ShouldBeTrue();
+        _identity.Detacher.Detach(user);
+        GateGrants();
+        DeliveryAnswers(delivered: true);
+
+        await Service().DeleteAsync(user.Id, Password, null, TestContext.Current.CancellationToken);
+
+        _store.Confirmations.ShouldContainKeyAndValue(user.Id, "anna@example.com");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S4")]
+    public async Task Delete_UnconfirmedAddress_StoresNothing_AndNotesTheSkipAtDebugWithTheIdOnly()
+    {
+        var user = await _identity.AddUserAsync("anna@example.com", Password);
+        GateGrants();
+        DeliveryAnswers(delivered: true);
+        using var captured = _audit.Collect("auth.deletion_confirmation.captured");
+
+        var outcome = await Service().DeleteAsync(user.Id, Password, null, TestContext.Current.CancellationToken);
+
+        outcome.ShouldBeOfType<AccountDeletionOutcome.Deleted>();
+        _store.Confirmations.ShouldBeEmpty();
+        _journal.ShouldContain("add-confirmation");
+        captured.GetMeasurementSnapshot().ShouldBeEmpty();
+        var skipped = _audit.Logs.GetSnapshot().Where(record => record.Id.Id == 3701).ShouldHaveSingleItem();
+        skipped.Level.ShouldBe(LogLevel.Debug);
+        skipped.Message.ShouldBe($"No deletion confirmation stored: the account had no confirmed e-mail address. UserId={user.Id}");
+        _audit.Logs.GetSnapshot().ShouldNotContain(record => record.Message.Contains("anna", StringComparison.OrdinalIgnoreCase) || record.Message.Contains('@', StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S5")]
+    public async Task Delete_PasswordOnlyAccount_NeverGetsAConfirmation_BecauseNoPasswordRegistrationConfirmsItsAddress()
+    {
+        var user = await _identity.AddUserAsync("pat@example.com", Password);
+        user.EmailConfirmed.ShouldBeFalse("registration with a password does not verify the address");
+        GateGrants();
+        DeliveryAnswers(delivered: true);
+
+        await Service().DeleteAsync(user.Id, Password, null, TestContext.Current.CancellationToken);
+
+        _store.Confirmations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S9")]
+    public async Task Delete_ConfirmationsDisabled_DoesNotEvenTryToCapture()
+    {
+        _confirmation.Enabled = false;
+        var user = await ConfirmedGoogleAsync("gina@gmail.com");
+        DeliveryAnswers(delivered: true);
+
+        var outcome = await Service().DeleteAsync(user.Id, null, "DELETE", TestContext.Current.CancellationToken);
+
+        outcome.ShouldBeOfType<AccountDeletionOutcome.Deleted>();
+        _journal.ShouldBe(["add-pending", "delete-user", "deliver"]);
+        _store.Confirmations.ShouldBeEmpty();
+        _audit.Logs.GetSnapshot().ShouldNotContain(record => record.Id.Id == 3701, "nothing was skipped, capturing is off");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S9")]
+    public async Task Delete_LastAdmin_CapturesNothing()
+    {
+        var admin = await _identity.AddUserAsync("root@example.com", Password, RoleNames.Admin);
+        admin.EmailConfirmed = true;
+        (await _identity.UserManager.UpdateAsync(admin)).Succeeded.ShouldBeTrue();
+        _identity.Detacher.Detach(admin);
+
+        var outcome = await Service().DeleteAsync(admin.Id, Password, null, TestContext.Current.CancellationToken);
+
+        outcome.ShouldBeOfType<AccountDeletionOutcome.LastAdmin>();
+        _journal.ShouldNotContain("add-confirmation");
+        _store.Confirmations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S9")]
+    public async Task Delete_RoleLockTimeout_CapturesNothing()
+    {
+        var user = await ConfirmedGoogleAsync("gina@gmail.com");
+        _roles.LockAvailable = false;
+
+        var outcome = await Service().DeleteAsync(user.Id, null, "DELETE", TestContext.Current.CancellationToken);
+
+        outcome.ShouldBeOfType<AccountDeletionOutcome.LockTimeout>();
+        _journal.ShouldNotContain("add-confirmation");
+        _store.Confirmations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S9")]
+    public async Task Delete_AlreadyDeletedByAParallelRequest_CapturesNothing()
+    {
+        var user = await ConfirmedGoogleAsync("gina@gmail.com");
+        _store.PrimaryKeyTaken = true;
+
+        var outcome = await Service().DeleteAsync(user.Id, null, "DELETE", TestContext.Current.CancellationToken);
+
+        outcome.ShouldBeOfType<AccountDeletionOutcome.AlreadyDeleted>();
+        _journal.ShouldNotContain("add-confirmation");
+        _store.Confirmations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S9")]
+    public async Task Delete_TheCaptureFails_TheTransactionFailsLikeAnyDatabaseError_AndTheUserIsNotDeleted()
+    {
+        var user = await ConfirmedGoogleAsync("gina@gmail.com");
+        _store.ConfirmationFailure = new InvalidOperationException("database error");
+
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => Service().DeleteAsync(user.Id, null, "DELETE", TestContext.Current.CancellationToken));
+
+        _journal.ShouldBe(["add-pending", "add-confirmation"], "delete-user is never reached");
+        _transactions.Commits.ShouldBe(0);
+        (await UserExistsAsync(user.Id)).ShouldBeTrue();
+        _delivery.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S11")]
+    public async Task Delete_TheOutcome_DoesNotRevealWhetherAMailWillBeSent()
+    {
+        var confirmed = await ConfirmedGoogleAsync("gina@gmail.com");
+        var unconfirmed = await GoogleOnlyAsync("gus@gmail.com");
+        DeliveryAnswers(delivered: true);
+
+        var first = await Service().DeleteAsync(confirmed.Id, null, "DELETE", TestContext.Current.CancellationToken);
+        var second = await Service().DeleteAsync(unconfirmed.Id, null, "DELETE", TestContext.Current.CancellationToken);
+
+        var firstDeleted = first.ShouldBeOfType<AccountDeletionOutcome.Deleted>();
+        var secondDeleted = second.ShouldBeOfType<AccountDeletionOutcome.Deleted>();
+        (firstDeleted with { DeletedAt = default }).ShouldBe(secondDeleted with { DeletedAt = default });
     }
 }
