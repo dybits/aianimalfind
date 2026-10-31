@@ -1,3 +1,4 @@
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Erasure;
 using Auth.UnitTests.TestSupport;
 using Microsoft.Extensions.Options;
@@ -15,12 +16,14 @@ public sealed class MainErasureDeliveryTests : IDisposable
     private readonly Mock<IMainErasureClient> _client = new(MockBehavior.Strict);
     private readonly Mock<IPendingErasureStore> _rows = new(MockBehavior.Strict);
     private readonly AuditHarness _audit = new();
+    private readonly List<string> _journal = [];
+    private readonly Mock<IDeletionConfirmationSignal> _signal = new(MockBehavior.Strict);
 
     public void Dispose() => _audit.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private MainErasureDelivery Delivery() => new(_client.Object, _rows.Object, _audit.Audit, Options.Create(ErasureTestOptions.Valid()), _time);
+    private MainErasureDelivery Delivery() => new(_client.Object, _rows.Object, _audit.Audit, Options.Create(ErasureTestOptions.Valid()), _signal.Object, _time);
 
     private void RowHasAttempts(int attempts) =>
         _rows.Setup(r => r.GetPendingAsync(_user, It.IsAny<CancellationToken>()))
@@ -32,9 +35,12 @@ public sealed class MainErasureDeliveryTests : IDisposable
     {
         RowHasAttempts(2);
         _client.Setup(c => c.EraseAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(MainErasureResult.Ok(2, 0));
-        _rows.Setup(r => r.MarkDoneAsync(_user, _time.GetUtcNow(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _rows.Setup(r => r.MarkDoneAsync(_user, _time.GetUtcNow(), It.IsAny<CancellationToken>())).Callback(() => _journal.Add("mark-done")).Returns(Task.CompletedTask);
+        _signal.Setup(s => s.Notify()).Callback(() => _journal.Add("signal"));
 
         (await Delivery().TryDeliverAsync(_user, Ct)).ShouldBeTrue();
+
+        _journal.ShouldBe(["mark-done", "signal"], "the dispatcher is woken after the completion transaction, once");
 
         _rows.Verify(r => r.MarkDoneAsync(_user, _time.GetUtcNow(), It.IsAny<CancellationToken>()), Times.Once);
         var record = _audit.Logs.GetSnapshot().ShouldHaveSingleItem();
@@ -103,5 +109,44 @@ public sealed class MainErasureDeliveryTests : IDisposable
         var text = string.Join(' ', _audit.Logs.GetSnapshot().Select(record => record.Message));
         text.ShouldNotContain("@");
         text.ShouldNotContain("Bearer");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S3")]
+    public async Task TryDeliver_MainFails_DoesNotCompleteAndDoesNotWakeTheConfirmationDispatcher()
+    {
+        RowHasAttempts(0);
+        _client.Setup(c => c.EraseAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(MainErasureResult.Failed(DeliveryFailureKind.Timeout));
+        _rows.Setup(r => r.RecordFailureAsync(_user, DeliveryFailureKind.Timeout, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        (await Delivery().TryDeliverAsync(_user, Ct)).ShouldBeFalse();
+
+        _rows.Verify(r => r.MarkDoneAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _signal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S3")]
+    public async Task TryDeliver_TheCompletionTransactionFails_DoesNotWakeTheConfirmationDispatcher()
+    {
+        RowHasAttempts(0);
+        _client.Setup(c => c.EraseAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(MainErasureResult.Ok(1, 0));
+        _rows.Setup(r => r.MarkDoneAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("database error"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => Delivery().TryDeliverAsync(_user, Ct));
+
+        _signal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S3")]
+    public async Task TryDeliver_NothingPending_CallsNeitherMainNorTheSignal()
+    {
+        _rows.Setup(r => r.GetPendingAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync((PendingErasure?)null);
+
+        (await Delivery().TryDeliverAsync(_user, Ct)).ShouldBeTrue();
+
+        _client.VerifyNoOtherCalls();
+        _signal.Verify(s => s.Notify(), Times.Never);
     }
 }

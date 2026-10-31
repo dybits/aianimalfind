@@ -23,7 +23,10 @@ public interface IPendingErasureStore
     /// <summary>Pending rows with <c>NextAttemptAt &lt;= now</c>, oldest request first, at most <paramref name="limit"/>.</summary>
     Task<IReadOnlyList<PendingErasure>> GetDueAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken);
 
-    /// <summary>Marks the row done: <c>MainErasedAt = now</c>, <c>NextAttemptAt = NULL</c> (keeps the check constraint true).</summary>
+    /// <summary>
+    /// Marks the row done: <c>MainErasedAt = now</c>, <c>NextAttemptAt = NULL</c> (keeps the check constraint true), and, in the same transaction,
+    /// makes the stored deletion confirmation e-mail of this user due (FEAT-012). Both writes are conditional, so a repeat changes nothing.
+    /// </summary>
     Task MarkDoneAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>Counts a failed attempt: <c>Attempts + 1</c>, the next attempt and the kind of failure. Only a pending row is changed.</summary>
