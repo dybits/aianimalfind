@@ -136,6 +136,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<ErasureOptions>>().Value;
         _ = services.GetRequiredService<IOptions<EmailSenderOptions>>().Value;
         _ = services.GetRequiredService<IOptions<EmailOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<EmailSendBudgetOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ContactRequestsOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }

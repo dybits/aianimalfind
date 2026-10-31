@@ -127,6 +127,22 @@ public sealed class EmailConfigStartupTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-011/NFR-Reliability")]
+    public void MainsSendBudget_DefaultsToFourPerMinuteAndEightPerHour_AndTheShippedSettingsAgree()
+    {
+        using var provider = Build(TestHostEnvironment.Development());
+        var budget = provider.GetRequiredService<IOptions<EmailSendBudgetOptions>>().Value;
+
+        budget.MaxPerMinute.ShouldBe(4);
+        budget.MaxPerHour.ShouldBe(8);
+
+        using var shipped = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "appsettings.json")));
+        var email = shipped.RootElement.GetProperty("Email");
+        email.GetProperty("MaxPerMinute").GetInt32().ShouldBe(4);
+        email.GetProperty("MaxPerHour").GetInt32().ShouldBe(8);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-011/NFR-NoIdleDb")]
     public void TheDispatcher_IsHosted_AndTheSignalAndPassAreRegistered()
     {

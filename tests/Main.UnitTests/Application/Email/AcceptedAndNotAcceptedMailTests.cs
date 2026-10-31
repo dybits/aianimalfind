@@ -31,7 +31,8 @@ public sealed class AcceptedAndNotAcceptedMailTests : IDisposable
     private readonly Mock<IEmailSender> _sender = new(MockBehavior.Strict);
     private readonly TestMeterFactory _meters = new();
     private readonly List<EmailMessage> _sent = [];
-    private readonly EmailOptions _options = new() { MaxPerMinute = 100, MaxPerHour = 100 };
+    private readonly EmailOptions _options = new();
+    private readonly EmailSendBudgetOptions _budget = new() { MaxPerMinute = 100, MaxPerHour = 100 };
 
     public AcceptedAndNotAcceptedMailTests()
     {
@@ -60,7 +61,7 @@ public sealed class AcceptedAndNotAcceptedMailTests : IDisposable
             _contexts.Object,
             new EmailTemplateRenderer(Options.Create(new EmailSenderOptions { WebBaseUrl = "https://web.example" })),
             _sender.Object,
-            new EmailSendThrottle(Options.Create(_options)),
+            new EmailSendThrottle(Options.Create(_budget)),
             Options.Create(_options),
             new FakeTimeProvider(_now),
             new Main.Application.Observability.MainMetrics(_meters),
