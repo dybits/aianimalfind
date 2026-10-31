@@ -337,6 +337,55 @@ public sealed partial class AuthAudit
     /// <summary>Sets the value the pending-erasures gauge reports (set by the retrier after each pass).</summary>
     public void SetErasurePending(int count) => _metrics.SetErasurePending(count);
 
+    /// <summary>
+    /// 1701: the provider accepted the deletion confirmation e-mail (FEAT-012). Former user id, attempts and the minutes since the erasure
+    /// completed only; never the address, subject or text.
+    /// </summary>
+    public void DeletionConfirmationSent(Guid userId, int attempts, long delayMinutes) =>
+        Write(1701, () =>
+        {
+            _metrics.DeletionConfirmationSent();
+            if (_operationalLogger.IsEnabled(LogLevel.Information))
+            {
+                LogDeletionConfirmationSent(_operationalLogger, userId, attempts, delayMinutes);
+            }
+        });
+
+    /// <summary>
+    /// 1702: the confirmation e-mail was given up and the address deleted without a mail (FEAT-012). The pseudonymous failure record
+    /// (former user id, attempts, the provider code of the last failure, the reason); never the address.
+    /// </summary>
+    public void DeletionConfirmationGivenUp(Guid userId, int attempts, string? lastFailure, DeletionConfirmationGiveUpReason reason) =>
+        Write(1702, () =>
+        {
+            _metrics.DeletionConfirmationGivenUp(reason);
+            if (_operationalLogger.IsEnabled(LogLevel.Error))
+            {
+                LogDeletionConfirmationGivenUp(_operationalLogger, userId, attempts, lastFailure ?? "none", reason);
+            }
+        });
+
+    /// <summary>1703: the provider rejected the address for good; the row was deleted and no further attempt is made (FEAT-012). Ids and the provider code only.</summary>
+    public void DeletionConfirmationRejected(Guid userId, int attempts, string code) =>
+        Write(1703, () =>
+        {
+            _metrics.DeletionConfirmationRejected();
+            if (_operationalLogger.IsEnabled(LogLevel.Warning))
+            {
+                LogDeletionConfirmationRejected(_operationalLogger, userId, attempts, code);
+            }
+        });
+
+    /// <summary>Counts one address captured in a deletion transaction (metric only; the id is not logged for a success).</summary>
+    public void DeletionConfirmationCaptured() => _metrics.DeletionConfirmationCaptured();
+
+    /// <summary>Counts one send that the provider answered with slow down (metric only; the log line is 3703).</summary>
+    public void DeletionConfirmationThrottled() => _metrics.DeletionConfirmationThrottled();
+
+    /// <summary>Sets what the confirmation gauges report (set by the dispatcher after each pass).</summary>
+    public void SetDeletionConfirmationPending(int due, int waitingForErasure, long oldestDueAgeSeconds) =>
+        _metrics.SetDeletionConfirmationPending(due, waitingForErasure, oldestDueAgeSeconds);
+
     private static string MetricName(RoleOperation operation) => operation switch
     {
         RoleOperation.Grant => "grant",
@@ -438,6 +487,15 @@ public sealed partial class AuthAudit
 
     [LoggerMessage(EventId = 1603, Level = LogLevel.Information, Message = "Main confirmed the erasure of a deleted account. UserId={UserId} Attempts={Attempts}")]
     private static partial void LogUserErasureConfirmed(ILogger logger, Guid userId, int attempts);
+
+    [LoggerMessage(EventId = 1701, Level = LogLevel.Information, Message = "Deletion confirmation e-mail accepted by the provider. UserId={UserId} Attempts={Attempts} DelayMinutes={DelayMinutes}")]
+    private static partial void LogDeletionConfirmationSent(ILogger logger, Guid userId, int attempts, long delayMinutes);
+
+    [LoggerMessage(EventId = 1702, Level = LogLevel.Error, Message = "Deletion confirmation e-mail given up; the address was deleted without a mail. UserId={UserId} Attempts={Attempts} LastFailure={LastFailure} Reason={Reason}")]
+    private static partial void LogDeletionConfirmationGivenUp(ILogger logger, Guid userId, int attempts, string lastFailure, DeletionConfirmationGiveUpReason reason);
+
+    [LoggerMessage(EventId = 1703, Level = LogLevel.Warning, Message = "Deletion confirmation e-mail rejected by the provider for good; the address was deleted. UserId={UserId} Attempts={Attempts} Code={Code}")]
+    private static partial void LogDeletionConfirmationRejected(ILogger logger, Guid userId, int attempts, string code);
 
     [LoggerMessage(EventId = 3601, Level = LogLevel.Warning, Message = "The erasure call to Main failed. UserId={UserId} Attempt={Attempt} FailureKind={FailureKind} NextAttemptInSeconds={NextAttemptInSeconds}")]
     private static partial void LogUserErasureDeliveryFailed(ILogger logger, Guid userId, int attempt, DeliveryFailureKind failureKind, long nextAttemptInSeconds);
