@@ -96,6 +96,12 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-012/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(@"^FEAT-012/(BR-\d+|NFR-[A-Za-z]+|ADR-\d+)$", "FEAT-012 tags in Main are FEAT-012/BR-n, FEAT-012/NFR-x or FEAT-012/ADR-nnnn");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-011/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(

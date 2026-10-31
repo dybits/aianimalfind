@@ -107,9 +107,20 @@ internal sealed class EfDeletionConfirmationStore(AuthDbContext db, IOptions<Del
             : new ConfirmationSummary(row.Due, row.Waiting, row.OldestCompletedAt, row.EarliestDue, row.EarliestStop);
     }
 
-    /// <summary>The failure code as stored: letters and digits, at most the column length (a provider code, never a message).</summary>
-    internal static string Capped(string code) =>
-        code.Length <= DeletionConfirmation.MaxFailureLength ? code : code[..DeletionConfirmation.MaxFailureLength];
+    /// <summary>The failure code as stored: only <c>[A-Za-z0-9._-]</c>, at most the column length (a provider code, never a message).</summary>
+    internal static string Capped(string code)
+    {
+        // Anything outside [A-Za-z0-9._-] becomes "_" first, so no free text from a sender can be stored; then the column length.
+        var clean = string.Create(code.Length, code, static (span, source) =>
+        {
+            for (var index = 0; index < span.Length; index++)
+            {
+                var c = source[index];
+                span[index] = char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' ? c : '_';
+            }
+        });
+        return clean.Length <= DeletionConfirmation.MaxFailureLength ? clean : clean[..DeletionConfirmation.MaxFailureLength];
+    }
 
     /// <summary>Confirmations that wait for the erasure although Main confirmed it: a join on the erasure row with <c>MainErasedAt IS NOT NULL</c>.</summary>
     internal IQueryable<CompletedErasure> CompletedButNotDue() =>

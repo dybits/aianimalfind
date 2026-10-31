@@ -12,12 +12,12 @@ public sealed class EmailSendThrottleTests
 
     [Fact]
     [Trait("AC", "FEAT-012/US-1/S6")]
-    public void Budget_Defaults_AreMainsShareOfTheManagedDomainLimit()
+    public void Budget_Defaults_AreTheSafeMinimumShare()
     {
         var options = new EmailSendBudgetOptions();
 
-        options.MaxPerMinute.ShouldBe(4);
-        options.MaxPerHour.ShouldBe(8);
+        options.MaxPerMinute.ShouldBe(1);
+        options.MaxPerHour.ShouldBe(2);
         new EmailSendBudgetOptionsValidator().Validate(null, options).Succeeded.ShouldBeTrue();
     }
 
