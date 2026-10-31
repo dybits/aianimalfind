@@ -40,7 +40,7 @@ public sealed class EmailDispatchServiceTests : IDisposable
 
     public EmailDispatchServiceTests()
     {
-        _throttle = new EmailSendThrottle(Options.Create(_options));
+        _throttle = new EmailSendThrottle(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 5, MaxPerHour = 10 }));
         _addresses.Setup(a => a.FindAddressAsync(_recipient, It.IsAny<CancellationToken>())).ReturnsAsync(RecipientAddress);
         _addresses.Setup(a => a.FindAddressAsync(_counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(CounterpartAddress);
         _addresses.Setup(a => a.AreAllLiveAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);

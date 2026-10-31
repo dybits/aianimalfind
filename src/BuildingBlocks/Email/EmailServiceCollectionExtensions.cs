@@ -54,6 +54,24 @@ public static class EmailServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Adds the send budget of the service (<see cref="EmailSendBudgetOptions"/>, section <c>Email</c>, validated on start) and the
+    /// <see cref="EmailSendThrottle"/> that enforces it (one per process).
+    /// </summary>
+    public static IServiceCollection AddEmailSendBudget(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<EmailSendBudgetOptions>()
+            .Bind(configuration.GetSection(EmailSendBudgetOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailSendBudgetOptions>, EmailSendBudgetOptionsValidator>());
+        services.TryAddSingleton<EmailSendThrottle>();
+
+        return services;
+    }
+
     /// <summary>Builds the sender for validated <paramref name="options"/>. Creating the ACS client does not connect or sign in.</summary>
     internal static IEmailSender CreateSender(EmailSenderOptions options, TokenCredential credential, TimeProvider time, ILoggerFactory loggers)
     {

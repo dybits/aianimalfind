@@ -1,15 +1,15 @@
 using Microsoft.Extensions.Options;
 
-namespace Main.Application.Email;
+namespace AIAnimalFind.Email;
 
 /// <summary>
-/// The send budget of this process (FEAT-011, ADR-0023): at most <see cref="EmailOptions.MaxPerMinute"/> sends in any minute and
-/// <see cref="EmailOptions.MaxPerHour"/> in any hour, plus a pause when the provider asks to slow down. The Azure-managed ACS domain
+/// The send budget of this process (FEAT-011, ADR-0023; shared by Main and Auth since FEAT-012, ADR-0024): at most <see cref="EmailSendBudgetOptions.MaxPerMinute"/> sends in any minute and
+/// <see cref="EmailSendBudgetOptions.MaxPerHour"/> in any hour, plus a pause when the provider asks to slow down. The Azure-managed ACS domain
 /// allows 5 per minute and 10 per hour for the whole subscription, so the dispatcher never sends more and queues the rest. The state is
 /// in memory and per process (Main runs as a single instance; a restart can at worst send one budget again and the provider then
 /// answers 429, which is honoured). Thread-safe. All time comes from the caller.
 /// </summary>
-public sealed class EmailSendThrottle(IOptions<EmailOptions> options)
+public sealed class EmailSendThrottle(IOptions<EmailSendBudgetOptions> options)
 {
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);

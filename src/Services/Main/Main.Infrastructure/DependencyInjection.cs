@@ -164,6 +164,7 @@ public static class DependencyInjection
     private static IServiceCollection AddEmailDispatch(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddEmailSender(configuration, AzureCredentialFactory.Create(environment), environment);
+        services.AddEmailSendBudget(configuration);
 
         services.AddOptions<EmailOptions>()
             .Bind(configuration.GetSection(EmailOptions.SectionName))
@@ -175,7 +176,6 @@ public static class DependencyInjection
         services.AddScoped<IEmailContextLookup, EfEmailContextLookup>();
         services.AddScoped<IEmailOutboxWriter, EfEmailOutboxWriter>();
         services.AddSingleton<EmailTemplateRenderer>();
-        services.AddSingleton<EmailSendThrottle>();
         services.AddScoped<EmailDispatchService>();
         services.AddScoped<IEmailDispatchPass>(provider => provider.GetRequiredService<EmailDispatchService>());
         services.AddSingleton<EmailDispatchSignal>();
