@@ -83,6 +83,18 @@ public sealed class EfDeletionConfirmationStoreTests : IDisposable
     }
 
     [Theory]
+    [Trait("AC", "FEAT-012/US-1/S11")]
+    [InlineData("ServiceUnavailable", "ServiceUnavailable")]
+    [InlineData("Rate.Limit-1_x", "Rate.Limit-1_x")]
+    [InlineData("bad code@example.test", "bad_code_example.test")]
+    [InlineData("line\r\nbreak", "line__break")]
+    [InlineData("a b/c\\d", "a_b_c_d")]
+    public void Capped_ReplacesEveryCharacterOutsideTheAllowedSet(string code, string expected)
+    {
+        EfDeletionConfirmationStore.Capped(code).ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(10, 10)]
     [InlineData(64, 64)]
     [InlineData(100, 64)]

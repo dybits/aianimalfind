@@ -18,11 +18,11 @@ public sealed class EmailSendBudgetOptions
     /// <summary>The key of <see cref="MaxPerHour"/>.</summary>
     public const string MaxPerHourKey = SectionName + ":MaxPerHour";
 
-    /// <summary>The most e-mails sent in any minute. The default is Main's share of the managed-domain limit.</summary>
-    public int MaxPerMinute { get; set; } = 4;
+    /// <summary>The most e-mails sent in any minute. The default is the safe minimum share of the managed-domain limit; each service sets its own.</summary>
+    public int MaxPerMinute { get; set; } = 1;
 
-    /// <summary>The most e-mails sent in any hour. The default is Main's share of the managed-domain limit.</summary>
-    public int MaxPerHour { get; set; } = 8;
+    /// <summary>The most e-mails sent in any hour. The default is the safe minimum share of the managed-domain limit; each service sets its own.</summary>
+    public int MaxPerHour { get; set; } = 2;
 }
 
 /// <summary>Validates <see cref="EmailSendBudgetOptions"/>. Messages name only the configuration key, never its value.</summary>

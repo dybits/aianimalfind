@@ -127,14 +127,14 @@ public sealed class EmailConfigStartupTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-011/NFR-Reliability")]
-    public void MainsSendBudget_DefaultsToFourPerMinuteAndEightPerHour_AndTheShippedSettingsAgree()
+    [Trait("AC", "FEAT-012/NFR-Budget")]
+    public void MainsSendBudget_IsFourPerMinuteAndEightPerHour_FromTheShippedSettings_AndTheSharedDefaultIsTheSafeMinimum()
     {
         using var provider = Build(TestHostEnvironment.Development());
         var budget = provider.GetRequiredService<IOptions<EmailSendBudgetOptions>>().Value;
 
-        budget.MaxPerMinute.ShouldBe(4);
-        budget.MaxPerHour.ShouldBe(8);
+        budget.MaxPerMinute.ShouldBe(1, "without a setting the shared default is the safe minimum");
+        budget.MaxPerHour.ShouldBe(2);
 
         using var shipped = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "appsettings.json")));
         var email = shipped.RootElement.GetProperty("Email");
