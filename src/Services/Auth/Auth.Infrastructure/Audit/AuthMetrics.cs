@@ -22,7 +22,15 @@ public sealed class AuthMetrics
     private readonly Counter<long> _roleChanges;
     private readonly Counter<long> _bootstrapAdmin;
     private readonly Counter<long> _accountsDeleted;
+    private readonly Counter<long> _confirmationsCaptured;
+    private readonly Counter<long> _confirmationsSent;
+    private readonly Counter<long> _confirmationsRejected;
+    private readonly Counter<long> _confirmationsThrottled;
+    private readonly Counter<long> _confirmationsGivenUp;
     private int _erasurePending;
+    private int _confirmationsDue;
+    private int _confirmationsWaiting;
+    private long _confirmationOldestDueAgeSeconds;
 
     public AuthMetrics(IMeterFactory meterFactory)
     {
@@ -45,6 +53,27 @@ public sealed class AuthMetrics
             () => Volatile.Read(ref _erasurePending),
             unit: "{account}",
             description: "Deleted accounts whose erasure in Main is not confirmed yet.");
+
+        // Deletion confirmation e-mail (FEAT-012). The only tags are the fixed words reason and state; no address, no user id.
+        _confirmationsCaptured = meter.CreateCounter<long>("auth.deletion_confirmation.captured", unit: "{confirmation}", description: "Addresses stored for a deletion confirmation e-mail.");
+        _confirmationsSent = meter.CreateCounter<long>("auth.deletion_confirmation.sent", unit: "{confirmation}", description: "Deletion confirmation e-mails accepted by the provider.");
+        _confirmationsRejected = meter.CreateCounter<long>("auth.deletion_confirmation.rejected", unit: "{confirmation}", description: "Deletion confirmation e-mails the provider rejected for good.");
+        _confirmationsThrottled = meter.CreateCounter<long>("auth.deletion_confirmation.throttled", unit: "{confirmation}", description: "Sends that the provider answered with slow down.");
+        _confirmationsGivenUp = meter.CreateCounter<long>("auth.deletion_confirmation.given_up", unit: "{confirmation}", description: "Confirmations given up and deleted without a mail, by reason (SendWindowElapsed, ErasureNotCompleted).");
+        meter.CreateObservableGauge(
+            "auth.deletion_confirmation.pending",
+            () => new[]
+            {
+                new Measurement<int>(Volatile.Read(ref _confirmationsDue), new KeyValuePair<string, object?>("state", "due")),
+                new Measurement<int>(Volatile.Read(ref _confirmationsWaiting), new KeyValuePair<string, object?>("state", "waiting_for_erasure")),
+            },
+            unit: "{confirmation}",
+            description: "Stored confirmations by state (due to be sent, waiting for the erasure to complete).");
+        meter.CreateObservableGauge(
+            "auth.deletion_confirmation.oldest_due_age_seconds",
+            () => Volatile.Read(ref _confirmationOldestDueAgeSeconds),
+            unit: "s",
+            description: "How long the oldest due confirmation has waited (0 when none is due).");
     }
 
     public void Registered() => _registrations.Add(1);
@@ -86,4 +115,28 @@ public sealed class AuthMetrics
 
     /// <summary>Sets the value the pending-erasures gauge reports (set by the delivery retrier after each pass).</summary>
     public void SetErasurePending(int count) => Volatile.Write(ref _erasurePending, count);
+
+    /// <summary>An address was stored in a deletion transaction.</summary>
+    public void DeletionConfirmationCaptured() => _confirmationsCaptured.Add(1);
+
+    /// <summary>The provider accepted a confirmation e-mail.</summary>
+    public void DeletionConfirmationSent() => _confirmationsSent.Add(1);
+
+    /// <summary>The provider rejected a confirmation e-mail for good.</summary>
+    public void DeletionConfirmationRejected() => _confirmationsRejected.Add(1);
+
+    /// <summary>The provider answered a send with slow down.</summary>
+    public void DeletionConfirmationThrottled() => _confirmationsThrottled.Add(1);
+
+    /// <summary>A confirmation was given up; <paramref name="reason"/> is the only tag.</summary>
+    public void DeletionConfirmationGivenUp(DeletionConfirmationGiveUpReason reason) =>
+        _confirmationsGivenUp.Add(1, new KeyValuePair<string, object?>("reason", reason.ToString()));
+
+    /// <summary>Sets what the confirmation gauges report (set by the dispatcher after each pass).</summary>
+    public void SetDeletionConfirmationPending(int due, int waitingForErasure, long oldestDueAgeSeconds)
+    {
+        Volatile.Write(ref _confirmationsDue, due);
+        Volatile.Write(ref _confirmationsWaiting, waitingForErasure);
+        Volatile.Write(ref _confirmationOldestDueAgeSeconds, oldestDueAgeSeconds);
+    }
 }
