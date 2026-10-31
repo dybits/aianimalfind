@@ -27,7 +27,7 @@ try
     });
 
     builder.WebHost.ConfigureKestrel(AuthApiHostingExtensions.ConfigureKestrel);
-    builder.Services.AddAuthApi(builder.Configuration);
+    builder.Services.AddAuthApi(builder.Configuration, builder.Environment);
 
     var app = builder.Build();
 
