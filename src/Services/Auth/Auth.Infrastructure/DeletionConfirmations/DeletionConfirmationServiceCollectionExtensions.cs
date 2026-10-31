@@ -26,12 +26,13 @@ public static class DeletionConfirmationServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Adds the store, the pass signal and the pieces the completion transaction needs. The dispatcher itself is registered by the API.</summary>
+    /// <summary>Adds the store, the pass, the signal and the pieces the completion transaction needs. The e-mail sender and the send budget (<c>AddEmailSender</c>, <c>AddEmailSendBudget</c>) and the dispatcher itself are registered by the API.</summary>
     public static IServiceCollection AddDeletionConfirmationCore(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddScoped<IDeletionConfirmationStore, EfDeletionConfirmationStore>();
+        services.TryAddScoped<IDeletionConfirmationPass, DeletionConfirmationPass>();
         services.TryAddSingleton<DeletionConfirmationSignal>();
         services.TryAddSingleton<IDeletionConfirmationSignal>(provider => provider.GetRequiredService<DeletionConfirmationSignal>());
 

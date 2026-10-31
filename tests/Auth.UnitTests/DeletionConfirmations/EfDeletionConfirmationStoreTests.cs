@@ -28,4 +28,66 @@ public sealed class EfDeletionConfirmationStoreTests : IDisposable
         sql.ShouldNotContain("Email", Case.Insensitive);
         _db.ChangeTracker.Entries().ShouldBeEmpty();
     }
+
+    private static readonly DateTimeOffset _now = new(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S7")]
+    public void Expired_SelectsNoAddress_AndFiltersOnTheDeleteByIndex()
+    {
+        var sql = NewStore().Expired(_now).ToQueryString();
+
+        sql.ShouldContain("[DeleteBy] <= @");
+        sql.ShouldContain("ORDER BY [d].[DeleteBy]");
+        sql.ShouldNotContain("Email", Case.Insensitive);
+        sql.ShouldNotContain("MessageId");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S6")]
+    public void Due_FiltersLikeTheFilteredIndex_OldestNextAttemptFirst_AtMostTheAllowance()
+    {
+        var sql = NewStore().Due(_now, 2).ToQueryString();
+
+        sql.ShouldContain("TOP(@");
+        sql.ShouldContain("[d].[ErasureCompletedAt] IS NOT NULL");
+        sql.ShouldContain("[d].[NextAttemptAt] <= @");
+        sql.ShouldContain("[d].[DeleteBy] > @");
+        sql.ShouldContain("[d].[LockedUntil] IS NULL OR [d].[LockedUntil] <= @");
+        sql.ShouldContain("ORDER BY [d].[NextAttemptAt], [d].[UserId]");
+        _db.ChangeTracker.Entries().ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-1/S6")]
+    public void Held_MatchesTheRowOnlyWhileTheLeaseIsTheCallers()
+    {
+        var sql = NewStore().Held(Guid.Parse("11111111-2222-3333-4444-555555555555"), _now).ToQueryString();
+
+        sql.ShouldContain("[d].[UserId] = @");
+        sql.ShouldContain("[d].[LockedUntil] = @");
+        sql.Split("WHERE")[1].ShouldNotContain("11111111-2222-3333-4444-555555555555");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-012/US-2/S1")]
+    public void Summary_IsOneGroupedQueryWithoutTheAddress()
+    {
+        var sql = NewStore().Summary().ToQueryString();
+
+        sql.ShouldContain("COUNT(");
+        sql.ShouldContain("MIN(");
+        sql.ShouldContain("[ErasureCompletedAt]");
+        sql.ShouldContain("[DeleteBy]");
+        sql.ShouldNotContain("Email", Case.Insensitive);
+    }
+
+    [Theory]
+    [InlineData(10, 10)]
+    [InlineData(64, 64)]
+    [InlineData(100, 64)]
+    public void Capped_KeepsAtMostTheColumnLength(int length, int expected)
+    {
+        EfDeletionConfirmationStore.Capped(new string('x', length)).Length.ShouldBe(expected);
+    }
 }
