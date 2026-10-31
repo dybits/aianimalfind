@@ -1,5 +1,7 @@
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Auth.Infrastructure.Erasure;
 
@@ -7,7 +9,10 @@ namespace Auth.Infrastructure.Erasure;
 /// EF Core implementation of <see cref="IPendingErasureStore"/>. The SQL is verified by the manual session; the shape of the queries
 /// (pending filter that matches the filtered index) is pinned without a database.
 /// </summary>
-internal sealed class EfPendingErasureStore(AuthDbContext db) : IPendingErasureStore
+internal sealed class EfPendingErasureStore(
+    AuthDbContext db,
+    ITransactionRunner transactions,
+    IOptions<DeletionConfirmationOptions> confirmation) : IPendingErasureStore
 {
     public Task<PendingErasure?> GetPendingAsync(Guid userId, CancellationToken cancellationToken) =>
         Pending()
@@ -19,13 +24,23 @@ internal sealed class EfPendingErasureStore(AuthDbContext db) : IPendingErasureS
         await DueQuery(now, limit).ToListAsync(cancellationToken);
 
     public Task MarkDoneAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        Pending()
-            .Where(erasure => erasure.UserId == userId)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(erasure => erasure.MainErasedAt, now)
-                    .SetProperty(erasure => erasure.NextAttemptAt, (DateTimeOffset?)null),
-                cancellationToken);
+        // Both statements in one transaction (FEAT-012): "Main confirmed" and "the confirmation e-mail is due" are never one without the other.
+        // Each is conditional, so a repeat after a lost answer, or a retry of the whole transaction, changes nothing.
+        transactions.RunAsync(
+            async operationToken =>
+            {
+                await Pending()
+                    .Where(erasure => erasure.UserId == userId)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(erasure => erasure.MainErasedAt, now)
+                            .SetProperty(erasure => erasure.NextAttemptAt, (DateTimeOffset?)null),
+                        operationToken);
+
+                await DeletionConfirmationCompletion.CompleteAsync(db, userId, now, now, confirmation.Value.SendWindow, operationToken);
+                return true;
+            },
+            cancellationToken);
 
     public Task RecordFailureAsync(Guid userId, DeliveryFailureKind kind, DateTimeOffset nextAttemptAt, CancellationToken cancellationToken) =>
         Pending()

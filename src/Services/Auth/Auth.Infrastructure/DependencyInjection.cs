@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddAuthGoogle(configuration);
         services.AddAuthErasure();
         services.AddDeletionConfirmationOptions(configuration);
+        services.AddDeletionConfirmationCore();
 
         services.AddMetrics();
         services.TryAddSingleton<AuthMetrics>();
