@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Roles;
@@ -15,7 +18,7 @@ namespace Auth.Infrastructure.Erasure;
 /// <item>load the user by id: missing means <see cref="AccountDeletionOutcome.AlreadyDeleted"/> (an erasure row exists) or <see cref="AccountDeletionOutcome.Unauthorized"/>;</item>
 /// <item>pre-check without the lock: the last Admin is refused before anything is consumed;</item>
 /// <item>re-authentication: the password through the login attempt gate (reserve before the hash, clear on success) or the typed word <c>DELETE</c>;</item>
-/// <item>one transaction under the role lock: re-read the user, re-check the last Admin, add the pending record, delete the user (the database cascades);</item>
+/// <item>one transaction under the role lock: re-read the user, re-check the last Admin, add the pending record, copy the confirmed address for the confirmation e-mail (FEAT-012, only when enabled), delete the user (the database cascades);</item>
 /// <item>after the commit only: one inline call to Main, which never fails the request; on failure the retrier is woken.</item>
 /// </list>
 /// The commit of step 4 is the point of no return: no refresh is possible any more because the user row is gone.
@@ -30,6 +33,8 @@ public sealed partial class AccountDeletionService(
     IMainErasureDelivery delivery,
     IErasureDeliverySignal signal,
     IOptions<AuthLockoutOptions> lockout,
+    IOptions<DeletionConfirmationOptions> confirmation,
+    AuthAudit audit,
     TimeProvider timeProvider,
     ILogger<AccountDeletionService> logger) : IAccountDeletionService
 {
@@ -84,10 +89,12 @@ public sealed partial class AccountDeletionService(
         // Step 4: the point of no return.
         var now = timeProvider.GetUtcNow();
         AccountDeletionOutcome? failure = null;
+        var captured = new StrongBox<bool?>();
         await transactions.RunAsync(
             async operationToken =>
             {
-                failure = await DeleteInTransactionAsync(userId, now, operationToken);
+                captured.Value = null;
+                failure = await DeleteInTransactionAsync(userId, now, captured, operationToken);
                 return failure is null;
             },
             cancellationToken);
@@ -96,6 +103,8 @@ public sealed partial class AccountDeletionService(
         {
             return failure;
         }
+
+        ReportCapture(userId, captured.Value);
 
         // Step 5: after the commit. A lost answer is safe: the retry finds the erasure row and gets AlreadyDeleted.
         var state = await DeliverAsync(userId);
@@ -152,7 +161,7 @@ public sealed partial class AccountDeletionService(
         return new AccountDeletionOutcome.Locked(remaining < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : remaining);
     }
 
-    private async Task<AccountDeletionOutcome?> DeleteInTransactionAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<AccountDeletionOutcome?> DeleteInTransactionAsync(Guid userId, DateTimeOffset now, StrongBox<bool?> captured, CancellationToken cancellationToken)
     {
         if (!await roles.AcquireRoleLockAsync(cancellationToken))
         {
@@ -175,8 +184,29 @@ public sealed partial class AccountDeletionService(
             return new AccountDeletionOutcome.AlreadyDeleted();
         }
 
+        // The address is copied before the user row is deleted and in the same transaction: both happen or neither does.
+        if (confirmation.Value.Enabled)
+        {
+            captured.Value = await store.TryAddConfirmationAsync(userId, now, cancellationToken);
+        }
+
         await store.DeleteUserAsync(userId, cancellationToken);
         return null;
+    }
+
+    /// <summary>After the commit: counts a stored address, or notes at Debug that none was possible. Never says why, and never carries the address.</summary>
+    private void ReportCapture(Guid userId, bool? captured)
+    {
+        switch (captured)
+        {
+            case true:
+                audit.DeletionConfirmationCaptured();
+                break;
+
+            case false:
+                DeletionConfirmationLog.CaptureSkipped(logger, userId);
+                break;
+        }
     }
 
     /// <summary>One inline attempt. Any delivery problem is "pending"; only the caller's own cancellation is not swallowed.</summary>

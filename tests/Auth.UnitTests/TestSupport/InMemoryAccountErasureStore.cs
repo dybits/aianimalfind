@@ -17,6 +17,14 @@ internal sealed class InMemoryAccountErasureStore(UserManager<AppUser> users, Li
 
     public IReadOnlyDictionary<Guid, UserErasure> Rows => _rows;
 
+    private readonly Dictionary<Guid, string> _confirmations = [];
+
+    /// <summary>The addresses captured for a confirmation e-mail, by former user id (what <c>auth.DeletionConfirmations</c> would hold).</summary>
+    public IReadOnlyDictionary<Guid, string> Confirmations => _confirmations;
+
+    /// <summary>When set, <see cref="TryAddConfirmationAsync"/> throws it, like a database error would.</summary>
+    public Exception? ConfirmationFailure { get; set; }
+
     public void Seed(UserErasure row) => _rows[row.UserId] = row;
 
     public Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -32,6 +40,24 @@ internal sealed class InMemoryAccountErasureStore(UserManager<AppUser> users, Li
 
         _rows[userId] = UserErasure.Pending(userId, now);
         return Task.FromResult(true);
+    }
+
+    public async Task<bool> TryAddConfirmationAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        journal?.Add("add-confirmation");
+        if (ConfirmationFailure is not null)
+        {
+            throw ConfirmationFailure;
+        }
+
+        var user = await users.FindByIdAsync(userId.ToString("D"));
+        if (user is not { EmailConfirmed: true } || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return false;
+        }
+
+        _confirmations[userId] = user.Email.Trim();
+        return true;
     }
 
     public async Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken)

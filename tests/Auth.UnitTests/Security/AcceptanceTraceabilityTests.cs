@@ -160,7 +160,7 @@ public sealed partial class AcceptanceTraceabilityTests
     // FEAT-012 scenarios whose Auth part has at least one unit test. Not here: US-1/S12 (the spam-folder sentence is Web text, tested there).
     private static readonly string[] _feature012CoveredByUnitTests =
     [
-        "FEAT-012/US-1/S1", "FEAT-012/US-1/S6", "FEAT-012/US-1/S7", "FEAT-012/US-1/S9", "FEAT-012/US-1/S10", "FEAT-012/US-1/S11", "FEAT-012/US-1/S4", "FEAT-012/US-1/S8", "FEAT-012/US-2/S1",
+        "FEAT-012/US-1/S1", "FEAT-012/US-1/S6", "FEAT-012/US-1/S7", "FEAT-012/US-1/S9", "FEAT-012/US-1/S10", "FEAT-012/US-1/S11", "FEAT-012/US-1/S2", "FEAT-012/US-1/S4", "FEAT-012/US-1/S5", "FEAT-012/US-1/S8", "FEAT-012/US-2/S1",
     ];
 
     [GeneratedRegex(@"^FEAT-012/US-(?<story>\d+)/S(?<scenario>\d+)$")]

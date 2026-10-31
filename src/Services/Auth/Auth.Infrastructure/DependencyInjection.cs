@@ -1,4 +1,5 @@
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddAuthTokens(configuration);
         services.AddAuthGoogle(configuration);
         services.AddAuthErasure();
+        services.AddDeletionConfirmationOptions(configuration);
 
         services.AddMetrics();
         services.TryAddSingleton<AuthMetrics>();
