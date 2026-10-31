@@ -31,7 +31,7 @@ public sealed class ContactPostEndpointTests
     public ContactPostEndpointTests()
     {
         _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
-        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), new Claim("sid", "sid-1")], SessionCookie.Scheme));
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), new Claim("sid", "sid-1"), new Claim(SessionCookie.EmailClaim, "anna.k@example.com")], SessionCookie.Scheme));
     }
 
     private static CancellationToken Any => It.IsAny<CancellationToken>();
@@ -96,6 +96,37 @@ public sealed class ContactPostEndpointTests
         VerifyNoMainCall();
         _badge.Verify(b => b.Invalidate(It.IsAny<ClaimsPrincipal>()), Times.Never);
         _antiforgery.Verify(a => a.ValidateRequestAsync(_http), Times.Once);
+    }
+
+    // ---- the session carries no e-mail (QA PR 3 D2) ----
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-2/S1")]
+    public async Task Accept_WithoutAnEmailInTheSession_Is303WithTheNoEmailNotice_AndMainIsNeverCalled()
+    {
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), new Claim("sid", "sid-1")], SessionCookie.Scheme));
+
+        var (status, location) = await RunAsync(ContactAnswerAction.Accept);
+
+        status.ShouldBe(303);
+        location.ShouldBe($"{_details}?notice=no-email");
+        VerifyNoMainCall();
+        _badge.Verify(b => b.Invalidate(It.IsAny<ClaimsPrincipal>()), Times.Never);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-011/US-2/S2")]
+    [InlineData(ContactAnswerAction.Decline, "declined")]
+    [InlineData(ContactAnswerAction.Withdraw, "withdrawn")]
+    public async Task DeclineAndWithdraw_WithoutAnEmailInTheSession_StillReachMain(ContactAnswerAction action, string notice)
+    {
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), new Claim("sid", "sid-1")], SessionCookie.Scheme));
+        MainReturns(action, Answer(changed: true));
+
+        var (status, location) = await RunAsync(action);
+
+        status.ShouldBe(303);
+        location.ShouldBe($"{_details}?notice={notice}");
     }
 
     // ---- the redirect ----

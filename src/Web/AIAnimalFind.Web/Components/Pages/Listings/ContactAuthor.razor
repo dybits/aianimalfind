@@ -98,6 +98,7 @@ else
     private IReadOnlyList<string> _summary = [];
     private DateTimeOffset? _openSentAt;
     private DateTimeOffset? _againAt;
+    private int? _dailyLimit;
     private string? _title;
     private string? _message;
 
@@ -122,7 +123,7 @@ else
         ContactState.OwnListing => ContactTexts.OwnListing,
         ContactState.CoolDown => ContactTexts.CoolDownUntil(_againAt),
         ContactState.AlreadyShared => ContactTexts.AlreadyShared,
-        ContactState.DailyLimit => ContactTexts.DailyLimit(_againAt),
+        ContactState.DailyLimit => ContactTexts.DailyLimit(_dailyLimit, _againAt),
         _ => ContactTexts.ContactUnavailable,
     };
 
@@ -153,6 +154,7 @@ else
         _state = ContactStates.Parse(result.Value.State);
         _openSentAt = result.Value.OpenRequestSentAt;
         _againAt = result.Value.AvailableAgainAt;
+        _dailyLimit = result.Value.DailyLimit;
         _eligible = [.. (result.Value.EligibleListings ?? []).Where(card => card.Available)];
 
         if (_state == ContactState.Available && _eligible.Count == 0)
@@ -198,6 +200,13 @@ else
             return;
         }
 
+        if (!ContactAnswerEndpoints.HasAccountEmail(HttpContext.User))
+        {
+            // Main needs the address to send and would answer 401, which reads like a signed-out session; say what is wrong instead.
+            Show(ListingFormErrors.OfSummary(ContactTexts.NoAccountEmail), StatusCodes.Status409Conflict);
+            return;
+        }
+
         var request = new CreateContactRequestWire(Id, _input.Attached, true, ContactTexts.ConsentVersion);
         var result = await MainApi.CreateContactRequestAsync(request, Aborted);
         if (result.IsSuccess)
@@ -215,7 +224,7 @@ else
         var status = failure.StatusCode is StatusCodes.Status400BadRequest or StatusCodes.Status409Conflict or StatusCodes.Status429TooManyRequests && !failure.IsUnavailable
             ? failure.StatusCode!.Value
             : StatusCodes.Status503ServiceUnavailable;
-        Show(MainProblemMapper.MapContactCreate(failure), status);
+        Show(MainProblemMapper.MapContactCreate(failure, _dailyLimit), status);
     }
 
     /// <summary>The checks Web can make without Main: something chosen, at most three, the agreement ticked.</summary>

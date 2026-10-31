@@ -296,6 +296,9 @@ internal sealed class ContactEligibilityWire
     public DateTimeOffset? AvailableAgainAt { get; init; }
 
     public List<ContactCardWire>? EligibleListings { get; init; }
+
+    /// <summary>The number of requests a person may send in 24 hours (<c>ContactRequests:DailyLimit</c> of Main), for the daily-limit text.</summary>
+    public int? DailyLimit { get; init; }
 }
 
 /// <summary>The body of <c>POST /api/contact-requests</c>. The consent and its version are explicit facts of the request.</summary>

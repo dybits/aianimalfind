@@ -14,6 +14,9 @@ internal static class ContactTexts
     /// <summary>The version of the consent text on the form (<c>ContactRequests:ConsentVersion</c>); Main refuses one it does not know.</summary>
     public const int ConsentVersion = 1;
 
+    /// <summary>The largest daily limit Main accepts (<c>ContactRequests:DailyLimit</c> is 1 to 100); a larger number is not shown.</summary>
+    public const int MaxDailyLimit = 100;
+
     /// <summary>The page size of the request lists (fixed by the contract).</summary>
     public const int PageSize = 20;
 
@@ -85,6 +88,10 @@ internal static class ContactTexts
     public const string NoticeUnchanged = "This request had been answered already. Nothing was changed.";
     public const string NoticeThrottled = "Too many requests. Please wait a moment and try again.";
     public const string NoticeUnavailable = "This is temporarily unavailable. Please try again in a moment.";
+    public const string NoticeNoEmail = "We could not find the e-mail address of your account, so nothing was shared. Please sign out, sign in again and try once more.";
+
+    // The contact form when the session carries no e-mail address (Main needs it to send and answers 401 without it).
+    public const string NoAccountEmail = "We could not find the e-mail address of your account, so the request was not sent. Please sign out, sign in again and try once more.";
 
     // Notices by their name in the address of the details page.
     public const string SentNotice = "sent";
@@ -94,6 +101,7 @@ internal static class ContactTexts
     public const string UnchangedNotice = "unchanged";
     public const string ThrottledNotice = "throttled";
     public const string UnavailableNotice = "unavailable";
+    public const string NoEmailNotice = "no-email";
 
     /// <summary>The words of a notice name, or <see langword="null"/> for a name Web did not write.</summary>
     public static string? NoticeText(string? name) => name switch
@@ -105,6 +113,7 @@ internal static class ContactTexts
         UnchangedNotice => NoticeUnchanged,
         ThrottledNotice => NoticeThrottled,
         UnavailableNotice => NoticeUnavailable,
+        NoEmailNotice => NoticeNoEmail,
         _ => null,
     };
 
@@ -116,11 +125,17 @@ internal static class ContactTexts
             ? $"You can send a new request for this listing after {Time(time)}."
             : "You can send a new request for this listing a little later.";
 
-    /// <summary>"Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC." (the story's sentence).</summary>
-    public static string DailyLimit(DateTimeOffset? availableAgainAt) =>
-        availableAgainAt is { } time
-            ? $"Daily limit reached (10). Try again after {Time(time)}."
-            : "Daily limit reached (10). Try again later.";
+    /// <summary>
+    /// "Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC." (the story's sentence). The number is the one Main sends in the
+    /// eligibility answer; without a usable one the sentence leaves it out rather than guess.
+    /// </summary>
+    public static string DailyLimit(int? limit, DateTimeOffset? availableAgainAt)
+    {
+        var reached = limit is > 0 and <= MaxDailyLimit
+            ? string.Create(CultureInfo.InvariantCulture, $"Daily limit reached ({limit}).")
+            : "Daily limit reached.";
+        return availableAgainAt is { } time ? $"{reached} Try again after {Time(time)}." : $"{reached} Try again later.";
+    }
 
     public static string AttachedCount(int count) => count == 1 ? "1 listing attached" : string.Create(CultureInfo.InvariantCulture, $"{count} listings attached");
 

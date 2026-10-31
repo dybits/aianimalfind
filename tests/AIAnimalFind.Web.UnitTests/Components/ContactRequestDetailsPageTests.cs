@@ -262,6 +262,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     [InlineData("unchanged", "This request had been answered already. Nothing was changed.", false)]
     [InlineData("throttled", "Too many requests. Please wait a moment and try again.", true)]
     [InlineData("unavailable", "This is temporarily unavailable. Please try again in a moment.", true)]
+    [InlineData("no-email", "We could not find the e-mail address of your account, so nothing was shared. Please sign out, sign in again and try once more.", true)]
     public void Notice_IsOneOfTheFixedSentences(string name, string expected, bool error)
     {
         var status = name switch { "accepted" or "unchanged" => "Accepted", "declined" => "Declined", "withdrawn" => "Withdrawn", _ => "Open" };
@@ -282,6 +283,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     [InlineData("unchanged", "Open")]
     [InlineData("throttled", "Accepted")]
     [InlineData("unavailable", "NotAccepted")]
+    [InlineData("no-email", "Accepted")]
     public void Notice_ThatDoesNotFitTheStatus_ShowsNothing(string name, string status)
     {
         DetailReturns(Requester(status));

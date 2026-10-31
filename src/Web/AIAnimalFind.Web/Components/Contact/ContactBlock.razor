@@ -136,7 +136,7 @@
                 Say("AlreadyShared", ContactTexts.AlreadyShared);
                 break;
             case ContactState.DailyLimit:
-                Say("DailyLimit", ContactTexts.DailyLimit(eligibility.AvailableAgainAt));
+                Say("DailyLimit", ContactTexts.DailyLimit(eligibility.DailyLimit, eligibility.AvailableAgainAt));
                 break;
             default:
                 Say("Unavailable", ContactTexts.ContactUnavailable);

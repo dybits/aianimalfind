@@ -14,9 +14,10 @@ internal static partial class MainProblemMapper
 
     /// <summary>
     /// Maps a refused or failed send. A 400 is worded per code (consent, attachments) and shown next to the field; every other refusal
-    /// is one sentence above the form. A 401 and a 403 are handled by the navigation before this is asked.
+    /// is one sentence above the form. A 401 and a 403 are handled by the navigation before this is asked. <paramref name="dailyLimit"/> is the
+    /// number of the eligibility answer, for the daily-limit sentence (the 429 itself does not carry it).
     /// </summary>
-    public static ListingFormErrors MapContactCreate(MainFailure failure)
+    public static ListingFormErrors MapContactCreate(MainFailure failure, int? dailyLimit = null)
     {
         ArgumentNullException.ThrowIfNull(failure);
 
@@ -39,7 +40,7 @@ internal static partial class MainProblemMapper
                 "try-again" => UiText.TryAgainInAMoment,
                 _ => UiText.ReloadAndTryAgain,
             }),
-            429 when failure.Code == "contact-daily-limit" => ListingFormErrors.OfSummary(ContactTexts.DailyLimit(failure.AvailableAgainAt), retryAfter: failure.RetryAfter),
+            429 when failure.Code == "contact-daily-limit" => ListingFormErrors.OfSummary(ContactTexts.DailyLimit(dailyLimit, failure.AvailableAgainAt), retryAfter: failure.RetryAfter),
             429 => ListingFormErrors.OfSummary(
                 failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : UiText.TooManyRequestsWithoutWait,
                 retryAfter: failure.RetryAfter),
