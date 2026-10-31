@@ -1,3 +1,4 @@
+using AIAnimalFind.Email;
 using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
 using Auth.Api.Features.GoogleSignIn;
@@ -7,8 +8,10 @@ using Auth.Api.Features.Logout;
 using Auth.Api.Features.Refresh;
 using Auth.Api.Features.Register;
 using Auth.Api.Features.Users;
+using Auth.Api.Hosting.KeyVault;
 using Auth.Infrastructure;
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Erasure;
 using FluentValidation;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -18,10 +21,11 @@ namespace Auth.Api.Hosting;
 /// <summary>Composition of the Auth API: service registration and the middleware pipeline. <c>Program</c> only calls these.</summary>
 internal static class AuthApiHostingExtensions
 {
-    public static IServiceCollection AddAuthApi(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddAuthApi(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
 
         services.AddAuthInfrastructure(configuration);
         services.AddHttpContextAccessor();
@@ -38,6 +42,13 @@ internal static class AuthApiHostingExtensions
 
         // FEAT-010: finishes the erasure calls to Main that failed right after a deletion. Reads the database only while rows are pending.
         services.AddHostedService<ErasureDeliveryRetrier>();
+
+        // FEAT-012: the account-deletion confirmation e-mail. The e-mail block (ACS with Auth's ADR-0008 credential chain, or the Pickup folder in
+        // Development - which never touches the credential), Auth's share of the managed-domain budget (1 per minute, 2 per hour) and the
+        // dispatcher that sleeps while no confirmation is stored. Non-secret settings only; nothing connects to Azure here.
+        services.AddEmailSender(configuration, KeyVaultCredentialFactory.Create(environment), environment);
+        services.AddEmailSendBudget(configuration);
+        services.AddHostedService<DeletionConfirmationDispatcher>();
 
         return services;
     }

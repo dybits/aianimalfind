@@ -16,7 +16,7 @@ public sealed class GoogleCompositionTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddAuthApi(TestConfiguration.Build(overrides));
+        services.AddAuthApi(TestConfiguration.Build(overrides), TestHostEnvironment.Development());
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 

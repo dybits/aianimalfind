@@ -24,6 +24,11 @@ internal static class TestConfiguration
             ["Erasure:ServiceTokenAudience"] = "aianimalfind-main-internal",
             ["Erasure:RetryBackoff:0"] = "00:01:00",
             ["Erasure:RetryBackoff:1"] = "00:05:00",
+            ["Email:Provider"] = "Pickup",
+            ["Email:SenderAddress"] = "DoNotReply@aianimalfind.example",
+            ["Email:WebBaseUrl"] = "https://localhost:7201",
+            ["Email:MaxPerMinute"] = "1",
+            ["Email:MaxPerHour"] = "2",
         };
 
         if (overrides is not null)
