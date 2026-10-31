@@ -36,7 +36,11 @@ public sealed class UserErasureModelTests : IDisposable
     public void Model_UserErasure_HasNoForeignKeyAndNoNavigationToUsers()
     {
         Entity.GetForeignKeys().ShouldBeEmpty();
-        DesignModel.GetEntityTypes().SelectMany(type => type.GetForeignKeys()).ShouldNotContain(key => key.PrincipalEntityType == Entity);
+
+        // The only thing that may point at the erasure row is the temporary confirmation record of FEAT-012 (ADR-0024); nothing points to or from Users.
+        var keys = DesignModel.GetEntityTypes().SelectMany(type => type.GetForeignKeys()).ToList();
+        keys.Where(key => key.PrincipalEntityType == Entity).Select(key => key.DeclaringEntityType.GetTableName()).ShouldBe(["DeletionConfirmations"]);
+        keys.ShouldNotContain(key => key.DeclaringEntityType == Entity);
         Entity.GetNavigations().ShouldBeEmpty();
     }
 
