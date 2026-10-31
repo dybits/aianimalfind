@@ -177,7 +177,7 @@ else
         _author = _detail.IsAuthorView;
         _open = string.Equals(_detail.Status, "Open", StringComparison.Ordinal);
         _notice = NoticeFits(NoticeFromQuery, _detail.Status) ? ContactTexts.NoticeText(NoticeFromQuery) : null;
-        _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice;
+        _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice;
         _confirm = ConfirmStep();
     }
 
@@ -189,7 +189,7 @@ else
         ContactTexts.DeclinedNotice => status == "Declined",
         ContactTexts.WithdrawnNotice => status == "Withdrawn",
         ContactTexts.UnchangedNotice => status != "Open",
-        ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice => status == "Open",
+        ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice => status == "Open",
         _ => true,
     };
 

@@ -40,7 +40,7 @@ public sealed class ContactRequestClientTests
     [Trait("AC", "FEAT-011/US-1/S1")]
     public async Task Eligibility_GetsTheContractRouteWithTheBearerAndReadsTheState()
     {
-        var json = $$"""{"state":"Available","eligibleListings":[{{CardJson}}]}""";
+        var json = $$"""{"state":"Available","eligibleListings":[{{CardJson}}],"dailyLimit":10}""";
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, json);
 
         var result = await Create(handler).GetContactEligibilityAsync(_id, Cancel);

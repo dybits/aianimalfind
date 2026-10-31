@@ -42,7 +42,7 @@ public sealed class ListingDetailContactTests : WebTestContext
 
     private void Eligibility(string state, DateTimeOffset? sentAt = null, DateTimeOffset? again = null) =>
         _main.Setup(m => m.GetContactEligibilityAsync(_listingId, Any)).ReturnsAsync(MainResult<ContactEligibilityWire>.Success(
-            new ContactEligibilityWire { State = state, OpenRequestSentAt = sentAt, AvailableAgainAt = again }));
+            new ContactEligibilityWire { State = state, OpenRequestSentAt = sentAt, AvailableAgainAt = again, DailyLimit = 10 }));
 
     private IRenderedComponent<ListingDetails> RenderPage(ListingDetailsWire listing, bool signedIn = true)
     {

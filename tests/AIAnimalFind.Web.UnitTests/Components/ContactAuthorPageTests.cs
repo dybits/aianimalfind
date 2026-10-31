@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Claims;
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Main;
 using AIAnimalFind.Web.UnitTests.TestSupport;
@@ -60,7 +61,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
     private void Eligibility(string state, params ContactCardWire[] cards) =>
         _main.Setup(m => m.GetContactEligibilityAsync(_listing, Any)).ReturnsAsync(MainResult<ContactEligibilityWire>.Success(
-            new ContactEligibilityWire { State = state, EligibleListings = [.. cards], OpenRequestSentAt = new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), AvailableAgainAt = new DateTimeOffset(2026, 10, 29, 14, 30, 0, TimeSpan.Zero) }));
+            new ContactEligibilityWire { State = state, EligibleListings = [.. cards], OpenRequestSentAt = new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero), AvailableAgainAt = new DateTimeOffset(2026, 10, 29, 14, 30, 0, TimeSpan.Zero), DailyLimit = 10 }));
 
     private void EligibilityFails(MainFailure failure) =>
         _main.Setup(m => m.GetContactEligibilityAsync(_listing, Any)).ReturnsAsync(MainResult<ContactEligibilityWire>.Failed(failure));
@@ -417,6 +418,35 @@ public sealed class ContactAuthorPageTests : WebTestContext
         _http.Response.StatusCode.ShouldBe(pageStatus);
         Uri.ShouldEndWith("/contact");
         cut.FindAll("input[name=attached][checked]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/S9")]
+    public async Task Post_DailyLimit_UsesTheNumberOfTheEligibilityAnswer()
+    {
+        _main.Setup(m => m.GetContactEligibilityAsync(_listing, Any)).ReturnsAsync(MainResult<ContactEligibilityWire>.Success(
+            new ContactEligibilityWire { State = "Available", EligibleListings = [Card(_m1, "Mine")], DailyLimit = 5 }));
+        CreateReturns(Fails(429, "contact-daily-limit", TimeSpan.FromMinutes(40), new DateTimeOffset(2026, 10, 29, 14, 30, 0, TimeSpan.Zero)));
+        var cut = RenderPage(post: true, _m1);
+
+        await SubmitAsync(cut, consent: true);
+
+        cut.Markup.ShouldContain("Daily limit reached (5). Try again after 29 October 2026, 14:30 UTC.");
+        _http.Response.StatusCode.ShouldBe(429);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-011/US-1/S7")]
+    public async Task Post_WithoutAnEmailInTheSession_SendsNothing_AndSaysWhy()
+    {
+        _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10")], SessionCookie.Scheme));
+        var cut = RenderPage(post: true, _m1);
+
+        await SubmitAsync(cut, consent: true);
+
+        VerifyNoCreate();
+        cut.Markup.ShouldContain("We could not find the e-mail address of your account, so the request was not sent.");
+        _http.Response.StatusCode.ShouldBe(409);
     }
 
     [Fact]

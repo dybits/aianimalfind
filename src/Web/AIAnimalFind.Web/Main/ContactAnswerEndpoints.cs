@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Hosting;
 using Microsoft.AspNetCore.Antiforgery;
@@ -81,6 +82,13 @@ internal static class ContactAnswerEndpoints
             return new GenericErrorResult();
         }
 
+        var details = DetailsOf(id);
+        if (action == ContactAnswerAction.Accept && !HasAccountEmail(context.User))
+        {
+            // Main shares the address of the token and answers 401 without one, which would look like a signed-out session.
+            return new SeeOtherResult($"{details}?notice={ContactTexts.NoEmailNotice}");
+        }
+
         var result = await (action switch
         {
             ContactAnswerAction.Accept => main.AcceptContactRequestAsync(id, context.RequestAborted),
@@ -88,7 +96,6 @@ internal static class ContactAnswerEndpoints
             _ => main.WithdrawContactRequestAsync(id, context.RequestAborted),
         });
 
-        var details = DetailsOf(id);
         if (result.IsSuccess)
         {
             // The number in the menu may have changed: the next page asks Main again instead of waiting for the minute.
@@ -114,6 +121,10 @@ internal static class ContactAnswerEndpoints
             ? details
             : $"{details}?notice={MainProblemMapper.ContactAnswerNotice(failure)}");
     }
+
+    /// <summary>Whether the session carries the account's e-mail address, which Main needs to send a request or share an address.</summary>
+    internal static bool HasAccountEmail(ClaimsPrincipal user) =>
+        !string.IsNullOrWhiteSpace(user?.FindFirst(SessionCookie.EmailClaim)?.Value);
 
     private static string ChangedNotice(ContactAnswerAction action) => action switch
     {

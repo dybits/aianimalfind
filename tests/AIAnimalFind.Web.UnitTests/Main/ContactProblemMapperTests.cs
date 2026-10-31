@@ -53,16 +53,27 @@ public sealed class ContactProblemMapperTests
     [Trait("AC", "FEAT-011/US-1/S9")]
     public void Create_DailyLimit_UsesTheStorySentenceWithTheTime()
     {
-        var errors = MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit", TimeSpan.FromHours(1), _again));
+        var errors = MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit", TimeSpan.FromHours(1), _again), dailyLimit: 10);
 
         errors.Summary.ShouldBe(["Daily limit reached (10). Try again after 29 October 2026, 14:30 UTC."]);
         errors.RetryAfter.ShouldBe(TimeSpan.FromHours(1));
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-011/US-1/S9")]
+    [InlineData(5, "Daily limit reached (5). Try again later.")]
+    [InlineData(null, "Daily limit reached. Try again later.")]
+    [InlineData(0, "Daily limit reached. Try again later.")]
+    [InlineData(101, "Daily limit reached. Try again later.")]
+    public void Create_DailyLimit_ShowsTheNumberMainSent_OrNoNumber(int? limit, string expected)
+    {
+        MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit"), limit).Summary.ShouldBe([expected]);
+    }
+
     [Fact]
     public void Create_DailyLimitWithoutATime_SaysTryAgainLater()
     {
-        MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit")).Summary.ShouldBe(["Daily limit reached (10). Try again later."]);
+        MainProblemMapper.MapContactCreate(Failure(429, "contact-daily-limit"), dailyLimit: 10).Summary.ShouldBe(["Daily limit reached (10). Try again later."]);
     }
 
     [Fact]
