@@ -29,6 +29,9 @@ internal enum ContactState
 
     /// <summary>The person sent the most requests allowed in 24 hours (BR-4).</summary>
     DailyLimit,
+
+    /// <summary>The person's own e-mail address is not verified, so neither sending nor accepting is possible yet (FEAT-013).</summary>
+    EmailNotVerified,
 }
 
 internal static class ContactStates
@@ -44,6 +47,7 @@ internal static class ContactStates
         "CoolDown" => ContactState.CoolDown,
         "AlreadyShared" => ContactState.AlreadyShared,
         "DailyLimit" => ContactState.DailyLimit,
+        "EmailNotVerified" => ContactState.EmailNotVerified,
         _ => ContactState.Unknown,
     };
 }

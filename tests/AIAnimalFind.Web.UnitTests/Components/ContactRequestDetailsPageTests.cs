@@ -30,6 +30,9 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
         _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
+
+        // The people of these tests have a verified address (FEAT-013), so the pages are the ones of FEAT-011; the unverified cases are in ContactEmailVerificationWebTests.
+        _http.User = VerifiedUser();
     }
 
     private static CancellationToken Any => It.IsAny<CancellationToken>();

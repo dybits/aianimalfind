@@ -56,6 +56,12 @@
         <a class="button secondary" href="/listings/@Id.ToString("D")" data-cancel>@ContactTexts.Cancel</a>
     </EditForm>
 }
+else if (_state == ContactState.EmailNotVerified)
+{
+    <p class="notice" role="status" data-verify-email>@ContactTexts.NoticeVerifyEmail</p>
+    <p><a class="button" href="/account/email-verification" data-verify-link>@ContactTexts.VerifyEmailLinkText</a></p>
+    <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
+}
 else if (_state == ContactState.NoEligibleListing)
 {
     <p class="notice" role="status" data-no-eligible>@ContactTexts.NoEligibleListing</p>
@@ -218,6 +224,14 @@ else
         var failure = result.Failure;
         if (await Navigation.TryHandleAsync(HttpContext, failure, $"/listings/{Id:D}/contact"))
         {
+            return;
+        }
+
+        if (failure.StatusCode == StatusCodes.Status403Forbidden && failure.Code == MainProblemMapper.EmailNotVerifiedCode && !failure.IsUnavailable)
+        {
+            // Main refused because the address is not verified (the token said so): the same page as the eligibility state; nothing was sent or shared.
+            _state = ContactState.EmailNotVerified;
+            SetStatus(StatusCodes.Status403Forbidden);
             return;
         }
 

@@ -65,6 +65,11 @@ else if (_detail is not null)
         }
     }
 
+    @if (_unverified && _author && _open)
+    {
+        <p class="notice" role="status" data-verify-note>@ContactTexts.NoticeVerifyEmail. <a href="/account/email-verification" data-verify-link>@ContactTexts.VerifyEmailLinkText</a></p>
+    }
+
     @if (_confirm is { } confirm)
     {
         <section class="contact-confirm" aria-labelledby="confirm-heading" data-confirm="@confirm.Action">
@@ -82,7 +87,16 @@ else if (_detail is not null)
         <div class="contact-actions" data-actions>
             @if (_author)
             {
-                <a class="button" href="@ConfirmPath("accept")" data-accept>@ContactTexts.AcceptButton</a>
+                @if (_unverified)
+                {
+                    @* FEAT-013: sharing needs a verified address. Accepting is explained, not offered; declining stays possible (nothing is shared). *@
+                    <span class="button disabled" aria-disabled="true" data-accept-disabled>@ContactTexts.AcceptButton</span>
+                }
+                else
+                {
+                    <a class="button" href="@ConfirmPath("accept")" data-accept>@ContactTexts.AcceptButton</a>
+                }
+
                 <a class="button secondary" href="@ConfirmPath("decline")" data-decline>@ContactTexts.DeclineButton</a>
             }
             else
@@ -126,6 +140,7 @@ else
     private string? _notice;
     private string _message = ContactTexts.ContactUnavailable;
     private Confirm? _confirm;
+    private bool _unverified;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -174,10 +189,11 @@ else
         }
 
         _detail = result.Value;
+        _unverified = !string.Equals(HttpContext?.User.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
         _author = _detail.IsAuthorView;
         _open = string.Equals(_detail.Status, "Open", StringComparison.Ordinal);
         _notice = NoticeFits(NoticeFromQuery, _detail.Status) ? ContactTexts.NoticeText(NoticeFromQuery) : null;
-        _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice;
+        _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice or ContactTexts.VerifyEmailNotice;
         _confirm = ConfirmStep();
     }
 
@@ -189,7 +205,7 @@ else
         ContactTexts.DeclinedNotice => status == "Declined",
         ContactTexts.WithdrawnNotice => status == "Withdrawn",
         ContactTexts.UnchangedNotice => status != "Open",
-        ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice => status == "Open",
+        ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice or ContactTexts.VerifyEmailNotice => status == "Open",
         _ => true,
     };
 
@@ -203,7 +219,7 @@ else
 
         return (ConfirmFromQuery, _author) switch
         {
-            ("accept", true) => new Confirm("accept", ContactTexts.ConfirmAcceptHeading, ContactTexts.ConfirmAcceptText, ContactTexts.AcceptButton),
+            ("accept", true) when !_unverified => new Confirm("accept", ContactTexts.ConfirmAcceptHeading, ContactTexts.ConfirmAcceptText, ContactTexts.AcceptButton),
             ("decline", true) => new Confirm("decline", ContactTexts.ConfirmDeclineHeading, ContactTexts.ConfirmDeclineText, ContactTexts.DeclineButton),
             ("withdraw", false) => new Confirm("withdraw", ContactTexts.ConfirmWithdrawHeading, ContactTexts.ConfirmWithdrawText, ContactTexts.WithdrawButton),
             _ => null,

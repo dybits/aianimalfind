@@ -175,8 +175,8 @@ public sealed partial class AcceptanceTraceabilityTests
         "FEAT-013/US-1/S1", "FEAT-013/US-1/S2", "FEAT-013/US-1/S3",
         "FEAT-013/US-2/S1", "FEAT-013/US-2/S2", "FEAT-013/US-2/S3", "FEAT-013/US-2/S4", "FEAT-013/US-2/S5", "FEAT-013/US-2/S6",
         "FEAT-013/US-3/S1", "FEAT-013/US-3/S2", "FEAT-013/US-3/S3", "FEAT-013/US-3/S4", "FEAT-013/US-3/S5", "FEAT-013/US-3/S6",
-        "FEAT-013/US-4/S1", "FEAT-013/US-4/S5", "FEAT-013/US-4/S6",
-    ]; // US-4/S2 to S4 are added by the contact pages (T14)
+        "FEAT-013/US-4/S1", "FEAT-013/US-4/S2", "FEAT-013/US-4/S3", "FEAT-013/US-4/S4", "FEAT-013/US-4/S5", "FEAT-013/US-4/S6",
+    ];
 
     [GeneratedRegex(@"^FEAT-013/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature013ScenarioTag();

@@ -88,6 +88,8 @@ internal static class ContactTexts
     public const string NoticeUnchanged = "This request had been answered already. Nothing was changed.";
     public const string NoticeThrottled = "Too many requests. Please wait a moment and try again.";
     public const string NoticeUnavailable = "This is temporarily unavailable. Please try again in a moment.";
+    public const string NoticeVerifyEmail = "Verify your e-mail first";
+    public const string VerifyEmailLinkText = "Verify your e-mail";
     public const string NoticeNoEmail = "We could not find the e-mail address of your account, so nothing was shared. Please sign out, sign in again and try once more.";
 
     // The contact form when the session carries no e-mail address (Main needs it to send and answers 401 without it).
@@ -102,6 +104,7 @@ internal static class ContactTexts
     public const string ThrottledNotice = "throttled";
     public const string UnavailableNotice = "unavailable";
     public const string NoEmailNotice = "no-email";
+    public const string VerifyEmailNotice = "verify-email";
 
     /// <summary>The words of a notice name, or <see langword="null"/> for a name Web did not write.</summary>
     public static string? NoticeText(string? name) => name switch
@@ -114,6 +117,7 @@ internal static class ContactTexts
         ThrottledNotice => NoticeThrottled,
         UnavailableNotice => NoticeUnavailable,
         NoEmailNotice => NoticeNoEmail,
+        VerifyEmailNotice => NoticeVerifyEmail,
         _ => null,
     };
 

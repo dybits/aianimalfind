@@ -7,6 +7,9 @@ namespace AIAnimalFind.Web.Main;
 internal static partial class MainProblemMapper
 {
     /// <summary>The field name of the consent checkbox in <see cref="ListingFormErrors"/> of the contact form.</summary>
+    /// <summary>The stable code of Main's 403 for a caller whose e-mail address is not verified (FEAT-013).</summary>
+    public const string EmailNotVerifiedCode = "email-not-verified";
+
     public const string ContactConsentField = "consent";
 
     /// <summary>The field name of the attached listings in <see cref="ListingFormErrors"/> of the contact form.</summary>
@@ -28,6 +31,7 @@ internal static partial class MainProblemMapper
 
         return failure.StatusCode switch
         {
+            403 when failure.Code == EmailNotVerifiedCode => ListingFormErrors.OfSummary(ContactTexts.NoticeVerifyEmail),
             400 => MapContactBadRequest(failure),
             409 => ListingFormErrors.OfSummary(failure.Code switch
             {
@@ -64,6 +68,7 @@ internal static partial class MainProblemMapper
 
         return failure.StatusCode switch
         {
+            403 when failure.Code == EmailNotVerifiedCode => ContactTexts.NoticeVerifyEmail,
             429 => failure.RetryAfter is { } wait ? UiText.ListingThrottled(Auth.RetryAfter.Describe(wait)) : ContactTexts.NoticeThrottled,
             503 => ContactTexts.NoticeUnavailable,
             _ => UiText.ReloadAndTryAgain,
@@ -74,6 +79,11 @@ internal static partial class MainProblemMapper
     public static string ContactAnswerNotice(MainFailure failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
+
+        if (failure.StatusCode == 403 && failure.Code == EmailNotVerifiedCode && !failure.IsUnavailable)
+        {
+            return ContactTexts.VerifyEmailNotice;
+        }
 
         return failure.StatusCode == 429 && !failure.IsUnavailable ? ContactTexts.ThrottledNotice : ContactTexts.UnavailableNotice;
     }

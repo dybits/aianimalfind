@@ -34,6 +34,11 @@
 
             case View.Message:
                 <p data-contact-state="@_stateName">@_message</p>
+                @if (_stateName == "EmailNotVerified")
+                {
+                    <p><a href="/account/email-verification" data-verify-link>@ContactTexts.VerifyEmailLinkText</a></p>
+                }
+
                 break;
         }
     </section>
@@ -137,6 +142,9 @@
                 break;
             case ContactState.DailyLimit:
                 Say("DailyLimit", ContactTexts.DailyLimit(eligibility.DailyLimit, eligibility.AvailableAgainAt));
+                break;
+            case ContactState.EmailNotVerified:
+                Say("EmailNotVerified", ContactTexts.NoticeVerifyEmail);
                 break;
             default:
                 Say("Unavailable", ContactTexts.ContactUnavailable);
