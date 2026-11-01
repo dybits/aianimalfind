@@ -56,4 +56,10 @@ public enum EmailVerificationResendRefusal
 
     /// <summary>The account already got the maximum number of links in the last hour.</summary>
     HourlyLimit = 1,
+
+    /// <summary>The account already got the maximum number of links in the last 24 hours (SEC-013-01).</summary>
+    DailyCap = 2,
+
+    /// <summary>The last hourly send of the shared budget is reserved for registrations and the deletion mail (SEC-013-01).</summary>
+    BudgetReserve = 3,
 }

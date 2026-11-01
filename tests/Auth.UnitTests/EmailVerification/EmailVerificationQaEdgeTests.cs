@@ -72,7 +72,7 @@ public sealed class EmailVerificationQaEdgeTests : IDisposable
         var now = _time.GetUtcNow();
         var last = now - TimeSpan.FromSeconds(10);
         _store.Setup(s => s.LockAccountAsync(_user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(new VerificationAccount("qa@example.test", false));
-        _store.Setup(s => s.GetHistoryAsync(_user.Id, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+        _store.Setup(s => s.GetHistoryAsync(_user.Id, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new VerificationHistory(last, 3, now - TimeSpan.FromMinutes(40)));
 
         var result = await Service().IssueAsync(_user.Id, EmailVerificationOrigin.Resend, Ct);

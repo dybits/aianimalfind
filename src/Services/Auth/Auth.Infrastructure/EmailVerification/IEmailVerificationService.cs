@@ -23,6 +23,9 @@ public enum EmailVerificationIssueStatus
 
     /// <summary>The account does not exist (deleted meanwhile).</summary>
     UserNotFound = 6,
+
+    /// <summary>The account already got the maximum number of links in 24 hours; see <see cref="EmailVerificationIssueResult.RetryAt"/>. Nothing was issued.</summary>
+    DailyLimit = 7,
 }
 
 /// <summary>The outcome of an issue attempt. <see cref="RetryAt"/> is set for <see cref="EmailVerificationIssueStatus.Cooldown"/> and <see cref="EmailVerificationIssueStatus.HourlyLimit"/>.</summary>

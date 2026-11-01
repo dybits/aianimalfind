@@ -13,6 +13,7 @@ public sealed class EmailVerificationOptions
     public const string LinkLifetimeKey = SectionName + ":LinkLifetime";
     public const string CooldownKey = SectionName + ":Cooldown";
     public const string MaxPerHourKey = SectionName + ":MaxPerHour";
+    public const string MaxPerDayKey = SectionName + ":MaxPerDay";
     public const string SendTimeoutKey = SectionName + ":SendTimeout";
     public const string TokenRetentionKey = SectionName + ":TokenRetention";
 
@@ -22,8 +23,14 @@ public sealed class EmailVerificationOptions
     /// <summary>The wait between two links of one account (story: 60 seconds). Registration is exempt.</summary>
     public TimeSpan Cooldown { get; set; } = TimeSpan.FromSeconds(60);
 
-    /// <summary>How many links one account may get in a rolling hour, the registration link included (story: 3).</summary>
-    public int MaxPerHour { get; set; } = 3;
+    /// <summary>How many links one account may get in a rolling hour, the registration link included (story: 3; lowered to 2 by SEC-013-01 so it never exceeds Auth's process budget <c>Email:MaxPerHour</c>).</summary>
+    public int MaxPerHour { get; set; } = 2;
+
+    /// <summary>
+    /// How many links one account may get in a rolling 24 hours, the registration link included (SEC-013-01: one account must not drain the shared
+    /// send budget for days). Counted from token rows, so <see cref="TokenRetention"/> must be at least 24 hours.
+    /// </summary>
+    public int MaxPerDay { get; set; } = 5;
 
     /// <summary>The longest the request waits for the mail provider (ADR-0025: 5 seconds).</summary>
     public TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(5);

@@ -68,7 +68,7 @@ public sealed class AuthMetrics
         // E-mail verification (FEAT-013). Fixed low-cardinality tags only (origin, outcome, result, reason); no address, token or user id.
         _verificationIssued = meter.CreateCounter<long>("auth.email_verification.issued", unit: "{link}", description: "Verification links issued or refused for budget reasons, by origin (registration, resend) and outcome.");
         _verificationConfirmed = meter.CreateCounter<long>("auth.email_verification.confirmed", unit: "{link}", description: "Verification links opened, by result (verified, already_verified, expired, no_longer_valid, invalid).");
-        _verificationResendRefused = meter.CreateCounter<long>("auth.email_verification.resend_refused", unit: "{request}", description: "Resend requests refused, by reason (cooldown, hourly_limit).");
+        _verificationResendRefused = meter.CreateCounter<long>("auth.email_verification.resend_refused", unit: "{request}", description: "Resend requests refused, by reason (cooldown, hourly_limit, daily_cap, budget_reserve).");
         meter.CreateObservableGauge(
             "auth.deletion_confirmation.pending",
             () => new[]
@@ -176,9 +176,15 @@ public sealed class AuthMetrics
                 _ => "invalid",
             }));
 
-    /// <summary>A resend was refused by the cooldown or the hourly cap.</summary>
+    /// <summary>A resend was refused by the cooldown, the hourly or daily cap or the budget reserve.</summary>
     public void EmailVerificationResendRefused(EmailVerificationResendRefusal reason) =>
         _verificationResendRefused.Add(
             1,
-            new KeyValuePair<string, object?>("reason", reason == EmailVerificationResendRefusal.Cooldown ? "cooldown" : "hourly_limit"));
+            new KeyValuePair<string, object?>("reason", reason switch
+            {
+                EmailVerificationResendRefusal.Cooldown => "cooldown",
+                EmailVerificationResendRefusal.DailyCap => "daily_cap",
+                EmailVerificationResendRefusal.BudgetReserve => "budget_reserve",
+                _ => "hourly_limit",
+            }));
 }

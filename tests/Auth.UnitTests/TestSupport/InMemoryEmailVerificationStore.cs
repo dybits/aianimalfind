@@ -17,14 +17,17 @@ internal sealed class InMemoryEmailVerificationStore(InMemoryUserStore users) : 
         return Task.FromResult(user is null ? null : new VerificationAccount(user.Email, user.EmailConfirmed));
     }
 
-    public Task<VerificationHistory> GetHistoryAsync(Guid userId, DateTimeOffset windowStart, CancellationToken cancellationToken)
+    public Task<VerificationHistory> GetHistoryAsync(Guid userId, DateTimeOffset windowStart, DateTimeOffset dayStart, CancellationToken cancellationToken)
     {
         var mine = _rows.Where(row => row.UserId == userId).ToList();
         var inWindow = mine.Where(row => row.IssuedAt > windowStart).OrderBy(row => row.IssuedAt).ToList();
+        var inDay = mine.Where(row => row.IssuedAt > dayStart).OrderBy(row => row.IssuedAt).ToList();
         return Task.FromResult(new VerificationHistory(
             mine.Count == 0 ? null : mine.Max(row => row.IssuedAt),
             inWindow.Count,
-            inWindow.Count == 0 ? null : inWindow[0].IssuedAt));
+            inWindow.Count == 0 ? null : inWindow[0].IssuedAt,
+            inDay.Count,
+            inDay.Count == 0 ? null : inDay[0].IssuedAt));
     }
 
     public Task<Guid> IssueAsync(Guid userId, byte[] tokenHash, DateTimeOffset now, DateTimeOffset expiresAt, DateTimeOffset trimBefore, CancellationToken cancellationToken)

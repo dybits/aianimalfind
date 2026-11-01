@@ -117,6 +117,17 @@ public sealed class DeletionConfirmationStartupTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-013/BR-3")]
+    public void PerAccountVerificationCap_AboveTheProcessEmailBudget_FailsTheStart_NamingOnlyTheKeys()
+    {
+        using var provider = Build(TestHostEnvironment.Development(), ("EmailVerification:MaxPerHour", "3"));
+
+        var failure = Should.Throw<OptionsValidationException>(() => Validate(provider));
+
+        failure.Failures.ShouldBe(["EmailVerification:MaxPerHour must not exceed Email:MaxPerHour."]);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-012/US-1/S6")]
     public void AuthsSendBudget_IsOnePerMinuteAndTwoPerHour()
     {

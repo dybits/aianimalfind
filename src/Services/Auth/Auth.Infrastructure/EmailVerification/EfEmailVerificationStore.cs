@@ -12,16 +12,23 @@ internal sealed class EfEmailVerificationStore(AuthDbContext db) : IEmailVerific
     public async Task<VerificationAccount?> LockAccountAsync(Guid userId, CancellationToken cancellationToken) =>
         await LockedAccount(userId).FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<VerificationHistory> GetHistoryAsync(Guid userId, DateTimeOffset windowStart, CancellationToken cancellationToken)
+    public async Task<VerificationHistory> GetHistoryAsync(Guid userId, DateTimeOffset windowStart, DateTimeOffset dayStart, CancellationToken cancellationToken)
     {
         var last = await db.EmailVerificationTokens
             .AsNoTracking()
             .Where(token => token.UserId == userId)
             .MaxAsync(token => (DateTimeOffset?)token.IssuedAt, cancellationToken);
 
-        var inWindow = await IssuedInWindow(userId, windowStart).ToListAsync(cancellationToken);
+        // One query for the 24 hours (at most MaxPerDay rows); the hour is a subset of it.
+        var inDay = await IssuedInWindow(userId, dayStart).ToListAsync(cancellationToken);
+        var inWindow = inDay.Where(issued => issued > windowStart).ToList();
 
-        return new VerificationHistory(last, inWindow.Count, inWindow.Count == 0 ? null : inWindow[0]);
+        return new VerificationHistory(
+            last,
+            inWindow.Count,
+            inWindow.Count == 0 ? null : inWindow[0],
+            inDay.Count,
+            inDay.Count == 0 ? null : inDay[0]);
     }
 
     public async Task<Guid> IssueAsync(
@@ -71,7 +78,7 @@ internal sealed class EfEmailVerificationStore(AuthDbContext db) : IEmailVerific
             .AsNoTracking()
             .Select(token => new VerificationLink(token.Id, token.UserId, token.ExpiresAt, token.ConsumedAt, token.SupersededAt));
 
-    /// <summary>The issue times inside the rolling hour, oldest first (served by <c>IX_EmailVerificationTokens_UserId_IssuedAt</c>).</summary>
+    /// <summary>The issue times inside a rolling window, oldest first (served by <c>IX_EmailVerificationTokens_UserId_IssuedAt</c>).</summary>
     internal IQueryable<DateTimeOffset> IssuedInWindow(Guid userId, DateTimeOffset windowStart) =>
         db.EmailVerificationTokens
             .AsNoTracking()

@@ -39,7 +39,8 @@ internal sealed partial class ResendEmailVerificationHandler(IEmailVerificationS
             EmailVerificationIssueStatus.Sent => TypedResults.Accepted((string?)null, new ResendEmailVerificationResponse("Sent")),
             EmailVerificationIssueStatus.AlreadyVerified => TypedResults.Ok(new ResendEmailVerificationResponse("AlreadyVerified")),
             EmailVerificationIssueStatus.Cooldown => Problems.VerificationResendCooldown(WaitFor(result), result.RetryAt),
-            EmailVerificationIssueStatus.HourlyLimit => Problems.VerificationResendHourlyLimit(WaitFor(result), result.RetryAt),
+            EmailVerificationIssueStatus.HourlyLimit or EmailVerificationIssueStatus.DailyLimit =>
+                Problems.VerificationResendHourlyLimit(WaitFor(result), result.RetryAt),
             EmailVerificationIssueStatus.UserNotFound => AccountDeletionSupport.Challenge(),
             _ => Problems.VerificationEmailUnavailable(),
         };

@@ -78,6 +78,8 @@ public sealed class EmailVerificationAuditTests : IDisposable
     [Trait("AC", "FEAT-013/US-5/S1")]
     [InlineData(EmailVerificationResendRefusal.Cooldown, "cooldown")]
     [InlineData(EmailVerificationResendRefusal.HourlyLimit, "hourly_limit")]
+    [InlineData(EmailVerificationResendRefusal.DailyCap, "daily_cap")]
+    [InlineData(EmailVerificationResendRefusal.BudgetReserve, "budget_reserve")]
     public void ResendRefused_Logs1804_AndCountsByReason(EmailVerificationResendRefusal reason, string tag)
     {
         using var counter = _harness.Collect("auth.email_verification.resend_refused");

@@ -426,7 +426,7 @@ public sealed partial class AuthAudit
             }
         });
 
-    /// <summary>1804: a resend was refused by the cooldown or the hourly cap (user id and reason only).</summary>
+    /// <summary>1804: a resend was refused (cooldown, hourly or daily cap, budget reserve; user id and reason only).</summary>
     public void EmailVerificationResendRefused(Guid userId, EmailVerificationResendRefusal reason) =>
         Write(1804, () =>
         {

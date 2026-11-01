@@ -27,16 +27,25 @@ public sealed class EmailVerificationOptionsValidator : IValidateOptions<EmailVe
             failures.Add($"{EmailVerificationOptions.MaxPerHourKey} must be between 1 and 20.");
         }
 
+        if (options.MaxPerDay is < 1 or > 50)
+        {
+            failures.Add($"{EmailVerificationOptions.MaxPerDayKey} must be between 1 and 50.");
+        }
+        else if (options.MaxPerDay < options.MaxPerHour)
+        {
+            failures.Add($"{EmailVerificationOptions.MaxPerDayKey} must be at least {EmailVerificationOptions.MaxPerHourKey}.");
+        }
+
         if (options.SendTimeout < TimeSpan.FromSeconds(1) || options.SendTimeout > TimeSpan.FromSeconds(30))
         {
             failures.Add($"{EmailVerificationOptions.SendTimeoutKey} must be between 1 and 30 seconds.");
         }
 
-        // The cooldown and the hourly cap are counted from token rows, and issuing trims rows older than the retention: a retention
-        // under one hour (the cooldown is at most one hour) would silently lift the cap.
-        if (options.TokenRetention < options.LinkLifetime || options.TokenRetention < TimeSpan.FromHours(1) || options.TokenRetention > TimeSpan.FromDays(365))
+        // The cooldown, the hourly cap and the daily cap are counted from token rows, and issuing trims rows older than the retention: a
+        // retention under 24 hours would silently lift the daily cap.
+        if (options.TokenRetention < options.LinkLifetime || options.TokenRetention < TimeSpan.FromHours(24) || options.TokenRetention > TimeSpan.FromDays(365))
         {
-            failures.Add($"{EmailVerificationOptions.TokenRetentionKey} must be at least the link lifetime and one hour, and at most 365 days.");
+            failures.Add($"{EmailVerificationOptions.TokenRetentionKey} must be at least the link lifetime and 24 hours, and at most 365 days.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

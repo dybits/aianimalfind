@@ -36,6 +36,13 @@ internal sealed class EmailVerificationService(
     internal const string SenderExceptionCode = "SenderException";
 
     private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
+    private static readonly TimeSpan _day = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// SEC-013-01: a resend never takes the last hourly send of the shared budget, so a registration mail (and, on top of the deletion reserve, the
+    /// deletion mail) still gets through when one account keeps resending.
+    /// </summary>
+    internal const int ResendHourlyReserve = 1;
 
     /// <inheritdoc/>
     public async Task<EmailVerificationIssueResult> IssueAsync(Guid userId, EmailVerificationOrigin origin, CancellationToken cancellationToken)
@@ -48,12 +55,14 @@ internal sealed class EmailVerificationService(
         string? token = null;
         Guid messageId = Guid.Empty;
         var budgetTaken = false;
+        var reserveRefused = false;
 
         await transactions.RunAsync(
             async ct =>
             {
                 // A repeated attempt of the transaction (transient database error) starts from scratch, but the budget is taken only once.
                 refused = null;
+                reserveRefused = false;
                 token = null;
 
                 var account = await store.LockAccountAsync(userId, ct);
@@ -71,7 +80,7 @@ internal sealed class EmailVerificationService(
 
                 if (origin == EmailVerificationOrigin.Resend)
                 {
-                    var history = await store.GetHistoryAsync(userId, now - _hour, ct);
+                    var history = await store.GetHistoryAsync(userId, now - _hour, now - _day, ct);
                     if (history.LastIssuedAt is { } last && last + settings.Cooldown > now)
                     {
                         refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.Cooldown, last + settings.Cooldown);
@@ -83,14 +92,25 @@ internal sealed class EmailVerificationService(
                         refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.HourlyLimit, oldest + _hour);
                         return false;
                     }
+
+                    if (history.CountInDay >= settings.MaxPerDay && history.OldestInDay is { } oldestInDay)
+                    {
+                        refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.DailyLimit, oldestInDay + _day);
+                        return false;
+                    }
                 }
 
                 if (!budgetTaken)
                 {
-                    // One atomic check-and-record. A refused acquire writes nothing and consumes no counter.
-                    if (!throttle.TryAcquire(now, backlog.WaitingForBudget ? 1 : 0))
+                    // One atomic check-and-record. A refused acquire writes nothing and consumes no counter. A resend keeps the last send of the
+                    // hour (and the deletion reserve) back for registrations.
+                    var reserve = (backlog.WaitingForBudget ? 1 : 0) + (origin == EmailVerificationOrigin.Resend ? ResendHourlyReserve : 0);
+                    if (!throttle.TryAcquire(now, reserve))
                     {
                         refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.BudgetExhausted);
+
+                        // Only the reserve kept it back when the budget would still have allowed a send without it.
+                        reserveRefused = origin == EmailVerificationOrigin.Resend && throttle.Allowance(now) > 0;
                         return false;
                     }
 
@@ -112,7 +132,7 @@ internal sealed class EmailVerificationService(
 
         if (refused is not null)
         {
-            Report(userId, origin, refused);
+            Report(userId, origin, refused, reserveRefused);
             return refused;
         }
 
@@ -211,7 +231,7 @@ internal sealed class EmailVerificationService(
         return result;
     }
 
-    private void Report(Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueResult refused)
+    private void Report(Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueResult refused, bool reserveRefused)
     {
         switch (refused.Status)
         {
@@ -221,7 +241,15 @@ internal sealed class EmailVerificationService(
             case EmailVerificationIssueStatus.HourlyLimit:
                 audit.EmailVerificationResendRefused(userId, EmailVerificationResendRefusal.HourlyLimit);
                 break;
+            case EmailVerificationIssueStatus.DailyLimit:
+                audit.EmailVerificationResendRefused(userId, EmailVerificationResendRefusal.DailyCap);
+                break;
             case EmailVerificationIssueStatus.BudgetExhausted:
+                if (reserveRefused)
+                {
+                    audit.EmailVerificationResendRefused(userId, EmailVerificationResendRefusal.BudgetReserve);
+                }
+
                 audit.EmailVerificationIssued(userId, origin, EmailVerificationIssueOutcome.BudgetExhausted);
                 EmailVerificationLog.BudgetExhausted(logger, userId, origin);
                 break;

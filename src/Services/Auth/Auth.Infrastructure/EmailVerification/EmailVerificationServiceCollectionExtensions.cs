@@ -24,6 +24,7 @@ public static class EmailVerificationServiceCollectionExtensions
             .ValidateOnStart();
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
+        services.AddSingleton<IValidateOptions<EmailVerificationOptions>>(new EmailVerificationBudgetValidator(configuration));
 
         services.TryAddSingleton<IDeletionConfirmationBacklog, DeletionConfirmationBacklog>();
         services.TryAddSingleton<IEmailVerificationTokenGenerator, EmailVerificationTokenGenerator>();

@@ -16,7 +16,8 @@ public sealed class EmailVerificationBasicsTests
 
         options.LinkLifetime.ShouldBe(TimeSpan.FromHours(24));
         options.Cooldown.ShouldBe(TimeSpan.FromSeconds(60));
-        options.MaxPerHour.ShouldBe(3);
+        options.MaxPerHour.ShouldBe(2);
+        options.MaxPerDay.ShouldBe(5);
         options.SendTimeout.ShouldBe(TimeSpan.FromSeconds(5));
         options.TokenRetention.ShouldBe(TimeSpan.FromDays(30));
         new EmailVerificationOptionsValidator().Validate(null, options).Succeeded.ShouldBeTrue();
@@ -49,9 +50,9 @@ public sealed class EmailVerificationBasicsTests
 
     [Theory]
     [Trait("AC", "FEAT-013/BR-3")]
-    [InlineData(59, false)]
-    [InlineData(60, true)]
-    public void Options_TokenRetentionUnderOneHour_IsRefused_SoTheHourlyCapCannotBeTrimmedAway(int retentionMinutes, bool valid)
+    [InlineData(23 * 60 + 59, false)]
+    [InlineData(24 * 60, true)]
+    public void Options_TokenRetentionUnder24Hours_IsRefused_SoTheCapsCannotBeTrimmedAway(int retentionMinutes, bool valid)
     {
         var options = new EmailVerificationOptions
         {

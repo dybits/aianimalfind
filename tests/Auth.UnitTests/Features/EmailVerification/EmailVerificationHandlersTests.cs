@@ -201,6 +201,20 @@ public sealed class EmailVerificationHandlersTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-013/US-3/S3")]
+    public async Task Resend_DailyLimit_Is429WithRetryAfter_ReusingTheLimitType()
+    {
+        IssueReturns(EmailVerificationIssueStatus.DailyLimit, _time.GetUtcNow().AddHours(3));
+
+        var response = await Resend().HandleAsync(TestPrincipals.User(), Ct);
+
+        var problem = response.ShouldBeOfType<ProblemWithRetryAfter>();
+        problem.Problem.StatusCode.ShouldBe(429);
+        problem.RetryAfterSeconds.ShouldBe(3 * 3600);
+        (await ExecuteAsync(response)).Body.ShouldContain("verification-resend-hourly-limit");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-013/US-3/S2")]
     public async Task Resend_RetryTimeInThePast_StillGivesAtLeastOneSecond()
     {

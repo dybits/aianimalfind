@@ -79,7 +79,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
         _store.Setup(s => s.LockAccountAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(new VerificationAccount(email, confirmed));
 
     private void History(DateTimeOffset? last, int inWindow = 0, DateTimeOffset? oldest = null) =>
-        _store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+        _store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new VerificationHistory(last, inWindow, oldest));
 
     private void IssueWorks() =>
@@ -107,7 +107,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
         var result = await Service().IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
 
         result.ShouldBe(new EmailVerificationIssueResult(EmailVerificationIssueStatus.Sent));
-        _store.Verify(s => s.GetHistoryAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _store.Verify(s => s.GetHistoryAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
         var message = sent.ShouldHaveSingleItem();
         message.MessageId.ShouldBe(_rowId);
         message.To.ShouldBe(Address);
@@ -156,6 +156,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
     [Trait("AC", "FEAT-013/US-3/S3")]
     public async Task Resend_ThirdRowInTheHourIsFine_FourthIsRefusedWithTheRetryTime()
     {
+        _options.MaxPerHour = 3;
         var oldest = Now - TimeSpan.FromMinutes(50);
         Account();
         History(last: Now - TimeSpan.FromMinutes(5), inWindow: 2, oldest: oldest);
@@ -165,7 +166,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
 
         var store = new Mock<IEmailVerificationStore>(MockBehavior.Strict);
         store.Setup(s => s.LockAccountAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(new VerificationAccount(Address, false));
-        store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+        store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new VerificationHistory(Now - TimeSpan.FromMinutes(5), 3, oldest));
         var service = new EmailVerificationService(
             store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _backlog, Options.Create(_options),
