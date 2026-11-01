@@ -166,6 +166,22 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-012/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature012ScenarioTag();
 
+    // FEAT-013 (01-story.md): US-1 6, US-2 6, US-3 6, US-4 7, US-5 2 scenarios (numbered in the order of the story text).
+    private static readonly Dictionary<int, int> _feature013ScenarioCounts = new()
+    {
+        [1] = 6,
+        [2] = 6,
+        [3] = 6,
+        [4] = 7,
+        [5] = 2,
+    };
+
+    // FEAT-013 scenarios whose Auth part has at least one unit test. Not here: US-4/S1, S6 (banner: Web), S2-S5 are Main/Web, US-5/S2 (no endpoint exists: exposure test is tagged).
+    private static readonly string[] _feature013CoveredByUnitTests = []; // filled in T10 when all tagged tests exist
+
+    [GeneratedRegex(@"^FEAT-013/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature013ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-\d+/")]
     private static partial Regex AnyFeaturePrefix();
 
@@ -209,6 +225,10 @@ public sealed partial class AcceptanceTraceabilityTests
         else if (tag.StartsWith("FEAT-012/", StringComparison.Ordinal))
         {
             ValidateFeatureTag(tag, Feature012ScenarioTag(), @"^FEAT-012/(BR-\d+|NFR-[A-Za-z]+)$", _feature012ScenarioCounts);
+        }
+        else if (tag.StartsWith("FEAT-013/", StringComparison.Ordinal))
+        {
+            ValidateFeatureTag(tag, Feature013ScenarioTag(), @"^FEAT-013/(BR-\d+|NFR-[A-Za-z]+)$", _feature013ScenarioCounts);
         }
         else
         {
@@ -276,7 +296,21 @@ public sealed partial class AcceptanceTraceabilityTests
         _feature012CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-013/NFR-Traceability")]
+    public void Feature013Scenarios_ThatAuthTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature013CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
     [Theory]
+    [InlineData("FEAT-013/US-1/S7")]
+    [InlineData("FEAT-013/US-4/S8")]
+    [InlineData("FEAT-013/US-5/S3")]
+    [InlineData("FEAT-013/US-6/S1")]
+    [InlineData("FEAT-013/X")]
     [InlineData("FEAT-012/US-1/S13")]
     [InlineData("FEAT-012/US-2/S3")]
     [InlineData("FEAT-012/US-3/S1")]
@@ -316,6 +350,9 @@ public sealed partial class AcceptanceTraceabilityTests
     [InlineData("FEAT-012/US-1/S12")]
     [InlineData("FEAT-012/US-2/S2")]
     [InlineData("FEAT-012/BR-6")]
+    [InlineData("FEAT-013/US-4/S7")]
+    [InlineData("FEAT-013/BR-8")]
+    [InlineData("FEAT-013/NFR-Privacy")]
     [InlineData("FEAT-012/NFR-Privacy")]
     public void FeatureValidation_AcceptsScenariosOfTheFeatureStories(string tag)
     {

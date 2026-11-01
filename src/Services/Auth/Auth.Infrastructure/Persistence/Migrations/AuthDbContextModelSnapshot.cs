@@ -81,6 +81,48 @@ namespace Auth.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Auth.Infrastructure.EmailVerification.EmailVerificationToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EmailVerificationTokens_TokenHash");
+
+                    b.HasIndex("UserId", "IssuedAt")
+                        .HasDatabaseName("IX_EmailVerificationTokens_UserId_IssuedAt");
+
+                    b.ToTable("EmailVerificationTokens", "auth", t =>
+                        {
+                            t.HasCheckConstraint("CK_EmailVerificationTokens_Expiry", "[ExpiresAt] > [IssuedAt]");
+
+                            t.HasCheckConstraint("CK_EmailVerificationTokens_State", "NOT ([ConsumedAt] IS NOT NULL AND [SupersededAt] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Auth.Infrastructure.Erasure.UserErasure", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -423,6 +465,15 @@ namespace Auth.Infrastructure.Persistence.Migrations
                         .WithOne()
                         .HasForeignKey("Auth.Infrastructure.DeletionConfirmations.DeletionConfirmation", "UserId")
                         .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Auth.Infrastructure.EmailVerification.EmailVerificationToken", b =>
+                {
+                    b.HasOne("Auth.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

@@ -1,4 +1,5 @@
 using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
@@ -34,6 +35,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
     /// <summary>The temporary, purpose-bound address of an erased account until its confirmation e-mail is sent (FEAT-012). Foreign key to <c>UserErasures</c>, none to <c>Users</c>.</summary>
     internal DbSet<DeletionConfirmation> DeletionConfirmations => Set<DeletionConfirmation>();
 
+    /// <summary>Hashed, single-use e-mail verification links (FEAT-013, ADR-0025). Foreign key to <c>Users</c> with cascade.</summary>
+    internal DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -50,5 +54,6 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         builder.ApplyConfiguration(new GoogleSignInRedemptionConfiguration());
         builder.ApplyConfiguration(new UserErasureConfiguration());
         builder.ApplyConfiguration(new DeletionConfirmationConfiguration());
+        builder.ApplyConfiguration(new EmailVerificationTokenConfiguration());
     }
 }
