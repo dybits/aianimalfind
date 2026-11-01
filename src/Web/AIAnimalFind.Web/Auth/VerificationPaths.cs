@@ -18,6 +18,9 @@ internal static class VerificationPaths
     /// <summary>The GET that re-reads the account and renews the session cookie when the address became verified elsewhere.</summary>
     public const string SyncPath = "/account/email-verification/sync";
 
+    /// <summary>The page the sync endpoint returns to: <c>synced=1</c> tells the status page it must not redirect to sync again (SEC-013-02).</summary>
+    public const string SyncedStatusPath = StatusPath + "?synced=1";
+
     /// <summary>The status page after registration: <c>?sent=1</c> when the mail was sent, <c>?sent=0</c> otherwise.</summary>
     public static string StatusPage(bool mailSent) => $"{StatusPath}?sent={(mailSent ? "1" : "0")}";
 

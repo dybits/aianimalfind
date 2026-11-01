@@ -189,6 +189,30 @@ public sealed class EmailVerificationPagesTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-013/US-2/S1")]
+    public void Status_ComingBackFromSync_NeverRedirectsToSyncAgain_AndNeverAsksAuth()
+    {
+        _refresh.Setup(r => r.NeedsSyncAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var cut = RenderAs<EmailVerification>(User(Address), "synced=1");
+
+        new Uri(Services.GetRequiredService<NavigationManager>().Uri).AbsolutePath.ShouldNotBe("/account/email-verification/sync");
+        _refresh.Verify(r => r.NeedsSyncAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        cut.Find("[data-resend]").ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-2/S1")]
+    public void Status_SyncedOtherThanOne_StillChecks()
+    {
+        _refresh.Setup(r => r.NeedsSyncAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        RenderAs<EmailVerification>(User(Address), "synced=0");
+
+        new Uri(Services.GetRequiredService<NavigationManager>().Uri).AbsolutePath.ShouldBe("/account/email-verification/sync");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-2/S1")]
     public void Status_AVerifiedCookie_NeverAsksAuth()
     {
         RenderAs<EmailVerification>(VerifiedUser(Address));

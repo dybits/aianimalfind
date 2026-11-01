@@ -120,7 +120,9 @@ internal static class EmailVerificationEndpoints
         ArgumentNullException.ThrowIfNull(context);
 
         await refresh.RefreshAsync(context, context.RequestAborted);
-        return new SeeOtherResult(VerificationPaths.StatusPath);
+
+        // synced=1: whatever the refresh achieved, the status page does not come back here again (SEC-013-02, no redirect loop).
+        return new SeeOtherResult(VerificationPaths.SyncedStatusPath);
     }
 
     /// <summary>The fixed result name of a failure kind (the page chooses its text from it).</summary>

@@ -301,7 +301,7 @@ public sealed class EmailVerificationEndpointsTests : IDisposable
 
         var (status, location) = await ExecuteAsync(await EmailVerificationEndpoints.SyncAsync(_http, _refresh.Object));
 
-        (status, location).ShouldBe((303, "/account/email-verification"));
+        (status, location).ShouldBe((303, "/account/email-verification?synced=1"));
         _refresh.Verify(r => r.RefreshAsync(_http, It.IsAny<CancellationToken>()), Times.Once);
     }
 

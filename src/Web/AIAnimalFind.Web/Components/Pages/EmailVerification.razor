@@ -48,6 +48,9 @@ else
     [SupplyParameterFromQuery(Name = "result")]
     private string? Result { get; set; }
 
+    [SupplyParameterFromQuery(Name = "synced")]
+    private string? Synced { get; set; }
+
     [SupplyParameterFromQuery(Name = "until")]
     private long? Until { get; set; }
 
@@ -57,7 +60,9 @@ else
         _maskedAddress = EmailMask.Mask(user?.FindFirst(SessionCookie.EmailClaim)?.Value);
         _verified = string.Equals(user?.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
 
-        if (!_verified && HttpContext is not null && await Refresh.NeedsSyncAsync(HttpContext, HttpContext.RequestAborted))
+        // Coming back from the sync endpoint (synced=1) never goes there again, even when the refresh could not bring the cookie up to date:
+        // the page then just shows itself and the next visit tries once more (SEC-013-02).
+        if (!_verified && Synced != "1" && HttpContext is not null && await Refresh.NeedsSyncAsync(HttpContext, HttpContext.RequestAborted))
         {
             // The address was verified in another browser: renew this cookie (the banner goes away), then come back.
             Redirect.RedirectTo(VerificationPaths.SyncPath);
