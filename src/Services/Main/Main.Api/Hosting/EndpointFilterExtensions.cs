@@ -47,4 +47,15 @@ internal static class EndpointFilterExtensions
         builder.WithMetadata(new ProblemTraceIdMetadata());
         return builder.AddEndpointFilter<TBuilder, ProblemTraceIdFilter>();
     }
+
+    /// <summary>
+    /// Refuses unverified callers with <c>403 email-not-verified</c> before the handler (FEAT-013). The filter runs after the endpoint is chosen and the
+    /// token is validated, and leaves callers without a usable token to the endpoint (401).
+    /// </summary>
+    public static TBuilder RequireVerifiedEmail<TBuilder>(this TBuilder builder, string action)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new RequiresVerifiedEmailMetadata(action));
+        return builder.AddEndpointFilter(new RequireVerifiedEmailFilter(action));
+    }
 }

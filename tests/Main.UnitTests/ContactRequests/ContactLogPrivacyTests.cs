@@ -72,7 +72,7 @@ public sealed partial class ContactLogPrivacyTests : IDisposable
                 if (parameter.ParameterType == typeof(string))
                 {
                     // A string is a code or a type name, nothing a person typed.
-                    parameter.Name.ShouldBeOneOf("code", "exceptionType");
+                    parameter.Name.ShouldBeOneOf("code", "exceptionType", "action"); // action: create or accept (FEAT-013)
                 }
             }
         }

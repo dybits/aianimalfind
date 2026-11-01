@@ -53,7 +53,8 @@ internal static class ContactRequestsEndpoints
         "Tells which button the listing page shows for the signed-in user: Available (with the user's own Active listings, from which one to " +
         "three are attached to a request), OwnListing, NotContactable (unknown, not Active, deleted or the author's account is gone), " +
         "NoEligibleListing (the user has no Active listing to attach), RequestOpen (with openRequestSentAt), CoolDown and DailyLimit (with " +
-        "availableAgainAt) and AlreadyShared. It never answers 404: a public listing id reveals nothing more than the public page.";
+        "availableAgainAt), AlreadyShared and EmailNotVerified (the caller's own e-mail address is not verified, so neither sending nor accepting is possible yet; " +
+        "decided right after OwnListing and NotContactable). It never answers 404: a public listing id reveals nothing more than the public page.";
 
     private const string CreateDescription =
         "Asks the author of an Active listing to exchange e-mail addresses. The request must attach one to three of your own Active " +
@@ -62,7 +63,8 @@ internal static class ContactRequestsEndpoints
         "listing; after any request that was not accepted (also your own withdrawal) the same listing is open again after 24 hours; after an " +
         "accepted one it is closed for good. At most 10 requests in any 24 hours (429 contact-daily-limit with availableAgainAt and " +
         "Retry-After) and 20 attempts per hour. 400 field codes: consent.required, consentVersion.unknown, attachments.required, " +
-        "attachments.too-many, attachments.duplicate.";
+        "attachments.too-many, attachments.duplicate. Needs a verified e-mail address (the token claim email_verified): otherwise 403 " +
+        "'email-not-verified' ('Verify your e-mail first'), decided before anything else is looked at; nothing changes and nothing is shared.";
 
     private const string ListDescription =
         "Lists the signed-in user's contact requests, newest first, 20 per page. box=received: requests about the user's listings, with the " +
@@ -92,7 +94,8 @@ internal static class ContactRequestsEndpoints
         "answers 200 with changed = false and its current status and nothing is sent again. An accept that finds the listing no longer " +
         "Active, or none of the attached listings, cancels the request instead and answers changed = false with status Cancelled. A request " +
         "past its 7 days is stored as Expired and answered the same way. Only the author may answer; the requester and everyone else get the " +
-        "same 404 as for an unknown id.";
+        "same 404 as for an unknown id. Needs a verified e-mail address (the token claim email_verified): otherwise 403 'email-not-verified' " +
+        "('Verify your e-mail first'), answered before the request is looked up, so it never reveals whether the id exists; the request stays Open.";
 
     private const string DeclineDescription =
         "The author of the request says no. The requester receives the same \"not accepted\" notice as after an expiry and cannot tell the two " +
@@ -127,12 +130,14 @@ internal static class ContactRequestsEndpoints
             .Produces<ContactRequestCreated>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(MainPolicies.Authenticated)
             .RequireRateLimiting(RateLimitPolicies.Contact)
+            .RequireVerifiedEmail("create")
             .WithNoStore();
 
         group.MapGet(ListRoute, ListAsync)
@@ -195,6 +200,7 @@ internal static class ContactRequestsEndpoints
             .WithMetadata(new UploadBodyLimitMetadata(MaxBodyBytes))
             .Produces<ContactAnswer>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
@@ -202,6 +208,7 @@ internal static class ContactRequestsEndpoints
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(MainPolicies.Authenticated)
             .RequireRateLimiting(RateLimitPolicies.Write)
+            .RequireVerifiedEmail("accept")
             .WithNoStore();
 
         group.MapPost(DeclineRoute, DeclineAsync)
@@ -234,7 +241,7 @@ internal static class ContactRequestsEndpoints
             return MainProblems.Unauthorized();
         }
 
-        var result = await handler.HandleAsync(user.Id, id, cancellationToken);
+        var result = await handler.HandleAsync(user.Id, id, user.EmailVerified, cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : MainProblems.FromFailure(result);
     }
 

@@ -52,7 +52,7 @@ public sealed class QueryHandlerTests
     private static ContactCardRow Card(Guid? id = null, bool available = true) => ContactRequestViewMapperTests.Card(id, available);
 
     private Task<OperationResult<ContactEligibility>> AskAsync() =>
-        Eligibility().HandleAsync(ContactFixture.Requester, ContactFixture.Target, TestContext.Current.CancellationToken);
+        Eligibility().HandleAsync(ContactFixture.Requester, ContactFixture.Target, emailVerified: true, TestContext.Current.CancellationToken);
 
     private void Ready()
     {

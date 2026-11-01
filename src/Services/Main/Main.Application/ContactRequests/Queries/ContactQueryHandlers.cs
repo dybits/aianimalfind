@@ -20,7 +20,7 @@ public sealed class GetContactEligibilityHandler(
     /// <summary>The most own listings the form offers (the Active cap is lower, so this never cuts anything).</summary>
     internal const int MaxEligibleListings = 50;
 
-    public async Task<OperationResult<ContactEligibility>> HandleAsync(Guid userId, Guid listingId, CancellationToken cancellationToken)
+    public async Task<OperationResult<ContactEligibility>> HandleAsync(Guid userId, Guid listingId, bool emailVerified, CancellationToken cancellationToken)
     {
         var limits = options.Value;
         var now = time.GetUtcNow();
@@ -42,6 +42,12 @@ public sealed class GetContactEligibilityHandler(
             if (target.AuthorId == userId)
             {
                 return State(limits.DailyLimit, ContactEligibilityState.OwnListing);
+            }
+
+            // FEAT-013: an unverified caller can neither send nor accept; this is decided before every other state of the caller's own data.
+            if (!emailVerified)
+            {
+                return State(limits.DailyLimit, ContactEligibilityState.EmailNotVerified);
             }
 
             var pair = PairRules.Evaluate(await queries.GetPairEntriesAsync(userId, listingId, now - limits.Cooldown, cancellationToken), now, limits.Cooldown);

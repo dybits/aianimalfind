@@ -84,7 +84,7 @@ public sealed class ContactWireCompatibilityTests
     public void Eligibility_StateNames_AreTheSetOfTheContract()
     {
         Enum.GetNames<ContactEligibilityState>().ShouldBe(
-            ["Available", "OwnListing", "NotContactable", "NoEligibleListing", "RequestOpen", "CoolDown", "AlreadyShared", "DailyLimit"],
+            ["Available", "OwnListing", "NotContactable", "NoEligibleListing", "RequestOpen", "CoolDown", "AlreadyShared", "DailyLimit", "EmailNotVerified"],
             ignoreOrder: true);
     }
 

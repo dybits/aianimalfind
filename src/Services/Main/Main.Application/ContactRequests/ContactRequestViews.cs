@@ -50,6 +50,9 @@ public enum ContactEligibilityState
     CoolDown,
     AlreadyShared,
     DailyLimit,
+
+    /// <summary>The caller's own e-mail address is not verified (FEAT-013). Appended last so existing consumers keep their values.</summary>
+    EmailNotVerified,
 }
 
 /// <summary>

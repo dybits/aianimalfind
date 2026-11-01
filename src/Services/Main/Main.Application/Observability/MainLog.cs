@@ -176,4 +176,8 @@ public static partial class MainLog
     /// <summary>The expiry worker purged finished requests that were not accepted and permanently failed e-mail rows (counts only).</summary>
     [LoggerMessage(EventId = 8823, Level = LogLevel.Information, Message = "Purged {Requests} finished contact requests and {FailedMails} failed e-mail rows older than the retention period.")]
     public static partial void ContactDataPurged(ILogger logger, int requests, int failedMails);
+
+    /// <summary>A contact call was refused because the caller's e-mail address is not verified (user id and action only; FEAT-013).</summary>
+    [LoggerMessage(EventId = 8824, Level = LogLevel.Information, Message = "Contact {Action} by {UserId} refused: the e-mail address is not verified.")]
+    public static partial void ContactRefusedEmailNotVerified(ILogger logger, Guid userId, string action);
 }

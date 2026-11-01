@@ -8,10 +8,13 @@ namespace Main.Api.Hosting;
 /// the id with the author of a listing; the email is the author snapshot Main keeps (ADR-0012). Claims are read by their JWT names
 /// because inbound claim mapping is off.
 /// </summary>
-internal sealed record CurrentUser(Guid Id, string? Email)
+internal sealed record CurrentUser(Guid Id, string? Email, bool EmailVerified = false)
 {
     internal const string SubjectClaim = "sub";
     internal const string EmailClaim = "email";
+
+    /// <summary>The claim Auth puts on every access token (FEAT-013, ADR-0025): a JSON boolean, <c>true</c> when the account's address is verified.</summary>
+    internal const string EmailVerifiedClaim = "email_verified";
     internal const int MaxEmailLength = 254;
 
     /// <summary>
@@ -43,8 +46,18 @@ internal sealed record CurrentUser(Guid Id, string? Email)
             return false;
         }
 
-        user = new CurrentUser(id, email);
+        user = new CurrentUser(id, email, IsEmailVerified(principal));
         return true;
+    }
+
+    /// <summary>
+    /// <see langword="true"/> only when the principal has exactly one <c>email_verified</c> claim and its value is exactly <c>true</c>. A missing,
+    /// repeated, empty or differently written claim (<c>True </c>, <c>1</c>, <c>yes</c>) means not verified: the check fails closed.
+    /// </summary>
+    internal static bool IsEmailVerified(ClaimsPrincipal? principal)
+    {
+        var claims = principal?.FindAll(EmailVerifiedClaim).Take(2).ToList();
+        return claims is { Count: 1 } && string.Equals(claims[0].Value, "true", StringComparison.Ordinal);
     }
 
     /// <summary>The account id of an optional bearer token, for endpoints that serve everyone but recognise the author; <see langword="null"/> for a visitor.</summary>

@@ -78,6 +78,19 @@ internal static class MainProblems
         title: "Forbidden",
         type: code is null ? ForbiddenType : TypeOf(code));
 
+    /// <summary>The code of the refusal for an unverified e-mail address (FEAT-013).</summary>
+    internal const string EmailNotVerifiedCode = "email-not-verified";
+
+    /// <summary>
+    /// The caller's e-mail address is not verified (FEAT-013): 403 <c>email-not-verified</c>. It says only something about the caller's own account,
+    /// never whether a request, a listing or another user exists.
+    /// </summary>
+    public static ProblemHttpResult EmailNotVerified() => TypedResults.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Verify your e-mail first",
+        detail: "Verify your e-mail address to contact other users.",
+        type: TypeOf(EmailNotVerifiedCode));
+
     /// <summary>The 404 of a resource that is hidden by a stable code (<c>contact-request-not-found</c>); the same body for unknown and foreign.</summary>
     public static ProblemHttpResult NotFound(string code) => TypedResults.Problem(
         statusCode: StatusCodes.Status404NotFound,

@@ -36,7 +36,8 @@ public sealed class ContactRequestEndpointTests : IDisposable
 
     private static ClaimsPrincipal User(Guid? id = null, string? email = "user@example.com", params string[] roles)
     {
-        var claims = new List<Claim> { new("sub", (id ?? ContactFixture.Requester).ToString("D")) };
+        // Signed-in users of these tests are verified (FEAT-013); the unverified cases build their own principal.
+        var claims = new List<Claim> { new("sub", (id ?? ContactFixture.Requester).ToString("D")), new("email_verified", "true") };
         if (email is not null)
         {
             claims.Add(new Claim("email", email));

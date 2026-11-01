@@ -29,6 +29,7 @@ public sealed class MainMetrics
     private readonly Counter<long> _contactRequestsAccepted;
     private readonly Counter<long> _contactRequestsDeclined;
     private readonly Counter<long> _contactRequestsExpired;
+    private readonly Counter<long> _contactRefusedUnverified;
     private int _photoFoldersPending;
     private int _emailsPending;
     private long _emailOldestAgeSeconds;
@@ -56,6 +57,7 @@ public sealed class MainMetrics
         _contactRequestsAccepted = meter.CreateCounter<long>("main.contact_requests.accepted", unit: "{request}", description: "Contact requests accepted by their author.");
         _contactRequestsDeclined = meter.CreateCounter<long>("main.contact_requests.declined", unit: "{request}", description: "Contact requests declined by their author.");
         _contactRequestsExpired = meter.CreateCounter<long>("main.contact_requests.expired", unit: "{request}", description: "Contact requests stored as expired.");
+        _contactRefusedUnverified = meter.CreateCounter<long>("main.contact.refused_unverified", unit: "{request}", description: "Contact calls refused because the caller's e-mail address is not verified, by action (create, accept).");
         meter.CreateObservableGauge(
             "main.emails.pending",
             () => Volatile.Read(ref _emailsPending),
@@ -96,6 +98,9 @@ public sealed class MainMetrics
 
     public void ContactRequestCancelled(string cancelReason, int count = 1) =>
         _contactRequestsCancelled.Add(count, new KeyValuePair<string, object?>("reason", cancelReason));
+
+    /// <summary>A contact call was refused because the caller's address is not verified; <paramref name="action"/> is <c>create</c> or <c>accept</c>.</summary>
+    public void ContactRefusedUnverified(string action) => _contactRefusedUnverified.Add(1, new KeyValuePair<string, object?>("action", action));
 
     public void ContactRequestRefused(string code) => _contactRequestsRefused.Add(1, new KeyValuePair<string, object?>("code", code));
 
