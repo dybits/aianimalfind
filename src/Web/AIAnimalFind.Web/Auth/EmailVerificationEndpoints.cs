@@ -119,7 +119,12 @@ internal static class EmailVerificationEndpoints
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        await refresh.RefreshAsync(context, context.RequestAborted);
+        // A GET must not change the session on its own (SEC-013-03): only when the cookie says "not verified" and Auth says "verified" is
+        // the token pair rotated and the cookie re-issued. Anything else (a cross-site navigation, a repeated call) just redirects.
+        if (await refresh.NeedsSyncAsync(context, context.RequestAborted))
+        {
+            await refresh.RefreshAsync(context, context.RequestAborted);
+        }
 
         // synced=1: whatever the refresh achieved, the status page does not come back here again (SEC-013-02, no redirect loop).
         return new SeeOtherResult(VerificationPaths.SyncedStatusPath);

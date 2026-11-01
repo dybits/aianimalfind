@@ -298,11 +298,26 @@ public sealed class EmailVerificationEndpointsTests : IDisposable
     public async Task Sync_RefreshesTheCookie_AndReturnsToTheStatusPage()
     {
         SignedIn();
+        _refresh.Setup(r => r.NeedsSyncAsync(_http, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         var (status, location) = await ExecuteAsync(await EmailVerificationEndpoints.SyncAsync(_http, _refresh.Object));
 
         (status, location).ShouldBe((303, "/account/email-verification?synced=1"));
         _refresh.Verify(r => r.RefreshAsync(_http, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-2/S1")]
+    public async Task Sync_WhenNothingNeedsSyncing_RedirectsWithoutTouchingTheSession()
+    {
+        SignedIn();
+        _refresh.Setup(r => r.NeedsSyncAsync(_http, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var (status, location) = await ExecuteAsync(await EmailVerificationEndpoints.SyncAsync(_http, _refresh.Object));
+
+        (status, location).ShouldBe((303, "/account/email-verification?synced=1"));
+        _refresh.Verify(r => r.RefreshAsync(It.IsAny<HttpContext>(), It.IsAny<CancellationToken>()), Times.Never);
+        _authentication.Verify(a => a.SignInAsync(It.IsAny<HttpContext>(), It.IsAny<string?>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<AuthenticationProperties?>()), Times.Never);
     }
 
     // ---- registration of the endpoints ------------------------------------------------------------------------------------------
