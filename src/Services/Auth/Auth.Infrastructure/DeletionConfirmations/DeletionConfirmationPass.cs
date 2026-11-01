@@ -33,7 +33,8 @@ internal sealed class DeletionConfirmationPass(
     IOptions<DeletionConfirmationOptions> options,
     TimeProvider time,
     AuthAudit audit,
-    ILogger<DeletionConfirmationPass> logger) : IDeletionConfirmationPass
+    ILogger<DeletionConfirmationPass> logger,
+    IDeletionConfirmationBacklog? backlog = null) : IDeletionConfirmationPass
 {
     /// <summary>How many rows one pass takes at most (the send budget is much lower).</summary>
     internal const int BatchSize = 10;
@@ -114,13 +115,23 @@ internal sealed class DeletionConfirmationPass(
             return null;
         }
 
+        // The budget is shared with the verification mail (FEAT-013, ADR-0025): check and record in one atomic step before sending. A refusal
+        // postpones this row and the rest of the claimed rows until the budget allows another send; nothing is sent and no attempt is counted.
+        var acquiredAt = time.GetUtcNow();
+        if (!throttle.TryAcquire(acquiredAt, hourlyReserve: 0))
+        {
+            var available = throttle.NextAvailableAt(acquiredAt);
+            var postponeUntil = available > acquiredAt ? available : acquiredAt + TimeSpan.FromMinutes(1);
+            await store.PostponeAsync(row.UserId, row.LeaseUntil, postponeUntil, cancellationToken);
+            return postponeUntil;
+        }
+
         var result = await SendAsync(message, cancellationToken);
         var sentAt = time.GetUtcNow();
 
         switch (result.Outcome)
         {
             case EmailSendOutcome.Sent:
-                throttle.Record(sentAt);
                 await store.CompleteAsync(row.UserId, row.LeaseUntil, cancellationToken);
                 audit.DeletionConfirmationSent(row.UserId, attempt, (long)Math.Max(0, (sentAt - row.ErasureCompletedAt).TotalMinutes));
                 return null;
@@ -136,13 +147,11 @@ internal sealed class DeletionConfirmationPass(
                 return until;
 
             case EmailSendOutcome.PermanentFailure:
-                throttle.Record(sentAt);
                 await store.CompleteAsync(row.UserId, row.LeaseUntil, cancellationToken);
                 audit.DeletionConfirmationRejected(row.UserId, attempt, result.Code ?? "permanent");
                 return null;
 
             default:
-                throttle.Record(sentAt);
                 var code = result.Code ?? "transient";
 
                 // Never later than the hard stop: the stop deletes the row at DeleteBy whatever its next attempt says.
@@ -180,6 +189,9 @@ internal sealed class DeletionConfirmationPass(
         var age = summary.OldestCompletedAt is { } oldest && now > oldest ? now - oldest : TimeSpan.Zero;
 
         audit.SetDeletionConfirmationPending(summary.Due, summary.Waiting, (long)age.TotalSeconds);
+
+        // A confirmation that is due after this pass is waiting for the send budget: verification mail then leaves the last hourly send to it.
+        backlog?.SetWaitingForBudget(summary.Due > 0);
         if (summary.Due + summary.Waiting == 0)
         {
             return null;

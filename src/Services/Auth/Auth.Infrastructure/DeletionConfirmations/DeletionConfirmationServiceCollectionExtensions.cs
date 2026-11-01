@@ -33,6 +33,7 @@ public static class DeletionConfirmationServiceCollectionExtensions
 
         services.TryAddScoped<IDeletionConfirmationStore, EfDeletionConfirmationStore>();
         services.TryAddScoped<IDeletionConfirmationPass, DeletionConfirmationPass>();
+        services.TryAddSingleton<IDeletionConfirmationBacklog, DeletionConfirmationBacklog>();
         services.TryAddSingleton<DeletionConfirmationSignal>();
         services.TryAddSingleton<IDeletionConfirmationSignal>(provider => provider.GetRequiredService<DeletionConfirmationSignal>());
 
