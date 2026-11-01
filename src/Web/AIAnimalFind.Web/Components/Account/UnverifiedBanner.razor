@@ -1,0 +1,25 @@
+@using System.Security.Claims
+@using AIAnimalFind.Web.Auth
+@* Shown on every page to a signed-in person whose address is not verified (FEAT-013). A status region (screen readers announce it), plain words (not
+   colour alone), a link to the page with the resend button, and no way to dismiss it. A ticket without the claim counts as not verified. *@
+
+@if (_show)
+{
+    <aside class="unverified-banner notice" role="status" data-unverified-banner>
+        <p>@UiText.VerificationBannerText. <a href="/account/email-verification">@UiText.VerificationBannerLink</a></p>
+    </aside>
+}
+
+@code {
+    private bool _show;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        _show = user?.Identity?.IsAuthenticated == true
+            && !string.Equals(user.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
+    }
+}

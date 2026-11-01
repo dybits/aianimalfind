@@ -1,0 +1,97 @@
+@page "/account/email-verification"
+@using AIAnimalFind.Web.Auth
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first. Shows whether the address is verified and, when it is not, the resend button. The page holds no
+   rules: the cooldown, the hourly cap and the send budget are Auth's; the texts come from UiText. The address is shown masked. *@
+@inject ISessionVerificationRefresh Refresh
+@inject RedirectManager Redirect
+
+<PageTitle>@UiText.VerificationHeading</PageTitle>
+
+<h1>@UiText.VerificationHeading</h1>
+
+@if (_verified)
+{
+    <p class="notice" role="status" id="verification-message" tabindex="-1" data-verified>@UiText.VerificationAlreadyVerified</p>
+    <p><a class="button secondary" href="/account">@UiText.VerifyEmailGoToAccount</a></p>
+}
+else
+{
+    <p data-address>@UiText.VerificationAddressLine(_maskedAddress)</p>
+
+    @if (_message is not null)
+    {
+        <p class="@(_isError ? "notice notice-error" : "notice")" role="@(_isError ? "alert" : "status")" id="verification-message" tabindex="-1" autofocus data-message>@_message</p>
+    }
+
+    <form method="post" action="@VerificationPaths.ResendPostPath" data-submit-once data-resend>
+        <AntiforgeryToken />
+        <button type="submit" class="button">@UiText.VerificationResendButton</button>
+    </form>
+}
+
+@code {
+    private bool _verified;
+    private bool _isError;
+    private string _maskedAddress = string.Empty;
+    private string? _message;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sent")]
+    private string? Sent { get; set; }
+
+    [SupplyParameterFromQuery(Name = "result")]
+    private string? Result { get; set; }
+
+    [SupplyParameterFromQuery(Name = "until")]
+    private long? Until { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        _maskedAddress = EmailMask.Mask(user?.FindFirst(SessionCookie.EmailClaim)?.Value);
+        _verified = string.Equals(user?.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
+
+        if (!_verified && HttpContext is not null && await Refresh.NeedsSyncAsync(HttpContext, HttpContext.RequestAborted))
+        {
+            // The address was verified in another browser: renew this cookie (the banner goes away), then come back.
+            Redirect.RedirectTo(VerificationPaths.SyncPath);
+            return;
+        }
+
+        (_message, _isError) = MessageFor();
+    }
+
+    private (string? Text, bool IsError) MessageFor()
+    {
+        if (Result is not null)
+        {
+            return Result switch
+            {
+                VerificationPaths.ResultSent => (UiText.VerificationResendSent, false),
+                VerificationPaths.ResultAlreadyVerified => (UiText.VerificationAlreadyVerified, false),
+                VerificationPaths.ResultCooldown => (UiText.VerificationCooldown, true),
+                VerificationPaths.ResultHourlyLimit => (WithRetryTime(UiText.VerificationHourlyLimit), true),
+                VerificationPaths.ResultThrottled => (UiText.ThrottledWithoutWait, true),
+                _ => (UiText.VerificationTryAgainInAFewMinutes, true),
+            };
+        }
+
+        return Sent switch
+        {
+            "1" => (UiText.VerificationSentTo(_maskedAddress), false),
+            "0" => (UiText.VerificationNotSentAtRegistration, true),
+            _ => (null, false),
+        };
+    }
+
+    private string WithRetryTime(string text) =>
+        Until is { } seconds and > 0
+            ? $"{text} Try again after {DateTimeOffset.FromUnixTimeSeconds(Math.Min(seconds, DateTimeOffset.MaxValue.ToUnixTimeSeconds() / 2)).ToUniversalTime():HH:mm} UTC."
+            : text;
+}

@@ -60,7 +60,9 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
         else
         {
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            headers["Referrer-Policy"] = "same-origin";
+
+            // The page the e-mail link opens carries the token in its query string: it must never leave in a Referer header (FEAT-013).
+            headers["Referrer-Policy"] = CspProfiles.UsesNoReferrerProfile(context.Request.Path) ? "no-referrer" : "same-origin";
             headers.ContentSecurityPolicy = CspProfiles.Default;
         }
 

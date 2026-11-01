@@ -170,7 +170,13 @@ public sealed partial class AcceptanceTraceabilityTests
     };
 
     // FEAT-013 scenarios whose Web part has at least one unit test. Not here: US-1/S4 to S6 and US-5 (Auth only).
-    private static readonly string[] _feature013CoveredHere = ["FEAT-013/US-1/S1", "FEAT-013/US-1/S2", "FEAT-013/US-1/S3"]; // grows with T13 and T14
+    private static readonly string[] _feature013CoveredHere =
+    [
+        "FEAT-013/US-1/S1", "FEAT-013/US-1/S2", "FEAT-013/US-1/S3",
+        "FEAT-013/US-2/S1", "FEAT-013/US-2/S2", "FEAT-013/US-2/S3", "FEAT-013/US-2/S4", "FEAT-013/US-2/S5", "FEAT-013/US-2/S6",
+        "FEAT-013/US-3/S1", "FEAT-013/US-3/S2", "FEAT-013/US-3/S3", "FEAT-013/US-3/S4", "FEAT-013/US-3/S5", "FEAT-013/US-3/S6",
+        "FEAT-013/US-4/S1", "FEAT-013/US-4/S5", "FEAT-013/US-4/S6",
+    ]; // US-4/S2 to S4 are added by the contact pages (T14)
 
     [GeneratedRegex(@"^FEAT-013/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature013ScenarioTag();

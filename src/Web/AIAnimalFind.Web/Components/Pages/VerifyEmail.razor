@@ -1,0 +1,76 @@
+@page "/verify-email"
+@using AIAnimalFind.Web.Auth
+@attribute [AllowAnonymous]
+@* Public on purpose: the link in the e-mail is opened on any device, signed in or not. A GET only shows a button and looks the same for every token
+   (a mail scanner that prefetches the link changes nothing); the address is confirmed by the POST with the antiforgery proof. The token is only
+   put into a hidden field; the page never shows an address. Referrer-Policy: no-referrer comes from the security headers for this path. *@
+
+<PageTitle>@UiText.VerifyEmailHeading</PageTitle>
+
+<h1>@UiText.VerifyEmailHeading</h1>
+
+@if (_outcome is not null)
+{
+    <p class="@(_isError ? "notice notice-error" : "notice")" role="@(_isError ? "alert" : "status")" id="verification-message" tabindex="-1" autofocus data-outcome="@Result">@_outcome</p>
+
+    @if (Result is VerificationPaths.ResultExpired)
+    {
+        @if (_signedIn)
+        {
+            <p><a class="button" href="/account/email-verification" data-resend-link>@UiText.VerificationResendHint</a></p>
+        }
+        else
+        {
+            <p data-sign-in-hint>@UiText.VerifyEmailSignInToResend <a href="/login?returnUrl=%2Faccount%2Femail-verification">@UiText.VerifyEmailGoToSignIn</a></p>
+        }
+    }
+    else if (Result is VerificationPaths.ResultVerified or VerificationPaths.ResultAlreadyVerified)
+    {
+        <p><a class="button secondary" href="@(_signedIn ? "/account" : "/login")">@(_signedIn ? UiText.VerifyEmailGoToAccount : UiText.VerifyEmailGoToSignIn)</a></p>
+    }
+    else if (_signedIn)
+    {
+        <p><a class="button secondary" href="/account/email-verification">@UiText.VerificationHeading</a></p>
+    }
+}
+else
+{
+    <p>@UiText.VerifyEmailExplain</p>
+
+    <form method="post" action="@VerificationPaths.ConfirmPostPath" data-submit-once data-confirm>
+        <AntiforgeryToken />
+        <input type="hidden" name="@EmailVerificationEndpoints.TokenField" value="@(Token ?? string.Empty)" />
+        <button type="submit" class="button">@UiText.VerifyEmailButton</button>
+    </form>
+}
+
+@code {
+    private string? _outcome;
+    private bool _isError;
+    private bool _signedIn;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "token")]
+    private string? Token { get; set; }
+
+    [SupplyParameterFromQuery(Name = "result")]
+    private string? Result { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _signedIn = HttpContext?.User.Identity?.IsAuthenticated == true;
+        (_outcome, _isError) = Result switch
+        {
+            VerificationPaths.ResultVerified => (UiText.VerificationVerified, false),
+            VerificationPaths.ResultAlreadyVerified => (UiText.VerificationAlreadyVerified, false),
+            VerificationPaths.ResultExpired => (UiText.VerificationLinkExpired, true),
+            VerificationPaths.ResultNoLongerValid => (UiText.VerificationLinkNoLongerValid, true),
+            VerificationPaths.ResultInvalid => (UiText.VerificationLinkInvalid, true),
+            VerificationPaths.ResultThrottled => (UiText.ThrottledWithoutWait, true),
+            VerificationPaths.ResultUnavailable => (UiText.VerificationTryAgainInAFewMinutes, true),
+            _ => (null, false),
+        };
+    }
+}

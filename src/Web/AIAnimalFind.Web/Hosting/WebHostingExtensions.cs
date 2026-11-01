@@ -232,6 +232,7 @@ internal static class WebHostingExtensions
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
         app.MapSignOut();
+        app.MapEmailVerification();
         app.MapListingPhotoProxy();
         app.MapContactAnswers();
         app.MapPlaceSearch();

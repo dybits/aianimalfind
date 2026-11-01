@@ -92,6 +92,10 @@ internal static class CspProfiles
         "/register",
     };
 
+    /// <summary>True for the page that e-mail verification links open (<c>/verify-email</c> and its POST): the Referer must be empty there.</summary>
+    internal static bool UsesNoReferrerProfile(PathString path) =>
+        path.StartsWithSegments(Auth.VerificationPaths.VerifyPath, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when the Google profile applies to the request path.</summary>
     internal static bool UsesGoogleProfile(PathString path) => path.HasValue && GooglePaths.Contains(path.Value!);
 }

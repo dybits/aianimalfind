@@ -66,6 +66,10 @@ public abstract class WebTestContext : BunitContext
     internal static ClaimsPrincipal User(string email = "anna.k@example.com", params string[] roles) =>
         SessionTicketFactory.CreatePrincipal(new AuthMe(_userId, email, roles.Length == 0 ? ["User"] : roles), "sid-test-0123456789ab");
 
+    /// <summary>A signed-in user whose address is verified (FEAT-013): the session claim email_verified is true.</summary>
+    internal static ClaimsPrincipal VerifiedUser(string email = "anna.k@example.com", params string[] roles) =>
+        SessionTicketFactory.CreatePrincipal(new AuthMe(_userId, email, roles.Length == 0 ? ["User"] : roles, EmailVerified: true), "sid-test-0123456789ab");
+
     internal static ClaimsPrincipal Anonymous() => new(new ClaimsIdentity());
 
     /// <summary>The cascading authentication state as <c>AddCascadingAuthenticationState</c> provides it.</summary>
