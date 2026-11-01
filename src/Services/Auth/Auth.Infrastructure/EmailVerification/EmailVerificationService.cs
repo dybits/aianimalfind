@@ -1,7 +1,10 @@
 using AIAnimalFind.Email;
 using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -21,6 +24,7 @@ internal sealed class EmailVerificationService(
     IDeletionConfirmationBacklog backlog,
     IOptions<EmailVerificationOptions> options,
     IOptions<EmailSenderOptions> emailOptions,
+    UserManager<AppUser> users,
     TimeProvider time,
     AuthAudit audit,
     ILogger<EmailVerificationService> logger) : IEmailVerificationService
@@ -116,6 +120,95 @@ internal sealed class EmailVerificationService(
         audit.EmailVerificationIssued(userId, origin, outcome);
 
         return new EmailVerificationIssueResult(outcome == EmailVerificationIssueOutcome.Sent ? EmailVerificationIssueStatus.Sent : EmailVerificationIssueStatus.NotSent);
+    }
+
+    /// <inheritdoc/>
+    public async Task<EmailVerificationConfirmResult> ConfirmAsync(string? token, CancellationToken cancellationToken)
+    {
+        if (!EmailVerificationTokenHasher.TryHash(token, out var hash))
+        {
+            audit.EmailVerificationRejected(EmailVerificationConfirmResult.Invalid, null);
+            return EmailVerificationConfirmResult.Invalid;
+        }
+
+        var now = time.GetUtcNow();
+        var result = EmailVerificationConfirmResult.Invalid;
+        Guid? userId = null;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await transactions.RunAsync(
+                    async ct =>
+                    {
+                        result = EmailVerificationConfirmResult.Invalid;
+                        userId = null;
+
+                        var link = await store.FindLinkAsync(hash, ct);
+                        if (link is null || await users.FindByIdAsync(link.UserId.ToString()) is not { } user)
+                        {
+                            return false;
+                        }
+
+                        userId = user.Id;
+                        if (user.EmailConfirmed)
+                        {
+                            result = EmailVerificationConfirmResult.AlreadyVerified;
+                            return false;
+                        }
+
+                        if (link.ConsumedAt is not null || link.SupersededAt is not null)
+                        {
+                            result = EmailVerificationConfirmResult.NoLongerValid;
+                            return false;
+                        }
+
+                        if (link.ExpiresAt <= now)
+                        {
+                            result = EmailVerificationConfirmResult.Expired;
+                            return false;
+                        }
+
+                        if (!await store.ConsumeAsync(link.Id, now, ct))
+                        {
+                            result = EmailVerificationConfirmResult.NoLongerValid;
+                            return false;
+                        }
+
+                        // Monotonic state: only EmailConfirmed changes. The security stamp stays, so no refresh session is revoked (ADR-0025).
+                        user.EmailConfirmed = true;
+                        var update = await users.UpdateAsync(user);
+                        if (!update.Succeeded)
+                        {
+                            throw update.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure))
+                                ? new DbUpdateConcurrencyException()
+                                : new InvalidOperationException("The user could not be updated.");
+                        }
+
+                        result = EmailVerificationConfirmResult.Verified;
+                        return true;
+                    },
+                    cancellationToken);
+                break;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt == 1)
+            {
+                // A lost race (for example with the login gate touching the user row): one more attempt on fresh state.
+                EmailVerificationLog.ConcurrencyRetry(logger);
+            }
+        }
+
+        if (result == EmailVerificationConfirmResult.Verified)
+        {
+            audit.EmailVerified(userId!.Value);
+        }
+        else
+        {
+            audit.EmailVerificationRejected(result, userId);
+        }
+
+        return result;
     }
 
     private void Report(Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueResult refused)

@@ -36,7 +36,14 @@ public interface IEmailVerificationService
 {
     /// <summary>
     /// Issues a new link for <paramref name="userId"/> and sends it to the account's address, applying the cooldown, the hourly cap, the shared send
-    /// budget and the send timeout. The only exception is the caller's own cancellation.
+    /// budget and the send timeout. Mail problems never throw (they become <see cref="EmailVerificationIssueStatus.NotSent"/>); database errors and the caller's own cancellation do.
     /// </summary>
     Task<EmailVerificationIssueResult> IssueAsync(Guid userId, EmailVerificationOrigin origin, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Decides what opening the link <paramref name="token"/> does, in this order: malformed or unknown token (<see cref="EmailVerificationConfirmResult.Invalid"/>,
+    /// the same answer for both), account already verified, link used or replaced, link expired, otherwise the link is consumed and the address confirmed. The
+    /// security stamp is never touched and no session is revoked.
+    /// </summary>
+    Task<EmailVerificationConfirmResult> ConfirmAsync(string? token, CancellationToken cancellationToken);
 }

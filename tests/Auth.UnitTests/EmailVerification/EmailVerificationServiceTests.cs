@@ -29,6 +29,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
     private readonly EmailSenderOptions _emailOptions = new() { WebBaseUrl = "https://app.example.test" };
     private readonly EmailSendThrottle _throttle = new(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 5, MaxPerHour = 2 }));
     private readonly AuditHarness _audit = new();
+    private readonly TestIdentity _identity = TestIdentity.Create();
     private readonly List<(byte[] Hash, DateTimeOffset Now, DateTimeOffset ExpiresAt, DateTimeOffset TrimBefore)> _issued = [];
     private int _committed;
     private int _rolledBack;
@@ -50,7 +51,11 @@ public sealed class EmailVerificationServiceTests : IDisposable
         _tokens.Setup(t => t.Generate()).Returns(Token);
     }
 
-    public void Dispose() => _audit.Dispose();
+    public void Dispose()
+    {
+        _audit.Dispose();
+        _identity.Dispose();
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -65,6 +70,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
         _backlog,
         Options.Create(_options),
         Options.Create(_emailOptions),
+        _identity.UserManager,
         _time,
         _audit.Audit,
         _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
@@ -163,7 +169,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
             .ReturnsAsync(new VerificationHistory(Now - TimeSpan.FromMinutes(5), 3, oldest));
         var service = new EmailVerificationService(
             store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _backlog, Options.Create(_options),
-            Options.Create(_emailOptions), _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
+            Options.Create(_emailOptions), _identity.UserManager, _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
         var result = await service.IssueAsync(_user, EmailVerificationOrigin.Resend, Ct);
 
