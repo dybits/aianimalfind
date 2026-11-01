@@ -6,7 +6,7 @@ namespace Auth.Infrastructure.EmailVerification;
 /// Operational log lines of e-mail verification (FEAT-013, ids 3801 to 3812). Structured templates only. A parameter is never an address, a
 /// token, a hash, a link, an <c>EmailMessage</c> or a sender exception; the only identifiers are the user id and fixed codes.
 /// </summary>
-internal static partial class EmailVerificationLog
+public static partial class EmailVerificationLog
 {
     [LoggerMessage(EventId = 3801, Level = LogLevel.Information, Message = "Verification link issued. UserId={UserId} Origin={Origin} Outcome={Outcome}")]
     public static partial void Issued(ILogger logger, Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueOutcome outcome);

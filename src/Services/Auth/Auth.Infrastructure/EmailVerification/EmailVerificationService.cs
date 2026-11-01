@@ -1,0 +1,198 @@
+using AIAnimalFind.Email;
+using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.Persistence;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Auth.Infrastructure.EmailVerification;
+
+/// <summary>
+/// The issue and resend rules of e-mail verification (FEAT-013, ADR-0025), in this order: lock the user, already verified, cooldown and hourly cap
+/// (resend only), the shared send budget (nothing is written when it is used up), then one transaction that trims old rows, supersedes open ones and
+/// inserts the new hash; the mail is sent after the commit with a timeout. Address, token, hash, link and sender exceptions are never logged.
+/// </summary>
+internal sealed class EmailVerificationService(
+    IEmailVerificationStore store,
+    ITransactionRunner transactions,
+    IEmailVerificationTokenGenerator tokens,
+    IEmailSender sender,
+    EmailSendThrottle throttle,
+    IDeletionConfirmationBacklog backlog,
+    IOptions<EmailVerificationOptions> options,
+    IOptions<EmailSenderOptions> emailOptions,
+    TimeProvider time,
+    AuthAudit audit,
+    ILogger<EmailVerificationService> logger) : IEmailVerificationService
+{
+    /// <summary>The code recorded when the address cannot be put into a message (the provider is never asked).</summary>
+    internal const string InvalidAddressCode = "InvalidAddress";
+
+    /// <summary>The code recorded when the sender threw instead of returning a result (nothing of the exception is kept).</summary>
+    internal const string SenderExceptionCode = "SenderException";
+
+    private static readonly TimeSpan _hour = TimeSpan.FromHours(1);
+
+    /// <inheritdoc/>
+    public async Task<EmailVerificationIssueResult> IssueAsync(Guid userId, EmailVerificationOrigin origin, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var now = time.GetUtcNow();
+
+        EmailVerificationIssueResult? refused = null;
+        string? address = null;
+        string? token = null;
+        Guid messageId = Guid.Empty;
+        var budgetTaken = false;
+
+        await transactions.RunAsync(
+            async ct =>
+            {
+                // A repeated attempt of the transaction (transient database error) starts from scratch, but the budget is taken only once.
+                refused = null;
+                token = null;
+
+                var account = await store.LockAccountAsync(userId, ct);
+                if (account is null || account.Email is null)
+                {
+                    refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.UserNotFound);
+                    return false;
+                }
+
+                if (account.EmailConfirmed)
+                {
+                    refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.AlreadyVerified);
+                    return false;
+                }
+
+                if (origin == EmailVerificationOrigin.Resend)
+                {
+                    var history = await store.GetHistoryAsync(userId, now - _hour, ct);
+                    if (history.LastIssuedAt is { } last && last + settings.Cooldown > now)
+                    {
+                        refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.Cooldown, last + settings.Cooldown);
+                        return false;
+                    }
+
+                    if (history.CountInWindow >= settings.MaxPerHour && history.OldestInWindow is { } oldest)
+                    {
+                        refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.HourlyLimit, oldest + _hour);
+                        return false;
+                    }
+                }
+
+                if (!budgetTaken)
+                {
+                    // One atomic check-and-record. A refused acquire writes nothing and consumes no counter.
+                    if (!throttle.TryAcquire(now, backlog.WaitingForBudget ? 1 : 0))
+                    {
+                        refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.BudgetExhausted);
+                        return false;
+                    }
+
+                    budgetTaken = true;
+                }
+
+                token = tokens.Generate();
+                address = account.Email;
+                messageId = await store.IssueAsync(
+                    userId,
+                    EmailVerificationTokenHasher.HashToken(token),
+                    now,
+                    now + settings.LinkLifetime,
+                    now - settings.TokenRetention,
+                    ct);
+                return true;
+            },
+            cancellationToken);
+
+        if (refused is not null)
+        {
+            Report(userId, origin, refused);
+            return refused;
+        }
+
+        var outcome = await SendAsync(userId, messageId, address!, token!, settings, cancellationToken);
+        audit.EmailVerificationIssued(userId, origin, outcome);
+
+        return new EmailVerificationIssueResult(outcome == EmailVerificationIssueOutcome.Sent ? EmailVerificationIssueStatus.Sent : EmailVerificationIssueStatus.NotSent);
+    }
+
+    private void Report(Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueResult refused)
+    {
+        switch (refused.Status)
+        {
+            case EmailVerificationIssueStatus.Cooldown:
+                audit.EmailVerificationResendRefused(userId, EmailVerificationResendRefusal.Cooldown);
+                break;
+            case EmailVerificationIssueStatus.HourlyLimit:
+                audit.EmailVerificationResendRefused(userId, EmailVerificationResendRefusal.HourlyLimit);
+                break;
+            case EmailVerificationIssueStatus.BudgetExhausted:
+                audit.EmailVerificationIssued(userId, origin, EmailVerificationIssueOutcome.BudgetExhausted);
+                EmailVerificationLog.BudgetExhausted(logger, userId, origin);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /// <summary>Sends the mail after the commit. The caller's cancellation propagates; everything else becomes an outcome code.</summary>
+    private async Task<EmailVerificationIssueOutcome> SendAsync(
+        Guid userId, Guid messageId, string address, string token, EmailVerificationOptions settings, CancellationToken cancellationToken)
+    {
+        EmailMessage message;
+        try
+        {
+            message = EmailVerificationTemplate.Render(messageId, address, emailOptions.Value.WebBaseUrl ?? string.Empty, token, settings.LinkLifetime);
+        }
+        catch (ArgumentException)
+        {
+            // The address cannot be a recipient or the web origin is missing: nothing a provider could accept. Nothing of the exception is logged.
+            EmailVerificationLog.ProviderFailed(logger, userId, InvalidAddressCode);
+            return EmailVerificationIssueOutcome.ProviderFailed;
+        }
+
+        using var timeout = new CancellationTokenSource(settings.SendTimeout, time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+
+        EmailSendResult result;
+        try
+        {
+            result = await sender.SendAsync(message, linked.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            EmailVerificationLog.SendTimedOut(logger, userId);
+            return EmailVerificationIssueOutcome.Timeout;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // By design: a sender must not break the registration or the resend; nothing of the exception is logged (it could hold the address).
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            EmailVerificationLog.ProviderFailed(logger, userId, SenderExceptionCode);
+            return EmailVerificationIssueOutcome.ProviderFailed;
+        }
+
+        switch (result.Outcome)
+        {
+            case EmailSendOutcome.Sent:
+                return EmailVerificationIssueOutcome.Sent;
+
+            case EmailSendOutcome.Throttled:
+                var wait = result.RetryAfter ?? TimeSpan.FromMinutes(1);
+                throttle.PauseUntil(time.GetUtcNow() + wait);
+                var waitSeconds = (long)Math.Ceiling(wait.TotalSeconds);
+                EmailVerificationLog.ProviderThrottled(logger, userId, waitSeconds);
+                return EmailVerificationIssueOutcome.ProviderThrottled;
+
+            default:
+                EmailVerificationLog.ProviderFailed(logger, userId, result.Code ?? "failed");
+                return EmailVerificationIssueOutcome.ProviderFailed;
+        }
+    }
+}
