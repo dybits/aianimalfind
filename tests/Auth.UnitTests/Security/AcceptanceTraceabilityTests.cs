@@ -176,8 +176,15 @@ public sealed partial class AcceptanceTraceabilityTests
         [5] = 2,
     };
 
-    // FEAT-013 scenarios whose Auth part has at least one unit test. Not here: US-4/S1, S6 (banner: Web), S2-S5 are Main/Web, US-5/S2 (no endpoint exists: exposure test is tagged).
-    private static readonly string[] _feature013CoveredByUnitTests = []; // filled in T10 when all tagged tests exist
+    // FEAT-013 scenarios whose Auth part has at least one unit test. Not here: US-3/S5 (the provider failure on resend is the 503 mapping, tagged under S4), US-4/S1-S5 (banner and contact restriction: Web and Main).
+    private static readonly string[] _feature013CoveredByUnitTests =
+    [
+        "FEAT-013/US-1/S1", "FEAT-013/US-1/S2", "FEAT-013/US-1/S3", "FEAT-013/US-1/S4", "FEAT-013/US-1/S5", "FEAT-013/US-1/S6",
+        "FEAT-013/US-2/S1", "FEAT-013/US-2/S2", "FEAT-013/US-2/S3", "FEAT-013/US-2/S4", "FEAT-013/US-2/S5", "FEAT-013/US-2/S6",
+        "FEAT-013/US-3/S1", "FEAT-013/US-3/S2", "FEAT-013/US-3/S3", "FEAT-013/US-3/S4", "FEAT-013/US-3/S6",
+        "FEAT-013/US-4/S6", "FEAT-013/US-4/S7",
+        "FEAT-013/US-5/S1", "FEAT-013/US-5/S2",
+    ];
 
     [GeneratedRegex(@"^FEAT-013/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature013ScenarioTag();
