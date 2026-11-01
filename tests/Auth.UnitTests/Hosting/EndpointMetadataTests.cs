@@ -36,6 +36,9 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
     // FEAT-010: the two account deletion operations share one route (GET and POST) and are covered by AccountDeletionEndpointTests.
     private const string DeletionRoute = "/api/auth/me/deletion";
 
+    // FEAT-013: the two e-mail verification operations are covered by EmailVerificationEndpointMetadataTests.
+    private static readonly string[] _verificationRoutes = ["/api/auth/email-verification/confirm", "/api/auth/me/email-verification"];
+
     private WebApplication _app = null!;
     private List<RouteEndpoint> _endpoints = [];
 
@@ -70,7 +73,7 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
             .Where(route => route is not ("/health" or "/alive") && !route.Contains("openapi", StringComparison.Ordinal) && !route.Contains("scalar", StringComparison.Ordinal))
             .ToList();
 
-        apiRoutes.ShouldBe([.. _operations.Select(operation => operation.Route), DeletionRoute, DeletionRoute], ignoreOrder: true);
+        apiRoutes.ShouldBe([.. _operations.Select(operation => operation.Route), DeletionRoute, DeletionRoute, .. _verificationRoutes], ignoreOrder: true);
         foreach (var (method, route, _) in _operations)
         {
             Endpoint(route).Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.ShouldBe([method]);
@@ -230,7 +233,7 @@ public sealed class EndpointMetadataTests : IAsyncLifetime
     public void HealthAndDocsEndpoints_Mapped_AreNotApiOperationsAndStayAnonymous()
     {
         var infrastructure = _endpoints
-            .Where(endpoint => endpoint.RoutePattern.RawText != DeletionRoute && _operations.All(operation => operation.Route != endpoint.RoutePattern.RawText))
+            .Where(endpoint => endpoint.RoutePattern.RawText != DeletionRoute && !_verificationRoutes.Contains(endpoint.RoutePattern.RawText) && _operations.All(operation => operation.Route != endpoint.RoutePattern.RawText))
             .ToList();
 
         infrastructure.ShouldNotBeEmpty();

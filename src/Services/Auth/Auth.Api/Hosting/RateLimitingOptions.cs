@@ -45,6 +45,14 @@ internal sealed class RateLimitingOptions
     /// </summary>
     [ValidateObjectMembers]
     public RateLimitRule AccountDeletionInfo { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromMinutes(15), Segments = 6 };
+
+    /// <summary>Opening a verification link (<c>POST /api/auth/email-verification/confirm</c>, anonymous): 20 per 15 minutes per client IP.</summary>
+    [ValidateObjectMembers]
+    public RateLimitRule EmailVerificationConfirm { get; set; } = new() { PermitLimit = 20, Window = TimeSpan.FromMinutes(15), Segments = 6 };
+
+    /// <summary>Asking for a new verification link (<c>POST /api/auth/me/email-verification</c>): 10 per 15 minutes per caller, a backstop behind the 60 second cooldown and the hourly cap.</summary>
+    [ValidateObjectMembers]
+    public RateLimitRule EmailVerificationResend { get; set; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(15), Segments = 6 };
 }
 
 /// <summary>One sliding-window rule.</summary>

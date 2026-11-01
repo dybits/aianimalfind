@@ -51,7 +51,10 @@ public sealed class DeletionConfirmationExposureTests : IAsyncLifetime
     [Trait("AC", "FEAT-012/US-1/S11")]
     public void NoRoute_OfTheAuthHost_MentionsConfirmations()
     {
-        var routes = _endpoints.Select(endpoint => endpoint.RoutePattern.RawText ?? string.Empty).ToList();
+        // The e-mail verification routes of FEAT-013 are a separate feature (own tests); this guard is about the deletion confirmation.
+        var routes = _endpoints.Select(endpoint => endpoint.RoutePattern.RawText ?? string.Empty)
+            .Where(route => !route.Contains("email-verification", StringComparison.Ordinal))
+            .ToList();
 
         routes.ShouldNotBeEmpty();
         routes.ShouldNotContain(route => route.Contains("confirm", StringComparison.OrdinalIgnoreCase));
@@ -72,7 +75,7 @@ public sealed class DeletionConfirmationExposureTests : IAsyncLifetime
     [Trait("AC", "FEAT-012/US-2/S2")]
     public void OpenApi_HasNoPathAndNoSchemaForConfirmations()
     {
-        var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
+        var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).Where(path => !path.Contains("email-verification", StringComparison.Ordinal)).ToList();
         var schemas = _document["components"]?["schemas"]?.AsObject().Select(pair => pair.Key).ToList() ?? [];
 
         paths.ShouldNotContain(path => path.Contains("confirm", StringComparison.OrdinalIgnoreCase) || path.Contains("mail", StringComparison.OrdinalIgnoreCase));

@@ -22,12 +22,13 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
         "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/me", "/.well-known/jwks.json",
         "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}",
         "/api/auth/me/deletion",
+        "/api/auth/email-verification/confirm", "/api/auth/me/email-verification",
     ];
 
     private static readonly string[] _securedPaths =
     [
         "/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}",
-        "/api/auth/me/deletion",
+        "/api/auth/me/deletion", "/api/auth/me/email-verification",
     ];
 
     private JsonNode _document = null!;

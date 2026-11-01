@@ -1,6 +1,7 @@
 using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
 using Auth.Api.Features.DevTools;
+using Auth.Api.Features.EmailVerification;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
 using Auth.Api.Features.Login;
@@ -45,6 +46,9 @@ internal static class AuthEndpoints
 
         // Deleting my own account (FEAT-010): Authenticated, acts on the caller only, its own group and tag.
         endpoints.MapAccountDeletion();
+
+        // E-mail verification (FEAT-013): opening a link is anonymous (the token is the credential), asking for a new link needs a signed-in caller.
+        endpoints.MapEmailVerification();
 
         endpoints.MapJwks();
 

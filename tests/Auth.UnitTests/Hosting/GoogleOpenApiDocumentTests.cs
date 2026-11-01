@@ -62,7 +62,7 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
     {
         var paths = _document["paths"]!.AsObject().Select(pair => pair.Key).ToList();
 
-        paths.Count.ShouldBe(11);
+        paths.Count.ShouldBe(13); // FEAT-013 added the two e-mail verification paths
         paths.ShouldContain(Path);
         _document["openapi"]!.GetValue<string>().ShouldStartWith("3.0");
     }
@@ -200,7 +200,7 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
             .ToList();
 
         secured.ShouldBe(
-            ["/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}", "/api/auth/me/deletion"],
+            ["/api/auth/logout", "/api/auth/me", "/api/auth/users", "/api/auth/users/{userId}/roles", "/api/auth/users/{userId}/roles/{role}", "/api/auth/me/deletion", "/api/auth/me/email-verification"],
             ignoreOrder: true);
     }
 

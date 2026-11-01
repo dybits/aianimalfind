@@ -30,6 +30,12 @@ internal static class RateLimitPolicies
     /// <summary>Policy of <c>GET /api/auth/me/deletion</c>: its own, more generous budget, so reading the page never uses up the budget of the delete call.</summary>
     public const string AccountDeletionInfo = "account-deletion-info";
 
+    /// <summary>Policy of <c>POST /api/auth/email-verification/confirm</c> (anonymous): per client IP.</summary>
+    public const string EmailVerificationConfirm = "email-verification-confirm";
+
+    /// <summary>Policy of <c>POST /api/auth/me/email-verification</c> (resend): per authenticated caller, else per client IP.</summary>
+    public const string EmailVerificationResend = "email-verification-resend";
+
     /// <summary>Prefix of a partition key made from the access token subject.</summary>
     internal const string SubjectKeyPrefix = "sub:";
 
@@ -68,6 +74,14 @@ internal static class RateLimitPolicies
     public static RateLimitPartition<string> CreateAccountDeletionInfo(HttpContext context, RateLimitingOptions options) =>
         Window(CallerKey(context), options.AccountDeletionInfo);
 
+    /// <summary>The confirm partition: the client IP only (the endpoint is anonymous, the token is not a stable key).</summary>
+    public static RateLimitPartition<string> CreateEmailVerificationConfirm(HttpContext context, RateLimitingOptions options) =>
+        Create(context, options.EmailVerificationConfirm);
+
+    /// <summary>The resend partition: the <c>sub</c> of the authenticated caller, otherwise the client IP.</summary>
+    public static RateLimitPartition<string> CreateEmailVerificationResend(HttpContext context, RateLimitingOptions options) =>
+        Window(CallerKey(context), options.EmailVerificationResend);
+
     private static string CallerKey(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -88,6 +102,8 @@ internal static class RateLimitPolicies
         RoleManagement => options.RoleManagement,
         AccountDeletion => options.AccountDeletion,
         AccountDeletionInfo => options.AccountDeletionInfo,
+        EmailVerificationConfirm => options.EmailVerificationConfirm,
+        EmailVerificationResend => options.EmailVerificationResend,
         _ => options.Refresh,
     };
 

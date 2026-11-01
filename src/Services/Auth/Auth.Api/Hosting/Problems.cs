@@ -47,6 +47,22 @@ internal static class Problems
     internal const string DatabaseUnavailableType = "https://aianimalfind.dev/problems/database-unavailable";
     internal const string DatabaseUnavailableDetail = "The service is temporarily unavailable. Try again.";
 
+    internal const string VerificationLinkInvalidType = "https://aianimalfind.dev/problems/verification-link-invalid";
+    internal const string VerificationLinkInvalidDetail = "This verification link is not valid.";
+    internal const string VerificationLinkExpiredType = "https://aianimalfind.dev/problems/verification-link-expired";
+    internal const string VerificationLinkExpiredDetail = "This verification link has expired.";
+    internal const string VerificationLinkNoLongerValidType = "https://aianimalfind.dev/problems/verification-link-no-longer-valid";
+    internal const string VerificationLinkNoLongerValidDetail = "This verification link is no longer valid.";
+    internal const string VerificationResendCooldownType = "https://aianimalfind.dev/problems/verification-resend-cooldown";
+    internal const string VerificationResendCooldownDetail = "Wait before requesting another verification link.";
+    internal const string VerificationResendHourlyLimitType = "https://aianimalfind.dev/problems/verification-resend-hourly-limit";
+    internal const string VerificationResendHourlyLimitDetail = "Too many verification links were requested. Try again later.";
+    internal const string VerificationEmailUnavailableType = "https://aianimalfind.dev/problems/verification-email-unavailable";
+    internal const string VerificationEmailUnavailableDetail = "The verification e-mail could not be sent now. Try again in a few minutes.";
+
+    /// <summary>How long a client should wait before retrying a verification mail that could not be sent (budget used up or provider failure).</summary>
+    internal static readonly TimeSpan VerificationEmailRetryAfter = TimeSpan.FromMinutes(1);
+
     /// <summary>How long a client should wait before retrying after the database could not be used.</summary>
     internal static readonly TimeSpan DatabaseRetryAfter = TimeSpan.FromSeconds(30);
 
@@ -172,6 +188,59 @@ internal static class Problems
             detail: DatabaseUnavailableDetail,
             type: DatabaseUnavailableType),
         DatabaseRetryAfter);
+
+    /// <summary>A malformed or unknown verification token: the same <c>400</c> for both, no hint whether an account exists.</summary>
+    public static ProblemHttpResult VerificationLinkInvalid() => TypedResults.Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Bad Request",
+        detail: VerificationLinkInvalidDetail,
+        type: VerificationLinkInvalidType);
+
+    /// <summary>The link is older than its lifetime: <c>410</c>.</summary>
+    public static ProblemHttpResult VerificationLinkExpired() => TypedResults.Problem(
+        statusCode: StatusCodes.Status410Gone,
+        title: "Gone",
+        detail: VerificationLinkExpiredDetail,
+        type: VerificationLinkExpiredType);
+
+    /// <summary>The link was used or replaced by a newer one: <c>410</c>.</summary>
+    public static ProblemHttpResult VerificationLinkNoLongerValid() => TypedResults.Problem(
+        statusCode: StatusCodes.Status410Gone,
+        title: "Gone",
+        detail: VerificationLinkNoLongerValidDetail,
+        type: VerificationLinkNoLongerValidType);
+
+    /// <summary>A resend inside the cooldown: <c>429</c> with <c>Retry-After</c> and <c>retryAt</c> (UTC).</summary>
+    public static ProblemWithRetryAfter VerificationResendCooldown(TimeSpan retryAfter, DateTimeOffset? retryAt) => new(
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status429TooManyRequests,
+            title: "Too Many Requests",
+            detail: VerificationResendCooldownDetail,
+            type: VerificationResendCooldownType,
+            extensions: RetryAtExtension(retryAt)),
+        retryAfter);
+
+    /// <summary>A resend beyond the hourly cap: <c>429</c> with <c>Retry-After</c> and <c>retryAt</c> (UTC).</summary>
+    public static ProblemWithRetryAfter VerificationResendHourlyLimit(TimeSpan retryAfter, DateTimeOffset? retryAt) => new(
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status429TooManyRequests,
+            title: "Too Many Requests",
+            detail: VerificationResendHourlyLimitDetail,
+            type: VerificationResendHourlyLimitType,
+            extensions: RetryAtExtension(retryAt)),
+        retryAfter);
+
+    /// <summary>The shared send budget is used up or the mail provider failed: <c>503</c> with <c>Retry-After</c>.</summary>
+    public static ProblemWithRetryAfter VerificationEmailUnavailable() => new(
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Service Unavailable",
+            detail: VerificationEmailUnavailableDetail,
+            type: VerificationEmailUnavailableType),
+        VerificationEmailRetryAfter);
+
+    private static Dictionary<string, object?>? RetryAtExtension(DateTimeOffset? retryAt) =>
+        retryAt is { } at ? new Dictionary<string, object?> { ["retryAt"] = at.ToUniversalTime() } : null;
 
     /// <summary>An internal failure. No detail is given; the cause is in the log.</summary>
     public static ProblemHttpResult ServerError() => TypedResults.Problem(

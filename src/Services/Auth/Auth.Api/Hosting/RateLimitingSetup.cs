@@ -24,6 +24,8 @@ internal static class RateLimitingSetup
             options.AddPolicy(RateLimitPolicies.RoleManagement, context => RateLimitPolicies.CreateRoleManagement(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.AccountDeletion, context => RateLimitPolicies.CreateAccountDeletion(context, Settings(context)));
             options.AddPolicy(RateLimitPolicies.AccountDeletionInfo, context => RateLimitPolicies.CreateAccountDeletionInfo(context, Settings(context)));
+            options.AddPolicy(RateLimitPolicies.EmailVerificationConfirm, context => RateLimitPolicies.CreateEmailVerificationConfirm(context, Settings(context)));
+            options.AddPolicy(RateLimitPolicies.EmailVerificationResend, context => RateLimitPolicies.CreateEmailVerificationResend(context, Settings(context)));
         });
 
         return services;

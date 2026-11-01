@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Auth.Api.Features.AccountDeletion;
+using Auth.Api.Features.EmailVerification;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
 using Auth.Api.Features.Refresh;
@@ -119,6 +120,40 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             yield break;
         }
 
+        if (operationId is EmailVerificationEndpoints.ConfirmName)
+        {
+            switch (statusCode)
+            {
+                case "400":
+                    yield return (
+                        "ValidationFailed",
+                        "The token is not 43 characters of A-Z a-z 0-9 - _",
+                        Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject
+                        {
+                            ["token"] = new JsonArray("Token must be exactly 43 characters from A-Z, a-z, 0-9, '-' and '_'."),
+                        }));
+                    break;
+
+                case "410":
+                    yield return (
+                        "VerificationLinkNoLongerValid",
+                        "The link was used or replaced by a newer one",
+                        Problem(410, "Gone", Problems.VerificationLinkNoLongerValidType, Problems.VerificationLinkNoLongerValidDetail));
+                    break;
+            }
+
+            yield break;
+        }
+
+        if (operationId is EmailVerificationEndpoints.ResendName && statusCode == "429")
+        {
+            yield return (
+                "VerificationResendHourlyLimit",
+                "Three links were issued in the last hour (the registration mail counts)",
+                Problem(429, "Too Many Requests", Problems.VerificationResendHourlyLimitType, Problems.VerificationResendHourlyLimitDetail, retryAt: "2026-11-01T12:40:00+00:00"));
+            yield break;
+        }
+
         if (operationId != GoogleSignInEndpoint.Name)
         {
             yield break;
@@ -189,6 +224,30 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             "LastAdmin",
             "The caller is the last Admin",
             Problem(409, "Conflict", Problems.LastAdminType, Problems.AccountLastAdminDetail)),
+        "400" when operationId is EmailVerificationEndpoints.ConfirmName => (
+            "VerificationLinkInvalid",
+            "A well-formed token that is unknown or was tampered with (the same answer for both)",
+            Problem(400, "Bad Request", Problems.VerificationLinkInvalidType, Problems.VerificationLinkInvalidDetail)),
+        "410" when operationId is EmailVerificationEndpoints.ConfirmName => (
+            "VerificationLinkExpired",
+            "The link is older than 24 hours",
+            Problem(410, "Gone", Problems.VerificationLinkExpiredType, Problems.VerificationLinkExpiredDetail)),
+        "413" when operationId is EmailVerificationEndpoints.ConfirmName or EmailVerificationEndpoints.ResendName => (
+            "PayloadTooLarge",
+            "The body is larger than 1 KB",
+            Problem(413, "Payload Too Large", Rfc9110 + "15.5.14", BadRequestExceptionHandler.TooLargeDetail)),
+        "429" when operationId is EmailVerificationEndpoints.ResendName => (
+            "VerificationResendCooldown",
+            "The last link was issued less than 60 seconds ago",
+            Problem(429, "Too Many Requests", Problems.VerificationResendCooldownType, Problems.VerificationResendCooldownDetail, retryAt: "2026-11-01T12:01:00+00:00")),
+        "503" when operationId is EmailVerificationEndpoints.ResendName => (
+            "VerificationEmailUnavailable",
+            "The shared send budget is used up or the mail provider failed",
+            Problem(503, "Service Unavailable", Problems.VerificationEmailUnavailableType, Problems.VerificationEmailUnavailableDetail)),
+        "503" when operationId is EmailVerificationEndpoints.ConfirmName => (
+            "DatabaseUnavailable",
+            "The database could not be used (for example it is resuming)",
+            Problem(503, "Service Unavailable", Problems.DatabaseUnavailableType, Problems.DatabaseUnavailableDetail)),
         "410" => (
             "AccountDeleted",
             "The account was deleted already",
@@ -264,7 +323,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         _ => throw new ArgumentOutOfRangeException(nameof(statusCode), statusCode, "No problem example is defined for this status code."),
     };
 
-    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null)
+    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null, string? retryAt = null)
     {
         var problem = new JsonObject
         {
@@ -281,6 +340,11 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         if (errors is not null)
         {
             problem["errors"] = errors;
+        }
+
+        if (retryAt is not null)
+        {
+            problem["retryAt"] = retryAt;
         }
 
         problem["traceId"] = TraceId;

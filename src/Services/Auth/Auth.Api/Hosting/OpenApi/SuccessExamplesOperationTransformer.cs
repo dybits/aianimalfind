@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Text.Json.Nodes;
 using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.EmailVerification;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
 using Auth.Api.Features.Login;
@@ -106,6 +107,14 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 ["createdAt"] = "2026-10-04T12:00:00+00:00",
                 ["emailVerified"] = true,
             }),
+        [EmailVerificationEndpoints.ConfirmName] = new(
+            "200",
+            Request: new JsonObject { ["token"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+            Response: new JsonObject { ["result"] = "Verified" }),
+        [EmailVerificationEndpoints.ResendName] = new(
+            "202",
+            Request: null,
+            Response: new JsonObject { ["result"] = "Sent" }),
         [AccountDeletionEndpoints.InfoName] = new(
             "200",
             Request: null,

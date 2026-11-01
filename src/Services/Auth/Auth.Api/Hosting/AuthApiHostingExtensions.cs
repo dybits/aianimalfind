@@ -1,6 +1,7 @@
 using AIAnimalFind.Email;
 using Auth.Api.Features.AccountDeletion;
 using Auth.Api.Features.CurrentUser;
+using Auth.Api.Features.EmailVerification;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Jwks;
 using Auth.Api.Features.Login;
@@ -111,6 +112,8 @@ internal static class AuthApiHostingExtensions
         services.AddScoped<JwksHandler>();
         services.AddSingleton<DummyPasswordHash>();
         services.AddScoped<RegisterHandler>();
+        services.AddScoped<ConfirmEmailVerificationHandler>();
+        services.AddScoped<ResendEmailVerificationHandler>();
         services.AddScoped<LoginHandler>();
         services.AddScoped<GoogleSignInHandler>();
         services.AddScoped<RefreshHandler>();
