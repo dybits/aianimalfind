@@ -6,8 +6,8 @@ namespace AIAnimalFind.Web.Auth;
 /// </summary>
 internal interface IAuthApiClient
 {
-    /// <summary><c>POST /api/auth/register</c>: success is 201.</summary>
-    Task<AuthResult<AuthUnit>> RegisterAsync(string email, string password, CancellationToken cancellationToken);
+    /// <summary><c>POST /api/auth/register</c>: success is 201; the answer says whether the verification e-mail was sent (FEAT-013).</summary>
+    Task<AuthResult<RegisterResult>> RegisterAsync(string email, string password, CancellationToken cancellationToken);
 
     /// <summary><c>POST /api/auth/login</c>.</summary>
     Task<AuthResult<AuthTokenPair>> LoginAsync(string email, string password, CancellationToken cancellationToken);
@@ -26,4 +26,13 @@ internal interface IAuthApiClient
 
     /// <summary><c>POST /api/auth/logout</c> with the access token as Bearer: success is 204. Uses <c>AuthApi:LogoutTimeout</c>.</summary>
     Task<AuthResult<AuthUnit>> LogoutAsync(string accessToken, string refreshToken, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <c>POST /api/auth/email-verification/confirm</c> (anonymous): opens a verification link. The <paramref name="token"/> is sent only in the JSON
+    /// body, never in a URL or a header, and is never logged.
+    /// </summary>
+    Task<AuthResult<VerificationConfirmed>> ConfirmEmailAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/auth/me/email-verification</c> with the access token as Bearer: asks for a new link (202) or learns the address is verified (200).</summary>
+    Task<AuthResult<VerificationRequested>> ResendVerificationAsync(string accessToken, CancellationToken cancellationToken);
 }

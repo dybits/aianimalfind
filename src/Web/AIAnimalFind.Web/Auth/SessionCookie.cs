@@ -31,6 +31,9 @@ internal static class SessionCookie
     public const string RoleClaim = "role";
     public const string SessionIdClaim = "sid";
 
+    /// <summary>"true" when Auth reported the address as verified (FEAT-013); a ticket without the claim counts as not verified.</summary>
+    public const string EmailVerifiedClaim = "email_verified";
+
     // Tokens inside the ticket (AuthenticationProperties.StoreTokens).
     public const string AccessTokenName = "access_token";
     public const string AccessTokenExpiresAtName = "access_token_expires_at";

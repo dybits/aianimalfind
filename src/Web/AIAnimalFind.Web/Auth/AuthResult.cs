@@ -22,6 +22,8 @@ internal enum AuthUnavailableReason
 /// <param name="RetryAfter">The wait from <c>Retry-After</c> of a 429.</param>
 /// <param name="TraceId">Auth's trace id from the ProblemDetails, for the log only.</param>
 /// <param name="Reason">Set when there was no usable answer (<see cref="IsUnavailable"/>).</param>
+/// <param name="ProblemCode">The stable code of the problem type (<c>verification-link-expired</c>), or <see langword="null"/>; never Auth's text.</param>
+/// <param name="RetryAt">When a refused resend may be retried (UTC), or <see langword="null"/>.</param>
 /// <param name="GoogleEmailNotVerified">
 /// True only for the 401 of a Google sign-in whose detail is exactly Auth's "email not verified" constant. The text itself is
 /// never kept: it only chooses between two fixed messages.
@@ -32,7 +34,9 @@ internal sealed record AuthCallFailure(
     TimeSpan? RetryAfter,
     string? TraceId,
     AuthUnavailableReason? Reason,
-    bool GoogleEmailNotVerified = false)
+    bool GoogleEmailNotVerified = false,
+    string? ProblemCode = null,
+    DateTimeOffset? RetryAt = null)
 {
     internal static readonly IReadOnlyDictionary<string, string[]> NoFieldErrors = new Dictionary<string, string[]>();
 

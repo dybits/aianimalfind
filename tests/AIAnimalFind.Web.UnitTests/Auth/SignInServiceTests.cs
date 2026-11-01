@@ -55,7 +55,7 @@ public sealed class SignInServiceTests
 
     private void SetupMeOk(params string[] roles) => _client.Setup(c => c.MeAsync("AT-secret-1", It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthMe>.Success(Me(roles)));
 
-    private void SetupRegisterOk() => _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthUnit>.Success(new AuthUnit()));
+    private void SetupRegisterOk() => _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<RegisterResult>.Success(new RegisterResult(true)));
 
     private void SetupLogout() => _client.Setup(c => c.LogoutAsync("AT-secret-1", "RT-secret-1", It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthUnit>.Success(new AuthUnit()));
 
@@ -214,7 +214,7 @@ public sealed class SignInServiceTests
 
         var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
 
-        outcome.ShouldBe(new SignInOutcome.Succeeded("/account"));
+        outcome.ShouldBe(new SignInOutcome.Succeeded("/account/email-verification?sent=1"));
         _client.Verify(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>()), Times.Once);
         _client.Verify(c => c.LoginAsync(Email, Password, It.IsAny<CancellationToken>()), Times.Once);
         _client.Verify(c => c.MeAsync("AT-secret-1", It.IsAny<CancellationToken>()), Times.Once);
@@ -263,7 +263,7 @@ public sealed class SignInServiceTests
     [Trait("AC", "FEAT-004/US-1/S5")]
     public async Task RegisterAndSignInAsync_Conflict_ShowsTheDuplicateMessageAndDoesNotLogIn()
     {
-        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<AuthUnit>(409));
+        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<RegisterResult>(409));
 
         var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
 
@@ -278,7 +278,7 @@ public sealed class SignInServiceTests
     [Trait("AC", "FEAT-004/US-1/S6")]
     public async Task RegisterAndSignInAsync_TooManyRequests_ShowsTheSignUpWait()
     {
-        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<AuthUnit>(429, TimeSpan.FromSeconds(1800)));
+        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<RegisterResult>(429, TimeSpan.FromSeconds(1800)));
 
         var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
 
@@ -292,7 +292,7 @@ public sealed class SignInServiceTests
     public async Task RegisterAndSignInAsync_ServerFieldErrors_AreMappedToFields()
     {
         var fields = new Dictionary<string, string[]> { ["password"] = ["Password must contain at least one digit."] };
-        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<AuthUnit>(400, fields: fields));
+        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<RegisterResult>(400, fields: fields));
 
         var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
 
@@ -303,7 +303,7 @@ public sealed class SignInServiceTests
     [Trait("AC", "FEAT-004/US-7/S1")]
     public async Task RegisterAndSignInAsync_AuthDown_ShowsTemporarilyUnavailable()
     {
-        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Down<AuthUnit>());
+        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Down<RegisterResult>());
 
         var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
 
@@ -333,7 +333,8 @@ public sealed class SignInServiceTests
 
         var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, "//evil.example", CancellationToken.None);
 
-        outcome.ShouldBe(new SignInOutcome.Succeeded("/account"));
+        // FEAT-013: a new account always lands on the verification status page; a foreign return URL never gets a say.
+        outcome.ShouldBe(new SignInOutcome.Succeeded("/account/email-verification?sent=1"));
     }
 
     [Fact]
@@ -384,5 +385,45 @@ public sealed class SignInServiceTests
     {
         await Should.ThrowAsync<ArgumentNullException>(async () => await Service().SignInWithPasswordAsync(null!, Email, Password, null, CancellationToken.None));
         await Should.ThrowAsync<ArgumentNullException>(async () => await Service().RegisterAndSignInAsync(null!, Email, Password, null, CancellationToken.None));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S2")]
+    [Trait("AC", "FEAT-013/US-1/S3")]
+    public async Task RegisterAndSignInAsync_MailNotSent_StillSignsIn_AndRedirectsWithSentZero()
+    {
+        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<RegisterResult>.Success(new RegisterResult(false)));
+        SetupLoginOk();
+        SetupMeOk();
+
+        var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
+
+        outcome.ShouldBe(new SignInOutcome.Succeeded("/account/email-verification?sent=0"));
+        _signedIn.ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S4")]
+    public async Task RegisterAndSignInAsync_DuplicateAddress_Shows409Text_AndIssuesNoSession()
+    {
+        _client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<RegisterResult>(409));
+
+        var outcome = await Service().RegisterAndSignInAsync(_http, Email, Password, null, CancellationToken.None);
+
+        outcome.ShouldBeOfType<SignInOutcome.Failed>().Failure.Summary.ShouldBe("An account with this email already exists.");
+        _signedIn.ShouldBeNull();
+        _client.Verify(c => c.LoginAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-4/S1")]
+    public async Task SignInWithPassword_TakesTheVerifiedStateFromMe_IntoTheSessionClaim()
+    {
+        SetupLoginOk();
+        _client.Setup(c => c.MeAsync("AT-secret-1", It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthMe>.Success(new AuthMe(_userId, Email, _userRole, true)));
+
+        await Service().SignInWithPasswordAsync(_http, Email, Password, null, CancellationToken.None);
+
+        _signedIn!.FindFirst("email_verified")!.Value.ShouldBe("true");
     }
 }

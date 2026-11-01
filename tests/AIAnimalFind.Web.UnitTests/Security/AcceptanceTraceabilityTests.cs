@@ -158,6 +158,23 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-012/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature012ScenarioTag();
 
+    // FEAT-013 (01-story.md): US-1 6 scenarios, US-2 6, US-3 6, US-4 7, US-5 2. The Web part: the register flow messages (US-1), the verify page (US-2),
+    // the resend page (US-3), the banner and the contact pages (US-4).
+    private static readonly Dictionary<int, int> _feature013ScenarioCounts = new()
+    {
+        [1] = 6,
+        [2] = 6,
+        [3] = 6,
+        [4] = 7,
+        [5] = 2,
+    };
+
+    // FEAT-013 scenarios whose Web part has at least one unit test. Not here: US-1/S4 to S6 and US-5 (Auth only).
+    private static readonly string[] _feature013CoveredHere = ["FEAT-013/US-1/S1", "FEAT-013/US-1/S2", "FEAT-013/US-1/S3"]; // grows with T13 and T14
+
+    [GeneratedRegex(@"^FEAT-013/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature013ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-010/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature010ScenarioTag();
 
@@ -196,6 +213,12 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-013/", StringComparison.Ordinal))
+        {
+            ValidateTag(tag, Feature013ScenarioTag(), @"^FEAT-013/(BR-\d+|NFR-[A-Za-z]+)$", _feature013ScenarioCounts);
+            return;
+        }
+
         if (tag.StartsWith("FEAT-012/", StringComparison.Ordinal))
         {
             ValidateTag(tag, Feature012ScenarioTag(), @"^FEAT-012/(BR-\d+|NFR-[A-Za-z]+)$", _feature012ScenarioCounts);
@@ -298,6 +321,24 @@ public sealed partial class AcceptanceTraceabilityTests
         var tags = AllTags().ToHashSet();
 
         _feature012CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/NFR-Traceability")]
+    public void Feature013Scenarios_ThatWebTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature013CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("FEAT-013/US-1/S7")]
+    [InlineData("FEAT-013/US-4/S8")]
+    [InlineData("FEAT-013/US-6/S1")]
+    public void Feature013Validation_RejectsOutOfRangeTags(string tag)
+    {
+        Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
     }
 
     [Theory]

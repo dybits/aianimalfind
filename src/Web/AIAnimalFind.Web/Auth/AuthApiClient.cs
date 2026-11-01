@@ -22,6 +22,8 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
     internal const string RefreshOperation = "refresh";
     internal const string MeOperation = "me";
     internal const string LogoutOperation = "logout";
+    internal const string ConfirmEmailOperation = "confirm-email";
+    internal const string ResendVerificationOperation = "resend-verification";
 
     /// <summary>The exact 401 detail of Auth when a valid Google proof carries an unverified email (compared ordinal, never rendered).</summary>
     internal const string GoogleEmailNotVerifiedDetail = "Your Google email address is not verified.";
@@ -45,10 +47,24 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         client.MaxResponseContentBufferSize = MaxResponseBytes;
     }
 
-    public Task<AuthResult<AuthUnit>> RegisterAsync(string email, string password, CancellationToken cancellationToken)
+    public Task<AuthResult<RegisterResult>> RegisterAsync(string email, string password, CancellationToken cancellationToken)
     {
         var request = Json(HttpMethod.Post, "api/auth/register", new CredentialsWire(email, password));
-        return SendAsync(request, RegisterOperation, options.Value.Timeout, HttpStatusCode.Created, NoBody, cancellationToken);
+        return SendAsync(request, RegisterOperation, options.Value.Timeout, HttpStatusCode.Created, ReadRegisterAsync, cancellationToken);
+    }
+
+    public Task<AuthResult<VerificationConfirmed>> ConfirmEmailAsync(string token, CancellationToken cancellationToken)
+    {
+        // The token travels in the body only: no URL, no query, no header, and the body is never logged.
+        var request = Json(HttpMethod.Post, "api/auth/email-verification/confirm", new ConfirmEmailWire(token));
+        return SendAsync(request, ConfirmEmailOperation, options.Value.Timeout, HttpStatusCode.OK, ReadConfirmedAsync, cancellationToken);
+    }
+
+    public Task<AuthResult<VerificationRequested>> ResendVerificationAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/me/email-verification");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return SendAsync(request, ResendVerificationOperation, options.Value.Timeout, HttpStatusCode.Accepted, ReadRequestedAsync, cancellationToken, HttpStatusCode.OK);
     }
 
     public Task<AuthResult<AuthTokenPair>> LoginAsync(string email, string password, CancellationToken cancellationToken)
@@ -89,6 +105,42 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
     private static Task<AuthUnit> NoBody(HttpResponseMessage response, CancellationToken cancellationToken) =>
         Task.FromResult(new AuthUnit());
 
+    /// <summary>A 201 is a success whatever the body says: an unreadable body only means the mail is not reported as sent.</summary>
+    private static async Task<RegisterResult?> ReadRegisterAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var wire = await response.Content.ReadFromJsonAsync<RegisterWire>(_json, cancellationToken);
+            return new RegisterResult(string.Equals(wire?.VerificationEmail, "Sent", StringComparison.Ordinal));
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            return new RegisterResult(false);
+        }
+    }
+
+    private static async Task<VerificationConfirmed?> ReadConfirmedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var wire = await response.Content.ReadFromJsonAsync<VerificationResultWire>(_json, cancellationToken);
+        return wire?.Result switch
+        {
+            "Verified" => new VerificationConfirmed(false),
+            "AlreadyVerified" => new VerificationConfirmed(true),
+            _ => null,
+        };
+    }
+
+    private static async Task<VerificationRequested?> ReadRequestedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var wire = await response.Content.ReadFromJsonAsync<VerificationResultWire>(_json, cancellationToken);
+        return wire?.Result switch
+        {
+            "Sent" => new VerificationRequested(false),
+            "AlreadyVerified" => new VerificationRequested(true),
+            _ => null,
+        };
+    }
+
     private static async Task<AuthTokenPair?> ReadTokensAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var wire = await response.Content.ReadFromJsonAsync<TokenWire>(_json, cancellationToken);
@@ -113,7 +165,7 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         }
 
         var roles = (wire.Roles ?? []).Where(role => !string.IsNullOrWhiteSpace(role)).Select(role => role!).ToList();
-        return new AuthMe(wire.Id, wire.Email, roles);
+        return new AuthMe(wire.Id, wire.Email, roles, wire.EmailVerified);
     }
 
     private async Task<AuthResult<T>> SendAsync<T>(
@@ -122,7 +174,8 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         TimeSpan timeout,
         HttpStatusCode successStatus,
         Func<HttpResponseMessage, CancellationToken, Task<T?>> readBody,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        HttpStatusCode? alsoSuccessStatus = null)
     {
         using (request)
         {
@@ -132,7 +185,7 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
             try
             {
                 using var response = await http.SendAsync(request, timeoutSource.Token);
-                return await HandleAsync(response, operation, successStatus, readBody, timeoutSource.Token);
+                return await HandleAsync(response, operation, successStatus, readBody, timeoutSource.Token, alsoSuccessStatus);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -151,11 +204,12 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         string operation,
         HttpStatusCode successStatus,
         Func<HttpResponseMessage, CancellationToken, Task<T?>> readBody,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        HttpStatusCode? alsoSuccessStatus = null)
     {
         var status = (int)response.StatusCode;
 
-        if (response.StatusCode == successStatus)
+        if (response.StatusCode == successStatus || (alsoSuccessStatus is { } also && response.StatusCode == also))
         {
             try
             {
@@ -175,6 +229,12 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
 
         var problem = await ReadProblemAsync(response, cancellationToken);
 
+        // The one 503 the page can explain: Auth's shared send budget is used up or the mail provider failed (FEAT-013). It keeps its code.
+        if (status == StatusCodes.Status503ServiceUnavailable && problem.Code == VerificationFailureMapper.EmailUnavailableCode)
+        {
+            return AuthResult<T>.Failed(new AuthCallFailure(status, AuthCallFailure.NoFieldErrors, ReadRetryAfter(response), problem.TraceId, null, false, problem.Code, null));
+        }
+
         if (status >= 500)
         {
             return Unavailable<T>(operation, AuthUnavailableReason.ServerError, status, problem.TraceId, null);
@@ -184,7 +244,7 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         var emailNotVerified = operation == GoogleOperation
             && status == StatusCodes.Status401Unauthorized
             && string.Equals(problem.Detail, GoogleEmailNotVerifiedDetail, StringComparison.Ordinal);
-        var failure = new AuthCallFailure(status, problem.FieldErrors, retryAfter, problem.TraceId, null, emailNotVerified);
+        var failure = new AuthCallFailure(status, problem.FieldErrors, retryAfter, problem.TraceId, null, emailNotVerified, problem.Code, problem.RetryAt);
 
         // A 404 is how Auth says "Google sign-in is switched off": expected for the Google operation only.
         if (!IsExpectedFailure(status) && !(status == StatusCodes.Status404NotFound && operation == GoogleOperation))
@@ -199,6 +259,7 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         status is StatusCodes.Status400BadRequest
             or StatusCodes.Status401Unauthorized
             or StatusCodes.Status409Conflict
+            or StatusCodes.Status410Gone
             or StatusCodes.Status413PayloadTooLarge
             or StatusCodes.Status415UnsupportedMediaType
             or StatusCodes.Status429TooManyRequests;
@@ -221,10 +282,10 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         response.Headers.TryGetValues("Retry-After", out var values) ? RetryAfter.Parse(values.FirstOrDefault()) : null;
 
     /// <summary>
-    /// Reads only <c>errors</c>, <c>traceId</c> and <c>detail</c> of a ProblemDetails; any other content, or none, gives nothing.
+    /// Reads only <c>errors</c>, <c>traceId</c>, <c>detail</c>, the stable code of <c>type</c> and <c>retryAt</c> of a ProblemDetails; any other content, or none, gives nothing.
     /// The detail is only compared (see <see cref="GoogleEmailNotVerifiedDetail"/>), never stored or logged.
     /// </summary>
-    private static async Task<(IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId, string? Detail)> ReadProblemAsync(
+    private static async Task<(IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId, string? Detail, string? Code, DateTimeOffset? RetryAt)> ReadProblemAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
@@ -233,18 +294,18 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
             var wire = await response.Content.ReadFromJsonAsync<ProblemWire>(_json, cancellationToken);
             if (wire is null)
             {
-                return (AuthCallFailure.NoFieldErrors, null, null);
+                return (AuthCallFailure.NoFieldErrors, null, null, null, null);
             }
 
             var errors = (wire.Errors ?? [])
                 .Where(entry => entry.Value is not null)
                 .Take(MaxFieldErrors)
                 .ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal);
-            return (errors, SafeTraceId(wire.TraceId), wire.Detail);
+            return (errors, SafeTraceId(wire.TraceId), wire.Detail, ProblemCodes.CodeOf(wire.Type), wire.RetryAt);
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return (AuthCallFailure.NoFieldErrors, null, null);
+            return (AuthCallFailure.NoFieldErrors, null, null, null, null);
         }
     }
 

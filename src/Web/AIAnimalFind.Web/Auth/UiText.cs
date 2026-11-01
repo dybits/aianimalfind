@@ -430,4 +430,36 @@ internal static class UiText
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Deleted on {at.UtcDateTime:d MMMM yyyy, HH:mm} UTC.");
 
     public const string DeletedUser = "deleted user";
+
+    // FEAT-013 e-mail verification (wording of the approved story). The address is only ever shown masked.
+    public const string VerificationBannerText = "Verify your e-mail to contact other users";
+    public const string VerificationBannerLink = "Verify now";
+    public const string VerificationHeading = "Verify your e-mail";
+    public const string VerificationAlreadyVerified = "Already verified";
+    public const string VerificationVerified = "Your e-mail is verified";
+    public const string VerificationLinkExpired = "This link has expired";
+    public const string VerificationLinkNoLongerValid = "This link is no longer valid";
+    public const string VerificationLinkInvalid = "This link is not valid";
+    public const string VerificationResendHint = "Request a new link";
+    public const string VerificationResendButton = "Resend verification e-mail";
+    public const string VerificationResendSent = "If your address needs verification, we sent a link";
+    public const string VerificationCooldown = "Wait 60 seconds before requesting another link";
+    public const string VerificationHourlyLimit = "You requested too many links. You can try again later.";
+    public const string VerificationTryAgainInAFewMinutes = "We could not send the mail now. Try again in a few minutes";
+    public const string VerificationNotSentAtRegistration = "We could not send the mail now. Try again in a few minutes";
+    public const string VerifyEmailHeading = "Confirm your e-mail address";
+    public const string VerifyEmailExplain = "Press the button to confirm that this is your e-mail address.";
+    public const string VerifyEmailButton = "Confirm my e-mail address";
+    public const string VerifyEmailSignInToResend = "Sign in to request a new link.";
+    public const string VerifyEmailGoToAccount = "Go to your account";
+    public const string VerifyEmailGoToSignIn = "Sign in";
+    public const string VerifyContactFirst = "Verify your e-mail first";
+    public const string VerifyContactLink = "Verify your e-mail";
+    public const string VerifyContactToContact = "Verify your e-mail to contact other users";
+
+    /// <summary>"We sent a verification link to a***@example.com" (the address masked).</summary>
+    public static string VerificationSentTo(string maskedAddress) => $"We sent a verification link to {maskedAddress}";
+
+    /// <summary>"Your address is a***@example.com" shown on the status page (masked).</summary>
+    public static string VerificationAddressLine(string maskedAddress) => $"Address: {maskedAddress}";
 }

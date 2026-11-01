@@ -44,6 +44,24 @@ internal sealed class MeWire
     public string? Email { get; init; }
 
     public List<string?>? Roles { get; init; }
+
+    public bool EmailVerified { get; init; }
+}
+
+internal sealed class RegisterWire
+{
+    public string? VerificationEmail { get; init; }
+}
+
+internal sealed record ConfirmEmailWire(string Token)
+{
+    // Secret: the verification token must never reach a log through string formatting.
+    public override string ToString() => "[redacted]";
+}
+
+internal sealed class VerificationResultWire
+{
+    public string? Result { get; init; }
 }
 
 internal sealed class ProblemWire
@@ -53,4 +71,10 @@ internal sealed class ProblemWire
     public string? Detail { get; init; }
 
     public string? TraceId { get; init; }
+
+    /// <summary>The problem type; only reduced to its stable code, never kept.</summary>
+    public string? Type { get; init; }
+
+    /// <summary>When a refused resend may be retried (UTC); present on the two verification 429 answers.</summary>
+    public DateTimeOffset? RetryAt { get; init; }
 }

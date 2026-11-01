@@ -69,7 +69,7 @@ public sealed class LogHygieneTests : IDisposable
         client.Setup(c => c.LoginAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthTokenPair>.Success(Pair()));
         client.Setup(c => c.LoginAsync(Email, WrongPassword, It.IsAny<CancellationToken>())).ReturnsAsync(Fail<AuthTokenPair>(401, "trace-401"));
         client.Setup(c => c.MeAsync(AccessToken, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthMe>.Success(Me()));
-        client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthUnit>.Success(new AuthUnit()));
+        client.Setup(c => c.RegisterAsync(Email, Password, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<RegisterResult>.Success(new RegisterResult(true)));
 
         await service.SignInWithPasswordAsync(http, Email, Password, null, CancellationToken.None);
         await service.SignInWithPasswordAsync(http, Email, WrongPassword, null, CancellationToken.None);

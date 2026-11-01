@@ -37,7 +37,7 @@ public sealed class AuthFlowEdgeCaseTests
     private void SetupHappyPath(string sentEmail, string sentPassword)
     {
         var tokens = new AuthTokenPair("AT-1", "RT-1", 900, 14 * 24 * 3600);
-        _client.Setup(c => c.RegisterAsync(sentEmail, sentPassword, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthUnit>.Success(new AuthUnit()));
+        _client.Setup(c => c.RegisterAsync(sentEmail, sentPassword, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<RegisterResult>.Success(new RegisterResult(true)));
         _client.Setup(c => c.LoginAsync(sentEmail, sentPassword, It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthTokenPair>.Success(tokens));
         _client.Setup(c => c.MeAsync("AT-1", It.IsAny<CancellationToken>())).ReturnsAsync(AuthResult<AuthMe>.Success(new AuthMe(_userId, Email, ["User"])));
     }

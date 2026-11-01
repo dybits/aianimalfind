@@ -37,7 +37,7 @@ internal sealed class SessionTicketFactory(TimeProvider time)
         return new SessionTicket(CreatePrincipal(me, NewSessionId()), properties);
     }
 
-    /// <summary>The principal for an account: <c>sub</c>, <c>email</c>, the roles and the session id.</summary>
+    /// <summary>The principal for an account: <c>sub</c>, <c>email</c>, the roles, the session id and whether the address is verified.</summary>
     public static ClaimsPrincipal CreatePrincipal(AuthMe me, string sessionId)
     {
         ArgumentNullException.ThrowIfNull(me);
@@ -48,6 +48,7 @@ internal sealed class SessionTicketFactory(TimeProvider time)
             new(SessionCookie.SubjectClaim, me.Id.ToString("D", CultureInfo.InvariantCulture)),
             new(SessionCookie.EmailClaim, me.Email),
             new(SessionCookie.SessionIdClaim, sessionId),
+            new(SessionCookie.EmailVerifiedClaim, me.EmailVerified ? "true" : "false"),
         };
         claims.AddRange(me.Roles.Select(role => new Claim(SessionCookie.RoleClaim, role)));
 

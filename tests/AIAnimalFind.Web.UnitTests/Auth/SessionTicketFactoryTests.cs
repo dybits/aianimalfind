@@ -28,12 +28,13 @@ public sealed class SessionTicketFactoryTests
         var ticket = Factory().Create(Tokens(), Me("User"), _now.AddDays(14));
 
         var claims = ticket.Principal.Claims.Select(c => (c.Type, c.Value)).ToList();
-        claims.Count.ShouldBe(4);
+        claims.Count.ShouldBe(5);
         claims.ShouldContain(("sub", _userId.ToString("D", CultureInfo.InvariantCulture)));
         claims.ShouldContain(("email", "anna.k@example.com"));
         claims.ShouldContain(("role", "User"));
         claims.Single(c => c.Type == "sid").Value.Length.ShouldBe(22);
-        claims.Select(c => c.Type).Distinct().Order().ShouldBe(["email", "role", "sid", "sub"]);
+        claims.ShouldContain(("email_verified", "false"));
+        claims.Select(c => c.Type).Distinct().Order().ShouldBe(["email", "email_verified", "role", "sid", "sub"]);
     }
 
     [Theory]

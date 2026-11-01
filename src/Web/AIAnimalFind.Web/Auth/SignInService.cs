@@ -70,7 +70,15 @@ internal sealed class SignInService(
         }
 
         var outcome = await CompleteSignInAsync(httpContext, login.Value, SignInMethod.Register, trimmedEmail, returnUrl, cancellationToken);
-        return outcome is SignInOutcome.Failed ? new SignInOutcome.AccountCreatedPleaseSignIn(trimmedEmail) : outcome;
+        if (outcome is SignInOutcome.Failed)
+        {
+            return new SignInOutcome.AccountCreatedPleaseSignIn(trimmedEmail);
+        }
+
+        // A new password account starts unverified: the person lands on the status page, which says whether the mail was sent (FEAT-013).
+        return outcome is SignInOutcome.Succeeded
+            ? new SignInOutcome.Succeeded(VerificationPaths.StatusPage(registration.Value.VerificationEmailSent))
+            : outcome;
     }
 
     public async Task<SignInOutcome> SignInWithGoogleAsync(

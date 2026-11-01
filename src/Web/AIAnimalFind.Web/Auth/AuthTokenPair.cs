@@ -17,4 +17,5 @@ internal sealed record AuthTokenPair(string AccessToken, string RefreshToken, in
 /// <param name="Id">The account id (never rendered).</param>
 /// <param name="Email">The account email.</param>
 /// <param name="Roles">The current roles.</param>
-internal sealed record AuthMe(Guid Id, string Email, IReadOnlyList<string> Roles);
+/// <param name="EmailVerified">Whether the address is verified (FEAT-013). Defaults to <see langword="false"/>: a missing member means not verified.</param>
+internal sealed record AuthMe(Guid Id, string Email, IReadOnlyList<string> Roles, bool EmailVerified = false);
