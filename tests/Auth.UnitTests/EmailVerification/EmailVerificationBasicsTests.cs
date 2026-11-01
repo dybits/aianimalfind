@@ -47,6 +47,27 @@ public sealed class EmailVerificationBasicsTests
         result.Failures.ShouldAllBe(failure => !failure.Contains("00:", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-013/BR-3")]
+    [InlineData(59, false)]
+    [InlineData(60, true)]
+    public void Options_TokenRetentionUnderOneHour_IsRefused_SoTheHourlyCapCannotBeTrimmedAway(int retentionMinutes, bool valid)
+    {
+        var options = new EmailVerificationOptions
+        {
+            LinkLifetime = TimeSpan.FromMinutes(5),
+            TokenRetention = TimeSpan.FromMinutes(retentionMinutes),
+        };
+
+        var result = new EmailVerificationOptionsValidator().Validate(null, options);
+
+        result.Succeeded.ShouldBe(valid);
+        if (!valid)
+        {
+            result.Failures.ShouldHaveSingleItem().ShouldStartWith("EmailVerification:TokenRetention ");
+        }
+    }
+
     [Fact]
     [Trait("AC", "FEAT-013/US-2/S4")]
     public void Generator_Creates43CharBase64UrlTokensOf32Bytes_AllDistinct()

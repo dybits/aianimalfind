@@ -32,9 +32,11 @@ public sealed class EmailVerificationOptionsValidator : IValidateOptions<EmailVe
             failures.Add($"{EmailVerificationOptions.SendTimeoutKey} must be between 1 and 30 seconds.");
         }
 
-        if (options.TokenRetention < options.LinkLifetime || options.TokenRetention > TimeSpan.FromDays(365))
+        // The cooldown and the hourly cap are counted from token rows, and issuing trims rows older than the retention: a retention
+        // under one hour (the cooldown is at most one hour) would silently lift the cap.
+        if (options.TokenRetention < options.LinkLifetime || options.TokenRetention < TimeSpan.FromHours(1) || options.TokenRetention > TimeSpan.FromDays(365))
         {
-            failures.Add($"{EmailVerificationOptions.TokenRetentionKey} must be at least the link lifetime and at most 365 days.");
+            failures.Add($"{EmailVerificationOptions.TokenRetentionKey} must be at least the link lifetime and one hour, and at most 365 days.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
