@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
 
 namespace Auth.Infrastructure.Audit;
@@ -27,6 +28,9 @@ public sealed class AuthMetrics
     private readonly Counter<long> _confirmationsRejected;
     private readonly Counter<long> _confirmationsThrottled;
     private readonly Counter<long> _confirmationsGivenUp;
+    private readonly Counter<long> _verificationIssued;
+    private readonly Counter<long> _verificationConfirmed;
+    private readonly Counter<long> _verificationResendRefused;
     private int _erasurePending;
     private int _confirmationsDue;
     private int _confirmationsWaiting;
@@ -60,6 +64,11 @@ public sealed class AuthMetrics
         _confirmationsRejected = meter.CreateCounter<long>("auth.deletion_confirmation.rejected", unit: "{confirmation}", description: "Deletion confirmation e-mails the provider rejected for good.");
         _confirmationsThrottled = meter.CreateCounter<long>("auth.deletion_confirmation.throttled", unit: "{confirmation}", description: "Sends that the provider answered with slow down.");
         _confirmationsGivenUp = meter.CreateCounter<long>("auth.deletion_confirmation.given_up", unit: "{confirmation}", description: "Confirmations given up and deleted without a mail, by reason (SendWindowElapsed, ErasureNotCompleted).");
+
+        // E-mail verification (FEAT-013). Fixed low-cardinality tags only (origin, outcome, result, reason); no address, token or user id.
+        _verificationIssued = meter.CreateCounter<long>("auth.email_verification.issued", unit: "{link}", description: "Verification links issued or refused for budget reasons, by origin (registration, resend) and outcome.");
+        _verificationConfirmed = meter.CreateCounter<long>("auth.email_verification.confirmed", unit: "{link}", description: "Verification links opened, by result (verified, already_verified, expired, no_longer_valid, invalid).");
+        _verificationResendRefused = meter.CreateCounter<long>("auth.email_verification.resend_refused", unit: "{request}", description: "Resend requests refused, by reason (cooldown, hourly_limit).");
         meter.CreateObservableGauge(
             "auth.deletion_confirmation.pending",
             () => new[]
@@ -139,4 +148,37 @@ public sealed class AuthMetrics
         Volatile.Write(ref _confirmationsWaiting, waitingForErasure);
         Volatile.Write(ref _confirmationOldestDueAgeSeconds, oldestDueAgeSeconds);
     }
+
+    /// <summary>A verification link was issued (or refused because the budget was used up).</summary>
+    public void EmailVerificationIssued(EmailVerificationOrigin origin, EmailVerificationIssueOutcome outcome) =>
+        _verificationIssued.Add(
+            1,
+            new KeyValuePair<string, object?>("origin", origin == EmailVerificationOrigin.Registration ? "registration" : "resend"),
+            new KeyValuePair<string, object?>("outcome", outcome switch
+            {
+                EmailVerificationIssueOutcome.Sent => "sent",
+                EmailVerificationIssueOutcome.BudgetExhausted => "budget_exhausted",
+                EmailVerificationIssueOutcome.ProviderThrottled => "provider_throttled",
+                EmailVerificationIssueOutcome.ProviderFailed => "provider_failed",
+                _ => "timeout",
+            }));
+
+    /// <summary>A verification link was opened.</summary>
+    public void EmailVerificationConfirmed(EmailVerificationConfirmResult result) =>
+        _verificationConfirmed.Add(
+            1,
+            new KeyValuePair<string, object?>("result", result switch
+            {
+                EmailVerificationConfirmResult.Verified => "verified",
+                EmailVerificationConfirmResult.AlreadyVerified => "already_verified",
+                EmailVerificationConfirmResult.Expired => "expired",
+                EmailVerificationConfirmResult.NoLongerValid => "no_longer_valid",
+                _ => "invalid",
+            }));
+
+    /// <summary>A resend was refused by the cooldown or the hourly cap.</summary>
+    public void EmailVerificationResendRefused(EmailVerificationResendRefusal reason) =>
+        _verificationResendRefused.Add(
+            1,
+            new KeyValuePair<string, object?>("reason", reason == EmailVerificationResendRefusal.Cooldown ? "cooldown" : "hourly_limit"));
 }

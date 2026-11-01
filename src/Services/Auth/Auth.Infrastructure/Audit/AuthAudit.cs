@@ -1,3 +1,4 @@
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
 using Microsoft.Extensions.Logging;
@@ -386,6 +387,56 @@ public sealed partial class AuthAudit
     public void SetDeletionConfirmationPending(int due, int waitingForErasure, long oldestDueAgeSeconds) =>
         _metrics.SetDeletionConfirmationPending(due, waitingForErasure, oldestDueAgeSeconds);
 
+    /// <summary>
+    /// 1801: a verification link was issued or refused for budget reasons (FEAT-013, ADR-0025). User id, origin and outcome code only; never the
+    /// address, token, hash or link.
+    /// </summary>
+    public void EmailVerificationIssued(Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueOutcome outcome) =>
+        Write(1801, () =>
+        {
+            _metrics.EmailVerificationIssued(origin, outcome);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogEmailVerificationIssued(_logger, userId, origin, outcome);
+            }
+        });
+
+    /// <summary>1802: an address was verified by its link (user id only).</summary>
+    public void EmailVerified(Guid userId) =>
+        Write(1802, () =>
+        {
+            _metrics.EmailVerificationConfirmed(EmailVerificationConfirmResult.Verified);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogEmailVerified(_logger, userId, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>
+    /// 1803: a link was opened but changed nothing (expired, no longer valid, invalid, already verified). The reason code only; <paramref name="userId"/> is
+    /// known for every reason except <see cref="EmailVerificationConfirmResult.Invalid"/>.
+    /// </summary>
+    public void EmailVerificationRejected(EmailVerificationConfirmResult reason, Guid? userId) =>
+        Write(1803, () =>
+        {
+            _metrics.EmailVerificationConfirmed(reason);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogEmailVerificationRejected(_logger, reason, userId, _clientIp.GetClientIp());
+            }
+        });
+
+    /// <summary>1804: a resend was refused by the cooldown or the hourly cap (user id and reason only).</summary>
+    public void EmailVerificationResendRefused(Guid userId, EmailVerificationResendRefusal reason) =>
+        Write(1804, () =>
+        {
+            _metrics.EmailVerificationResendRefused(reason);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                LogEmailVerificationResendRefused(_logger, userId, reason, _clientIp.GetClientIp());
+            }
+        });
+
     private static string MetricName(RoleOperation operation) => operation switch
     {
         RoleOperation.Grant => "grant",
@@ -496,6 +547,18 @@ public sealed partial class AuthAudit
 
     [LoggerMessage(EventId = 1703, Level = LogLevel.Warning, Message = "Deletion confirmation e-mail rejected by the provider for good; the address was deleted. UserId={UserId} Attempts={Attempts} Code={Code}")]
     private static partial void LogDeletionConfirmationRejected(ILogger logger, Guid userId, int attempts, string code);
+
+    [LoggerMessage(EventId = 1801, Level = LogLevel.Information, Message = "Verification link issued. UserId={UserId} Origin={Origin} Outcome={Outcome}")]
+    private static partial void LogEmailVerificationIssued(ILogger logger, Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueOutcome outcome);
+
+    [LoggerMessage(EventId = 1802, Level = LogLevel.Information, Message = "E-mail address verified. UserId={UserId} ClientIp={ClientIp}")]
+    private static partial void LogEmailVerified(ILogger logger, Guid userId, string clientIp);
+
+    [LoggerMessage(EventId = 1803, Level = LogLevel.Information, Message = "Verification link rejected. Reason={Reason} UserId={UserId} ClientIp={ClientIp}")]
+    private static partial void LogEmailVerificationRejected(ILogger logger, EmailVerificationConfirmResult reason, Guid? userId, string clientIp);
+
+    [LoggerMessage(EventId = 1804, Level = LogLevel.Information, Message = "Verification resend refused. UserId={UserId} Reason={Reason} ClientIp={ClientIp}")]
+    private static partial void LogEmailVerificationResendRefused(ILogger logger, Guid userId, EmailVerificationResendRefusal reason, string clientIp);
 
     [LoggerMessage(EventId = 3601, Level = LogLevel.Warning, Message = "The erasure call to Main failed. UserId={UserId} Attempt={Attempt} FailureKind={FailureKind} NextAttemptInSeconds={NextAttemptInSeconds}")]
     private static partial void LogUserErasureDeliveryFailed(ILogger logger, Guid userId, int attempt, DeliveryFailureKind failureKind, long nextAttemptInSeconds);
