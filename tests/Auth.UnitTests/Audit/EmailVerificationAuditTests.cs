@@ -30,7 +30,7 @@ public sealed class EmailVerificationAuditTests : IDisposable
         var record = _harness.Logs.GetSnapshot().ShouldHaveSingleItem();
         record.Id.Id.ShouldBe(1801);
         record.Level.ShouldBe(LogLevel.Information);
-        record.Message.ShouldBe($"Verification link issued. UserId={_user} Origin={origin} Outcome={outcome}");
+        record.Message.ShouldStartWith($"Verification link issued. UserId={_user} Origin={origin} Outcome={outcome}");
         var measurement = counter.GetMeasurementSnapshot().ShouldHaveSingleItem();
         measurement.Value.ShouldBe(1);
         measurement.Tags.Keys.ShouldBe(["origin", "outcome"], ignoreOrder: true);

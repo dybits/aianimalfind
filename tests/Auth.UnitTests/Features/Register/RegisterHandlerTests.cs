@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Auth.Api.Features.Register;
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.UnitTests.TestSupport;
@@ -21,12 +22,15 @@ public sealed class RegisterHandlerTests : IDisposable
     private readonly TestIdentity _identity;
     private readonly Mock<IUniqueConstraintDetector> _constraints = new();
     private readonly FakeLogger<RegisterHandler> _logger = new();
+    private readonly Mock<IEmailVerificationService> _verification = new(MockBehavior.Strict);
     private readonly RegisterHandler _handler;
 
     public RegisterHandlerTests()
     {
+        _verification.Setup(v => v.IssueAsync(It.IsAny<Guid>(), EmailVerificationOrigin.Registration, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EmailVerificationIssueResult(EmailVerificationIssueStatus.Sent));
         _identity = TestIdentity.Create(loggerFactory: _audit.LoggerFactory);
-        _handler = new RegisterHandler(_identity.UserManager, _identity.Transactions, _constraints.Object, new FakeTimeProvider(_now), _audit.Audit, _logger);
+        _handler = new RegisterHandler(_identity.UserManager, _identity.Transactions, _constraints.Object, new FakeTimeProvider(_now), _audit.Audit, _logger, _verification.Object);
     }
 
     public void Dispose()
@@ -62,7 +66,7 @@ public sealed class RegisterHandlerTests : IDisposable
         var result = await RegisterAsync("anna.k@example.com");
 
         var body = result.Result.ShouldBeOfType<Created<RegisterResponse>>().Value.ShouldNotBeNull();
-        typeof(RegisterResponse).GetProperties().Select(property => property.Name).ShouldBe(["Id", "Email", "Roles", "CreatedAt"], ignoreOrder: true);
+        typeof(RegisterResponse).GetProperties().Select(property => property.Name).ShouldBe(["Id", "Email", "Roles", "CreatedAt", "VerificationEmail"], ignoreOrder: true);
         var json = JsonSerializer.Serialize(body, JsonSerializerOptions.Web);
         json.ShouldNotContain(Password);
         json.ShouldNotContain(_identity.Store.Users.Single().PasswordHash!);

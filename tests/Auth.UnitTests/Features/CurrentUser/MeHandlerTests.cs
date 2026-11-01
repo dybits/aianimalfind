@@ -47,7 +47,7 @@ public sealed class MeHandlerTests : IDisposable
 
         var body = (await _handler.HandleAsync(For(anna), TestContext.Current.CancellationToken)).Result.ShouldBeOfType<Ok<MeResponse>>().Value.ShouldNotBeNull();
 
-        typeof(MeResponse).GetProperties().Select(property => property.Name).ShouldBe(["Id", "Email", "Roles", "CreatedAt"], ignoreOrder: true);
+        typeof(MeResponse).GetProperties().Select(property => property.Name).ShouldBe(["Id", "Email", "Roles", "CreatedAt", "EmailVerified"], ignoreOrder: true);
         var json = JsonSerializer.Serialize(body, JsonSerializerOptions.Web);
         json.ShouldNotContain(anna.PasswordHash!);
         json.ShouldNotContain(anna.SecurityStamp!);

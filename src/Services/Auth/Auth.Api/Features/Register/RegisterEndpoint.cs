@@ -13,6 +13,9 @@ internal static class RegisterEndpoint
         "Creates an account with the role User. The email is trimmed and stored in lower case; an address that is already " +
         "registered (compared case-insensitively) gives 409. The password must have 10-128 characters with at least one " +
         "letter and one digit and must not equal the email. No token is issued: call POST /api/auth/login next. " +
+        "The account starts unverified; registration also sends a verification link by email in the same request (at most 5 seconds) " +
+        "and reports it in verificationEmail: Sent, or NotSent when the mail could not be sent now (the registration still succeeds; " +
+        "the user can request a new link after signing in). " +
         "Role fields in the body are ignored. Registration is limited to 10 requests per hour per client IP (429). " +
         "The response is sent with Cache-Control: no-store.";
 

@@ -397,7 +397,7 @@ public sealed partial class AuthAudit
             _metrics.EmailVerificationIssued(origin, outcome);
             if (_logger.IsEnabled(LogLevel.Information))
             {
-                LogEmailVerificationIssued(_logger, userId, origin, outcome);
+                LogEmailVerificationIssued(_logger, userId, origin, outcome, _clientIp.GetClientIp());
             }
         });
 
@@ -548,8 +548,8 @@ public sealed partial class AuthAudit
     [LoggerMessage(EventId = 1703, Level = LogLevel.Warning, Message = "Deletion confirmation e-mail rejected by the provider for good; the address was deleted. UserId={UserId} Attempts={Attempts} Code={Code}")]
     private static partial void LogDeletionConfirmationRejected(ILogger logger, Guid userId, int attempts, string code);
 
-    [LoggerMessage(EventId = 1801, Level = LogLevel.Information, Message = "Verification link issued. UserId={UserId} Origin={Origin} Outcome={Outcome}")]
-    private static partial void LogEmailVerificationIssued(ILogger logger, Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueOutcome outcome);
+    [LoggerMessage(EventId = 1801, Level = LogLevel.Information, Message = "Verification link issued. UserId={UserId} Origin={Origin} Outcome={Outcome} ClientIp={ClientIp}")]
+    private static partial void LogEmailVerificationIssued(ILogger logger, Guid userId, EmailVerificationOrigin origin, EmailVerificationIssueOutcome outcome, string clientIp);
 
     [LoggerMessage(EventId = 1802, Level = LogLevel.Information, Message = "E-mail address verified. UserId={UserId} ClientIp={ClientIp}")]
     private static partial void LogEmailVerified(ILogger logger, Guid userId, string clientIp);

@@ -1,5 +1,6 @@
 using Auth.Api.Hosting;
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -20,7 +21,8 @@ internal sealed partial class RegisterHandler(
     IUniqueConstraintDetector uniqueConstraints,
     TimeProvider timeProvider,
     AuthAudit audit,
-    ILogger<RegisterHandler> logger)
+    ILogger<RegisterHandler> logger,
+    IEmailVerificationService verification)
 {
     private static readonly string[] _assignedRoles = [RoleNames.User];
 
@@ -57,7 +59,7 @@ internal sealed partial class RegisterHandler(
                         return false;
                     }
 
-                    response = new RegisterResponse(user.Id, email, _assignedRoles, user.CreatedAt);
+                    response = new RegisterResponse(user.Id, email, _assignedRoles, user.CreatedAt, VerificationEmailOutcome.NotSent);
                     return true;
                 },
                 cancellationToken);
@@ -76,8 +78,32 @@ internal sealed partial class RegisterHandler(
 
         audit.UserRegistered(response!.Id, email);
 
+        // The account is committed. The verification mail is best effort (BR-8): whatever happens there, the registration succeeded.
+        response = response with { VerificationEmail = await TrySendVerificationAsync(response.Id, cancellationToken) };
+
         // No Location header (there is no endpoint to fetch an account by id) and no token: the client logs in next.
         return TypedResults.Created((string?)null, response);
+    }
+
+    /// <summary>Issues and sends the first verification link after the commit. Only the caller's own cancellation escapes; only the user id and the exception type are logged.</summary>
+    private async Task<VerificationEmailOutcome> TrySendVerificationAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await verification.IssueAsync(userId, EmailVerificationOrigin.Registration, cancellationToken);
+            return result.Status == EmailVerificationIssueStatus.Sent ? VerificationEmailOutcome.Sent : VerificationEmailOutcome.NotSent;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // By design: a failing mail path must never fail a registration that is already committed.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            EmailVerificationLog.MailPathFailed(logger, userId, exception.GetType().Name);
+            return VerificationEmailOutcome.NotSent;
+        }
     }
 
     private Results<Created<RegisterResponse>, ValidationProblem, ProblemHttpResult> MapFailure(IdentityResult result, string email)

@@ -39,6 +39,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 ["email"] = "anna.k@example.com",
                 ["roles"] = new JsonArray("User"),
                 ["createdAt"] = "2026-10-04T12:00:00+00:00",
+                ["verificationEmail"] = "Sent",
             }),
         [LoginEndpoint.Name] = new(
             "200",
@@ -103,6 +104,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 ["email"] = "anna.k@example.com",
                 ["roles"] = new JsonArray("User"),
                 ["createdAt"] = "2026-10-04T12:00:00+00:00",
+                ["emailVerified"] = true,
             }),
         [AccountDeletionEndpoints.InfoName] = new(
             "200",

@@ -116,7 +116,7 @@ public sealed class SensitiveDataLoggingTests : IDisposable
 
         var ids = _flow.Audit.AuditRecords.Select(record => record.Id.Id).ToList();
 
-        ids.ShouldBe([1001, 1102, 1102, 1101, 1201, 1203, 1101, 1301]);
+        ids.ShouldBe([1001, 1801, 1102, 1102, 1101, 1201, 1203, 1101, 1301]);
         _flow.Audit.AuditRecords.Where(record => record.Id.Id is 1001 or 1101 or 1102)
             .ShouldAllBe(record => record.Message.Contains("***", StringComparison.Ordinal));
         _flow.Audit.AuditRecords.ShouldAllBe(record => record.Message.Contains(AuditHarness.ClientIp, StringComparison.Ordinal));

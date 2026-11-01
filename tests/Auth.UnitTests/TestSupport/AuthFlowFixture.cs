@@ -1,3 +1,4 @@
+using AIAnimalFind.Email;
 using Auth.Api.Features.CurrentUser;
 using Auth.Api.Features.GoogleSignIn;
 using Auth.Api.Features.Login;
@@ -7,11 +8,14 @@ using Auth.Api.Features.Register;
 using Auth.Api.Features.Users;
 using Auth.Api.Hosting;
 using Auth.Infrastructure.Accounts;
+using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -43,7 +47,27 @@ internal sealed class AuthFlowFixture : IDisposable
         var refreshService = new RefreshTokenService(Sessions, new RandomRefreshTokenGenerator(), Options.Create(new RefreshTokenOptions()), Time, Audit.Audit);
         var issuer = new AccessTokenIssuer(Options.Create(TestSigningKeys.Options()), _keys, Time);
 
-        Register = new RegisterHandler(Identity.UserManager, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Time, Audit.Audit, NullLogger<RegisterHandler>.Instance);
+        // E-mail verification over the same fake database: the real service, an in-memory token table and a sender that records the mails.
+        VerificationStore = new InMemoryEmailVerificationStore(Identity.Store);
+        var sender = new Mock<IEmailSender>();
+        sender.Setup(mail => mail.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .Callback((EmailMessage message, CancellationToken _) => SentMail.Add(message))
+            .ReturnsAsync(EmailSendResult.Sent());
+        Verification = new EmailVerificationService(
+            VerificationStore,
+            Identity.Transactions,
+            new EmailVerificationTokenGenerator(),
+            sender.Object,
+            new EmailSendThrottle(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 100, MaxPerHour = 1000 })),
+            new DeletionConfirmationBacklog(),
+            Options.Create(new EmailVerificationOptions()),
+            Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),
+            Identity.UserManager,
+            Time,
+            Audit.Audit,
+            Audit.LoggerFactory.CreateLogger<EmailVerificationService>());
+
+        Register = new RegisterHandler(Identity.UserManager, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Time, Audit.Audit, NullLogger<RegisterHandler>.Instance, Verification);
         Login = new LoginHandler(Identity.UserManager, Identity.Attempts, Identity.Detacher, new DummyPasswordHash(Identity.PasswordHasher), issuer, refreshService, Audit.Audit, Time, Options.Create(new LoginOptions { MinResponseDuration = TimeSpan.Zero }), NullLogger<LoginHandler>.Instance);
         Refresh = new RefreshHandler(refreshService, issuer, Identity.UserManager, Audit.Audit);
         Logout = new LogoutHandler(refreshService);
@@ -77,6 +101,13 @@ internal sealed class AuthFlowFixture : IDisposable
     public TestIdentity Identity { get; }
 
     public InMemoryRefreshSessionRepository Sessions { get; }
+
+    public InMemoryEmailVerificationStore VerificationStore { get; }
+
+    public EmailVerificationService Verification { get; }
+
+    /// <summary>Every verification mail that was handed to the (fake) provider.</summary>
+    public List<EmailMessage> SentMail { get; } = [];
 
     public RegisterHandler Register { get; }
 

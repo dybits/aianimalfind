@@ -91,7 +91,7 @@ public sealed class BootstrapFlowTests : IDisposable
         owner.PasswordHash.ShouldBeNull();
         _flow.Identity.Store.LoginsOf(owner.Id).ShouldBe([("Google", OwnerSub)]);
         (await _flow.RefreshStatusAsync(before.RefreshToken)).ShouldBe(401);
-        AuditIds.Where(id => id >= 1400).ShouldBe([1403, 1505]);
+        AuditIds.Where(id => id >= 1400 && id < 1800).ShouldBe([1403, 1505]); // 1801 (the verification mail of the earlier registration) is not part of this flow
     }
 
     [Fact]

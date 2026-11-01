@@ -30,7 +30,7 @@ internal sealed class MeHandler(UserManager<AppUser> userManager)
         }
 
         var roles = await userManager.GetRolesAsync(user);
-        return TypedResults.Ok(new MeResponse(user.Id, user.Email ?? string.Empty, [.. roles], user.CreatedAt));
+        return TypedResults.Ok(new MeResponse(user.Id, user.Email ?? string.Empty, [.. roles], user.CreatedAt, user.EmailConfirmed));
     }
 
     private static ChallengeHttpResult Challenge() =>

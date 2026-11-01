@@ -5,4 +5,5 @@ namespace Auth.Api.Features.CurrentUser;
 /// <param name="Email">The account email address (lower case).</param>
 /// <param name="Roles">The roles of the account, for example <c>User</c>.</param>
 /// <param name="CreatedAt">When the account was created (UTC).</param>
-public sealed record MeResponse(Guid Id, string Email, IReadOnlyList<string> Roles, DateTimeOffset CreatedAt);
+/// <param name="EmailVerified"><see langword="true"/> when the e-mail address is verified (link followed, or proven by Google); contact requests need it.</param>
+public sealed record MeResponse(Guid Id, string Email, IReadOnlyList<string> Roles, DateTimeOffset CreatedAt, bool EmailVerified);

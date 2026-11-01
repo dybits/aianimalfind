@@ -27,7 +27,9 @@ public sealed class CredentialBoundaryAndUnicodeTests : IDisposable
             new Mock<IUniqueConstraintDetector>().Object,
             new FakeTimeProvider(LoginFixture.Now),
             _login.Audit.Audit,
-            new FakeLogger<RegisterHandler>());
+            new FakeLogger<RegisterHandler>(),
+            Mock.Of<Auth.Infrastructure.EmailVerification.IEmailVerificationService>(service =>
+                service.IssueAsync(It.IsAny<Guid>(), Auth.Infrastructure.EmailVerification.EmailVerificationOrigin.Registration, It.IsAny<CancellationToken>()) == Task.FromResult(new Auth.Infrastructure.EmailVerification.EmailVerificationIssueResult(Auth.Infrastructure.EmailVerification.EmailVerificationIssueStatus.Sent))));
         _login.AllowSessionCreation();
     }
 

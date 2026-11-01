@@ -12,6 +12,7 @@ using Auth.Api.Hosting.KeyVault;
 using Auth.Infrastructure;
 using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
 using FluentValidation;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -49,6 +50,9 @@ internal static class AuthApiHostingExtensions
         services.AddEmailSender(configuration, KeyVaultCredentialFactory.Create(environment), environment);
         services.AddEmailSendBudget(configuration);
         services.AddHostedService<DeletionConfirmationDispatcher>();
+
+        // FEAT-013: e-mail verification on password registration. Shares the e-mail sender and Auth's send budget with the deletion confirmation.
+        services.AddEmailVerification(configuration);
 
         return services;
     }
