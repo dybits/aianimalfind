@@ -68,7 +68,7 @@ public sealed class AccessTokenIssuerTests : IDisposable
         var jwt = new JsonWebToken(token.Value);
         var names = jwt.Claims.Select(claim => claim.Type).Distinct().ToList();
 
-        names.ShouldBe(["iss", "aud", "sub", "email", "jti", "role", "iat", "nbf", "exp"], ignoreOrder: true);
+        names.ShouldBe(["iss", "aud", "sub", "email", "email_verified", "jti", "role", "iat", "nbf", "exp"], ignoreOrder: true);
         token.Value.ShouldNotContain("hash-must-not-leak");
         Microsoft.IdentityModel.Tokens.Base64UrlEncoder.Decode(token.Value.Split('.')[1]).ShouldNotContain("hash-must-not-leak");
     }
@@ -94,5 +94,48 @@ public sealed class AccessTokenIssuerTests : IDisposable
 
         new DateTimeOffset(new JsonWebToken(token.Value).ValidTo).ShouldBe(_now.AddMinutes(5));
         token.ExpiresInSeconds.ShouldBe(300);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-013/US-4/S7")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Issue_EmailVerifiedClaim_IsAJsonBooleanThatMirrorsEmailConfirmed_AndAppearsOnce(bool confirmed)
+    {
+        var user = Anna();
+        user.EmailConfirmed = confirmed;
+
+        var token = Issue(user, RoleNames.User).Value;
+
+        var jwt = new JsonWebToken(token);
+        jwt.Claims.Count(claim => claim.Type == "email_verified").ShouldBe(1);
+        jwt.GetPayloadValue<bool>("email_verified").ShouldBe(confirmed);
+        var payload = Microsoft.IdentityModel.Tokens.Base64UrlEncoder.Decode(token.Split('.')[1]);
+        payload.ShouldContain(confirmed ? "\"email_verified\":true" : "\"email_verified\":false");
+        payload.ShouldNotContain("\"email_verified\":\"");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-4/S7")]
+    public void Issue_GoogleCreatedUser_IsVerified()
+    {
+        var user = Anna();
+        user.EmailConfirmed = true;
+        user.GoogleEmailAuthoritative = true;
+
+        new JsonWebToken(Issue(user, RoleNames.User).Value).GetPayloadValue<bool>("email_verified").ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-4/S7")]
+    public void Issue_OtherClaims_AreUnchangedByTheVerifiedClaim()
+    {
+        var jwt = new JsonWebToken(Issue(Anna(), RoleNames.User).Value);
+
+        jwt.Subject.ShouldBe(TestPrincipals.AnnaId.ToString("D"));
+        jwt.GetPayloadValue<string>("email").ShouldBe("anna.k@example.com");
+        jwt.Claims.Where(claim => claim.Type == "role").Select(claim => claim.Value).ShouldBe(["User"]);
+        jwt.Id.ShouldNotBeNullOrEmpty();
+        jwt.Issuer.ShouldBe(TestSigningKeys.Issuer);
     }
 }

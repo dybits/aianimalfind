@@ -194,6 +194,6 @@ public sealed class TokenForgeryEdgeCaseTests : IDisposable
         payload.ShouldNotContain("SECRET-STAMP");
         var result = await ValidateAsync(token);
         result.IsValid.ShouldBeTrue();
-        result.Claims.Keys.Order().ShouldBe(["aud", "email", "exp", "iat", "iss", "jti", "nbf", "role", "sub"]);
+        result.Claims.Keys.Order().ShouldBe(["aud", "email", "email_verified", "exp", "iat", "iss", "jti", "nbf", "role", "sub"]);
     }
 }
