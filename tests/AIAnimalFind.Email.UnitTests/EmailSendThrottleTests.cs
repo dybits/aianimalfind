@@ -118,4 +118,86 @@ public sealed class EmailSendThrottleTests
         throttle.Allowance(_t0).ShouldBe(0);
         throttle.Allowance(_t0.AddMinutes(1)).ShouldBe(1);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S2")]
+    public void TryAcquire_WithBudget_ReturnsTrueAndRecords()
+    {
+        var throttle = Throttle(perMinute: 5, perHour: 2);
+
+        throttle.TryAcquire(_t0).ShouldBeTrue();
+
+        throttle.Allowance(_t0).ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S2")]
+    public void TryAcquire_BudgetUsedUp_ReturnsFalseAndRecordsNothing()
+    {
+        var throttle = Throttle(perMinute: 1, perHour: 2);
+        throttle.TryAcquire(_t0).ShouldBeTrue();
+
+        throttle.TryAcquire(_t0.AddSeconds(5)).ShouldBeFalse();
+
+        throttle.Allowance(_t0.AddMinutes(2)).ShouldBe(1);
+        throttle.TryAcquire(_t0.AddMinutes(2)).ShouldBeTrue();
+        throttle.TryAcquire(_t0.AddMinutes(4)).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S6")]
+    public void TryAcquire_ReserveOne_LeavesTheLastHourlySend()
+    {
+        var throttle = Throttle(perMinute: 5, perHour: 2);
+
+        throttle.TryAcquire(_t0, 1).ShouldBeTrue();
+        throttle.TryAcquire(_t0.AddSeconds(1), 1).ShouldBeFalse();
+
+        throttle.Allowance(_t0.AddSeconds(1)).ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S6")]
+    public void TryAcquire_ReserveZero_UsesTheLastHourlySend()
+    {
+        var throttle = Throttle(perMinute: 5, perHour: 2);
+
+        throttle.TryAcquire(_t0, 1).ShouldBeTrue();
+        throttle.TryAcquire(_t0.AddSeconds(1), 0).ShouldBeTrue();
+        throttle.TryAcquire(_t0.AddSeconds(2), 0).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryAcquire_WhilePaused_ReturnsFalse()
+    {
+        var throttle = Throttle();
+        throttle.PauseUntil(_t0.AddMinutes(10));
+
+        throttle.TryAcquire(_t0).ShouldBeFalse();
+        throttle.TryAcquire(_t0.AddMinutes(10)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void TryAcquire_NegativeReserve_Throws()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => Throttle().TryAcquire(_t0, -1));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-013/US-1/S6")]
+    public void TryAcquire_ParallelCalls_NeverExceedTheBudget()
+    {
+        var throttle = Throttle(perMinute: 100, perHour: 2);
+        var granted = 0;
+
+        Parallel.For(0, 50, new ParallelOptions { MaxDegreeOfParallelism = 50 }, _ =>
+        {
+            if (throttle.TryAcquire(_t0))
+            {
+                Interlocked.Increment(ref granted);
+            }
+        });
+
+        granted.ShouldBe(2);
+    }
 }

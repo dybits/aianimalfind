@@ -36,6 +36,36 @@ public sealed class EmailSendThrottle(IOptions<EmailSendBudgetOptions> options)
         }
     }
 
+    /// <summary>
+    /// Atomically checks the budget and records one send (FEAT-013, ADR-0025). Returns false and records nothing while paused, when the minute
+    /// budget is used up or when the remaining hourly budget does not exceed <paramref name="hourlyReserve"/> (sends kept back for a higher
+    /// priority mail). Two in-process senders can never overspend because check and record happen under one lock.
+    /// </summary>
+    public bool TryAcquire(DateTimeOffset now, int hourlyReserve = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(hourlyReserve);
+
+        lock (_gate)
+        {
+            Trim(now);
+            if (now < _blockedUntil)
+            {
+                return false;
+            }
+
+            var settings = options.Value;
+            var perMinute = settings.MaxPerMinute - _sends.Count(sent => sent > now - _minute);
+            var perHour = settings.MaxPerHour - _sends.Count;
+            if (perMinute <= 0 || perHour <= hourlyReserve)
+            {
+                return false;
+            }
+
+            _sends.Add(now);
+            return true;
+        }
+    }
+
     /// <summary>Notes that one e-mail was handed to the provider at <paramref name="now"/>.</summary>
     public void Record(DateTimeOffset now)
     {
