@@ -21,25 +21,34 @@
 
 @if (_message is not null)
 {
-    <p class="notice" role="status" data-list-message>@_message</p>
+    <p class="notice notice-error" role="status" data-list-message>@_message</p>
 }
 else if (_items.Count == 0)
 {
-    <p data-empty>@ContactTexts.NoRequestsYet</p>
+    <div class="empty">
+        <Icon Name="inbox" Class="empty-i" />
+        <p class="empty-title" data-empty>@ContactTexts.NoRequestsYet</p>
+    </div>
 }
 else
 {
-    <ul class="listing-list" data-request-list>
+    <ul class="listing-list row-list" data-request-list>
         @foreach (var item in _items)
         {
             <li class="listing-row contact-request-row" data-request="@item.Id.ToString("D")">
-                @if (item.Target is { Available: true, ThumbnailPhotoId: { } thumbnail })
-                {
-                    <img src="@ListingPhotoProxyEndpoint.PathOf(item.Target.Id, thumbnail, "thumb")" loading="lazy" alt="" width="64" height="64" />
-                }
+                <span class="row-thumb">
+                    @if (item.Target is { Available: true, ThumbnailPhotoId: { } thumbnail })
+                    {
+                        <img src="@ListingPhotoProxyEndpoint.PathOf(item.Target.Id, thumbnail, "thumb")" loading="lazy" alt="" width="72" height="72" />
+                    }
+                    else
+                    {
+                        <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
+                    }
+                </span>
 
                 <div>
-                    <a href="/my/contact-requests/@item.Id.ToString("D")" data-open>@(item.Target is { Available: true } ? item.Target.Title : ContactTexts.NoLongerAvailable)</a>
+                    <a class="row-title" href="/my/contact-requests/@item.Id.ToString("D")" data-open>@(item.Target is { Available: true } ? item.Target.Title : ContactTexts.NoLongerAvailable)</a>
                     <span class="badge" data-status>@ContactTexts.StatusText(item.Status, IsReceived)</span>
                     <p class="hint">
                         @ContactTexts.Date(item.CreatedAt)
@@ -50,15 +59,15 @@ else
                     </p>
                     @if (item.Status == "Open")
                     {
-                        <p class="actions" data-row-actions>
+                        <p class="actions row-actions" data-row-actions>
                             @if (IsReceived)
                             {
-                                <a class="button" href="@ConfirmPath(item.Id, "accept")" data-accept>@ContactTexts.AcceptButton</a>
-                                <a class="button secondary" href="@ConfirmPath(item.Id, "decline")" data-decline>@ContactTexts.DeclineButton</a>
+                                <a class="button button-sm" href="@ConfirmPath(item.Id, "accept")" data-accept>@ContactTexts.AcceptButton</a>
+                                <a class="button button-sm secondary" href="@ConfirmPath(item.Id, "decline")" data-decline>@ContactTexts.DeclineButton</a>
                             }
                             else
                             {
-                                <a class="button secondary" href="@ConfirmPath(item.Id, "withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
+                                <a class="button button-sm secondary" href="@ConfirmPath(item.Id, "withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
                             }
                         </p>
                     }
@@ -71,15 +80,15 @@ else
         }
     </ul>
 
-    <nav aria-label="Pages">
+    <nav aria-label="Pages" class="pager">
         @if (CurrentPage > 1)
         {
-            <a href="@BoxPath(Box, CurrentPage - 1)" data-previous>@ContactTexts.PreviousPage</a>
+            <a class="button secondary" href="@BoxPath(Box, CurrentPage - 1)" data-previous><Icon Name="chev-left" />@ContactTexts.PreviousPage</a>
         }
 
         @if (_hasNext)
         {
-            <a href="@BoxPath(Box, CurrentPage + 1)" data-next>@ContactTexts.NextPage</a>
+            <a class="button secondary" href="@BoxPath(Box, CurrentPage + 1)" data-next>@ContactTexts.NextPage<Icon Name="chev-right" /></a>
         }
     </nav>
 }

@@ -12,7 +12,7 @@
     <li class="listing-row listing-card contact-card contact-card-choice" data-contact-card="@Card.Id.ToString("D")">
         <input type="checkbox" id="@InputId" name="@SelectName" value="@Card.Id.ToString("D")" checked="@Selected" />
         <label for="@InputId">
-            @Thumbnail()
+            @Thumbnail
             <span class="contact-card-text">
                 <span class="contact-card-title">@Card.Title</span>
                 <span class="badge badge-type-@(Card.Type?.ToLowerInvariant())">@Card.Type</span>
@@ -28,9 +28,9 @@ else
     <li class="listing-row listing-card contact-card" data-contact-card="@Card.Id.ToString("D")">
         @if (Card.Available)
         {
-            @Thumbnail()
+            @Thumbnail
             <div>
-                <a href="/listings/@Card.Id.ToString("D")">@Card.Title</a>
+                <a class="row-title" href="/listings/@Card.Id.ToString("D")">@Card.Title</a>
                 <span class="badge badge-type-@(Card.Type?.ToLowerInvariant())">@Card.Type</span>
                 <span class="badge">@Card.Species</span>
                 @if (Card.SightingOnly)
@@ -62,27 +62,16 @@ else
 
     private string InputId => "attach-" + Card.Id.ToString("N");
 
-    private RenderFragment Thumbnail() => builder =>
-    {
-        if (Card.ThumbnailPhotoId is { } photo)
+    private RenderFragment Thumbnail => @<span class="row-thumb">
+        @if (Card.ThumbnailPhotoId is { } photo)
         {
-            builder.OpenElement(0, "img");
-            builder.AddAttribute(1, "src", ListingPhotoProxyEndpoint.PathOf(Card.Id, photo, "thumb"));
-            builder.AddAttribute(2, "loading", "lazy");
-            builder.AddAttribute(3, "alt", string.Empty);
-            builder.AddAttribute(4, "width", "64");
-            builder.AddAttribute(5, "height", "64");
-            builder.CloseElement();
+            <img src="@ListingPhotoProxyEndpoint.PathOf(Card.Id, photo, "thumb")" loading="lazy" alt="" width="72" height="72" />
         }
         else
         {
-            builder.OpenElement(0, "span");
-            builder.AddAttribute(1, "class", "no-photo");
-            builder.AddAttribute(2, "aria-hidden", "true");
-            builder.AddContent(3, UiText.NoPhoto);
-            builder.CloseElement();
+            <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
         }
-    };
+    </span>;
 
     private string Details() =>
         string.Join(", ", new[] { Card.AreaText, Card.OccurredOn?.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) }.Where(part => !string.IsNullOrWhiteSpace(part)));

@@ -83,8 +83,10 @@ else if (_listing is not null)
 
         <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />
 
-        <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />
-        <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+        <div class="form-actions">
+            <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />
+            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+        </div>
     </EditForm>
 }
 

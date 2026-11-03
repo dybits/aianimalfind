@@ -55,8 +55,10 @@ else if (_listing is not null)
                 <p class="hint">Up to @ReportListingInput.MaxCommentLength characters. A moderator reads it; the author of the listing does not.</p>
             </div>
 
-            <SubmitButton Label="@UiText.ReportListing" />
-            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+            <div class="form-actions">
+                <SubmitButton Label="@UiText.ReportListing" />
+                <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+            </div>
         </EditForm>
     }
 }

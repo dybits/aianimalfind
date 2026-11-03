@@ -3582,3 +3582,24 @@ body {
   align-items: center;
   min-height: 44px;
 }
+
+/* Account, lists and manage pages: long addresses wrap, rows can shrink, empty states centre their buttons. */
+.page > h1 {
+  overflow-wrap: anywhere;
+}
+
+.listing-row > div {
+  min-width: 0;
+}
+
+.empty .btn-row {
+  justify-content: center;
+}
+
+.contact-card-choice .row-thumb {
+  flex: 0 0 72px;
+}
+
+.page .form-actions {
+  margin-top: var(--s4);
+}

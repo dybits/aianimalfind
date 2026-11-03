@@ -7,9 +7,14 @@
 
 <h1>Welcome, @_email</h1>
 
-<p>@UiText.ListingsComingSoon</p>
+<ul class="link-tiles">
+    <li><a href="/listings/new"><Icon Name="plus" />New listing<Icon Name="chev-right" /></a></li>
+    <li><a href="/my/listings"><Icon Name="paw" />My listings<Icon Name="chev-right" /></a></li>
+    <li><a href="/my/contact-requests"><Icon Name="inbox" />Contact requests<Icon Name="chev-right" /></a></li>
+    <li><a href="/account/email-verification"><Icon Name="mail" />E-mail verification<Icon Name="chev-right" /></a></li>
+</ul>
 
-<p><a href="/account/delete" data-delete-account>@UiText.AccountDeleteLink</a></p>
+<p><a class="danger-link" href="/account/delete" data-delete-account>@UiText.AccountDeleteLink</a></p>
 
 @code {
     private string _email = string.Empty;

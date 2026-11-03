@@ -70,8 +70,10 @@ else
                            Describes="@(_summary.Count > 0 ? "delete-errors" : null)" Error="@_fieldError" Autofocus="@(_fieldError is not null)" />
         }
 
-        <SubmitButton Label="@UiText.AccountDeleteButton" RetryAfter="_retryAfter" Danger="true" />
-        <a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a>
+        <div class="form-actions">
+            <SubmitButton Label="@UiText.AccountDeleteButton" RetryAfter="_retryAfter" Danger="true" />
+            <a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a>
+        </div>
     </EditForm>
 }
 

@@ -52,8 +52,10 @@
             <FieldMessage Id="consent-error" Message="@_errors.First(MainProblemMapper.ContactConsentField)" />
         </div>
 
-        <SubmitButton Label="@ContactTexts.SendRequest" RetryAfter="_errors.RetryAfter" />
-        <a class="button secondary" href="/listings/@Id.ToString("D")" data-cancel>@ContactTexts.Cancel</a>
+        <div class="contact-actions">
+            <SubmitButton Label="@ContactTexts.SendRequest" RetryAfter="_errors.RetryAfter" />
+            <a class="button secondary" href="/listings/@Id.ToString("D")" data-cancel>@ContactTexts.Cancel</a>
+        </div>
     </EditForm>
 }
 else if (_state == ContactState.EmailNotVerified)

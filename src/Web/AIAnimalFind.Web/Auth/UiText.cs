@@ -32,7 +32,6 @@ internal static class UiText
     public const string GoogleHint = "Signed up with Google? Use the Google button instead.";
     public const string CanRetryNow = "You can try again now.";
     public const string SignedOutLocally = "You were signed out on this device.";
-    public const string ListingsComingSoon = "Listings are coming soon.";
     public const string AccessDenied = "Access denied";
 
     // US-3 Google sign-in.

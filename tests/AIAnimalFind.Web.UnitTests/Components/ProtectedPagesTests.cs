@@ -15,13 +15,14 @@ public sealed class ProtectedPagesTests : WebTestContext
 {
     [Fact]
     [Trait("AC", "FEAT-004/US-6/S1")]
-    public void Account_ShowsTheWelcomeHeadingWithTheEmailAndTheComingSoonText()
+    public void Account_ShowsTheWelcomeHeadingWithTheEmailAndTheLinkTiles()
     {
         var cut = Render<Account>(p => p.AddCascadingValue(State(User("anna.k@example.com"))));
 
         cut.FindAll("h1").Count.ShouldBe(1);
         cut.Find("h1").TextContent.ShouldBe("Welcome, anna.k@example.com");
-        cut.Markup.ShouldContain("Listings are coming soon.");
+        cut.Markup.ShouldNotContain("coming soon");
+        cut.FindAll("ul.link-tiles a").Select(a => a.GetAttribute("href")).ShouldBe(["/listings/new", "/my/listings", "/my/contact-requests", "/account/email-verification"]);
     }
 
     [Fact]

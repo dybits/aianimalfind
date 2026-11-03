@@ -15,29 +15,38 @@
 
 @if (_unavailable)
 {
-    <p class="notice" role="status">@UiText.ListingsUnavailable</p>
+    <p class="notice notice-error" role="status">@UiText.ListingsUnavailable</p>
 }
 else if (_list is { Total: 0 })
 {
-    <p>@UiText.NoListingsYet</p>
-    <p>
-        <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
-        <a class="button" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
-    </p>
+    <div class="empty">
+        <Icon Name="paw" Class="empty-i" />
+        <p class="empty-title">@UiText.NoListingsYet</p>
+        <div class="btn-row">
+            <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+            <a class="button accent" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+        </div>
+    </div>
 }
 else if (_list is not null)
 {
-    <ul class="listing-list">
+    <ul class="listing-list row-list">
         @foreach (var item in _list.Items ?? [])
         {
             <li class="listing-row">
-                @if (item.ThumbnailPhotoId is { } thumbnail)
-                {
-                    <img src="@ListingPhotoProxyEndpoint.PathOf(item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="64" height="64" />
-                }
+                <span class="row-thumb">
+                    @if (item.ThumbnailPhotoId is { } thumbnail)
+                    {
+                        <img src="@ListingPhotoProxyEndpoint.PathOf(item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="72" height="72" />
+                    }
+                    else
+                    {
+                        <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
+                    }
+                </span>
 
                 <div>
-                    <a href="/listings/@item.Id.ToString("D")">@item.Title</a>
+                    <a class="row-title" href="/listings/@item.Id.ToString("D")">@item.Title</a>
                     <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
                     @if (item.SightingOnly)
                     {
@@ -51,22 +60,22 @@ else if (_list is not null)
 
                     @if (item.Status == "Active")
                     {
-                        <p class="actions"><a href="@ListingPaths.Edit(item.Id)">Edit</a> <a href="/listings/@item.Id.ToString("D")/close">Close</a></p>
+                        <p class="actions row-actions"><a class="button button-sm secondary" href="@ListingPaths.Edit(item.Id)">Edit</a> <a class="button button-sm secondary" href="/listings/@item.Id.ToString("D")/close">Close</a></p>
                     }
                 </div>
             </li>
         }
     </ul>
 
-    <nav aria-label="Pages">
+    <nav aria-label="Pages" class="pager">
         @if (CurrentPage > 1)
         {
-            <a href="/my/listings?page=@(CurrentPage - 1)">Previous page</a>
+            <a class="button secondary" href="/my/listings?page=@(CurrentPage - 1)"><Icon Name="chev-left" />Previous page</a>
         }
 
         @if (CurrentPage * PageSize < _list.Total)
         {
-            <a href="/my/listings?page=@(CurrentPage + 1)">Next page</a>
+            <a class="button secondary" href="/my/listings?page=@(CurrentPage + 1)">Next page<Icon Name="chev-right" /></a>
         }
     </nav>
 }

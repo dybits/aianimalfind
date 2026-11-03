@@ -23,8 +23,10 @@ else if (_listing is not null)
     <EditForm Model="_input" FormName="delete-listing" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
         <ErrorSummary Id="delete-errors" Messages="_summary" />
 
-        <SubmitButton Label="Delete listing" />
-        <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+        <div class="form-actions">
+            <SubmitButton Label="Delete listing" Danger="true" />
+            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+        </div>
     </EditForm>
 }
 else if (_state == PageState.Unavailable)

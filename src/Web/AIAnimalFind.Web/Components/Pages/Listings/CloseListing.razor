@@ -40,8 +40,10 @@ else if (_listing is not null)
             </fieldset>
 
             <p class="hint">A closed listing disappears from public search. It stays in "My listings" and you can reopen it.</p>
-            <SubmitButton Label="Close listing" />
-            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+            <div class="form-actions">
+                <SubmitButton Label="Close listing" />
+                <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+            </div>
         </EditForm>
     }
 }
