@@ -105,6 +105,10 @@ internal static class WebHostingExtensions
         services.AddSingleton<ContactBadgeCache>();
         services.AddScoped<IContactBadge, ContactBadge>();
 
+        // FEAT-014: the newest listings on Home; one shared answer per instance for 60 seconds, filled by an anonymous call.
+        services.AddSingleton<RecentListingsCache>();
+        services.AddScoped<IRecentListings, RecentListings>();
+
         services.AddHttpClient<IMainApiClient, MainApiClient>((provider, client) =>
                 MainApiClient.Configure(client, provider.GetRequiredService<IOptions<MainApiOptions>>().Value))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

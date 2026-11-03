@@ -1,8 +1,12 @@
 @page "/"
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
+@using AIAnimalFind.Web.Main
 @layout BleedLayout
 @attribute [AllowAnonymous]
-@* Public on purpose: the landing page. It shows links for the current state and nothing personal. *@
+@* Public on purpose: the landing page. It shows links for the current state and nothing personal. The recent listings are the same for everyone
+   (a shared list, 60 seconds, filled by an anonymous call); when there are none, or Main fails, that part is simply not drawn. *@
+@inject IRecentListings Recent
 
 <PageTitle>AIAnimalFind</PageTitle>
 
@@ -45,9 +49,29 @@
             <p class="hero-note">@UiText.HomeSignInFirst <a href="/login">Sign in</a> or <a href="/register">Create account</a></p>
         }
 
-        <p class="hero-note"><a class="link-arrow" href="/listings">@UiText.HomeBrowse<Icon Name="arrow" /></a></p>
+        @if (_recent.Count == 0)
+        {
+            <p class="hero-note"><a class="link-arrow" href="/listings">@UiText.HomeBrowse<Icon Name="arrow" /></a></p>
+        }
     </div>
 </div>
+
+@if (_recent.Count > 0)
+{
+    <section class="wrap-wide block" aria-labelledby="recent-heading">
+        <div class="section-head">
+            <h2 class="section-title" id="recent-heading">@UiText.HomeRecentHeading</h2>
+            <a class="link-arrow" href="/listings">@UiText.HomeBrowse<Icon Name="arrow" /></a>
+        </div>
+
+        <ul class="listing-list listing-grid">
+            @foreach (var item in _recent)
+            {
+                <ListingCard Item="item" />
+            }
+        </ul>
+    </section>
+}
 
 <section class="promises" aria-label="@UiText.HomePrivacyLabel">
     <div class="wrap-wide promise-grid">
@@ -70,6 +94,10 @@
 
 @code {
     private bool _signedIn;
+    private IReadOnlyList<ListingSummaryWire> _recent = [];
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -80,5 +108,8 @@
     protected override async Task OnInitializedAsync()
     {
         _signedIn = AuthenticationState is not null && (await AuthenticationState).User.Identity?.IsAuthenticated == true;
+
+        // Never fails and never throws: any problem is an empty list.
+        _recent = await Recent.GetAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
     }
 }

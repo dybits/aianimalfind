@@ -45,6 +45,12 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/listings</c>: the public search. The query string is built from the typed request only; anyone may call it.</summary>
     Task<MainResult<ListingPageWire>> SearchListingsAsync(SearchListingsRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The same public search, sent <b>without</b> the viewer's Authorization header, for an answer that is stored and shown to everyone (the recent
+    /// listings of Home). The forwarded address stays, so Main's per-address search limit is charged to whoever caused the refill.
+    /// </summary>
+    Task<MainResult<ListingPageWire>> SearchListingsAnonymousAsync(SearchListingsRequest request, CancellationToken cancellationToken);
+
     /// <summary><c>POST /api/listings/{id}/reports</c> with the reason (OffensiveContent, SpamOrScam, WrongOrFake, Other) and an optional comment; success is 201.</summary>
     Task<MainResult<ReportedWire>> ReportListingAsync(Guid id, string reason, string? comment, CancellationToken cancellationToken);
 

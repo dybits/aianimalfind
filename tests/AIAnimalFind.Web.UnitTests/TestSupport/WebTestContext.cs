@@ -34,6 +34,9 @@ public abstract class WebTestContext : BunitContext
 
         // The menu entry "Contact requests (n)": no number and no call to Main unless a test sets one.
         Services.AddSingleton<IContactBadge>(Badge);
+
+        // Home's "Recently posted": empty unless a test fills it, and never a call to Main.
+        Services.AddSingleton<IRecentListings>(Recent);
         SetGoogle(enabled: false);
         SetMap(enabled: true);
         SetGeocoding(enabled: true);
@@ -43,6 +46,9 @@ public abstract class WebTestContext : BunitContext
         PlaceSearchMock.Setup(s => s.SearchAsync(It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(PlaceSearchResult.Found([]));
         Services.AddSingleton(PlaceSearchMock.Object);
     }
+
+    /// <summary>The "Recently posted" list of Home (a fake: empty by default).</summary>
+    internal FakeRecentListings Recent { get; } = new();
 
     /// <summary>The number behind "Contact requests (n)" in the menu (a fake: it never calls Main).</summary>
     internal FakeContactBadge Badge { get; } = new();

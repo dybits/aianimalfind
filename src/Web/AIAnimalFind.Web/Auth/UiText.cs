@@ -477,6 +477,7 @@ internal static class UiText
     public const string HomeStart = "Start";
     public const string HomeSignInFirst = "You will be asked to sign in first.";
     public const string HomeBrowse = "Browse listings";
+    public const string HomeRecentHeading = "Recently posted";
     public const string HomePrivacyLabel = "Privacy";
     public const string HomePromiseLocationTitle = "Your exact location is shown only to you.";
     public const string HomePromiseLocationText = "The public page shows an approximate area.";

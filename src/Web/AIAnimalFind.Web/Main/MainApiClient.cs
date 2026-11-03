@@ -28,6 +28,7 @@ internal sealed partial class MainApiClient(
     internal const string GetListingOperation = "get-listing";
     internal const string MyListingsOperation = "my-listings";
     internal const string SearchOperation = "search-listings";
+    internal const string RecentOperation = "recent-listings";
     internal const string PhotoOperation = "get-photo";
     internal const string EditOperation = "edit-listing";
     internal const string CloseOperation = "close-listing";
@@ -162,6 +163,14 @@ internal sealed partial class MainApiClient(
 
         var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
         return await SendAsync<ListingPageWire>(message, SearchOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingPageWire>> SearchListingsAnonymousAsync(SearchListingsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
+        return await SendAsync<ListingPageWire>(message, RecentOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, anonymous: true);
     }
 
     public async Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken)
@@ -305,11 +314,13 @@ internal sealed partial class MainApiClient(
         HttpStatusCode successStatus,
         bool requireToken,
         CancellationToken cancellationToken,
-        long maxResponseBytes = MaxResponseBytes)
+        long maxResponseBytes = MaxResponseBytes,
+        bool anonymous = false)
     {
         using (request)
         {
-            var token = await tokens.GetAsync(cancellationToken);
+            // An anonymous call never reads the viewer's token: its answer is shared, so it must not depend on who asked.
+            var token = anonymous ? null : await tokens.GetAsync(cancellationToken);
             if (token is null && requireToken)
             {
                 // Nobody is signed in: there is nothing to send and Main would answer 401. The caller handles it like any other 401.
