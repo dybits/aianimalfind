@@ -2,6 +2,7 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Hosting
 @using Microsoft.Extensions.Options
+@layout BleedLayout
 @attribute [AllowAnonymous]
 @* Public on purpose: this is where an anonymous person creates an account. A signed-in person is sent on. *@
 @inject ISignInService SignIn
@@ -10,43 +11,55 @@
 
 <PageTitle>Create account</PageTitle>
 
-<h1>Create account</h1>
+<div class="auth-stage">
+    <div class="auth">
+        <div class="auth-card">
+            <h1>Create account</h1>
 
-@if (_createdEmail is not null)
-{
-    <p class="notice" role="status">@UiText.AccountCreatedPleaseSignIn</p>
+            @if (_createdEmail is not null)
+            {
+                <p class="notice notice-ok" role="status">@UiText.AccountCreatedPleaseSignIn</p>
 
-    @* The sign-in form of the login page: it posts to /login and shows the email again (never put into a URL). *@
-    <LoginForm Action="/login" InitialEmail="@_createdEmail" />
-}
-else
-{
-    <EditForm Model="_input" FormName="register" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
-        <ErrorSummary Id="register-errors" Messages="_summary" />
-        @if (_failure?.Kind == AuthFailureKind.Conflict)
-        {
-            <p class="conflict-links"><a href="/login">Sign in</a>@if (Google.Value.Enabled)
-                {
-                    <text> or </text><a href="/login">Sign in with Google</a>
-                }</p>
-        }
+                @* The sign-in form of the login page: it posts to /login and shows the email again (never put into a URL). *@
+                <LoginForm Action="/login" InitialEmail="@_createdEmail" />
+            }
+            else
+            {
+                <EditForm Model="_input" FormName="register" OnSubmit="HandleSubmitAsync" method="post" novalidate data-submit-once>
+                    <ErrorSummary Id="register-errors" Messages="_summary" />
+                    @if (_failure?.Kind == AuthFailureKind.Conflict)
+                    {
+                        <p class="conflict-links"><a href="/login">Sign in</a>@if (Google.Value.Enabled)
+                            {
+                                <text> or </text><a href="/login">Sign in with Google</a>
+                            }</p>
+                    }
 
-        <EmailInput Id="email" Name="Input.Email" Describes="@SummaryId" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
+                    <EmailInput Id="email" Name="Input.Email" Describes="@SummaryId" Value="@_input.Email" Error="@FieldError(AuthFailure.EmailField)" Autofocus="@(FocusField == AuthFailure.EmailField)" />
 
-        <PasswordInput Id="password" Name="Input.Password" AutoComplete="new-password" Describes="@(SummaryId is null ? "password-rules" : "register-errors password-rules")"
-                       Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)">
-            <p class="hint" id="password-rules">@UiText.PasswordRules</p>
-        </PasswordInput>
+                    <PasswordInput Id="password" Name="Input.Password" AutoComplete="new-password" Describes="@(SummaryId is null ? "password-rules" : "register-errors password-rules")"
+                                   Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)">
+                        <p class="hint" id="password-rules">@UiText.PasswordRules</p>
+                    </PasswordInput>
 
-        <SubmitButton Label="Create account" RetryAfter="_failure?.RetryAfter" />
-    </EditForm>
+                    @* The second box: compared here, before Auth is called; its value is never sent, never logged and never rendered back. It never takes the focus. *@
+                    <PasswordInput Id="password-confirm" Name="Input.PasswordConfirm" Label="@UiText.PasswordAgainLabel" AutoComplete="new-password" Describes="@SummaryId"
+                                   Error="@FieldError(AuthFailure.PasswordConfirmField)" />
 
-    <GoogleSignInButton />
+                    <SubmitButton Label="Create account" RetryAfter="_failure?.RetryAfter" />
+                </EditForm>
 
-    <div class="secondary-links">
-        <p>Already have an account? <a href="/login">Sign in</a></p>
+                <GoogleSignInButton />
+
+                <div class="secondary-links">
+                    <p class="auth-foot">Already have an account? <a href="/login">Sign in</a></p>
+                </div>
+            }
+        </div>
+
+        <AuthSide />
     </div>
-}
+</div>
 
 @code {
     private RegisterInput _input = new();
@@ -67,6 +80,8 @@ else
         _failure is null ? null
         : _failure.FieldErrors.ContainsKey(AuthFailure.EmailField) ? AuthFailure.EmailField
         : _failure.FieldErrors.ContainsKey(AuthFailure.PasswordField) ? AuthFailure.PasswordField
+        // Both boxes come back empty, so the person starts again at the first one; the summary is read through aria-describedby.
+        : _failure.FieldErrors.ContainsKey(AuthFailure.PasswordConfirmField) ? AuthFailure.PasswordField
         : _failure.Kind == AuthFailureKind.Conflict ? AuthFailure.EmailField
         : null;
 
@@ -81,6 +96,36 @@ else
         _input = Input ??= new RegisterInput();
     }
 
+    // The boxes do not agree: nothing is sent to Auth. The usual checks run too, so every problem shows at once.
+    private void RefuseWithoutCalling(string? password, PasswordConfirmation check)
+    {
+        var fields = new Dictionary<string, string>(CredentialsValidator.ValidateRegistration(_input.Email, password), StringComparer.Ordinal);
+        var otherProblems = fields.Count > 0;
+
+        string? onlyThisSentence = null;
+        if (check == PasswordConfirmation.ConfirmMissing)
+        {
+            fields[AuthFailure.PasswordConfirmField] = UiText.PasswordAgainRequired;
+            onlyThisSentence = UiText.PasswordAgainRequired;
+        }
+        else if (check == PasswordConfirmation.Different)
+        {
+            fields[AuthFailure.PasswordConfirmField] = UiText.PasswordsDoNotMatch;
+            onlyThisSentence = UiText.PasswordsDoNotMatch;
+        }
+        else if (!fields.ContainsKey(AuthFailure.PasswordField))
+        {
+            // The first box is empty and the second is not: the usual message for an empty password, on the first box.
+            fields[AuthFailure.PasswordField] = UiText.PasswordRequired;
+            otherProblems = true;
+        }
+
+        _failure = AuthFailure.OfFields(fields);
+
+        // Only the second box is wrong: its own sentence. Anything else is wrong too: the general line.
+        _summary = [otherProblems || onlyThisSentence is null ? UiText.CorrectMarkedFields : onlyThisSentence];
+    }
+
     private string? FieldError(string field) =>
         _failure is not null && _failure.FieldErrors.TryGetValue(field, out var message) ? message : null;
 
@@ -91,10 +136,20 @@ else
             return;
         }
 
-        var outcome = await SignIn.RegisterAndSignInAsync(HttpContext, _input.Email, _input.Password, returnUrl: null, HttpContext.RequestAborted);
-
-        // The password is dropped whatever happens; it is never part of the page that comes back.
+        // Both passwords are taken out of the form model at once and dropped whatever happens: neither is part of the page that comes back. The second
+        // one only lives in this method, is compared here and goes nowhere else: it is not passed to Auth, not logged and not part of any message.
+        var password = _input.Password;
+        var check = PasswordConfirmationCheck.Check(password, _input.PasswordConfirm);
         _input.Password = null;
+        _input.PasswordConfirm = null;
+
+        if (check != PasswordConfirmation.Same)
+        {
+            RefuseWithoutCalling(password, check);
+            return;
+        }
+
+        var outcome = await SignIn.RegisterAndSignInAsync(HttpContext, _input.Email, password, returnUrl: null, HttpContext.RequestAborted);
 
         switch (outcome)
         {

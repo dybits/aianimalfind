@@ -469,6 +469,16 @@ internal static class UiText
     public const string CoordinatesInstead = "Enter coordinates instead";
     public const string FirstPage = "First page";
 
+    // Create account: the second password field (FEAT-014, slice 9). The comparison is made in Web; the second value goes nowhere else.
+    public const string PasswordAgainLabel = "Enter your password again";
+    public const string PasswordAgainRequired = "Enter your password again.";
+    public const string PasswordsDoNotMatch = "The passwords do not match. Please enter both again.";
+
+    // The side panel of the sign-in pages.
+    public const string AuthSideTitle = "Your contact details stay private.";
+    public const string AuthSideLocation = "The exact point of a listing is shown only to you.";
+    public const string AuthSideEmail = "Your e-mail is shared only if you accept a request.";
+
     // The listing form (FEAT-014): steps, folded questions, the wait wording of an upload.
     public const string StepPhotos = "Photos";
     public const string StepPet = "The pet";

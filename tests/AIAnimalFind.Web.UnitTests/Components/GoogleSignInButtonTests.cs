@@ -330,6 +330,7 @@ public sealed class GoogleSignInButtonTests : WebTestContext
         var input = typeof(Register).GetProperty("Input", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cut.Instance).ShouldBeOfType<RegisterInput>();
         input.Email = email;
         input.Password = password;
+        input.PasswordConfirm = password;
     }
 
     private sealed class NoTokenProvider : AntiforgeryStateProvider

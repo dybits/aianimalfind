@@ -30,6 +30,7 @@ public sealed class RegisterPageTests : WebTestContext
         var input = typeof(Register).GetProperty("Input", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cut.Instance).ShouldBeOfType<RegisterInput>();
         input.Email = email;
         input.Password = password;
+        input.PasswordConfirm = password;
     }
 
     private void SetupOutcome(SignInOutcome outcome) =>
@@ -58,6 +59,12 @@ public sealed class RegisterPageTests : WebTestContext
         cut.Find("input#email").GetAttribute("autocomplete").ShouldBe("email");
         cut.Find("label[for=email]").TextContent.ShouldBe("Email");
         cut.Find("label[for=password]").TextContent.ShouldBe("Password");
+        cut.Find("label[for=password-confirm]").TextContent.ShouldBe("Enter your password again");
+        var confirm = cut.Find("input#password-confirm");
+        confirm.GetAttribute("type").ShouldBe("password");
+        confirm.GetAttribute("name").ShouldBe("Input.PasswordConfirm");
+        confirm.GetAttribute("autocomplete").ShouldBe("new-password");
+        confirm.HasAttribute("value").ShouldBeFalse();
         cut.Find("button[type=submit]").TextContent.ShouldBe("Create account");
         cut.Find("a[href='/login']").TextContent.ShouldBe("Sign in");
         _signIn.VerifyNoOtherCalls();
@@ -111,6 +118,7 @@ public sealed class RegisterPageTests : WebTestContext
         cut.Find($"#{field}-error").TextContent.ShouldContain(message);
         cut.FindAll("input[autofocus]").Select(i => i.Id).ShouldBe([field]);
         cut.Find("input#password").HasAttribute("value").ShouldBeFalse();
+        cut.Find("input#password-confirm").HasAttribute("value").ShouldBeFalse();
     }
 
     [Fact]
@@ -155,6 +163,7 @@ public sealed class RegisterPageTests : WebTestContext
         cut.FindAll("a[href='/login']").Count.ShouldBeGreaterThanOrEqualTo(1);
         cut.Find(".conflict-links a").TextContent.ShouldBe("Sign in");
         cut.Find("input#password").HasAttribute("value").ShouldBeFalse();
+        cut.Find("input#password-confirm").HasAttribute("value").ShouldBeFalse();
         cut.Markup.ShouldNotContain("Sunny-Meadow-42");
         cut.Find("input#email").GetAttribute("aria-describedby").ShouldBe("register-errors");
         cut.FindAll("input[autofocus]").Select(i => i.Id).ShouldBe(["email"]);

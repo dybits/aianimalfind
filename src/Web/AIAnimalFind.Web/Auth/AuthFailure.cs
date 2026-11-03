@@ -48,6 +48,9 @@ internal sealed record AuthFailure(
     public const string EmailField = "email";
     public const string PasswordField = "password";
 
+    /// <summary>The second password field of the registration form (Web only: Auth never sees it).</summary>
+    public const string PasswordConfirmField = "passwordConfirm";
+
     internal static readonly IReadOnlyDictionary<string, string> NoFieldErrors = new Dictionary<string, string>();
 
     /// <summary>A failure that only has a summary.</summary>

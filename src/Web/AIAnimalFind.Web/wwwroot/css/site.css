@@ -3553,3 +3553,32 @@ body {
 .hero .notice {
   background: var(--card);
 }
+
+/* Create account and Sign in: full-width buttons in the card, the picture fills the side panel, Google's box is set apart by a rule. */
+.auth-card .button {
+  width: 100%;
+}
+
+.auth-card .conflict-links a.button {
+  width: auto;
+}
+
+.auth-side-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.auth-card .google-signin {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.auth-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

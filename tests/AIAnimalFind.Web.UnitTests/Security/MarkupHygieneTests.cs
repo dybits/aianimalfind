@@ -173,6 +173,21 @@ public sealed class MarkupHygieneTests : WebTestContext
         login.Markup.ShouldNotContain("Typed-Password-9");
         login.FindAll("input[type=password]").ShouldAllBe(i => !i.HasAttribute("value"));
         login.FindAll("input[type=text]").ShouldBeEmpty();
+
+        // FEAT-014: the registration page after a refused confirmation shows neither typed password.
+        var register = RenderAt<Register>("/register");
+        var registerInput = typeof(Register).GetProperty("Input", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(register.Instance).ShouldBeOfType<AIAnimalFind.Web.Components.Account.RegisterInput>();
+        registerInput.Email = "anna.k@example.com";
+        registerInput.Password = "Typed-Password-9";
+        registerInput.PasswordConfirm = "Typed-Other-Pass-8";
+        await register.Find("form").SubmitAsync();
+
+        register.Markup.ShouldNotContain("Typed-Password-9");
+        register.Markup.ShouldNotContain("Typed-Other-Pass-8");
+        register.FindAll("input[type=password]").Count.ShouldBe(2);
+        register.FindAll("input[type=password]").ShouldAllBe(i => !i.HasAttribute("value"));
+        register.FindAll("#password-confirm-error").Count.ShouldBe(1);
     }
 
     [Fact]
