@@ -468,6 +468,13 @@ internal static class UiText
     public const string RemoveFilter = "remove filter";
     public const string CoordinatesInstead = "Enter coordinates instead";
     public const string FirstPage = "First page";
+    public const string BackToListings = "Back to listings";
+    public const string ApproximateAreaLabel = "Approximate area";
+
+    /// <summary>"Near Vilnius, Antakalnis, within about 500 m": the public place, in words. Without a radius it is just the area.</summary>
+    public static string ApproximateArea(string? area, int? radiusMetres) => radiusMetres is { } metres
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Near {area}, within about {metres} m")
+        : $"Near {area}";
 
     public static string FilterChipFrom(DateOnly day) =>
         "From " + day.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);

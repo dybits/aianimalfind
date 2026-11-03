@@ -77,9 +77,10 @@ public sealed class ListingPagesTests : WebTestContext
         var cut = RenderDetails();
 
         cut.Find("h1").TextContent.ShouldBe("Found cat - Antakalnis");
-        cut.Markup.ShouldContain("Approximate location");
-        cut.Markup.ShouldContain("54.7233, 25.3327");
-        cut.Markup.ShouldContain("within about 500 m");
+        cut.Markup.ShouldContain("Approximate area");
+        cut.Markup.ShouldContain("Near Vilnius, Antakalnis, within about 500 m");
+        cut.Markup.ShouldNotContain("54.7233");
+        cut.Markup.ShouldNotContain("25.3327");
         cut.Markup.ShouldContain("Microchipped");
         cut.Markup.ShouldNotContain("Only you see this");
         cut.Markup.ShouldNotContain("985112345678901");
@@ -95,7 +96,8 @@ public sealed class ListingPagesTests : WebTestContext
     {
         ListingReturns(Listing());
 
-        var images = RenderDetails().FindAll(".gallery img");
+        var cut = RenderDetails();
+        var images = cut.FindAll(".gallery img");
 
         images.Select(i => i.GetAttribute("src")).ShouldBe(
         [
@@ -104,7 +106,8 @@ public sealed class ListingPagesTests : WebTestContext
         ]);
         images[0].GetAttribute("alt").ShouldBe("Photo 1 of 2 of a found cat");
         images[0].GetAttribute("loading").ShouldBe("lazy");
-        images[0].ParentElement!.GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/full");
+        images[0].ParentElement!.GetAttribute("href").ShouldBe($"/listings/{_listingId:D}?photo=1");
+        cut.Find("a.hero-photo").GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/full");
     }
 
     [Fact]

@@ -5,6 +5,7 @@
 @using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
+@layout BleedLayout
 @attribute [AllowAnonymous]
 @* Public on purpose (BR-1): anyone may read an Active listing. What the page shows depends on what Main returns for this viewer;
    the exact location and the chip number exist in the answer for the author only. *@
@@ -16,218 +17,247 @@
 {
     <PageTitle>@_listing.Title</PageTitle>
 
-    <h1>@_listing.Title</h1>
-
-    @if (_listing.Viewer?.IsAuthor == true)
-    {
-        <p class="notice" role="status">This is your listing. <a href="/my/listings">My listings</a></p>
-        @if (_listing.Status is "Closed")
-        {
-            <p>Status: Closed@(_closeReason is { Length: > 0 } ? " - " + _closeReason : string.Empty)</p>
-        }
-        else if (_listing.Status is "Removed")
-        {
-            <p>Status: Removed by a moderator@(_listing.Removal?.Reason is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
-        }
-
-        @if (_actionMessage is not null)
-        {
-            <p class="notice" role="alert" data-action-message>@_actionMessage</p>
-        }
-
-        <div class="actions" data-author-actions>
-            @if (_listing.Status is "Active")
-            {
-                <a class="button" href="@ListingPaths.Edit(_listing.Id)">Edit</a>
-                <a class="button secondary" href="/listings/@_listing.Id.ToString("D")/close">Close</a>
-            }
-            else if (_listing.Status is "Closed")
-            {
-                <EditForm Model="_reopen" FormName="reopen" OnSubmit="ReopenAsync" method="post" novalidate data-submit-once>
-                    <SubmitButton Label="Reopen" />
-                </EditForm>
-            }
-
-            <a class="button secondary" href="/listings/@_listing.Id.ToString("D")/delete">Delete</a>
+    <div class="page-band slim">
+        <div class="wrap-wide band-inner">
+            <p class="crumb"><a class="link-back" href="/listings"><Icon Name="chev-left" />@UiText.BackToListings</a></p>
         </div>
-    }
+    </div>
 
-    @if (_listing.Viewer?.IsStaff == true)
-    {
-        <p class="notice" role="status" data-staff-notice>
-            You are viewing this listing as staff@(_listing.Status is "Removed" ? " - removed" + (_listing.Removal?.Reason is { Length: > 0 } staffReason ? ": " + staffReason : string.Empty) : string.Empty).
-            <a href="/admin/listings/@_listing.Id.ToString("D")">@UiText.ModerateThisListing</a>
-        </p>
-    }
-
-    <section aria-label="Photos">
-        @if (_photos.Count == 0)
+    <div class="wrap-wide details-page">
+        @* What staff see goes above the grid, so the animal comes right after it. *@
+        @if (_listing.Viewer?.IsStaff == true)
         {
-            <p class="no-photo">@UiText.NoPhoto</p>
+            <p class="notice" role="status" data-staff-notice>
+                You are viewing this listing as staff@(_listing.Status is "Removed" ? " - removed" + (_listing.Removal?.Reason is { Length: > 0 } staffReason ? ": " + staffReason : string.Empty) : string.Empty).
+                <a href="/admin/listings/@_listing.Id.ToString("D")">@UiText.ModerateThisListing</a>
+            </p>
         }
-        else
-        {
-            <ul class="gallery">
-                @for (var index = 0; index < _photos.Count; index++)
+
+        <div class="details-grid">
+            <section aria-label="Photos" class="details-media">
+                @if (_photos.Count == 0)
                 {
-                    var photo = _photos[index];
-                    <li>
-                        <a href="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, photo.Id, "full")">
-                            <img src="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, photo.Id, "thumb")" loading="lazy" alt="@UiText.PhotoAlt(index + 1, _photos.Count, Describe(_listing))" />
-                        </a>
-                    </li>
+                    <div class="hero-photo"><p class="no-photo"><Icon Name="paw" /><span>@UiText.NoPhoto</span></p></div>
                 }
-            </ul>
-        }
-    </section>
-
-    <dl class="facts">
-        <dt>Kind</dt>
-        <dd>@_listing.Type @(_listing.Species?.ToLowerInvariant())</dd>
-        <dt>@(_listing.Type == "Found" ? "Found on" : "Lost on")</dt>
-        <dd>@_listing.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
-        <dt>Area</dt>
-        <dd>@_listing.AreaText</dd>
-        @if (_listing.ApproximateLocation is { } approximate)
-        {
-            <dt>Approximate location</dt>
-            <dd>@Coordinate(approximate.Latitude), @Coordinate(approximate.Longitude) (within about @approximate.RadiusMetres m)</dd>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(_listing.Breed))
-        {
-            <dt>Breed</dt>
-            <dd>@_listing.Breed</dd>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(_listing.Colour))
-        {
-            <dt>Colour and markings</dt>
-            <dd>@_listing.Colour</dd>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(_listing.Size))
-        {
-            <dt>Size</dt>
-            <dd>@_listing.Size</dd>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(_listing.Collar) && _listing.Collar != "Unknown")
-        {
-            <dt>Collar</dt>
-            <dd>@_listing.Collar</dd>
-        }
-
-        @if (_listing.HasChip)
-        {
-            <dt>Microchip</dt>
-            <dd>@UiText.MicrochippedPublic</dd>
-        }
-
-        @if (_listing.SightingOnly)
-        {
-            <dt>Sighting</dt>
-            <dd data-sighting-label>@UiText.SightingLabel</dd>
-        }
-        else if (_listing.WhereNow is { } whereNow)
-        {
-            <dt>@UiText.WhereNowQuestion</dt>
-            <dd data-where-now>@WhereNowText(whereNow)</dd>
-        }
-    </dl>
-
-    @if (!string.IsNullOrWhiteSpace(_listing.Description))
-    {
-        <section aria-label="Description">
-            <h2>Description</h2>
-            <p class="description">@_listing.Description</p>
-        </section>
-    }
-
-    @* Private contacts (US-5): no listing carries a phone or an email. Anyone but the author can ask the author to get in touch (FEAT-011); the
-       state of the button comes from Main. *@
-    @if (_listing.Viewer?.IsAuthor != true)
-    {
-        <ContactBlock ListingId="_listing.Id" Status="@_listing.Status" SignedIn="_signedIn" Contactable="_listing.Contactable" />
-    }
-
-    @if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active")
-    {
-        <p class="report-link" data-report-link>
-            @if (_signedIn)
-            {
-                <a href="/listings/@_listing.Id.ToString("D")/report">@UiText.ReportListing</a>
-            }
-            else
-            {
-                <a href="@SignInToReportUrl(_listing.Id)">@UiText.SignInToReport</a>
-            }
-        </p>
-    }
-
-    @if (_listing.Viewer?.IsStaff == true)
-    {
-        <section aria-label="Staff only">
-            <h2>Staff only</h2>
-            <dl class="facts">
-                @if (_listing.ExactLocation is { } staffExact)
+                else
                 {
-                    <dt>Exact location</dt>
-                    <dd data-exact-location>@Exact(staffExact.Latitude), @Exact(staffExact.Longitude)</dd>
+                    var current = _photos[CurrentIndex];
+                    <a class="hero-photo" href="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, current.Id, "full")">
+                        <picture>
+                            <source media="(min-width: 48em)" srcset="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, current.Id, "full")" />
+                            <img class="photo" src="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, current.Id, "thumb")" alt="@UiText.PhotoAlt(CurrentIndex + 1, _photos.Count, Describe(_listing))" fetchpriority="high" />
+                        </picture>
+                    </a>
+
+                    @if (_photos.Count > 1)
+                    {
+                        <ul class="gallery">
+                            @for (var index = 0; index < _photos.Count; index++)
+                            {
+                                var photo = _photos[index];
+                                <li>
+                                    <a href="/listings/@_listing.Id.ToString("D")?photo=@(index + 1)" aria-current="@(index == CurrentIndex ? "true" : null)">
+                                        <img src="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, photo.Id, "thumb")" loading="lazy" alt="@UiText.PhotoAlt(index + 1, _photos.Count, Describe(_listing))" />
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
                 }
+            </section>
 
-                @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
+            <aside class="details-panel">
+                <p class="poster-word @(_listing.Type == "Found" ? "poster-found" : "poster-lost")"><Icon Name="@(_listing.Type == "Found" ? "check" : "search")" />@_listing.Type</p>
+
+                <div class="panel-body">
+                    <h1>@_listing.Title</h1>
+
+                    @if (_listing.Viewer?.IsAuthor == true)
+                    {
+                        <p class="notice" role="status">This is your listing. <a href="/my/listings">My listings</a></p>
+                        @if (_listing.Status is "Closed")
+                        {
+                            <p class="notice">Status: Closed@(_closeReason is { Length: > 0 } ? " - " + _closeReason : string.Empty)</p>
+                        }
+                        else if (_listing.Status is "Removed")
+                        {
+                            <p class="notice notice-error">Status: Removed by a moderator@(_listing.Removal?.Reason is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
+                        }
+
+                        @if (_actionMessage is not null)
+                        {
+                            <p class="notice notice-error" role="alert" data-action-message>@_actionMessage</p>
+                        }
+                    }
+
+                    <ul class="key-facts">
+                        <li><Icon Name="calendar" /><span><span class="key-label">@(_listing.Type == "Found" ? "Found on" : "Lost on")</span>@_listing.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span></li>
+                        <li><Icon Name="area" /><span><span class="key-label">@UiText.ApproximateAreaLabel</span>@UiText.ApproximateArea(_listing.AreaText, _listing.ApproximateLocation?.RadiusMetres)</span></li>
+                    </ul>
+
+                    @if (_listing.Viewer?.IsAuthor == true)
+                    {
+                        <div class="actions row-actions" data-author-actions>
+                            @if (_listing.Status is "Active")
+                            {
+                                <a class="button" href="@ListingPaths.Edit(_listing.Id)">Edit</a>
+                                <a class="button secondary" href="/listings/@_listing.Id.ToString("D")/close">Close</a>
+                            }
+                            else if (_listing.Status is "Closed")
+                            {
+                                <EditForm Model="_reopen" FormName="reopen" OnSubmit="ReopenAsync" method="post" novalidate data-submit-once>
+                                    <SubmitButton Label="Reopen" />
+                                </EditForm>
+                            }
+
+                            <a class="button secondary" href="/listings/@_listing.Id.ToString("D")/delete">Delete</a>
+                        </div>
+                    }
+
+                    @* Private contacts (US-5): no listing carries a phone or an email. Anyone but the author can ask the author to get in touch (FEAT-011); the
+                       state of the button comes from Main. *@
+                    @if (_listing.Viewer?.IsAuthor != true)
+                    {
+                        <ContactBlock ListingId="_listing.Id" Status="@_listing.Status" SignedIn="_signedIn" Contactable="_listing.Contactable" />
+                    }
+
+                    @if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active")
+                    {
+                        <p class="report-link" data-report-link>
+                            @if (_signedIn)
+                            {
+                                <a href="/listings/@_listing.Id.ToString("D")/report"><Icon Name="flag" />@UiText.ReportListing</a>
+                            }
+                            else
+                            {
+                                <a href="@SignInToReportUrl(_listing.Id)"><Icon Name="flag" />@UiText.SignInToReport</a>
+                            }
+                        </p>
+                    }
+                </div>
+            </aside>
+
+            <div class="details-more">
+                @if (!string.IsNullOrWhiteSpace(_listing.Description))
                 {
-                    <dt>Microchip number</dt>
-                    <dd>@_listing.ChipNumber</dd>
+                    <section aria-label="Description">
+                        <h2 class="section-title-sm">Description</h2>
+                        <p class="description">@_listing.Description</p>
+                    </section>
                 }
 
-                @if (!string.IsNullOrWhiteSpace(_listing.AuthorEmail))
+                @if (HasDetails)
                 {
-                    <dt>Author</dt>
-                    <dd data-author-email>@_listing.AuthorEmail</dd>
-                }
-            </dl>
-        </section>
-    }
+                    <section aria-label="Details">
+                        <h2 class="section-title-sm">Details</h2>
+                        <dl class="facts">
+                            @if (!string.IsNullOrWhiteSpace(_listing.Breed))
+                            {
+                                <div><dt>Breed</dt><dd>@_listing.Breed</dd></div>
+                            }
 
-    @if (_listing.Viewer?.IsAuthor == true)
-    {
-        <section aria-label="Only you see this">
-            <h2>Only you see this</h2>
-            <dl class="facts">
-                @if (_listing.ExactLocation is { } exact)
-                {
-                    <dt>Exact location</dt>
-                    <dd>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd>
+                            @if (!string.IsNullOrWhiteSpace(_listing.Colour))
+                            {
+                                <div><dt>Colour and markings</dt><dd>@_listing.Colour</dd></div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(_listing.Size))
+                            {
+                                <div><dt>Size</dt><dd>@_listing.Size</dd></div>
+                            }
+
+                            @if (HasCollar)
+                            {
+                                <div><dt>Collar</dt><dd>@_listing.Collar</dd></div>
+                            }
+
+                            @if (_listing.HasChip)
+                            {
+                                <div><dt>Microchip</dt><dd>@UiText.MicrochippedPublic</dd></div>
+                            }
+
+                            @if (_listing.SightingOnly)
+                            {
+                                <div><dt>Sighting</dt><dd data-sighting-label>@UiText.SightingLabel</dd></div>
+                            }
+                            else if (_listing.WhereNow is { } whereNow)
+                            {
+                                <div><dt>@UiText.WhereNowQuestion</dt><dd data-where-now>@WhereNowText(whereNow)</dd></div>
+                            }
+                        </dl>
+                    </section>
                 }
 
-                @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
+                @if (_listing.Viewer?.IsStaff == true)
                 {
-                    <dt>Microchip number</dt>
-                    <dd>@_listing.ChipNumber</dd>
+                    <section aria-label="Staff only">
+                        <h2 class="section-title-sm">Staff only</h2>
+                        <dl class="facts">
+                            @if (_listing.ExactLocation is { } staffExact)
+                            {
+                                <div><dt>Exact location</dt><dd data-exact-location>@Exact(staffExact.Latitude), @Exact(staffExact.Longitude)</dd></div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
+                            {
+                                <div><dt>Microchip number</dt><dd>@_listing.ChipNumber</dd></div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(_listing.AuthorEmail))
+                            {
+                                <div><dt>Author</dt><dd data-author-email>@_listing.AuthorEmail</dd></div>
+                            }
+                        </dl>
+                    </section>
                 }
-            </dl>
-        </section>
-    }
+
+                @if (_listing.Viewer?.IsAuthor == true)
+                {
+                    <section aria-label="Only you see this">
+                        <h2 class="section-title-sm">Only you see this</h2>
+                        <dl class="facts">
+                            @if (_listing.ExactLocation is { } exact)
+                            {
+                                <div><dt>Exact location</dt><dd>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd></div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
+                            {
+                                <div><dt>Microchip number</dt><dd>@_listing.ChipNumber</dd></div>
+                            }
+                        </dl>
+                    </section>
+                }
+            </div>
+        </div>
+    </div>
 }
 else if (_gone)
 {
     <PageTitle>@UiText.ListingNoLongerActive</PageTitle>
 
-    <h1>@UiText.ListingNoLongerActive</h1>
-    <p><a href="/">Go to the home page</a></p>
+    <div class="bleed-sheet">
+        <div class="empty">
+            <Icon Name="image-off" Class="empty-i" />
+            <h1>@UiText.ListingNoLongerActive</h1>
+            <a class="button secondary" href="/">Go to the home page</a>
+        </div>
+    </div>
 }
 else if (_notFound)
 {
-    <NotFound />
+    <div class="bleed-sheet">
+        <NotFound />
+    </div>
 }
 else
 {
     <PageTitle>Listing</PageTitle>
 
-    <h1>Listing</h1>
-    <p class="notice" role="status">@_message</p>
+    <div class="bleed-sheet">
+        <h1>Listing</h1>
+        <p class="notice @(_throttled ? "notice-warn" : "notice-error")" role="status">@_message</p>
+    </div>
 }
 
 @code {
@@ -250,6 +280,20 @@ else
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private bool _signedIn;
+    private bool _throttled;
+
+    /// <summary>The photo shown large, 1-based. Anything that is not a number in range means the first photo; each tap on a thumbnail is a normal page load.</summary>
+    [SupplyParameterFromQuery(Name = "photo")]
+    private string? PhotoText { get; set; }
+
+    private int CurrentIndex =>
+        int.TryParse(PhotoText, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= _photos.Count ? number - 1 : 0;
+
+    private bool HasCollar => !string.IsNullOrWhiteSpace(_listing?.Collar) && _listing!.Collar != "Unknown";
+
+    private bool HasDetails => _listing is not null
+        && (!string.IsNullOrWhiteSpace(_listing.Breed) || !string.IsNullOrWhiteSpace(_listing.Colour) || !string.IsNullOrWhiteSpace(_listing.Size)
+            || HasCollar || _listing.HasChip || _listing.SightingOnly || _listing.WhereNow is not null);
 
     protected override async Task OnInitializedAsync()
     {
@@ -284,6 +328,7 @@ else
 
             case MainReadOutcome.Throttled:
                 _message = UiText.TooManyRequestsWithoutWait;
+                _throttled = true;
                 SetStatus(StatusCodes.Status429TooManyRequests);
                 break;
 

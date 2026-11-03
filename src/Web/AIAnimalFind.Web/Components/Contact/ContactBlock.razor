@@ -8,32 +8,32 @@
 @if (_view != View.Hidden)
 {
     <section aria-label="Contact" class="contact-block" data-contact-section>
-        <h2>Contact</h2>
+        <h2 class="visually-hidden">Contact</h2>
 
         @switch (_view)
         {
             case View.SignIn:
-                <p><a class="button" href="@SignInUrl" data-contact-signin>@ContactTexts.ContactTheAuthor</a></p>
+                <p><a class="button button-block button-lg" href="@SignInUrl" data-contact-signin>@ContactTexts.ContactTheAuthor</a></p>
                 <p class="hint">@ContactTexts.SignInFirstHint</p>
                 break;
 
             case View.Available:
-                <p><a class="button" href="/listings/@ListingId.ToString("D")/contact" data-contact-button>@ContactTexts.ContactTheAuthor</a></p>
+                <p><a class="button button-block button-lg" href="/listings/@ListingId.ToString("D")/contact" data-contact-button>@ContactTexts.ContactTheAuthor</a></p>
                 <p class="hint">@ContactTexts.ShareHint</p>
                 break;
 
             case View.NoEligible:
-                <p data-contact-state="NoEligibleListing">@ContactTexts.NoEligibleListing</p>
-                <p><a class="button" href="/listings/new" data-create-listing>@ContactTexts.CreateAListing</a></p>
+                <p class="notice" data-contact-state="NoEligibleListing">@ContactTexts.NoEligibleListing</p>
+                <p><a class="button button-block" href="/listings/new" data-create-listing>@ContactTexts.CreateAListing</a></p>
                 break;
 
             case View.RequestOpen:
-                <p data-contact-state="RequestOpen">@(_openSentAt is { } sent ? ContactTexts.RequestSentOn(sent) : ContactTexts.RequestOpen)</p>
+                <p class="notice notice-ok" data-contact-state="RequestOpen">@(_openSentAt is { } sent ? ContactTexts.RequestSentOn(sent) : ContactTexts.RequestOpen)</p>
                 <p><a href="/my/contact-requests?box=sent">@ContactTexts.ViewSentRequests</a></p>
                 break;
 
             case View.Message:
-                <p data-contact-state="@_stateName">@_message</p>
+                <p class="notice @StateClass" data-contact-state="@_stateName">@_message</p>
                 @if (_stateName == "EmailNotVerified")
                 {
                     <p><a href="/account/email-verification" data-verify-link>@ContactTexts.VerifyEmailLinkText</a></p>
@@ -45,6 +45,14 @@
 }
 
 @code {
+    // The state decides the look of a message: wait and limit are warnings, a failure is an error, the rest is plain information.
+    private string StateClass => _stateName switch
+    {
+        "CoolDown" or "DailyLimit" or "EmailNotVerified" => "notice-warn",
+        "Unavailable" => "notice-error",
+        _ => string.Empty,
+    };
+
     private enum View
     {
         Hidden,

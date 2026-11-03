@@ -3442,3 +3442,42 @@ body {
 .coords[open] > summary::after {
   transform: rotate(180deg);
 }
+
+/* Listing details: the hero photo never crops, the gallery keeps square thumbnails, the panel holds the contact block. */
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.hero-photo .no-photo {
+  height: 100%;
+}
+
+.hero-photo:focus-visible {
+  outline-offset: 3px;
+}
+
+.gallery {
+  flex-wrap: wrap;
+}
+
+.gallery img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.details-panel .notice {
+  margin-top: 0;
+}
+
+.details-panel .row-actions {
+  margin: 0 0 var(--s4);
+}
+
+.details-panel .contact-block {
+  margin-top: var(--s2);
+}
