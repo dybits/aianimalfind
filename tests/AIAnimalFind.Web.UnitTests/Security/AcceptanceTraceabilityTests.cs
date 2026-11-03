@@ -217,8 +217,21 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-005/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature005ScenarioTag();
 
+    // FEAT-014 (site design, docs/design/03-page-specs.md): the unit of traceability is the build slice, tagged FEAT-014/S<n> (S9b is the animated dog).
+    // A slice appears here once it is built, and then needs at least one tagged test.
+    private static readonly string[] _feature014BuiltSlices = ["FEAT-014/S1"];
+
+    [GeneratedRegex(@"^FEAT-014/(S([1-9]|1[0-3])b?|NFR-[A-Za-z]+)$")]
+    private static partial Regex Feature014Tag();
+
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-014/", StringComparison.Ordinal))
+        {
+            Feature014Tag().IsMatch(tag).ShouldBeTrue("FEAT-014 tags are FEAT-014/S<n> (n 1 to 13, S9b) or FEAT-014/NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-013/", StringComparison.Ordinal))
         {
             ValidateTag(tag, Feature013ScenarioTag(), @"^FEAT-013/(BR-\d+|NFR-[A-Za-z]+)$", _feature013ScenarioCounts);
@@ -336,6 +349,35 @@ public sealed partial class AcceptanceTraceabilityTests
         var tags = AllTags().ToHashSet();
 
         _feature013CoveredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/NFR-Traceability")]
+    public void Feature014Slices_ThatAreBuilt_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature014BuiltSlices.Where(slice => !tags.Contains(slice)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("FEAT-014/S14")]
+    [InlineData("FEAT-014/S0")]
+    [InlineData("FEAT-014/US-1/S1")]
+    [InlineData("FEAT-014/S9c")]
+    public void Feature014Validation_RejectsUnknownTags(string tag)
+    {
+        Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
+    }
+
+    [Theory]
+    [InlineData("FEAT-014/S1")]
+    [InlineData("FEAT-014/S9b")]
+    [InlineData("FEAT-014/S13")]
+    [InlineData("FEAT-014/NFR-Accessibility")]
+    public void Feature014Validation_AcceptsSlicesAndNamedRules(string tag)
+    {
+        Should.NotThrow(() => ValidateTag(tag));
     }
 
     [Theory]

@@ -1,0 +1,14 @@
+@* A decorative icon from the sprite wwwroot/img/icons.svg. It carries no text and no meaning of its own: the label next to it does. *@
+<svg class="@CssClass" aria-hidden="true" focusable="false"><use href="/img/icons.svg#i-@Name" /></svg>
+
+@code {
+    /// <summary>The symbol name without the <c>i-</c> prefix, for example <c>search</c> or <c>chev-down</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>An extra class next to <c>i</c>, for example <c>chev</c>.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    private string CssClass => string.IsNullOrEmpty(Class) ? "i" : "i " + Class;
+}

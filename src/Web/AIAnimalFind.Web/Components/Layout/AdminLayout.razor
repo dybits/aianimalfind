@@ -1,0 +1,48 @@
+@using AIAnimalFind.Web.Auth
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@* The quiet layout of the /admin pages: no backdrop, a plain text sub-navigation that shows only what the viewer's roles allow. *@
+
+<SkipLink />
+<SiteHeader />
+<UnverifiedBanner />
+<div class="admin-shell">
+    <nav class="admin-bar" aria-label="Administration">
+        <ul>
+            @if (_isModerator)
+            {
+                <li><a href="/admin/listings/reports" aria-current="@Current("/admin/listings")">Reported listings</a></li>
+            }
+            @if (_isAdmin)
+            {
+                <li><a href="/admin/users" aria-current="@Current("/admin/users")">Users and roles</a></li>
+            }
+        </ul>
+    </nav>
+    <main id="main" tabindex="-1" class="page-admin">
+        @Body
+    </main>
+</div>
+
+@code {
+    private bool _isAdmin;
+    private bool _isModerator;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        var roles = user?.FindAll(SessionCookie.RoleClaim).Select(claim => claim.Value).ToList() ?? [];
+        _isAdmin = roles.Contains(SessionCookie.AdminRole, StringComparer.Ordinal);
+        _isModerator = _isAdmin || roles.Contains(SessionCookie.ModeratorRole, StringComparer.Ordinal);
+    }
+
+    // aria-current only on the section the person is in; the attribute is left out otherwise.
+    private string? Current(string prefix)
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        return path.StartsWith(prefix, StringComparison.Ordinal) ? "page" : null;
+    }
+}

@@ -1,0 +1,106 @@
+using AIAnimalFind.Web.Components.Layout;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+
+namespace AIAnimalFind.Web.UnitTests.Design;
+
+/// <summary>FEAT-014 slice 1: the icon, the three layouts, the self-hosted font and the images that the sheet needs.</summary>
+public sealed class FoundationTests : WebTestContext
+{
+    private static string Wwwroot(params string[] parts) => Path.Combine([SourceTree.WebProject, "wwwroot", .. parts]);
+
+    private static string Css() => File.ReadAllText(Wwwroot("css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
+    public void Icon_IsAHiddenDecorationWithoutText_PointingAtTheSprite()
+    {
+        var cut = Render<Icon>(p => p.Add(i => i.Name, "search"));
+
+        var svg = cut.Find("svg");
+        svg.GetAttribute("aria-hidden").ShouldBe("true");
+        svg.GetAttribute("focusable").ShouldBe("false");
+        svg.GetAttribute("class").ShouldBe("i");
+        cut.Find("use").GetAttribute("href").ShouldBe("/img/icons.svg#i-search");
+        cut.Markup.ShouldNotContain("style=");
+        cut.Find("svg").TextContent.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
+    public void Icon_WithAClass_AddsItNextToI()
+    {
+        var cut = Render<Icon>(p => p.Add(i => i.Name, "chev-down").Add(i => i.Class, "chev"));
+
+        cut.Find("svg").GetAttribute("class").ShouldBe("i chev");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-014/S1")]
+    [InlineData("bleed", "page-bleed")]
+    [InlineData("admin", "page-admin")]
+    public void TheOtherLayouts_KeepTheSkipLinkHeaderAndFocusableMain(string layout, string mainClass)
+    {
+        IRenderedComponent<Microsoft.AspNetCore.Components.LayoutComponentBase> cut = layout == "bleed"
+            ? Render<BleedLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p id=\"body\">x</p>"))
+            : Render<AdminLayout>(p => p.AddCascadingValue(State(User("a@example.com", "Admin"))).Add(l => l.Body, "<p id=\"body\">x</p>"));
+
+        cut.Find("a.skip-link").GetAttribute("href").ShouldBe("#main");
+        cut.Find("header.site-header").ShouldNotBeNull();
+        var main = cut.Find("main");
+        main.Id.ShouldBe("main");
+        main.GetAttribute("tabindex").ShouldBe("-1");
+        main.ClassList.ShouldContain(mainClass);
+        main.QuerySelector("#body").ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
+    public void MainLayout_StaysTheSheet()
+    {
+        var cut = Render<MainLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p>x</p>"));
+
+        cut.Find("main").ClassList.ShouldBe(["page"]);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-014/S1")]
+    [InlineData("fonts", "rubik-400.woff")]
+    [InlineData("fonts", "rubik-700.woff")]
+    [InlineData("fonts", "OFL.txt")]
+    [InlineData("img", "board.svg")]
+    [InlineData("img", "street.svg")]
+    [InlineData("img", "skyline.svg")]
+    [InlineData("img", "icons.svg")]
+    [InlineData("img", "pet-dog.svg")]
+    [InlineData("img", "pet-cat.svg")]
+    public void TheFontAndImageFiles_AreShippedWithTheSite(string folder, string file)
+    {
+        File.Exists(Wwwroot(folder, file)).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
+    public void TheSheet_LoadsRubikFromThisOrigin_HasNoDarkModeAndKeepsHiddenWorking()
+    {
+        var css = Css();
+
+        css.ShouldContain("url(\"../fonts/rubik-400.woff\")");
+        css.ShouldContain("url(\"../fonts/rubik-700.woff\")");
+        css.ShouldContain("[hidden] {\n  display: none !important;");
+        css.ShouldNotContain("prefers-color-scheme");
+        css.ShouldNotContain("@import");
+        css.ShouldNotContain("http://fonts");
+        css.ShouldNotContain("https://");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
+    public void TheSheet_IsReadable_NotMinified()
+    {
+        var lines = Css().Split('\n');
+
+        lines.Length.ShouldBeGreaterThan(500);
+        lines.Max(line => line.Length).ShouldBeLessThan(700);
+    }
+}
