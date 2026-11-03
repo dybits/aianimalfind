@@ -21,13 +21,13 @@
         }
     }
 
-    <p class="visually-hidden" role="status" aria-live="polite" data-photos-messages></p>
+    <p class="hint photo-status" role="status" aria-live="polite" data-photos-messages></p>
     <ul class="photo-previews" data-photos-preview></ul>
 </div>
 
 @if (Errors.ReselectPhotos)
 {
-    <p class="notice" role="status">@UiText.ReselectPhotos</p>
+    <p class="notice notice-warn" role="status">@UiText.ReselectPhotos</p>
 }
 
 @code {

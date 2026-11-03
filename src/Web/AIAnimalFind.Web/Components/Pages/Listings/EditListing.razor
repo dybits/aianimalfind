@@ -51,36 +51,39 @@ else if (_listing is not null)
 
         <input type="hidden" name="Input.Version" value="@_input.Version" />
 
+        <div class="form-step">
+            <h2 class="step-title">@UiText.StepPhotos</h2>
+            <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
+                <legend>Current photos</legend>
+                @if (_photos.Count == 0)
+                {
+                    <p class="hint">@UiText.NoPhoto</p>
+                }
+                else
+                {
+                    <ul class="photo-previews">
+                        @for (var index = 0; index < _photos.Count; index++)
+                        {
+                            var photo = _photos[index];
+                            <li>
+                                <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
+                                     alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
+                                <label>
+                                    <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
+                                    Remove photo @(index + 1)
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                }
+            </fieldset>
+
+            <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
+        </div>
+
         <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />
 
-        <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
-            <legend>Current photos</legend>
-            @if (_photos.Count == 0)
-            {
-                <p class="hint">@UiText.NoPhoto</p>
-            }
-            else
-            {
-                <ul class="photo-previews">
-                    @for (var index = 0; index < _photos.Count; index++)
-                    {
-                        var photo = _photos[index];
-                        <li>
-                            <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
-                                 alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
-                            <label>
-                                <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
-                                Remove photo @(index + 1)
-                            </label>
-                        </li>
-                    }
-                </ul>
-            }
-        </fieldset>
-
-        <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
-
-        <SubmitButton Label="Save changes" RetryAfter="_errors.RetryAfter" />
+        <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />
         <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
     </EditForm>
 }
@@ -96,11 +99,8 @@ else if (_listing is not null)
         Unavailable,
     }
 
-    private static readonly string[] _fieldOrder =
-    [
-        "occurredOn", "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "description", "breed", "colour", "size",
-        "chipNumber", "collar", "sightingOnly", "whereNow", "whereNowName", "photos",
-    ];
+    // The order of the page: photos, the pet, where, then the found-only part (the same as the new page; type and species are not fields here).
+    private static readonly string[] _fieldOrder = NewListing.FieldOrder;
 
     private ListingDetailsWire? _listing;
     private List<PhotoWire> _photos = [];

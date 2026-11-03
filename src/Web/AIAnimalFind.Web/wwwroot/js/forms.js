@@ -20,6 +20,42 @@ function initPasswordToggles() {
   }
 }
 
+// A form with files can take a while: the button of such a form (data-wait-label) says what is happening, shows a spinner and a status line for
+// readers of a screen. The label and the spinner are made here, never from page text. A place search sent from the same form does not count.
+function showWaiting(form) {
+  for (const button of form.querySelectorAll('button[data-wait-label]')) {
+    if (button.dataset.waitOriginal !== undefined) {
+      continue;
+    }
+
+    const label = button.dataset.waitLabel;
+    button.dataset.waitOriginal = button.textContent;
+    button.textContent = label;
+    const spinner = document.createElement('span');
+    spinner.className = 'spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    button.prepend(spinner);
+    const status = form.querySelector('[data-submit-status]');
+    if (status) {
+      status.textContent = label;
+    }
+  }
+}
+
+function restoreWaiting(form) {
+  for (const button of form.querySelectorAll('button[data-wait-label]')) {
+    if (button.dataset.waitOriginal !== undefined) {
+      button.textContent = button.dataset.waitOriginal;
+      delete button.dataset.waitOriginal;
+    }
+  }
+
+  const status = form.querySelector('[data-submit-status]');
+  if (status) {
+    status.textContent = '';
+  }
+}
+
 function initSubmitOnce() {
   for (const form of document.querySelectorAll('form[data-submit-once]')) {
     let submitted = false;
@@ -35,6 +71,10 @@ function initSubmitOnce() {
         button.setAttribute('aria-disabled', 'true');
         button.dataset.submitting = 'true';
       }
+
+      if (event.submitter?.name !== 'Input.PlaceAction') {
+        showWaiting(form);
+      }
     });
 
     // Coming back with the Back button must give a usable form again.
@@ -45,6 +85,8 @@ function initSubmitOnce() {
           button.removeAttribute('aria-disabled');
           delete button.dataset.submitting;
         }
+
+        restoreWaiting(form);
       }
     });
   }

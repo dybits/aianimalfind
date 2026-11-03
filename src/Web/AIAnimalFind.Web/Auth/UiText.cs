@@ -469,6 +469,15 @@ internal static class UiText
     public const string CoordinatesInstead = "Enter coordinates instead";
     public const string FirstPage = "First page";
 
+    // The listing form (FEAT-014): steps, folded questions, the wait wording of an upload.
+    public const string StepPhotos = "Photos";
+    public const string StepPet = "The pet";
+    public const string PostingLost = "Posting a lost pet";
+    public const string PostingFound = "Posting a found pet";
+    public const string MoreDetailsSummary = "More details that help people recognise them (optional)";
+    public const string Publishing = "Publishing, please wait...";
+    public const string Saving = "Saving, please wait...";
+
     // Home. The h1 replaces the product name (audit P4): a visitor sees at once what to do.
     public const string HomeHeadingLineOne = "Lost a pet? Found one?";
     public const string HomeHeadingLineTwo = "Start here.";

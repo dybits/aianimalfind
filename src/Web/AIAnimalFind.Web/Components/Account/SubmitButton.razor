@@ -1,7 +1,12 @@
 @using AIAnimalFind.Web.Auth
 
 <button type="submit" class="@ButtonClass" disabled="@IsThrottled" data-retry-after="@RetrySeconds"
-        data-wait-text="@WaitText" data-ready-text="@UiText.CanRetryNow">@Label</button>
+        data-wait-text="@WaitText" data-ready-text="@UiText.CanRetryNow" data-wait-label="@WaitLabel">@Label</button>
+@if (!string.IsNullOrEmpty(WaitLabel))
+{
+    @* Filled by forms.js when the form is sent: a person who cannot see the spinner still hears that the upload is under way. *@
+    <p class="visually-hidden" role="status" aria-live="polite" data-submit-status></p>
+}
 @if (IsThrottled)
 {
     @* The visual countdown is hidden from assistive technology; the polite status line announces the start and the end. *@
@@ -12,6 +17,13 @@
 @code {
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The words the button shows while a form with files is being sent ("Publishing, please wait..."). Only the upload forms set it; it is separate from the
+    /// countdown after a 429, which belongs to <c>data-wait-text</c>.
+    /// </summary>
+    [Parameter]
+    public string? WaitLabel { get; set; }
 
     /// <summary>The wait after a 429: the button starts disabled and a script enables it when the time has passed.</summary>
     [Parameter]

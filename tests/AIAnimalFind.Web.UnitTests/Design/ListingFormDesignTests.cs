@@ -1,0 +1,243 @@
+using System.Reflection;
+using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Components.Account;
+using AIAnimalFind.Web.Components.Listings;
+using AIAnimalFind.Web.Components.Pages.Listings;
+using AIAnimalFind.Web.Main;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+
+namespace AIAnimalFind.Web.UnitTests.Design;
+
+/// <summary>FEAT-014 slice 8: the listing form in the order a person thinks, with folded questions and a visible waiting state.</summary>
+public sealed class ListingFormDesignTests : WebTestContext
+{
+    private static readonly string[] _pageOrder =
+        ["photos", "type", "species", "occurredOn", "description", "breed", "collar", "chipNumber", "placeQuery", "latitude", "radiusMetres", "areaText", "sightingOnly", "whereNowName"];
+
+    private readonly Mock<IMainApiClient> _main = new();
+    private readonly DefaultHttpContext _http = new();
+
+    public ListingFormDesignTests()
+    {
+        Services.AddSingleton(_main.Object);
+        Services.AddSingleton<RedirectManager>();
+        Services.AddSingleton<MainResultNavigation>();
+        Services.AddSingleton(new ListingInputValidator(new FakeTimeProvider(new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero))));
+        Services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero)));
+    }
+
+    private IRenderedComponent<NewListing> RenderNew(string uri = "/listings/new")
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(uri);
+        return Render<NewListing>(p => p.AddCascadingValue(_http));
+    }
+
+    private IRenderedComponent<ListingFormFields> RenderFields(ListingFormInput input, ListingFormErrors? errors = null, bool fromLink = false, bool editing = false) =>
+        Render<ListingFormFields>(p => p.Add(f => f.Input, input).Add(f => f.Errors, errors ?? ListingFormErrors.None).Add(f => f.TypeFromLink, fromLink).Add(f => f.Editing, editing));
+
+    private static ListingFormErrors ErrorOn(string field) => new(new Dictionary<string, string[]> { [field] = ["Something is wrong."] }, []);
+
+    [Theory]
+    [Trait("AC", "FEAT-014/S8")]
+    [InlineData("/listings/new?type=lost", "Posting a lost pet", "Lost")]
+    [InlineData("/listings/new?type=found", "Posting a found pet", "Found")]
+    public void Type_FromTheLink_IsFoldedIntoADisclosure_AndTheSelectStaysForThePost(string uri, string summary, string selected)
+    {
+        var cut = RenderNew(uri);
+
+        var disclosure = cut.Find("details.type-change");
+        disclosure.HasAttribute("open").ShouldBeFalse();
+        disclosure.QuerySelector("summary")!.TextContent.ShouldBe(summary);
+        disclosure.QuerySelector("select#type[name='Input.Type'] option[selected]")!.GetAttribute("value").ShouldBe(selected);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-014/S8")]
+    [InlineData("/listings/new")]
+    [InlineData("/listings/new?type=bird")]
+    public void Type_NotFromTheLink_IsThePlainField(string uri)
+    {
+        var cut = RenderNew(uri);
+
+        cut.FindAll("details.type-change").ShouldBeEmpty();
+        cut.Find("select#type").ParentElement!.ClassList.ShouldContain("field");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void Type_WithAnError_IsThePlainFieldEvenFromTheLink()
+    {
+        var cut = RenderFields(new ListingFormInput { Type = ListingFormInput.TypeLost }, ErrorOn("type"), fromLink: true);
+
+        cut.FindAll("details.type-change").ShouldBeEmpty();
+        cut.Find("select#type").GetAttribute("aria-invalid").ShouldBe("true");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void MoreDetails_AreClosedWhenEmpty_AndHoldTheFiveOptionalFields()
+    {
+        var cut = RenderFields(new ListingFormInput());
+
+        var details = cut.Find("details.more-details");
+        details.HasAttribute("open").ShouldBeFalse();
+        details.QuerySelector("summary")!.TextContent.ShouldBe("More details that help people recognise them (optional)");
+        details.QuerySelectorAll("#breed, #colour, #size, #collar, #chipNumber").Length.ShouldBe(5);
+        cut.Find("#description").Closest("details").ShouldBeNull();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-014/S8")]
+    [InlineData("breed")]
+    [InlineData("colour")]
+    [InlineData("size")]
+    [InlineData("collar")]
+    [InlineData("chipNumber")]
+    public void MoreDetails_AreOpenWhenAFieldHasAValue(string field)
+    {
+        var input = new ListingFormInput();
+        switch (field)
+        {
+            case "breed": input.Breed = "Mixed"; break;
+            case "colour": input.Colour = "Grey"; break;
+            case "size": input.Size = "Small"; break;
+            case "collar": input.Collar = "Yes"; break;
+            default: input.ChipNumber = "985112345678901"; break;
+        }
+
+        RenderFields(input).Find("details.more-details").HasAttribute("open").ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-014/S8")]
+    [InlineData("breed")]
+    [InlineData("colour")]
+    [InlineData("size")]
+    [InlineData("collar")]
+    [InlineData("chipNumber")]
+    public void MoreDetails_AreOpenWhenAFieldHasAnError_SoAFocusedErrorIsNeverHidden(string field)
+    {
+        var cut = RenderFields(new ListingFormInput(), ErrorOn(field));
+
+        cut.Find("details.more-details").HasAttribute("open").ShouldBeTrue();
+        cut.Find($"#{field}").GetAttribute("aria-invalid").ShouldBe("true");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void MoreDetails_TheDefaultCollarAloneDoesNotOpenThem()
+    {
+        RenderFields(new ListingFormInput { Collar = ListingFormInput.DefaultCollar }).Find("details.more-details").HasAttribute("open").ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void Form_FollowsTheOrderOfThePage_PhotosFirstAndTheHiddenSubmitBeforeThem()
+    {
+        var cut = RenderNew("/listings/new?type=found");
+
+        var all = cut.FindAll("button, input, select, textarea").ToList();
+        var positions = _pageOrder
+            .Select(id => all.FindIndex(e => e.Id == id))
+            .ToArray();
+
+        positions.ShouldAllBe(p => p >= 0);
+        positions.ShouldBe(positions.Order().ToArray());
+        all[0].ClassList.ShouldContain("visually-hidden");
+        all[0].TextContent.ShouldBe("Publish listing");
+        cut.FindAll("h2.step-title").Select(h => h.TextContent).ShouldBe(["Photos", "The pet"]);
+        cut.Find("fieldset legend.step-title").TextContent.ShouldBe(UiText.PickerLegend);
+        cut.Find("[data-found-only]").ParentElement!.LocalName.ShouldBe("form");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void Location_CoordinatesAreInAnOpenDisclosureWithoutIcons_AndTheRadiusStaysVisible()
+    {
+        var cut = RenderFields(new ListingFormInput());
+
+        var coords = cut.Find("details.coords[data-coords]");
+        coords.HasAttribute("open").ShouldBeTrue();
+        coords.QuerySelector("summary")!.TextContent.ShouldBe("Enter coordinates instead");
+        coords.QuerySelectorAll("#latitude, #longitude").Length.ShouldBe(2);
+        coords.QuerySelector("#radiusMetres").ShouldBeNull();
+        cut.Find("#radiusMetres").Closest("details").ShouldBeNull();
+        cut.Find("fieldset[data-location-picker]").QuerySelectorAll("svg").Length.ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void Photos_StatusLineIsSeenByEveryone_AndTheReselectNoticeIsAWarning()
+    {
+        var cut = Render<PhotoPicker>(p => p.Add(x => x.Errors, ListingFormErrors.None with { ReselectPhotos = true }));
+
+        var status = cut.Find("[data-photos-messages]");
+        status.ClassList.ShouldContain("hint");
+        status.ClassList.ShouldContain("photo-status");
+        status.ClassList.ShouldNotContain("visually-hidden");
+        status.GetAttribute("role").ShouldBe("status");
+        status.GetAttribute("aria-live").ShouldBe("polite");
+        cut.Find("p.notice").ClassList.ShouldContain("notice-warn");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void Publishing_OnlyTheUploadFormHasAWaitLabel_AndAStatusLineBesideIt()
+    {
+        var cut = RenderNew();
+
+        var button = cut.Find("button[data-wait-label]");
+        button.GetAttribute("data-wait-label").ShouldBe("Publishing, please wait...");
+        button.TextContent.ShouldBe("Publish listing");
+        button.NextElementSibling!.GetAttribute("data-submit-status").ShouldNotBeNull();
+        button.NextElementSibling.GetAttribute("role").ShouldBe("status");
+        button.NextElementSibling.ClassList.ShouldContain("visually-hidden");
+        cut.FindAll("button[data-wait-text]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void Publishing_OtherFormsHaveNoWaitLabel()
+    {
+        var cut = Render<SubmitButton>(p => p.Add(b => b.Label, "Sign in"));
+
+        cut.Find("button").HasAttribute("data-wait-label").ShouldBeFalse();
+        cut.FindAll("[data-submit-status]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void FieldOrder_FollowsThePage_AndEditUsesTheSame()
+    {
+        string[] expected =
+        [
+            "photos", "type", "species", "occurredOn", "description", "breed", "colour", "size", "collar", "chipNumber",
+            "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "sightingOnly", "whereNow", "whereNowName",
+        ];
+
+        NewListing.FieldOrder.ShouldBe(expected);
+        typeof(EditListing).GetField("_fieldOrder", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null).ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S8")]
+    public void FormsScript_SwapsTheLabelWithCreateElementOnly_AndRestoresItOnTheBackButton()
+    {
+        var code = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "js", "forms.js"));
+
+        code.ShouldContain("button[data-wait-label]");
+        code.ShouldContain("document.createElement('span')");
+        code.ShouldContain("spinner.className = 'spinner'");
+        code.ShouldContain("event.submitter?.name !== 'Input.PlaceAction'");
+        code.ShouldContain("restoreWaiting(form);");
+        code.ShouldContain("[data-submit-status]");
+        code.ShouldNotContain("innerHTML");
+        code.ShouldNotContain("data-wait-text=");
+    }
+}

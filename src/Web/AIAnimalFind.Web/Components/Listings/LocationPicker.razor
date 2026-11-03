@@ -20,7 +20,7 @@
           data-wait-text="@UiText.PickerLocationWait" data-choose-text="@UiText.PickerChooseText" data-chosen-text="@UiText.PickerChosenText"
           data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
           data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
-    <legend>@UiText.PickerLegend</legend>
+    <legend class="step-title">@UiText.PickerLegend</legend>
 
     <p class="hint" id="location-hint">@UiText.PickerHint</p>
 
@@ -66,19 +66,27 @@
     </p>
     <p id="location-status" class="hint" role="status" aria-live="polite"></p>
 
-    <div class="field">
-        <label for="latitude">Latitude</label>
-        <input type="text" id="latitude" name="Input.Latitude" value="@Input.Latitude" inputmode="decimal" autocomplete="off" spellcheck="false"
-               aria-describedby="@Describes("latitude")" aria-invalid="@Invalid("latitude")" autofocus="@Focus("latitude")" />
-        <FieldMessage Id="latitude-error" Message="@Errors.First("latitude")" />
-    </div>
+    @* The coordinates are open in the server markup, so they are there without a map or on a map that cannot start; the script folds them away
+       once the map runs, unless a field in them is wrong. The chevron is drawn in the style sheet, so this component holds no icon. *@
+    <details class="coords" data-coords open>
+        <summary>@UiText.CoordinatesInstead</summary>
 
-    <div class="field">
-        <label for="longitude">Longitude</label>
-        <input type="text" id="longitude" name="Input.Longitude" value="@Input.Longitude" inputmode="decimal" autocomplete="off" spellcheck="false"
-               aria-describedby="@Describes("longitude")" aria-invalid="@Invalid("longitude")" autofocus="@Focus("longitude")" />
-        <FieldMessage Id="longitude-error" Message="@Errors.First("longitude")" />
-    </div>
+        <div class="coords-body">
+            <div class="field">
+                <label for="latitude">Latitude</label>
+                <input type="text" id="latitude" name="Input.Latitude" value="@Input.Latitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+                       aria-describedby="@Describes("latitude")" aria-invalid="@Invalid("latitude")" autofocus="@Focus("latitude")" />
+                <FieldMessage Id="latitude-error" Message="@Errors.First("latitude")" />
+            </div>
+
+            <div class="field">
+                <label for="longitude">Longitude</label>
+                <input type="text" id="longitude" name="Input.Longitude" value="@Input.Longitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+                       aria-describedby="@Describes("longitude")" aria-invalid="@Invalid("longitude")" autofocus="@Focus("longitude")" />
+                <FieldMessage Id="longitude-error" Message="@Errors.First("longitude")" />
+            </div>
+        </div>
+    </details>
 
     <div class="field">
         <label for="radiusMetres">Radius in metres</label>

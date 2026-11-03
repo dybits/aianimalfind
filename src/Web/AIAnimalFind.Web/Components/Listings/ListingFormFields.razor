@@ -1,110 +1,143 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Main
 
-@* The text fields of the listing form (shared with the edit page in the next PR). Plain inputs named Input.X bind to ListingFormInput. *@
+@* The text fields of the listing form, shared by the new and the edit page, in the order a person thinks: the pet, then where, then (for a found
+   pet) where it is now. The photos come before this component, on the page. Plain inputs named Input.X bind to ListingFormInput. *@
 
-@if (Editing)
-{
-    <p class="hint" id="kind-fixed">@Input.Type @(Input.Species?.ToLowerInvariant()): the type and the species cannot be changed after publishing. To change them, delete the listing and publish a new one.</p>
-}
-else
-{
-<div class="field">
-    <label for="type">Is the pet lost or found?</label>
-    <select id="type" name="Input.Type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")" autofocus="@Focus("type")">
-        <option value="" selected="@(string.IsNullOrEmpty(Input.Type))">Choose...</option>
-        <option value="Lost" selected="@(Input.Type == ListingFormInput.TypeLost)">Lost</option>
-        <option value="Found" selected="@(Input.Type == ListingFormInput.TypeFound)">Found</option>
-    </select>
-    <FieldMessage Id="type-error" Message="@Errors.First("type")" />
-</div>
+<div class="form-step">
+    <h2 class="step-title">@UiText.StepPet</h2>
 
-<div class="field">
-    <label for="species">Species</label>
-    <select id="species" name="Input.Species" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")" autofocus="@Focus("species")">
-        <option value="" selected="@(string.IsNullOrEmpty(Input.Species))">Choose...</option>
-        @foreach (var species in _species)
+    @if (Editing)
+    {
+        <p class="hint" id="kind-fixed">@Input.Type @(Input.Species?.ToLowerInvariant()): the type and the species cannot be changed after publishing. To change them, delete the listing and publish a new one.</p>
+    }
+    else
+    {
+        @if (ShowTypeDisclosure)
         {
-            <option value="@species" selected="@(Input.Species == species)">@species</option>
+            @* The link already said lost or found, so the question is folded away; the select stays in the markup so the value is posted and the script can still hide the found-only part. *@
+            <details class="type-change">
+                <summary>@PostingText<Icon Name="chev-down" Class="chev" /></summary>
+                <div class="disclosure-body">
+                    <div class="field">
+                        <label for="type">Is the pet lost or found?</label>
+                        <select id="type" name="Input.Type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")" autofocus="@Focus("type")">
+                            <option value="" selected="@(string.IsNullOrEmpty(Input.Type))">Choose...</option>
+                            <option value="Lost" selected="@(Input.Type == ListingFormInput.TypeLost)">Lost</option>
+                            <option value="Found" selected="@(Input.Type == ListingFormInput.TypeFound)">Found</option>
+                        </select>
+                        <FieldMessage Id="type-error" Message="@Errors.First("type")" />
+                    </div>
+                </div>
+            </details>
         }
-    </select>
-    <FieldMessage Id="species-error" Message="@Errors.First("species")" />
-</div>
-}
-
-<div class="field">
-    <label for="occurredOn">Date the pet was lost or found</label>
-    <input type="date" id="occurredOn" name="Input.OccurredOn" value="@Input.OccurredOn" data-default-today aria-describedby="@Describes("occurredOn")"
-           aria-invalid="@Invalid("occurredOn")" autofocus="@Focus("occurredOn")" />
-    <FieldMessage Id="occurredOn-error" Message="@Errors.First("occurredOn")" />
-</div>
-
-<LocationPicker Input="Input" Errors="Errors" FocusField="@FocusField" Suggestions="Suggestions" PlaceMessage="@PlaceMessage" />
-
-<div class="field">
-    <label for="areaText">Area name</label>
-    <input type="text" id="areaText" name="Input.AreaText" value="@Input.AreaText" maxlength="100" autocomplete="off"
-           aria-describedby="@Describes("areaText", "areaText-hint")" aria-invalid="@Invalid("areaText")" autofocus="@Focus("areaText")" />
-    <p class="hint" id="areaText-hint">For example: Vilnius, Antakalnis. 3 to 100 characters.</p>
-    <FieldMessage Id="areaText-error" Message="@Errors.First("areaText")" />
-</div>
-
-
-<div class="field">
-    <label for="description">Description (optional)</label>
-    <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description")"
-              aria-invalid="@Invalid("description")" autofocus="@Focus("description")">@Input.Description</textarea>
-    <FieldMessage Id="description-error" Message="@Errors.First("description")" />
-</div>
-
-<div class="field">
-    <label for="breed">Breed (optional)</label>
-    <input type="text" id="breed" name="Input.Breed" value="@Input.Breed" maxlength="60" autocomplete="off"
-           aria-describedby="@Describes("breed")" aria-invalid="@Invalid("breed")" autofocus="@Focus("breed")" />
-    <FieldMessage Id="breed-error" Message="@Errors.First("breed")" />
-</div>
-
-<div class="field">
-    <label for="colour">Colour and markings (optional)</label>
-    <input type="text" id="colour" name="Input.Colour" value="@Input.Colour" maxlength="100" autocomplete="off"
-           aria-describedby="@Describes("colour")" aria-invalid="@Invalid("colour")" autofocus="@Focus("colour")" />
-    <FieldMessage Id="colour-error" Message="@Errors.First("colour")" />
-</div>
-
-<div class="field">
-    <label for="size">Size (optional)</label>
-    <select id="size" name="Input.Size" aria-describedby="@Describes("size")" aria-invalid="@Invalid("size")" autofocus="@Focus("size")">
-        <option value="" selected="@(string.IsNullOrEmpty(Input.Size))">Not sure</option>
-        @foreach (var size in _sizes)
+        else
         {
-            <option value="@size" selected="@(Input.Size == size)">@size</option>
+            <div class="field">
+                <label for="type">Is the pet lost or found?</label>
+                <select id="type" name="Input.Type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")" autofocus="@Focus("type")">
+                    <option value="" selected="@(string.IsNullOrEmpty(Input.Type))">Choose...</option>
+                    <option value="Lost" selected="@(Input.Type == ListingFormInput.TypeLost)">Lost</option>
+                    <option value="Found" selected="@(Input.Type == ListingFormInput.TypeFound)">Found</option>
+                </select>
+                <FieldMessage Id="type-error" Message="@Errors.First("type")" />
+            </div>
         }
-    </select>
-    <FieldMessage Id="size-error" Message="@Errors.First("size")" />
+
+        <div class="field">
+            <label for="species">Species</label>
+            <select id="species" name="Input.Species" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")" autofocus="@Focus("species")">
+                <option value="" selected="@(string.IsNullOrEmpty(Input.Species))">Choose...</option>
+                @foreach (var species in _species)
+                {
+                    <option value="@species" selected="@(Input.Species == species)">@species</option>
+                }
+            </select>
+            <FieldMessage Id="species-error" Message="@Errors.First("species")" />
+        </div>
+    }
+
+    <div class="field">
+        <label for="occurredOn">Date the pet was lost or found</label>
+        <input type="date" id="occurredOn" name="Input.OccurredOn" value="@Input.OccurredOn" data-default-today aria-describedby="@Describes("occurredOn")"
+               aria-invalid="@Invalid("occurredOn")" autofocus="@Focus("occurredOn")" />
+        <FieldMessage Id="occurredOn-error" Message="@Errors.First("occurredOn")" />
+    </div>
+
+    <div class="field">
+        <label for="description">Description (optional)</label>
+        <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description")"
+                  aria-invalid="@Invalid("description")" autofocus="@Focus("description")">@Input.Description</textarea>
+        <FieldMessage Id="description-error" Message="@Errors.First("description")" />
+    </div>
+
+    @* Closed unless something is in it: a field with a value or an error is never hidden (a focused error field must be seen). *@
+    <details class="more-details" open="@MoreDetailsOpen">
+        <summary>@UiText.MoreDetailsSummary<Icon Name="chev-down" Class="chev" /></summary>
+        <div class="disclosure-body">
+            <div class="field">
+                <label for="breed">Breed (optional)</label>
+                <input type="text" id="breed" name="Input.Breed" value="@Input.Breed" maxlength="60" autocomplete="off"
+                       aria-describedby="@Describes("breed")" aria-invalid="@Invalid("breed")" autofocus="@Focus("breed")" />
+                <FieldMessage Id="breed-error" Message="@Errors.First("breed")" />
+            </div>
+
+            <div class="field">
+                <label for="colour">Colour and markings (optional)</label>
+                <input type="text" id="colour" name="Input.Colour" value="@Input.Colour" maxlength="100" autocomplete="off"
+                       aria-describedby="@Describes("colour")" aria-invalid="@Invalid("colour")" autofocus="@Focus("colour")" />
+                <FieldMessage Id="colour-error" Message="@Errors.First("colour")" />
+            </div>
+
+            <div class="field">
+                <label for="size">Size (optional)</label>
+                <select id="size" name="Input.Size" aria-describedby="@Describes("size")" aria-invalid="@Invalid("size")" autofocus="@Focus("size")">
+                    <option value="" selected="@(string.IsNullOrEmpty(Input.Size))">Not sure</option>
+                    @foreach (var size in _sizes)
+                    {
+                        <option value="@size" selected="@(Input.Size == size)">@size</option>
+                    }
+                </select>
+                <FieldMessage Id="size-error" Message="@Errors.First("size")" />
+            </div>
+
+            <div class="field">
+                <label for="collar">Collar</label>
+                <select id="collar" name="Input.Collar" aria-describedby="@Describes("collar")" aria-invalid="@Invalid("collar")" autofocus="@Focus("collar")">
+                    @foreach (var collar in _collars)
+                    {
+                        <option value="@collar" selected="@((Input.Collar ?? ListingFormInput.DefaultCollar) == collar)">@collar</option>
+                    }
+                </select>
+                <FieldMessage Id="collar-error" Message="@Errors.First("collar")" />
+            </div>
+
+            <div class="field">
+                <label for="chipNumber">Microchip number (optional)</label>
+                <input type="text" id="chipNumber" name="Input.ChipNumber" value="@Input.ChipNumber" maxlength="23" autocomplete="off" spellcheck="false"
+                       aria-describedby="@Describes("chipNumber", "chipNumber-hint")" aria-invalid="@Invalid("chipNumber")" autofocus="@Focus("chipNumber")" />
+                <p class="hint" id="chipNumber-hint">Only you and the moderators see this number. Everyone else sees "@UiText.MicrochippedPublic".</p>
+                <FieldMessage Id="chipNumber-error" Message="@Errors.First("chipNumber")" />
+            </div>
+        </div>
+    </details>
 </div>
 
-<div class="field">
-    <label for="collar">Collar</label>
-    <select id="collar" name="Input.Collar" aria-describedby="@Describes("collar")" aria-invalid="@Invalid("collar")" autofocus="@Focus("collar")">
-        @foreach (var collar in _collars)
-        {
-            <option value="@collar" selected="@((Input.Collar ?? ListingFormInput.DefaultCollar) == collar)">@collar</option>
-        }
-    </select>
-    <FieldMessage Id="collar-error" Message="@Errors.First("collar")" />
-</div>
+<div class="form-step">
+    <LocationPicker Input="Input" Errors="Errors" FocusField="@FocusField" Suggestions="Suggestions" PlaceMessage="@PlaceMessage" />
 
-<div class="field">
-    <label for="chipNumber">Microchip number (optional)</label>
-    <input type="text" id="chipNumber" name="Input.ChipNumber" value="@Input.ChipNumber" maxlength="23" autocomplete="off" spellcheck="false"
-           aria-describedby="@Describes("chipNumber", "chipNumber-hint")" aria-invalid="@Invalid("chipNumber")" autofocus="@Focus("chipNumber")" />
-    <p class="hint" id="chipNumber-hint">Only you and the moderators see this number. Everyone else sees "@UiText.MicrochippedPublic".</p>
-    <FieldMessage Id="chipNumber-error" Message="@Errors.First("chipNumber")" />
+    <div class="field">
+        <label for="areaText">Area name</label>
+        <input type="text" id="areaText" name="Input.AreaText" value="@Input.AreaText" maxlength="100" autocomplete="off"
+               aria-describedby="@Describes("areaText", "areaText-hint")" aria-invalid="@Invalid("areaText")" autofocus="@Focus("areaText")" />
+        <p class="hint" id="areaText-hint">For example: Vilnius, Antakalnis. 3 to 100 characters.</p>
+        <FieldMessage Id="areaText-error" Message="@Errors.First("areaText")" />
+    </div>
 </div>
 
 @* Found only (US-4): the sighting question and, unless it is a sighting, where the animal is now. Both are hidden for a Lost listing;
    the script keeps them in step with the type and the checkbox, and the server rules do not depend on it. *@
-<div data-found-only hidden="@HideFoundBlock">
+<div class="form-step" data-found-only hidden="@HideFoundBlock">
     <div class="field field-check">
         <input type="checkbox" id="sightingOnly" name="Input.SightingOnly" value="true" checked="@Input.SightingOnly"
                aria-describedby="@Describes("sightingOnly", "sightingOnly-hint")" aria-invalid="@Invalid("sightingOnly")" />
@@ -133,6 +166,10 @@ else
 </div>
 
 @code {
+    /// <summary>True when the address already said lost or found (a link of the home page): the question is folded into a disclosure.</summary>
+    [Parameter]
+    public bool TypeFromLink { get; set; }
+
     /// <summary>True on the edit page: type and species are shown as text, not as fields (a listing keeps both).</summary>
     [Parameter]
     public bool Editing { get; set; }
@@ -163,6 +200,20 @@ else
     private bool HideFoundBlock => string.Equals(Input.Type, ListingFormInput.TypeLost, StringComparison.Ordinal);
 
     private bool HideWhereNow => Input.SightingOnly;
+
+    private bool ShowTypeDisclosure =>
+        TypeFromLink && Errors.First("type") is null && (Input.Type == ListingFormInput.TypeLost || Input.Type == ListingFormInput.TypeFound);
+
+    private string PostingText => Input.Type == ListingFormInput.TypeFound ? UiText.PostingFound : UiText.PostingLost;
+
+    private static readonly string[] _moreFields = ["breed", "colour", "size", "collar", "chipNumber"];
+
+    /// <summary>The optional details are open when one has a value (a returning form, an edit) or an error: a field that needs attention is never hidden.</summary>
+    private bool MoreDetailsOpen =>
+        !string.IsNullOrWhiteSpace(Input.Breed) || !string.IsNullOrWhiteSpace(Input.Colour) || !string.IsNullOrWhiteSpace(Input.Size)
+        || !string.IsNullOrWhiteSpace(Input.ChipNumber)
+        || (!string.IsNullOrWhiteSpace(Input.Collar) && !string.Equals(Input.Collar, ListingFormInput.DefaultCollar, StringComparison.Ordinal))
+        || _moreFields.Any(name => Errors.First(name) is not null);
 
     private bool Focus(string field) => string.Equals(FocusField, field, StringComparison.Ordinal);
 
