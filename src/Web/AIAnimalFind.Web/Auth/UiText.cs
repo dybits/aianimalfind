@@ -468,6 +468,20 @@ internal static class UiText
     public const string RemoveFilter = "remove filter";
     public const string CoordinatesInstead = "Enter coordinates instead";
     public const string FirstPage = "First page";
+
+    // Home. The h1 replaces the product name (audit P4): a visitor sees at once what to do.
+    public const string HomeHeadingLineOne = "Lost a pet? Found one?";
+    public const string HomeHeadingLineTwo = "Start here.";
+    public const string HomeLostSub = "Post a photo and the area where you last saw them.";
+    public const string HomeFoundSub = "Tell the owner where the animal is now.";
+    public const string HomeStart = "Start";
+    public const string HomeSignInFirst = "You will be asked to sign in first.";
+    public const string HomeBrowse = "Browse listings";
+    public const string HomePrivacyLabel = "Privacy";
+    public const string HomePromiseLocationTitle = "Your exact location is shown only to you.";
+    public const string HomePromiseLocationText = "The public page shows an approximate area.";
+    public const string HomePromiseEmailTitle = "Your e-mail stays private.";
+    public const string HomePromiseEmailText = "It is shared only if you accept a contact request.";
     public const string BackToListings = "Back to listings";
     public const string ApproximateAreaLabel = "Approximate area";
 

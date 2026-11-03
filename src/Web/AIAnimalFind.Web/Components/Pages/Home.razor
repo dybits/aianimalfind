@@ -1,38 +1,72 @@
 @page "/"
 @using AIAnimalFind.Web.Auth
+@layout BleedLayout
 @attribute [AllowAnonymous]
 @* Public on purpose: the landing page. It shows links for the current state and nothing personal. *@
 
 <PageTitle>AIAnimalFind</PageTitle>
 
-<h1>AIAnimalFind</h1>
+<div class="hero">
+    <div class="wrap-wide hero-inner">
+        <h1>@UiText.HomeHeadingLineOne<br />@UiText.HomeHeadingLineTwo</h1>
 
-@if (string.Equals(SignedOut, "local", StringComparison.Ordinal))
-{
-    <p class="notice" role="status">@UiText.SignedOutLocally</p>
-}
+        @if (string.Equals(SignedOut, "local", StringComparison.Ordinal))
+        {
+            <p class="notice" role="status">@UiText.SignedOutLocally</p>
+        }
 
-<p>AIAnimalFind helps people reunite lost and found pets.</p>
+        @* Open to everyone: a visitor who follows one of these is sent to sign in first and comes back to the form. The link holds only the title,
+           so its name is exactly the words; the sub-line and "Start" sit beside it, and the link covers the whole tile. *@
+        <div class="choices">
+            <div class="choice choice-lost">
+                <div class="choice-text">
+                    <a class="choice-link" href="/listings/new?type=lost"><span class="choice-title">@UiText.IWantToPostLost</span></a>
+                    <span class="choice-sub">@UiText.HomeLostSub</span>
+                    <span class="choice-go">@UiText.HomeStart<Icon Name="arrow" /></span>
+                </div>
+                <span class="choice-art"><img src="/img/pet-dog.svg" alt="" width="400" height="400" /></span>
+            </div>
+            <div class="choice choice-found">
+                <div class="choice-text">
+                    <a class="choice-link" href="/listings/new?type=found"><span class="choice-title">@UiText.IWantToPostFound</span></a>
+                    <span class="choice-sub">@UiText.HomeFoundSub</span>
+                    <span class="choice-go">@UiText.HomeStart<Icon Name="arrow" /></span>
+                </div>
+                <span class="choice-art"><img src="/img/pet-cat.svg" alt="" width="400" height="400" /></span>
+            </div>
+        </div>
 
-<p><a class="button" href="/listings">Browse listings</a></p>
+        @if (_signedIn)
+        {
+            <p class="hero-note"><a href="/account">Go to your account</a></p>
+        }
+        else
+        {
+            <p class="hero-note">@UiText.HomeSignInFirst <a href="/login">Sign in</a> or <a href="/register">Create account</a></p>
+        }
 
-@* Open to everyone: a visitor who follows one of these is sent to sign in first and comes back to the form. *@
-<p>
-    <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
-    <a class="button" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
-</p>
+        <p class="hero-note"><a class="link-arrow" href="/listings">@UiText.HomeBrowse<Icon Name="arrow" /></a></p>
+    </div>
+</div>
 
-@if (_signedIn)
-{
-    <p><a class="button" href="/account">Go to your account</a></p>
-}
-else
-{
-    <p>
-        <a class="button" href="/login">Sign in</a>
-        <a href="/register">Create account</a>
-    </p>
-}
+<section class="promises" aria-label="@UiText.HomePrivacyLabel">
+    <div class="wrap-wide promise-grid">
+        <div class="promise">
+            <Icon Name="target" />
+            <div>
+                <h2>@UiText.HomePromiseLocationTitle</h2>
+                <p>@UiText.HomePromiseLocationText</p>
+            </div>
+        </div>
+        <div class="promise">
+            <Icon Name="shield" />
+            <div>
+                <h2>@UiText.HomePromiseEmailTitle</h2>
+                <p>@UiText.HomePromiseEmailText</p>
+            </div>
+        </div>
+    </div>
+</section>
 
 @code {
     private bool _signedIn;

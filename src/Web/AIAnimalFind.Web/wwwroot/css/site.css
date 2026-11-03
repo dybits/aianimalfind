@@ -3481,3 +3481,45 @@ body {
 .details-panel .contact-block {
   margin-top: var(--s2);
 }
+
+/* Home tiles: the link holds only the title and covers the whole tile, so the tile is one target and one name. */
+.choice-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.choice-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.choice-link:focus-visible {
+  outline: none;
+}
+
+.choice-link:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: -6px;
+  border-radius: var(--r-lg);
+}
+
+.choice-lost .choice-link:focus-visible::after {
+  outline-color: var(--focus-on-ink);
+}
+
+.choice-found .choice-link:focus-visible::after {
+  outline-color: var(--ink);
+}
+
+.choice-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero .notice {
+  background: var(--card);
+}
