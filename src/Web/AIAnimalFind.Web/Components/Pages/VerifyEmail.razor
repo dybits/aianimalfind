@@ -1,5 +1,6 @@
 @page "/verify-email"
 @using AIAnimalFind.Web.Auth
+@layout BleedLayout
 @attribute [AllowAnonymous]
 @* Public on purpose: the link in the e-mail is opened on any device, signed in or not. A GET only shows a button and looks the same for every token
    (a mail scanner that prefetches the link changes nothing); the address is confirmed by the POST with the antiforgery proof. The token is only
@@ -7,46 +8,51 @@
 
 <PageTitle>@UiText.VerifyEmailHeading</PageTitle>
 
-<h1>@UiText.VerifyEmailHeading</h1>
+<div class="auth-stage">
+    <div class="verify-card">
+        <h1>@UiText.VerifyEmailHeading</h1>
 
-@if (_outcome is not null)
-{
-    <p class="@(_isError ? "notice notice-error" : "notice")" role="@(_isError ? "alert" : "status")" id="verification-message" tabindex="-1" autofocus data-outcome="@Result">@_outcome</p>
-
-    @if (Result is VerificationPaths.ResultExpired)
-    {
-        @if (_signedIn)
+        @if (_outcome is not null)
         {
-            <p><a class="button" href="/account/email-verification" data-resend-link>@UiText.VerificationResendHint</a></p>
+            <p class="notice @_noticeClass" role="@(_isError ? "alert" : "status")" id="verification-message" tabindex="-1" autofocus data-outcome="@Result">@_outcome</p>
+
+            @if (Result is VerificationPaths.ResultExpired)
+            {
+                @if (_signedIn)
+                {
+                    <p><a class="button button-block" href="/account/email-verification" data-resend-link>@UiText.VerificationResendHint</a></p>
+                }
+                else
+                {
+                    <p data-sign-in-hint>@UiText.VerifyEmailSignInToResend <a href="/login?returnUrl=%2Faccount%2Femail-verification">@UiText.VerifyEmailGoToSignIn</a></p>
+                }
+            }
+            else if (Result is VerificationPaths.ResultVerified or VerificationPaths.ResultAlreadyVerified)
+            {
+                <p><a class="button secondary" href="@(_signedIn ? "/account" : "/login")">@(_signedIn ? UiText.VerifyEmailGoToAccount : UiText.VerifyEmailGoToSignIn)</a></p>
+            }
+            else if (_signedIn)
+            {
+                <p><a class="button secondary" href="/account/email-verification">@UiText.VerificationHeading</a></p>
+            }
         }
         else
         {
-            <p data-sign-in-hint>@UiText.VerifyEmailSignInToResend <a href="/login?returnUrl=%2Faccount%2Femail-verification">@UiText.VerifyEmailGoToSignIn</a></p>
-        }
-    }
-    else if (Result is VerificationPaths.ResultVerified or VerificationPaths.ResultAlreadyVerified)
-    {
-        <p><a class="button secondary" href="@(_signedIn ? "/account" : "/login")">@(_signedIn ? UiText.VerifyEmailGoToAccount : UiText.VerifyEmailGoToSignIn)</a></p>
-    }
-    else if (_signedIn)
-    {
-        <p><a class="button secondary" href="/account/email-verification">@UiText.VerificationHeading</a></p>
-    }
-}
-else
-{
-    <p>@UiText.VerifyEmailExplain</p>
+            <p>@UiText.VerifyEmailExplain</p>
 
-    <form method="post" action="@VerificationPaths.ConfirmPostPath" data-submit-once data-confirm>
-        <AntiforgeryToken />
-        <input type="hidden" name="@EmailVerificationEndpoints.TokenField" value="@(Token ?? string.Empty)" />
-        <button type="submit" class="button">@UiText.VerifyEmailButton</button>
-    </form>
-}
+            <form method="post" action="@VerificationPaths.ConfirmPostPath" data-submit-once data-confirm>
+                <AntiforgeryToken />
+                <input type="hidden" name="@EmailVerificationEndpoints.TokenField" value="@(Token ?? string.Empty)" />
+                <button type="submit" class="button button-block">@UiText.VerifyEmailButton</button>
+            </form>
+        }
+    </div>
+</div>
 
 @code {
     private string? _outcome;
     private bool _isError;
+    private string _noticeClass = "notice-ok";
     private bool _signedIn;
 
     [CascadingParameter]
@@ -72,5 +78,8 @@ else
             VerificationPaths.ResultUnavailable => (UiText.VerificationTryAgainInAFewMinutes, true),
             _ => (null, false),
         };
+
+        // Verified is good news; every failure stays an error.
+        _noticeClass = _isError ? "notice-error" : "notice-ok";
     }
 }

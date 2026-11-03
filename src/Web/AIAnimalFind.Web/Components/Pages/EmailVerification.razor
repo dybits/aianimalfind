@@ -1,5 +1,6 @@
 @page "/account/email-verification"
 @using AIAnimalFind.Web.Auth
+@layout BleedLayout
 @attribute [Authorize]
 @* Protected: an anonymous visitor is sent to /login first. Shows whether the address is verified and, when it is not, the resend button. The page holds no
    rules: the cooldown, the hourly cap and the send budget are Auth's; the texts come from UiText. The address is shown masked. *@
@@ -8,31 +9,38 @@
 
 <PageTitle>@UiText.VerificationHeading</PageTitle>
 
-<h1>@UiText.VerificationHeading</h1>
+<div class="auth-stage">
+    <div class="verify-card">
+        <div class="verify-icon"><Icon Name="mail" /></div>
 
-@if (_verified)
-{
-    <p class="notice" role="status" id="verification-message" tabindex="-1" data-verified>@UiText.VerificationAlreadyVerified</p>
-    <p><a class="button secondary" href="/account">@UiText.VerifyEmailGoToAccount</a></p>
-}
-else
-{
-    <p data-address>@UiText.VerificationAddressLine(_maskedAddress)</p>
+        <h1>@UiText.VerificationHeading</h1>
 
-    @if (_message is not null)
-    {
-        <p class="@(_isError ? "notice notice-error" : "notice")" role="@(_isError ? "alert" : "status")" id="verification-message" tabindex="-1" autofocus data-message>@_message</p>
-    }
+        @if (_verified)
+        {
+            <p class="notice notice-ok" role="status" id="verification-message" tabindex="-1" data-verified>@UiText.VerificationAlreadyVerified</p>
+            <p><a class="button secondary" href="/account">@UiText.VerifyEmailGoToAccount</a></p>
+        }
+        else
+        {
+            <p class="lead" data-address>@UiText.VerificationAddressLine(_maskedAddress)</p>
 
-    <form method="post" action="@VerificationPaths.ResendPostPath" data-submit-once data-resend>
-        <AntiforgeryToken />
-        <button type="submit" class="button">@UiText.VerificationResendButton</button>
-    </form>
-}
+            @if (_message is not null)
+            {
+                <p class="notice @_noticeClass" role="@(_isError ? "alert" : "status")" id="verification-message" tabindex="-1" autofocus data-message>@_message</p>
+            }
+
+            <form method="post" action="@VerificationPaths.ResendPostPath" data-submit-once data-resend>
+                <AntiforgeryToken />
+                <button type="submit" class="button button-block">@UiText.VerificationResendButton</button>
+            </form>
+        }
+    </div>
+</div>
 
 @code {
     private bool _verified;
     private bool _isError;
+    private string _noticeClass = "notice-ok";
     private string _maskedAddress = string.Empty;
     private string? _message;
 
@@ -69,29 +77,35 @@ else
             return;
         }
 
-        (_message, _isError) = MessageFor();
+        (_message, _noticeClass) = MessageFor();
+        _isError = _noticeClass != Ok;
     }
 
-    private (string? Text, bool IsError) MessageFor()
+    private const string Ok = "notice-ok";
+    private const string Warn = "notice-warn";
+    private const string Error = "notice-error";
+
+    // Sent and verified are good news; a wait (cool-down, hourly limit) asks for patience; a failure is an error.
+    private (string? Text, string Class) MessageFor()
     {
         if (Result is not null)
         {
             return Result switch
             {
-                VerificationPaths.ResultSent => (UiText.VerificationResendSent, false),
-                VerificationPaths.ResultAlreadyVerified => (UiText.VerificationAlreadyVerified, false),
-                VerificationPaths.ResultCooldown => (UiText.VerificationCooldown, true),
-                VerificationPaths.ResultHourlyLimit => (WithRetryTime(UiText.VerificationHourlyLimit), true),
-                VerificationPaths.ResultThrottled => (UiText.ThrottledWithoutWait, true),
-                _ => (UiText.VerificationTryAgainInAFewMinutes, true),
+                VerificationPaths.ResultSent => (UiText.VerificationResendSent, Ok),
+                VerificationPaths.ResultAlreadyVerified => (UiText.VerificationAlreadyVerified, Ok),
+                VerificationPaths.ResultCooldown => (UiText.VerificationCooldown, Warn),
+                VerificationPaths.ResultHourlyLimit => (WithRetryTime(UiText.VerificationHourlyLimit), Warn),
+                VerificationPaths.ResultThrottled => (UiText.ThrottledWithoutWait, Error),
+                _ => (UiText.VerificationTryAgainInAFewMinutes, Error),
             };
         }
 
         return Sent switch
         {
-            "1" => (UiText.VerificationSentTo(_maskedAddress), false),
-            "0" => (UiText.VerificationNotSentAtRegistration, true),
-            _ => (null, false),
+            "1" => (UiText.VerificationSentTo(_maskedAddress), Ok),
+            "0" => (UiText.VerificationNotSentAtRegistration, Error),
+            _ => (null, Ok),
         };
     }
 
