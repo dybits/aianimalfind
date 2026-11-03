@@ -462,4 +462,23 @@ internal static class UiText
 
     /// <summary>"Your address is a***@example.com" shown on the status page (masked).</summary>
     public static string VerificationAddressLine(string maskedAddress) => $"Address: {maskedAddress}";
+
+    // FEAT-014 (site design): the filter chips of the search page. A chip never shows an address or coordinates.
+    public const string ActiveFiltersLabel = "Active filters";
+    public const string RemoveFilter = "remove filter";
+    public const string CoordinatesInstead = "Enter coordinates instead";
+    public const string FirstPage = "First page";
+
+    public static string FilterChipFrom(DateOnly day) =>
+        "From " + day.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string FilterChipTo(DateOnly day) =>
+        "To " + day.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string FilterChipWords(string words) => "\"" + words + "\"";
+
+    /// <summary>"Within 10 km of the chosen point": the chosen point is never written as an address or as numbers.</summary>
+    public static string FilterChipPoint(double? radiusKm) => radiusKm is { } km
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Within {km:0.##} km of the chosen point")
+        : "Near the chosen point";
 }

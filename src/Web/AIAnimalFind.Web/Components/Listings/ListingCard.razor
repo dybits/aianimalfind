@@ -2,35 +2,41 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Main
 
-@* One card of the public search result. It shows what the search endpoint returns - nothing more: no description,
-   no coordinates. The distance is computed by Main from the approximate public point. *@
-<li class="listing-row listing-card">
-    @if (Item.ThumbnailPhotoId is { } thumbnail)
-    {
-        <img src="@ListingPhotoProxyEndpoint.PathOf(Item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="96" height="96" />
-    }
-    else
-    {
-        <span class="no-photo" aria-hidden="true">@UiText.NoPhoto</span>
-    }
-
-    <div>
-        <a href="/listings/@Item.Id.ToString("D")">@Item.Title</a>
-        <span class="badge badge-type-@(Item.Type?.ToLowerInvariant())">@Item.Type</span>
-        <span class="badge">@Item.Species</span>
-        @if (Item.SightingOnly)
+@* One poster of the public search result. It shows what the search endpoint returns - nothing more: no description,
+   no coordinates. The distance is computed by Main from the approximate public point. The whole card is one link (the title). *@
+<li class="listing-row listing-card poster-card">
+    <span class="badge-type badge-type-@(Item.Type?.ToLowerInvariant())"><Icon Name="@TypeIcon" />@Item.Type</span>
+    <div class="card-photo">
+        @if (Item.ThumbnailPhotoId is { } thumbnail)
         {
-            <span class="badge" data-sighting-label>@UiText.SightingLabel</span>
+            <img src="@ListingPhotoProxyEndpoint.PathOf(Item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="480" height="330" />
         }
-        <p class="hint">@Item.AreaText, @Item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</p>
+        else
+        {
+            <span class="no-photo" aria-hidden="true"><Icon Name="paw" /><span>@UiText.NoPhoto</span></span>
+        }
+    </div>
+    <div class="card-body">
+        <a class="card-title" href="/listings/@Item.Id.ToString("D")">@Item.Title</a>
+        <p class="meta"><Icon Name="area" /><span>@Item.AreaText, @Item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span></p>
         @if (Item.ApproxDistanceKm is { } km)
         {
-            <p class="hint" data-distance>@UiText.ApproxDistance(km)</p>
+            <p class="meta" data-distance><Icon Name="near" /><span>@UiText.ApproxDistance(km)</span></p>
         }
+        <div class="card-badges">
+            <span class="badge">@Item.Species</span>
+            @if (Item.SightingOnly)
+            {
+                <span class="badge badge-sighting" data-sighting-label><Icon Name="eye" />@UiText.SightingLabel</span>
+            }
+        </div>
     </div>
 </li>
 
 @code {
     [Parameter, EditorRequired]
     public ListingSummaryWire Item { get; set; } = new();
+
+    // Lost and Found differ by word, colour and icon, so nothing relies on colour alone.
+    private string TypeIcon => string.Equals(Item.Type, "Found", StringComparison.Ordinal) ? "check" : "search";
 }

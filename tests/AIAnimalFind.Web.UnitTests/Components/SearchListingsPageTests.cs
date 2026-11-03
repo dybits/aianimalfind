@@ -208,7 +208,7 @@ public sealed class SearchListingsPageTests : WebTestContext
 
         cut.Find("[data-no-results]").TextContent.ShouldBe("No listings match. Try a larger radius or fewer filters.");
         cut.FindAll("li.listing-card").ShouldBeEmpty();
-        cut.FindAll("a").Single(a => a.TextContent == "Clear filters" && a.ClassList.Contains("button")).GetAttribute("href").ShouldBe("/listings");
+        cut.FindAll(".empty a").Single(a => a.TextContent == "Clear filters" && a.ClassList.Contains("button")).GetAttribute("href").ShouldBe("/listings");
     }
 
     [Theory]

@@ -240,6 +240,13 @@ function initPicker(root) {
   if (mapElement && root.dataset.mapEnabled === 'true' && leaflet && typeof leaflet.map === 'function' && root.dataset.tileUrl) {
     try {
       Object.assign(controller, createMap(root, mapElement, leaflet, { latitude, longitude, radius, decimals, metresPerRadiusUnit }));
+
+      // The coordinate fields are open in the server markup so they work without a map; with a running map they fold away, unless one is wrong.
+      for (const coords of root.querySelectorAll('details[data-coords]')) {
+        if (!coords.querySelector('[aria-invalid="true"]')) {
+          coords.open = false;
+        }
+      }
     } catch {
       // A map that cannot start leaves the text and the fields as they are.
       mapElement.hidden = true;

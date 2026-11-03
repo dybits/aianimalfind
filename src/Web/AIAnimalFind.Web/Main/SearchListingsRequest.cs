@@ -53,6 +53,30 @@ internal sealed record SearchListingsRequest(
     public bool HasFilters => Type is not null || Species is not null || From is not null || To is not null || Text is not null
         || Latitude is not null || Longitude is not null || RadiusKm is not null || Sort is not null;
 
+    /// <summary>Any part of the search point is set.</summary>
+    public bool HasPoint => Latitude is not null || Longitude is not null || RadiusKm is not null;
+
+    // The same search without one value, on the first page: the target of a filter chip.
+    public SearchListingsRequest WithoutType() => this with { Type = null, Page = 1 };
+
+    public SearchListingsRequest WithoutSpecies() => this with { Species = null, Page = 1 };
+
+    public SearchListingsRequest WithoutFrom() => this with { From = null, Page = 1 };
+
+    public SearchListingsRequest WithoutTo() => this with { To = null, Page = 1 };
+
+    public SearchListingsRequest WithoutText() => this with { Text = null, Page = 1 };
+
+    /// <summary>Clears the point and the radius together; a sort by distance means nothing without a point, so it goes too.</summary>
+    public SearchListingsRequest WithoutPoint() => this with
+    {
+        Latitude = null,
+        Longitude = null,
+        RadiusKm = null,
+        Sort = string.Equals(Sort, "distance", StringComparison.Ordinal) ? null : Sort,
+        Page = 1,
+    };
+
     /// <summary>The radius a place link uses when the search has none yet (the default of Main, in km).</summary>
     public const double DefaultPlaceRadiusKm = 10;
 

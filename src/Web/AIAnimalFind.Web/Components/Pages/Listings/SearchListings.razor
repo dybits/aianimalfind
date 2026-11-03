@@ -5,6 +5,7 @@
 @using AIAnimalFind.Web.Main
 @using AIAnimalFind.Web.Places
 @using Microsoft.Extensions.Options
+@layout BleedLayout
 @attribute [AllowAnonymous]
 @* Public on purpose (BR-1): anyone may browse and search the Active listings, with the map, the pin and the coordinates. A plain GET form, so it
    works without JavaScript; the map and the "Use my current location" button are added by script. Only values that were read and checked here
@@ -17,210 +18,241 @@
 
 <PageTitle>@UiText.BrowseTitle</PageTitle>
 
-<h1>@UiText.BrowseTitle</h1>
-
-<form method="get" action="/listings" class="search-form" id="search-form">
-    <details open="@(_request.HasFilters || _errors.Any)">
-        <summary>Filters</summary>
-
-        <div class="field">
-            <label for="type">Type</label>
-            <select id="type" name="type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")">
-                <option value="">Lost and found</option>
-                @foreach (var type in SearchListingsRequest.Types)
-                {
-                    <option value="@type" selected="@(_request.Type == type)">@type</option>
-                }
-            </select>
-            <FieldMessage Id="type-error" Message="@_errors.First("type")" />
-        </div>
-
-        <div class="field">
-            <label for="species">Species</label>
-            <select id="species" name="species" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")">
-                <option value="">Any species</option>
-                @foreach (var species in SearchListingsRequest.SpeciesNames)
-                {
-                    <option value="@species" selected="@(_request.Species == species)">@species</option>
-                }
-            </select>
-            <FieldMessage Id="species-error" Message="@_errors.First("species")" />
-        </div>
-
-        <div class="field">
-            <label for="from">From date</label>
-            <input type="date" id="from" name="from" value="@DateText(_request.From)" aria-describedby="@Describes("from")" aria-invalid="@Invalid("from")" />
-            <FieldMessage Id="from-error" Message="@_errors.First("from")" />
-        </div>
-
-        <div class="field">
-            <label for="to">To date</label>
-            <input type="date" id="to" name="to" value="@DateText(_request.To)" aria-describedby="@Describes("to")" aria-invalid="@Invalid("to")" />
-            <FieldMessage Id="to-error" Message="@_errors.First("to")" />
-        </div>
-
-        <div class="field">
-            <label for="q">Words in the description, breed, colour or area</label>
-            <input type="text" id="q" name="q" value="@_request.Text" maxlength="100" autocomplete="off"
-                   aria-describedby="@Describes("q")" aria-invalid="@Invalid("q")" />
-            <FieldMessage Id="q-error" Message="@_errors.First("q")" />
-        </div>
-
-        <div class="field">
-            <label for="sort">Sort</label>
-            <select id="sort" name="sort" disabled="@(!_request.HasOrigin)" aria-describedby="@Describes("sort", "sort-hint")" aria-invalid="@Invalid("sort")">
-                <option value="newest" selected="@(EffectiveSort == "newest")">Newest first</option>
-                <option value="distance" selected="@(EffectiveSort == "distance")">Nearest first</option>
-            </select>
-            <p class="hint" id="sort-hint">Sorting by distance is available once a search point is set.</p>
-            <FieldMessage Id="sort-error" Message="@_errors.First("sort")" />
-        </div>
-
-        <p>
-            <button type="submit" class="button">Search</button>
-            <a href="/listings">@UiText.ClearFilters</a>
-        </p>
-    </details>
-</form>
-
-<details class="search-place" open="@PlaceOpen" data-search-place>
-    <summary>@UiText.SearchNearPlace</summary>
-
-    <div data-location-picker data-mode="search" data-decimals="3" data-radius-unit="km"
-         data-latitude-input="lat" data-longitude-input="lon" data-radius-input="radiusKm"
-         data-map-enabled="@(MapOn ? "true" : "false")" data-tile-url="@(MapOn ? MapSettings.Value.TileUrlTemplate : null)"
-         data-center-lat="@Invariant(MapSettings.Value.DefaultCenter.Latitude)" data-center-lon="@Invariant(MapSettings.Value.DefaultCenter.Longitude)"
-         data-zoom="@MapSettings.Value.DefaultZoom.ToString(CultureInfo.InvariantCulture)" data-icon-path="/lib/leaflet/images/"
-         data-marker-label="@UiText.PickerMarkerLabel"
-         data-search-url="@(CanSearchAddress ? PlaceSearchEndpoint.Route : null)"
-         data-wait-text="@UiText.PickerLocationWait" data-choose-text="@UiText.PickerChooseText" data-chosen-text="@UiText.SearchLocationDone"
-         data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
-         data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
-
-        <p class="hint">@UiText.SearchNearHint</p>
-
-        <p class="hint" data-map-fallback>@(CanSearchAddress ? UiText.SearchMapNeedsJavaScript : UiText.SearchMapNeedsJavaScriptAnonymous)</p>
-        @if (MapOn)
-        {
-            <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
-        }
-        <p class="hint" id="map-instruction">@UiText.PickerMapInstruction</p>
-        @if (MapOn)
-        {
-            <p class="hint" data-map-attribution-line><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
-            <p class="hint">@UiText.PickerMapPrivacy</p>
-        }
-
-        @if (AddressSearchOn)
-        {
-            @if (CanSearchAddress)
-            {
-                <EditForm Model="PlaceForm" FormName="place-search" OnSubmit="HandlePlaceSearchAsync" method="post" novalidate>
-                    <div class="place-search">
-                        <div class="field">
-                            <label for="placeQuery">@UiText.PickerSearchLabel</label>
-                            <input type="search" id="placeQuery" name="PlaceFormPosted.PlaceQuery" value="@PlaceForm.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
-                                   aria-describedby="@(_placeError is null ? "placeQuery-hint" : "placeQuery-error placeQuery-hint")" aria-invalid="@(_placeError is null ? null : "true")" />
-                        </div>
-                        <button type="submit" class="button secondary" data-place-search>@UiText.SearchAddressButton</button>
-                    </div>
-                    <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
-                    <FieldMessage Id="placeQuery-error" Message="@_placeError" />
-                    <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@_placeMessage</p>
-                    <ul class="suggestions" data-place-results hidden></ul>
-                </EditForm>
-                <PlaceSuggestions Items="_suggestions" AsLinks="true" LinkFor="@(item => _request.PlaceLink(item.Latitude, item.Longitude))" />
-            }
-            else
-            {
-                <p data-address-sign-in>@UiText.SearchAddressSignIn. <a href="@SignInUrl">Sign in</a></p>
-            }
-        }
-
-        <p>
-            <button type="button" class="button secondary" hidden data-location-button
-                    data-latitude-input="lat" data-longitude-input="lon" data-decimals="3" data-status="location-status"
-                    data-wait-text="@UiText.SearchLocationWait" data-done-text="@UiText.SearchLocationDone"
-                    data-approximate-text="@UiText.PickerLocationApproximate" data-denied-text="@UiText.SearchLocationDenied">@UiText.PickerLocationButton</button>
-        </p>
-        <p id="location-status" class="hint" role="status" aria-live="polite"></p>
-
-        @* The three fields belong to the filter form above (form="search-form"): a normal GET, so the point and the radius are in the address. *@
-        <fieldset class="field-group">
-        <legend>@UiText.SearchPointLegend</legend>
-        <div class="field">
-            <label for="lat">Latitude</label>
-            <input type="text" id="lat" name="lat" form="search-form" value="@NumberText(_request.Latitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
-                   aria-describedby="@Describes("lat")" aria-invalid="@Invalid("lat")" />
-            <FieldMessage Id="lat-error" Message="@_errors.First("lat")" />
-        </div>
-
-        <div class="field">
-            <label for="lon">Longitude</label>
-            <input type="text" id="lon" name="lon" form="search-form" value="@NumberText(_request.Longitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
-                   aria-describedby="@Describes("lon")" aria-invalid="@Invalid("lon")" />
-            <FieldMessage Id="lon-error" Message="@_errors.First("lon")" />
-        </div>
-
-        <div class="field">
-            <label for="radiusKm">Radius in km</label>
-            <input type="number" id="radiusKm" name="radiusKm" form="search-form" value="@NumberText(_request.RadiusKm ?? SearchListingsRequest.DefaultPlaceRadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
-                   aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
-            <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
-        </div>
-        </fieldset>
-
-        <p><button type="submit" form="search-form" class="button">@UiText.SearchNearButton</button></p>
+<div class="page-band">
+    <div class="wrap-wide band-inner">
+        <h1 class="page-title">@UiText.BrowseTitle</h1>
     </div>
-</details>
+</div>
 
-@foreach (var message in _errors.Summary)
-{
-    <p class="notice" role="alert" data-search-message>@message</p>
-}
+<div class="wrap-wide search-page">
+    <div class="tools">
+        <form method="get" action="/listings" class="search-form" id="search-form">
+            <details class="tool" open="@(_request.HasFilters || _errors.Any)">
+                <summary><Icon Name="filter" /><span>Filters</span><Icon Name="chev-down" Class="chev" /></summary>
 
-@if (_errors.First("page") is { } pageMessage)
-{
-    <p class="notice" role="alert" data-search-message>@pageMessage</p>
-}
+                <div class="tool-body">
+                    <div class="filter-fields">
+                        <div class="field">
+                            <label for="type">Type</label>
+                            <select id="type" name="type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")">
+                                <option value="">Lost and found</option>
+                                @foreach (var type in SearchListingsRequest.Types)
+                                {
+                                    <option value="@type" selected="@(_request.Type == type)">@type</option>
+                                }
+                            </select>
+                            <FieldMessage Id="type-error" Message="@_errors.First("type")" />
+                        </div>
 
-@if (_page is not null)
-{
-    @if (_page.Total == 0)
+                        <div class="field">
+                            <label for="species">Species</label>
+                            <select id="species" name="species" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")">
+                                <option value="">Any species</option>
+                                @foreach (var species in SearchListingsRequest.SpeciesNames)
+                                {
+                                    <option value="@species" selected="@(_request.Species == species)">@species</option>
+                                }
+                            </select>
+                            <FieldMessage Id="species-error" Message="@_errors.First("species")" />
+                        </div>
+
+                        <div class="field">
+                            <label for="from">From date</label>
+                            <input type="date" id="from" name="from" value="@DateText(_request.From)" aria-describedby="@Describes("from")" aria-invalid="@Invalid("from")" />
+                            <FieldMessage Id="from-error" Message="@_errors.First("from")" />
+                        </div>
+
+                        <div class="field">
+                            <label for="to">To date</label>
+                            <input type="date" id="to" name="to" value="@DateText(_request.To)" aria-describedby="@Describes("to")" aria-invalid="@Invalid("to")" />
+                            <FieldMessage Id="to-error" Message="@_errors.First("to")" />
+                        </div>
+
+                        <div class="field field-wide">
+                            <label for="q">Words in the description, breed, colour or area</label>
+                            <input type="text" id="q" name="q" value="@_request.Text" maxlength="100" autocomplete="off"
+                                   aria-describedby="@Describes("q")" aria-invalid="@Invalid("q")" />
+                            <FieldMessage Id="q-error" Message="@_errors.First("q")" />
+                        </div>
+
+                        <div class="field">
+                            <label for="sort">Sort</label>
+                            <select id="sort" name="sort" disabled="@(!_request.HasOrigin)" aria-describedby="@Describes("sort", "sort-hint")" aria-invalid="@Invalid("sort")">
+                                <option value="newest" selected="@(EffectiveSort == "newest")">Newest first</option>
+                                <option value="distance" selected="@(EffectiveSort == "distance")">Nearest first</option>
+                            </select>
+                            <p class="hint" id="sort-hint">Sorting by distance is available once a search point is set.</p>
+                            <FieldMessage Id="sort-error" Message="@_errors.First("sort")" />
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="button">Search</button>
+                        <a class="button tertiary" href="/listings">@UiText.ClearFilters</a>
+                    </div>
+                </div>
+            </details>
+        </form>
+
+        <details class="tool search-place" open="@PlaceOpen" data-search-place>
+            <summary><Icon Name="target" /><span>@UiText.SearchNearPlace</span><Icon Name="chev-down" Class="chev" /></summary>
+
+            <div class="tool-body" data-location-picker data-mode="search" data-decimals="3" data-radius-unit="km"
+                 data-latitude-input="lat" data-longitude-input="lon" data-radius-input="radiusKm"
+                 data-map-enabled="@(MapOn ? "true" : "false")" data-tile-url="@(MapOn ? MapSettings.Value.TileUrlTemplate : null)"
+                 data-center-lat="@Invariant(MapSettings.Value.DefaultCenter.Latitude)" data-center-lon="@Invariant(MapSettings.Value.DefaultCenter.Longitude)"
+                 data-zoom="@MapSettings.Value.DefaultZoom.ToString(CultureInfo.InvariantCulture)" data-icon-path="/lib/leaflet/images/"
+                 data-marker-label="@UiText.PickerMarkerLabel"
+                 data-search-url="@(CanSearchAddress ? PlaceSearchEndpoint.Route : null)"
+                 data-wait-text="@UiText.PickerLocationWait" data-choose-text="@UiText.PickerChooseText" data-chosen-text="@UiText.SearchLocationDone"
+                 data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
+                 data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
+
+                <p class="hint">@UiText.SearchNearHint</p>
+
+                <p class="hint" data-map-fallback>@(CanSearchAddress ? UiText.SearchMapNeedsJavaScript : UiText.SearchMapNeedsJavaScriptAnonymous)</p>
+                @if (MapOn)
+                {
+                    <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
+                }
+                <p class="hint" id="map-instruction">@UiText.PickerMapInstruction</p>
+                @if (MapOn)
+                {
+                    <p class="hint" data-map-attribution-line><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
+                    <p class="hint">@UiText.PickerMapPrivacy</p>
+                }
+
+                @if (AddressSearchOn)
+                {
+                    @if (CanSearchAddress)
+                    {
+                        <EditForm Model="PlaceForm" FormName="place-search" OnSubmit="HandlePlaceSearchAsync" method="post" novalidate>
+                            <div class="place-search">
+                                <div class="field">
+                                    <label for="placeQuery">@UiText.PickerSearchLabel</label>
+                                    <input type="search" id="placeQuery" name="PlaceFormPosted.PlaceQuery" value="@PlaceForm.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
+                                           aria-describedby="@(_placeError is null ? "placeQuery-hint" : "placeQuery-error placeQuery-hint")" aria-invalid="@(_placeError is null ? null : "true")" />
+                                </div>
+                                <button type="submit" class="button secondary" data-place-search>@UiText.SearchAddressButton</button>
+                            </div>
+                            <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
+                            <FieldMessage Id="placeQuery-error" Message="@_placeError" />
+                            <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@_placeMessage</p>
+                            <ul class="suggestions" data-place-results hidden></ul>
+                        </EditForm>
+                        <PlaceSuggestions Items="_suggestions" AsLinks="true" LinkFor="@(item => _request.PlaceLink(item.Latitude, item.Longitude))" />
+                    }
+                    else
+                    {
+                        <p class="address-signin" data-address-sign-in>@UiText.SearchAddressSignIn. <a href="@SignInUrl">Sign in</a></p>
+                    }
+                }
+
+                <p>
+                    <button type="button" class="button secondary" hidden data-location-button
+                            data-latitude-input="lat" data-longitude-input="lon" data-decimals="3" data-status="location-status"
+                            data-wait-text="@UiText.SearchLocationWait" data-done-text="@UiText.SearchLocationDone"
+                            data-approximate-text="@UiText.PickerLocationApproximate" data-denied-text="@UiText.SearchLocationDenied"><Icon Name="near" />@UiText.PickerLocationButton</button>
+                </p>
+                <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+
+                @* The three fields belong to the filter form above (form="search-form"): a normal GET, so the point and the radius are in the address.
+                   The coordinates are open in the server markup so they work without a map; the script folds them away once the map runs. *@
+                <fieldset class="field-group">
+                    <legend>@UiText.SearchPointLegend</legend>
+                    <div class="field">
+                        <label for="radiusKm">Radius in km</label>
+                        <input type="number" id="radiusKm" name="radiusKm" form="search-form" value="@NumberText(_request.RadiusKm ?? SearchListingsRequest.DefaultPlaceRadiusKm)" min="1" max="100" step="any" inputmode="decimal" autocomplete="off"
+                               aria-describedby="@Describes("radiusKm")" aria-invalid="@Invalid("radiusKm")" />
+                        <FieldMessage Id="radiusKm-error" Message="@_errors.First("radiusKm")" />
+                    </div>
+
+                    <details class="coords" data-coords open>
+                        <summary>@UiText.CoordinatesInstead</summary>
+
+                        <div class="coords-body">
+                            <div class="field">
+                                <label for="lat">Latitude</label>
+                                <input type="text" id="lat" name="lat" form="search-form" value="@NumberText(_request.Latitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
+                                       aria-describedby="@Describes("lat")" aria-invalid="@Invalid("lat")" />
+                                <FieldMessage Id="lat-error" Message="@_errors.First("lat")" />
+                            </div>
+
+                            <div class="field">
+                                <label for="lon">Longitude</label>
+                                <input type="text" id="lon" name="lon" form="search-form" value="@NumberText(_request.Longitude)" inputmode="decimal" autocomplete="off" spellcheck="false"
+                                       aria-describedby="@Describes("lon")" aria-invalid="@Invalid("lon")" />
+                                <FieldMessage Id="lon-error" Message="@_errors.First("lon")" />
+                            </div>
+                        </div>
+                    </details>
+                </fieldset>
+
+                <div class="form-actions">
+                    <button type="submit" form="search-form" class="button">@UiText.SearchNearButton</button>
+                </div>
+            </div>
+        </details>
+    </div>
+
+    @foreach (var message in _errors.Summary)
     {
-        <p data-no-results>@UiText.NoSearchResults</p>
-        <p><a class="button secondary" href="/listings">@UiText.ClearFilters</a></p>
+        <p class="notice @MessageClass" role="alert" data-search-message>@message</p>
     }
-    else
-    {
-        <p class="hint" role="status" data-total>@UiText.ListingsFound(_page.Total)</p>
 
-        @if ((_page.Items ?? []).Count == 0)
+    @if (_errors.First("page") is { } pageMessage)
+    {
+        <p class="notice @MessageClass" role="alert" data-search-message>@pageMessage</p>
+    }
+
+    @if (_page is not null)
+    {
+        @if (_page.Total == 0)
         {
-            <p data-no-more>@UiText.NoMoreResults</p>
-            <p><a href="/listings?@ListRequest.ToQueryString(1)" rel="first">First page</a></p>
+            @ChipsRow
+            <div class="empty">
+                <Icon Name="search" Class="empty-i" />
+                <p class="empty-title" data-no-results>@UiText.NoSearchResults</p>
+                <a class="button secondary" href="/listings">@UiText.ClearFilters</a>
+            </div>
         }
+        else
+        {
+            <div class="result-head">
+                <p class="total" role="status" data-total>@UiText.ListingsFound(_page.Total)</p>
+                @ChipsRow
+            </div>
 
-        <ul class="listing-list">
-            @foreach (var item in _page.Items ?? [])
+            @if ((_page.Items ?? []).Count == 0)
             {
-                <ListingCard Item="item" />
-            }
-        </ul>
-
-        <nav aria-label="Pages">
-            @if (ListRequest.Page > 1 && (_page.Items ?? []).Count > 0)
-            {
-                <a href="/listings?@ListRequest.ToQueryString(ListRequest.Page - 1)" rel="prev">Previous page</a>
+                <div class="empty">
+                    <Icon Name="list" Class="empty-i" />
+                    <p class="empty-title" data-no-more>@UiText.NoMoreResults</p>
+                    <a class="button secondary" href="/listings?@ListRequest.ToQueryString(1)" rel="first">@UiText.FirstPage</a>
+                </div>
             }
 
-            @if (ListRequest.Page < SearchListingsRequest.MaxPage && ListRequest.Page * ListRequest.PageSize < _page.Total)
-            {
-                <a href="/listings?@ListRequest.ToQueryString(ListRequest.Page + 1)" rel="next">Next page</a>
-            }
-        </nav>
+            <ul class="listing-list listing-grid">
+                @foreach (var item in _page.Items ?? [])
+                {
+                    <ListingCard Item="item" />
+                }
+            </ul>
+
+            <nav aria-label="Pages" class="pager">
+                @if (ListRequest.Page > 1 && (_page.Items ?? []).Count > 0)
+                {
+                    <a class="button secondary" href="/listings?@ListRequest.ToQueryString(ListRequest.Page - 1)" rel="prev"><Icon Name="chev-left" />Previous page</a>
+                }
+
+                @if (ListRequest.Page < SearchListingsRequest.MaxPage && ListRequest.Page * ListRequest.PageSize < _page.Total)
+                {
+                    <a class="button secondary" href="/listings?@ListRequest.ToQueryString(ListRequest.Page + 1)" rel="next">Next page<Icon Name="chev-right" /></a>
+                }
+            </nav>
+        }
     }
-}
+</div>
 
 @code {
     private SearchListingsRequest _request = new();
@@ -287,6 +319,66 @@
 
     /// <summary>"Sign in" brings the person back to this very search (the filters, the point), never to the address they typed.</summary>
     private string SignInUrl => "/login?returnUrl=" + Uri.EscapeDataString("/listings?" + _request.ToQueryString(_request.Page));
+
+    // One link per active filter, each pointing at the same search without that value, on page 1. No script. The point and the radius are one chip
+    // and it never shows the address or the numbers: only "the chosen point". Text is encoded by Razor, the addresses come from typed values.
+    private RenderFragment ChipsRow => @<text>
+        @if (Chips.Count > 0)
+        {
+            <ul class="chips" aria-label="@UiText.ActiveFiltersLabel">
+                @foreach (var chip in Chips)
+                {
+                    <li><a class="chip" href="/listings?@chip.Query">@chip.Text <span class="visually-hidden">@UiText.RemoveFilter</span><Icon Name="close" /></a></li>
+                }
+            </ul>
+        }
+    </text>;
+
+    private sealed record Chip(string Text, string Query);
+
+    private IReadOnlyList<Chip> Chips
+    {
+        get
+        {
+            var chips = new List<Chip>(6);
+            if (_request.Type is { } type)
+            {
+                chips.Add(new Chip(type, _request.WithoutType().ToQueryString(1)));
+            }
+
+            if (_request.Species is { } species)
+            {
+                chips.Add(new Chip(species, _request.WithoutSpecies().ToQueryString(1)));
+            }
+
+            if (_request.From is { } from)
+            {
+                chips.Add(new Chip(UiText.FilterChipFrom(from), _request.WithoutFrom().ToQueryString(1)));
+            }
+
+            if (_request.To is { } to)
+            {
+                chips.Add(new Chip(UiText.FilterChipTo(to), _request.WithoutTo().ToQueryString(1)));
+            }
+
+            if (_request.Text is { } words)
+            {
+                chips.Add(new Chip(UiText.FilterChipWords(words), _request.WithoutText().ToQueryString(1)));
+            }
+
+            if (_request.HasPoint)
+            {
+                chips.Add(new Chip(UiText.FilterChipPoint(_request.RadiusKm), _request.WithoutPoint().ToQueryString(1)));
+            }
+
+            return chips;
+        }
+    }
+
+    // A refused search is an error (400, 503); a throttled one asks for patience (429).
+    private string MessageClass => _statusCode == StatusCodes.Status429TooManyRequests ? "notice-warn" : "notice-error";
+
+    private int _statusCode = StatusCodes.Status200OK;
 
     private string EffectiveSort => _request.Sort ?? (_request.HasOrigin ? "distance" : "newest");
 
@@ -365,6 +457,7 @@
 
     private void SetStatus(int status)
     {
+        _statusCode = status;
         if (HttpContext is not null)
         {
             HttpContext.Response.StatusCode = status;
