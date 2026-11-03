@@ -6,7 +6,10 @@
 @if (_show)
 {
     <aside class="unverified-banner notice" role="status" data-unverified-banner>
-        <p>@UiText.VerificationBannerText. <a href="/account/email-verification">@UiText.VerificationBannerLink</a></p>
+        <div class="banner-inner">
+            <Icon Name="mail" />
+            <p>@UiText.VerificationBannerText. <a href="/account/email-verification">@UiText.VerificationBannerLink</a></p>
+        </div>
     </aside>
 }
 

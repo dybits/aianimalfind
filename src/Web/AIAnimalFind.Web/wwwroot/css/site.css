@@ -524,11 +524,13 @@ a:hover {
 
     .header-inner {
       min-height: 72px;
-      gap: var(--s6);
+      gap: var(--s4);
     }
 
+    /* min-width: 0 lets the nav shrink and wrap instead of pushing the page sideways (found at a 1028 px content width). */
     .header-nav {
       flex: 1 1 auto;
+      min-width: 0;
     }
 
     .site-header .menu-list {
@@ -540,7 +542,8 @@ a:hover {
       box-shadow: none;
       outline: 0;
       border-radius: 0;
-      gap: var(--s1);
+      flex-wrap: wrap;
+      gap: 0 var(--s1);
     }
 
     .nav-push {
@@ -600,8 +603,29 @@ a:hover {
       display: none;
     }
 
+    /* Between 960 and 1200 px the links are tighter and the icons wait: six items must fit beside the wordmark. */
+    .site-header .nav-link {
+      padding: 0 var(--s2);
+    }
+
+    .site-header .menu-list > li > .nav-link > .i {
+      display: none;
+    }
   }
 
+  @media (min-width: 75em) {
+    .header-inner {
+      gap: var(--s6);
+    }
+
+    .site-header .nav-link {
+      padding: 0 var(--s3);
+    }
+
+    .site-header .menu-list > li > .nav-link > .i {
+      display: inline-block;
+    }
+  }
 }
 
 .chev {

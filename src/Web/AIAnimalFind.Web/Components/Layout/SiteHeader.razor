@@ -3,50 +3,66 @@
 @inject IContactBadge ContactBadge
 
 <header class="site-header">
-    <a class="brand" href="/">AIAnimalFind</a>
-    <nav aria-label="Main">
-        <details class="menu">
-            <summary>Menu</summary>
-            <ul class="menu-list">
-                @if (_user is { Identity.IsAuthenticated: true })
-                {
-                    <li class="account">
-                        <span class="email" title="@_email">@_email</span>
-                        <ul class="roles" aria-label="Roles">
-                            @foreach (var role in _roles)
+    <div class="header-inner">
+        <a class="brand" href="/">AIAnimal<span class="brand-hl">Find</span></a>
+        <nav aria-label="Main" class="header-nav">
+            <details class="menu">
+                <summary><Icon Name="menu" Class="when-closed" /><Icon Name="close" Class="when-open" /><span>Menu</span>@if (_waiting is > 0)
+                    {
+                        <span class="count summary-count" aria-hidden="true">@_waiting</span>
+                    }</summary>
+                <ul class="menu-list">
+                    @if (_user is { Identity.IsAuthenticated: true })
+                    {
+                        <li><a class="nav-link" href="/listings"><Icon Name="list" />Browse</a></li>
+                        <li><a class="nav-link" href="/my/listings"><Icon Name="paw" />My listings</a></li>
+                        <li><a class="nav-link" href="/my/contact-requests" data-contact-link><Icon Name="inbox" /><span>Contact requests</span>@if (_waiting is > 0)
                             {
-                                <li>@role</li>
-                            }
-                        </ul>
-                    </li>
-                    <li><a href="/listings">Browse</a></li>
-                    <li><a href="/listings/new">New listing</a></li>
-                    <li><a href="/my/listings">My listings</a></li>
-                    <li><a href="/my/contact-requests" data-contact-link>@ContactLabel</a></li>
-                    @if (_isModerator)
-                    {
-                        <li><a href="/admin/listings/reports">@UiText.ModerationLink</a></li>
+                                @(" ")<span class="count"><span class="visually-hidden">(</span>@_waiting<span class="visually-hidden">)</span></span>
+                            }</a></li>
+                        @if (_isModerator)
+                        {
+                            <li><a class="nav-link" href="/admin/listings/reports"><Icon Name="shield" />@UiText.ModerationLink</a></li>
+                        }
+                        @if (_isAdmin)
+                        {
+                            <li><a class="nav-link" href="/admin"><Icon Name="shield" />Admin</a></li>
+                        }
+                        <li class="nav-push"><a class="button button-sm nav-cta" href="/listings/new"><Icon Name="plus" />New listing</a></li>
+                        <li class="nav-account">
+                            <details class="account-menu">
+                                <summary><span class="avatar" aria-hidden="true"><Icon Name="user" /></span><span class="visually-hidden">Account</span><Icon Name="chev-down" Class="chev" /></summary>
+                                <ul class="account-list">
+                                    <li class="acct-email">
+                                        <span class="email" title="@_email">@_email</span>
+                                        <ul class="@RolesClass" aria-label="Roles">
+                                            @foreach (var role in _roles)
+                                            {
+                                                <li>@role</li>
+                                            }
+                                        </ul>
+                                    </li>
+                                    <li><a class="nav-link" href="/account"><Icon Name="user" />Your account</a></li>
+                                    <li>
+                                        <form method="post" action="/account/logout">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="nav-link link-button"><Icon Name="signout" />Sign out</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </details>
+                        </li>
                     }
-                    @if (_isAdmin)
+                    else
                     {
-                        <li><a href="/admin">Admin</a></li>
+                        <li><a class="nav-link" href="/listings"><Icon Name="list" />Browse</a></li>
+                        <li class="nav-push"><a class="nav-link" href="/login"><Icon Name="signin" />Sign in</a></li>
+                        <li><a class="button button-sm nav-cta" href="/register">Create account</a></li>
                     }
-                    <li>
-                        <form method="post" action="/account/logout">
-                            <AntiforgeryToken />
-                            <button type="submit" class="link-button">Sign out</button>
-                        </form>
-                    </li>
-                }
-                else
-                {
-                    <li><a href="/listings">Browse</a></li>
-                    <li><a href="/login">Sign in</a></li>
-                    <li><a href="/register">Create account</a></li>
-                }
-            </ul>
-        </details>
-    </nav>
+                </ul>
+            </details>
+        </nav>
+    </div>
 </header>
 
 @code {
@@ -60,7 +76,8 @@
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private string ContactLabel => _waiting is > 0 ? $"Contact requests ({_waiting})" : "Contact requests";
+    // The word "User" tells a person nothing (audit P14): when it is the only role the list stays in the markup for tests and readers but is not drawn.
+    private string RolesClass => _roles is [var only] && string.Equals(only, "User", StringComparison.Ordinal) ? "roles roles-user-only" : "roles";
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
