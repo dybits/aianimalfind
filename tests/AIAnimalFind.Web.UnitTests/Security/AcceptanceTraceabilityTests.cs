@@ -219,7 +219,7 @@ public sealed partial class AcceptanceTraceabilityTests
 
     // FEAT-014 (site design, docs/design/03-page-specs.md): the unit of traceability is the build slice, tagged FEAT-014/S<n> (S9b is the animated dog).
     // A slice appears here once it is built, and then needs at least one tagged test.
-    private static readonly string[] _feature014BuiltSlices = ["FEAT-014/S1", "FEAT-014/S2", "FEAT-014/S3", "FEAT-014/S4"];
+    private static readonly string[] _feature014BuiltSlices = ["FEAT-014/S1", "FEAT-014/S2", "FEAT-014/S3", "FEAT-014/S4", "FEAT-014/S5"];
 
     [GeneratedRegex(@"^FEAT-014/(S([1-9]|1[0-3])b?|NFR-[A-Za-z]+)$")]
     private static partial Regex Feature014Tag();

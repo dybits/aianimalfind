@@ -11,7 +11,11 @@ internal static class ContactTexts
     /// <summary>The largest number of listings a request can carry (BR-14, <c>ContactRequests:MaxAttachments</c>).</summary>
     public const int MaxAttached = 3;
 
-    /// <summary>The version of the consent text on the form (<c>ContactRequests:ConsentVersion</c>); Main refuses one it does not know.</summary>
+    /// <summary>
+    /// The version of the consent text on the form (<c>ContactRequests:ConsentVersion</c>); Main refuses one it does not know. Version 1 means "my e-mail
+    /// is shared with the other party only if they accept", in the three wordings (owner, finder, other person): the version names the meaning of the
+    /// agreement, not the noun, so the wording by listing type does not change it (FEAT-014 architecture, section 1). Bump it only if the meaning changes.
+    /// </summary>
     public const int ConsentVersion = 1;
 
     /// <summary>The largest daily limit Main accepts (<c>ContactRequests:DailyLimit</c> is 1 to 100); a larger number is not shown.</summary>
@@ -20,32 +24,59 @@ internal static class ContactTexts
     /// <summary>The page size of the request lists (fixed by the contract).</summary>
     public const int PageSize = 20;
 
+    /// <summary>
+    /// Who the person is writing to, by the type of the listing: <c>owner</c> for a Lost listing, <c>finder</c> for a Found one (a sighting included),
+    /// <c>other person</c> when the type is not known. "Author" stays in the staff screens only.
+    /// </summary>
+    public static string Role(string? listingType) => listingType switch
+    {
+        "Lost" => "owner",
+        "Found" => "finder",
+        _ => "other person",
+    };
+
+    private static string The(string? listingType) => "the " + Role(listingType);
+
+    private static string TheCapital(string? listingType) => "The " + Role(listingType);
+
+    private static bool IsKnown(string? listingType) => listingType is "Lost" or "Found";
+
     // The listing page.
-    public const string ContactTheAuthor = "Contact the author";
+    public static string ContactTheAuthor(string? listingType) => IsKnown(listingType) ? "Contact " + The(listingType) : "Send a contact request";
+
     public const string SignInFirstHint = "You will be asked to sign in first.";
-    public const string ShareHint = "Your e-mail address is shared only if the author accepts.";
+    public static string ShareHint(string? listingType) => $"Your e-mail address is shared only if {The(listingType)} accepts.";
     public const string NoLongerAccepting = "This listing is no longer accepting contact.";
-    public const string NoEligibleListing = "To contact the author, first publish your own listing.";
+    public static string NoEligibleListing(string? listingType) =>
+        IsKnown(listingType) ? $"To contact {The(listingType)}, first publish your own listing." : "To send a request, first publish your own listing.";
     public const string CreateAListing = "Create a listing";
     public const string AlreadyShared = "You already exchanged e-mails about this listing.";
     public const string ViewSentRequests = "View my sent requests";
     public const string ContactUnavailable = "Contact requests are temporarily unavailable. Please try again in a moment.";
 
     // The contact form.
-    public const string FormHeading = "Contact the author";
+    public static string FormHeading(string? listingType) => IsKnown(listingType) ? "Contact " + The(listingType) : "Contact request";
     public const string BackToListing = "Back to the listing";
-    public const string AttachLegend = "Your listings to show the author (choose 1 to 3)";
-    public const string AttachHint = "The author sees which of your public listings you attach, so they know who is asking. No e-mail or phone number is shown.";
-    public const string PrivacyNote = "The author will see which of your public listings you attached. The listings are already public and show only their public fields: no exact location, no e-mail, no phone. Nothing else about you is shown before the author accepts.";
-    public const string ConsentLabel = "I agree to share my e-mail address if the author accepts";
-    public const string ConsentExplain = "Your e-mail address is sent to the author only if they accept, and only in an e-mail. You get the author's address in the same way. There is no free-text message.";
+    public static string AttachLegend(string? listingType) => $"Your listings to show {The(listingType)} (choose 1 to 3)";
+
+    public static string AttachHint(string? listingType) =>
+        $"{TheCapital(listingType)} sees which of your public listings you attach, so they know who is asking. No e-mail or phone number is shown.";
+
+    public static string PrivacyNote(string? listingType) =>
+        $"{TheCapital(listingType)} will see which of your public listings you attached. The listings are already public and show only their public fields: no exact location, no e-mail, no phone. Nothing else about you is shown before {The(listingType)} accepts.";
+
+    public static string ConsentLabel(string? listingType) => $"I agree to share my e-mail address if {The(listingType)} accepts";
+
+    public static string ConsentExplain(string? listingType) =>
+        $"Your e-mail address is sent to {The(listingType)} only if they accept, and only in an e-mail. You get {The(listingType)}'s address in the same way. There is no free-text message.";
     public const string SendRequest = "Send request";
     public const string Cancel = "Cancel";
-    public const string RequestSent = "Request sent. The author has 7 days to answer.";
-    public const string ChooseAtLeastOne = "Choose at least one of your listings so the author knows who is asking.";
+    public static string RequestSent(string? listingType) => $"Request sent. {TheCapital(listingType)} has 7 days to answer.";
+
+    public static string ChooseAtLeastOne(string? listingType) => $"Choose at least one of your listings so {The(listingType)} knows who is asking.";
     public const string TooManyAttached = "You can attach up to 3 listings.";
     public const string AttachDuplicate = "Each listing can be attached only once.";
-    public const string ConsentRequired = "Please agree to share your e-mail if the author accepts.";
+    public static string ConsentRequired(string? listingType) => $"Please agree to share your e-mail if {The(listingType)} accepts.";
     public const string ConsentChanged = "The agreement text has changed. Please reload the page and try again.";
     public const string AttachmentNotEligible = "One of the listings you chose cannot be attached any more. Please reload the page and choose again.";
     public const string OwnListing = "This is your own listing.";
@@ -64,7 +95,7 @@ internal static class ContactTexts
     public const string ListingAsked = "Listing";
     public const string AttachedHeading = "The requester's listings";
     public const string NothingSharedUntilAccept = "No e-mail or phone is shared until you accept.";
-    public const string RequesterWaiting = "The author has not answered yet. Your e-mail address is shared only if they accept.";
+    public static string RequesterWaiting(string? listingType) => $"{TheCapital(listingType)} has not answered yet. Your e-mail address is shared only if they accept.";
     public const string AcceptButton = "Share my e-mail";
     public const string DeclineButton = "Decline";
     public const string WithdrawButton = "Cancel request";
@@ -74,14 +105,14 @@ internal static class ContactTexts
     public const string ConfirmDeclineHeading = "Decline this request?";
     public const string ConfirmDeclineText = "Nothing is shared. The requester is only told that the request was not accepted, with no reason.";
     public const string ConfirmWithdrawHeading = "Cancel this request?";
-    public const string ConfirmWithdrawText = "Nothing is shared. The author is not told. You can send a new request for this listing after 24 hours.";
+    public static string ConfirmWithdrawText(string? listingType) =>
+        $"Nothing is shared. {TheCapital(listingType)} is not told. You can send a new request for this listing after 24 hours.";
     public const string SpamHint = "If you do not see the e-mail, check your spam folder.";
     public const string DeliveryPending = "Your e-mail is on its way. It can take a few minutes.";
     public const string DeliverySent = "The e-mail was sent.";
     public const string DeliveryFailed = "We could not send the e-mail. Please try again later.";
 
     // What a page says after an answer (the notice is one of the fixed names below, never free text).
-    public const string NoticeSent = RequestSent;
     public const string NoticeAccepted = "You shared your e-mail address. The requester gets it by e-mail, and you get theirs.";
     public const string NoticeDeclined = "The request was declined. Nothing was shared.";
     public const string NoticeWithdrawn = "The request was cancelled.";
@@ -106,10 +137,10 @@ internal static class ContactTexts
     public const string NoEmailNotice = "no-email";
     public const string VerifyEmailNotice = "verify-email";
 
-    /// <summary>The words of a notice name, or <see langword="null"/> for a name Web did not write.</summary>
-    public static string? NoticeText(string? name) => name switch
+    /// <summary>The words of a notice name, or <see langword="null"/> for a name Web did not write. <paramref name="listingType"/> words the "sent" notice.</summary>
+    public static string? NoticeText(string? name, string? listingType = null) => name switch
     {
-        SentNotice => NoticeSent,
+        SentNotice => RequestSent(listingType),
         AcceptedNotice => NoticeAccepted,
         DeclinedNotice => NoticeDeclined,
         WithdrawnNotice => NoticeWithdrawn,

@@ -13,17 +13,17 @@
         @switch (_view)
         {
             case View.SignIn:
-                <p><a class="button button-block button-lg" href="@SignInUrl" data-contact-signin>@ContactTexts.ContactTheAuthor</a></p>
+                <p><a class="button button-block button-lg" href="@SignInUrl" data-contact-signin>@ContactTexts.ContactTheAuthor(ListingType)</a></p>
                 <p class="hint">@ContactTexts.SignInFirstHint</p>
                 break;
 
             case View.Available:
-                <p><a class="button button-block button-lg" href="/listings/@ListingId.ToString("D")/contact" data-contact-button>@ContactTexts.ContactTheAuthor</a></p>
-                <p class="hint">@ContactTexts.ShareHint</p>
+                <p><a class="button button-block button-lg" href="/listings/@ListingId.ToString("D")/contact" data-contact-button>@ContactTexts.ContactTheAuthor(ListingType)</a></p>
+                <p class="hint">@ContactTexts.ShareHint(ListingType)</p>
                 break;
 
             case View.NoEligible:
-                <p class="notice" data-contact-state="NoEligibleListing">@ContactTexts.NoEligibleListing</p>
+                <p class="notice" data-contact-state="NoEligibleListing">@ContactTexts.NoEligibleListing(ListingType)</p>
                 <p><a class="button button-block" href="/listings/new" data-create-listing>@ContactTexts.CreateAListing</a></p>
                 break;
 
@@ -70,6 +70,10 @@
 
     [Parameter, EditorRequired]
     public Guid ListingId { get; set; }
+
+    /// <summary>The type of the listing (Lost or Found): it words who the person is writing to (the owner or the finder).</summary>
+    [Parameter]
+    public string? ListingType { get; set; }
 
     /// <summary>The status of the listing as the page knows it (only <c>Active</c> can be contacted).</summary>
     [Parameter]

@@ -10,9 +10,9 @@
 @inject MainResultNavigation Navigation
 @inject RedirectManager Redirect
 
-<PageTitle>@ContactTexts.FormHeading</PageTitle>
+<PageTitle>@ContactTexts.FormHeading(_type)</PageTitle>
 
-<h1>@ContactTexts.FormHeading</h1>
+<h1>@ContactTexts.FormHeading(_type)</h1>
 
 @if (_state == ContactState.Available)
 {
@@ -28,12 +28,12 @@
         </div>
     }
 
-    <p class="notice" role="note" data-privacy-note>@ContactTexts.PrivacyNote</p>
+    <p class="notice" role="note" data-privacy-note>@ContactTexts.PrivacyNote(_type)</p>
 
     <EditForm Model="_input" FormName="contact-author" OnSubmit="SendAsync" method="post" novalidate data-submit-once>
         <fieldset class="field-group" id="attachments" aria-describedby="@AttachDescribes" data-max-select="@ContactTexts.MaxAttached">
-            <legend>@ContactTexts.AttachLegend</legend>
-            <p class="hint" id="attach-hint">@ContactTexts.AttachHint</p>
+            <legend>@ContactTexts.AttachLegend(_type)</legend>
+            <p class="hint" id="attach-hint">@ContactTexts.AttachHint(_type)</p>
             <ul class="listing-list contact-choices">
                 @foreach (var card in _eligible)
                 {
@@ -47,8 +47,8 @@
         <div class="field field-check">
             <input type="checkbox" id="consent" name="Input.Consent" value="true" checked="@_input.Consent"
                    aria-describedby="@ConsentDescribes" aria-invalid="@(_errors.First(MainProblemMapper.ContactConsentField) is null ? null : "true")" />
-            <label for="consent">@ContactTexts.ConsentLabel</label>
-            <p class="hint" id="consent-hint">@ContactTexts.ConsentExplain</p>
+            <label for="consent">@ContactTexts.ConsentLabel(_type)</label>
+            <p class="hint" id="consent-hint">@ContactTexts.ConsentExplain(_type)</p>
             <FieldMessage Id="consent-error" Message="@_errors.First(MainProblemMapper.ContactConsentField)" />
         </div>
 
@@ -64,7 +64,7 @@ else if (_state == ContactState.EmailNotVerified)
 }
 else if (_state == ContactState.NoEligibleListing)
 {
-    <p class="notice" role="status" data-no-eligible>@ContactTexts.NoEligibleListing</p>
+    <p class="notice" role="status" data-no-eligible>@ContactTexts.NoEligibleListing(_type)</p>
     <p><a class="button" href="/listings/new" data-create-listing>@ContactTexts.CreateAListing</a></p>
     <p><a href="/listings/@Id.ToString("D")">@ContactTexts.BackToListing</a></p>
 }
@@ -106,6 +106,7 @@ else
     private DateTimeOffset? _againAt;
     private int? _dailyLimit;
     private string? _title;
+    private string? _type;
     private string? _message;
 
     [Parameter]
@@ -169,10 +170,12 @@ else
             _state = ContactState.NoEligibleListing;
         }
 
+        // The type words who the person is writing to (the owner of a Lost listing, the finder of a Found one) in every state; the title is only a
+        // label for the form. A failed read changes nothing but the wording: it falls back to the neutral text.
+        var listing = await MainApi.GetListingAsync(Id, Aborted);
+        _type = listing.IsSuccess ? listing.Value.Type : null;
         if (_state == ContactState.Available)
         {
-            // The title is only a label for the form; a failure here changes nothing.
-            var listing = await MainApi.GetListingAsync(Id, Aborted);
             _title = listing.IsSuccess ? listing.Value.Title : null;
         }
 
@@ -238,7 +241,7 @@ else
         var status = failure.StatusCode is StatusCodes.Status400BadRequest or StatusCodes.Status409Conflict or StatusCodes.Status429TooManyRequests && !failure.IsUnavailable
             ? failure.StatusCode!.Value
             : StatusCodes.Status503ServiceUnavailable;
-        Show(MainProblemMapper.MapContactCreate(failure, _dailyLimit), status);
+        Show(MainProblemMapper.MapContactCreate(failure, _dailyLimit, _type), status);
     }
 
     /// <summary>The checks Web can make without Main: something chosen, at most three, the agreement ticked.</summary>
@@ -247,7 +250,7 @@ else
         var fields = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (_input.Attached.Count == 0)
         {
-            fields[MainProblemMapper.ContactAttachmentsField] = [ContactTexts.ChooseAtLeastOne];
+            fields[MainProblemMapper.ContactAttachmentsField] = [ContactTexts.ChooseAtLeastOne(_type)];
         }
         else if (_input.Attached.Count > ContactTexts.MaxAttached)
         {
@@ -256,7 +259,7 @@ else
 
         if (!_input.Consent)
         {
-            fields[MainProblemMapper.ContactConsentField] = [ContactTexts.ConsentRequired];
+            fields[MainProblemMapper.ContactConsentField] = [ContactTexts.ConsentRequired(_type)];
         }
 
         return new ListingFormErrors(fields, []);

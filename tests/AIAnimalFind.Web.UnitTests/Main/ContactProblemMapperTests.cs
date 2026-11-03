@@ -95,14 +95,14 @@ public sealed class ContactProblemMapperTests
     [Trait("AC", "FEAT-011/US-1/S3")]
     [Trait("AC", "FEAT-011/US-1/S4")]
     [Trait("AC", "FEAT-011/US-1/S7")]
-    [InlineData("consent", "consent.required", "consent", "Please agree to share your e-mail if the author accepts.")]
+    [InlineData("consent", "consent.required", "consent", "Please agree to share your e-mail if the owner accepts.")]
     [InlineData("consentVersion", "consentVersion.unknown", "consent", "The agreement text has changed. Please reload the page and try again.")]
-    [InlineData("attachments", "attachments.required", "attachments", "Choose at least one of your listings so the author knows who is asking.")]
+    [InlineData("attachments", "attachments.required", "attachments", "Choose at least one of your listings so the owner knows who is asking.")]
     [InlineData("attachments", "attachments.too-many", "attachments", "You can attach up to 3 listings.")]
     [InlineData("attachments", "attachments.duplicate", "attachments", "Each listing can be attached only once.")]
     public void Create_BadRequest_IsShownNextToTheField(string field, string code, string target, string expected)
     {
-        var errors = MainProblemMapper.MapContactCreate(Failure(400, fields: [(field, code)]));
+        var errors = MainProblemMapper.MapContactCreate(Failure(400, fields: [(field, code)]), listingType: "Lost");
 
         errors.Fields[target].ShouldBe([expected]);
         errors.Summary.ShouldBeEmpty();
@@ -173,7 +173,7 @@ public sealed class ContactProblemMapperTests
     [Trait("AC", "FEAT-011/US-1/S1")]
     public void Texts_OfAnswerNotices_AreFixedAndUnknownNamesHaveNone()
     {
-        ContactTexts.NoticeText("sent").ShouldBe("Request sent. The author has 7 days to answer.");
+        ContactTexts.NoticeText("sent", "Lost").ShouldBe("Request sent. The owner has 7 days to answer.");
         ContactTexts.NoticeText("unchanged").ShouldBe("This request had been answered already. Nothing was changed.");
         ContactTexts.NoticeText("<script>").ShouldBeNull();
         ContactTexts.NoticeText(null).ShouldBeNull();

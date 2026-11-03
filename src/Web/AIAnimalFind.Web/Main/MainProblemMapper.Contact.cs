@@ -20,7 +20,7 @@ internal static partial class MainProblemMapper
     /// is one sentence above the form. A 401 and a 403 are handled by the navigation before this is asked. <paramref name="dailyLimit"/> is the
     /// number of the eligibility answer, for the daily-limit sentence (the 429 itself does not carry it).
     /// </summary>
-    public static ListingFormErrors MapContactCreate(MainFailure failure, int? dailyLimit = null)
+    public static ListingFormErrors MapContactCreate(MainFailure failure, int? dailyLimit = null, string? listingType = null)
     {
         ArgumentNullException.ThrowIfNull(failure);
 
@@ -32,7 +32,7 @@ internal static partial class MainProblemMapper
         return failure.StatusCode switch
         {
             403 when failure.Code == EmailNotVerifiedCode => ListingFormErrors.OfSummary(ContactTexts.NoticeVerifyEmail),
-            400 => MapContactBadRequest(failure),
+            400 => MapContactBadRequest(failure, listingType),
             409 => ListingFormErrors.OfSummary(failure.Code switch
             {
                 "listing-not-contactable" => ContactTexts.NoLongerAccepting,
@@ -88,7 +88,7 @@ internal static partial class MainProblemMapper
         return failure.StatusCode == 429 && !failure.IsUnavailable ? ContactTexts.ThrottledNotice : ContactTexts.UnavailableNotice;
     }
 
-    private static ListingFormErrors MapContactBadRequest(MainFailure failure)
+    private static ListingFormErrors MapContactBadRequest(MainFailure failure, string? listingType)
     {
         string? consent = null;
         string? attachments = null;
@@ -101,13 +101,13 @@ internal static partial class MainProblemMapper
                 switch (code)
                 {
                     case "consent.required":
-                        consent = ContactTexts.ConsentRequired;
+                        consent = ContactTexts.ConsentRequired(listingType);
                         break;
                     case "consentVersion.unknown":
                         consent = ContactTexts.ConsentChanged;
                         break;
                     case "attachments.required":
-                        attachments = ContactTexts.ChooseAtLeastOne;
+                        attachments = ContactTexts.ChooseAtLeastOne(listingType);
                         break;
                     case "attachments.too-many":
                         attachments = ContactTexts.TooManyAttached;

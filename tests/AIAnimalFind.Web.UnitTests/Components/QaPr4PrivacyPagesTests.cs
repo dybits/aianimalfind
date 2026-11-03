@@ -91,7 +91,7 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
         var cut = Render(Listing("Active", "Found", author: false, staff: false, authorEmail: null), signedIn: false);
 
         var link = cut.Find("a[data-contact-signin]");
-        link.TextContent.ShouldBe("Contact the author");
+        link.TextContent.ShouldBe("Contact the finder");
         link.GetAttribute("href").ShouldBe("/login?returnUrl=" + Uri.EscapeDataString($"/listings/{_listingId:D}"));
         _main.Verify(m => m.GetContactEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }

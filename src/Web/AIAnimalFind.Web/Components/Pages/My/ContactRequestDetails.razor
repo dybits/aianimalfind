@@ -61,7 +61,7 @@ else if (_detail is not null)
         }
         else
         {
-            <p class="hint" data-waiting>@ContactTexts.RequesterWaiting</p>
+            <p class="hint" data-waiting>@ContactTexts.RequesterWaiting(_detail.Target?.Type)</p>
         }
     }
 
@@ -192,7 +192,7 @@ else
         _unverified = !string.Equals(HttpContext?.User.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
         _author = _detail.IsAuthorView;
         _open = string.Equals(_detail.Status, "Open", StringComparison.Ordinal);
-        _notice = NoticeFits(NoticeFromQuery, _detail.Status) ? ContactTexts.NoticeText(NoticeFromQuery) : null;
+        _notice = NoticeFits(NoticeFromQuery, _detail.Status) ? ContactTexts.NoticeText(NoticeFromQuery, _detail.Target?.Type) : null;
         _noticeIsError = NoticeFromQuery is ContactTexts.ThrottledNotice or ContactTexts.UnavailableNotice or ContactTexts.NoEmailNotice or ContactTexts.VerifyEmailNotice;
         _confirm = ConfirmStep();
     }
@@ -221,7 +221,7 @@ else
         {
             ("accept", true) when !_unverified => new Confirm("accept", ContactTexts.ConfirmAcceptHeading, ContactTexts.ConfirmAcceptText, ContactTexts.AcceptButton),
             ("decline", true) => new Confirm("decline", ContactTexts.ConfirmDeclineHeading, ContactTexts.ConfirmDeclineText, ContactTexts.DeclineButton),
-            ("withdraw", false) => new Confirm("withdraw", ContactTexts.ConfirmWithdrawHeading, ContactTexts.ConfirmWithdrawText, ContactTexts.WithdrawButton),
+            ("withdraw", false) => new Confirm("withdraw", ContactTexts.ConfirmWithdrawHeading, ContactTexts.ConfirmWithdrawText(_detail?.Target?.Type), ContactTexts.WithdrawButton),
             _ => null,
         };
     }

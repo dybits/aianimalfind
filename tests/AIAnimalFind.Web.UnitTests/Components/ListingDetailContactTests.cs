@@ -62,10 +62,10 @@ public sealed class ListingDetailContactTests : WebTestContext
         var cut = RenderPage(Listing());
 
         var button = cut.Find("a[data-contact-button]");
-        button.TextContent.ShouldBe("Contact the author");
+        button.TextContent.ShouldBe("Contact the finder");
         button.GetAttribute("href").ShouldBe($"/listings/{_listingId:D}/contact");
         button.ClassList.ShouldContain("button");
-        cut.Find("[data-contact-section] .hint").TextContent.ShouldBe("Your e-mail address is shared only if the author accepts.");
+        cut.Find("[data-contact-section] .hint").TextContent.ShouldBe("Your e-mail address is shared only if the finder accepts.");
         cut.Find("[data-contact-section] h2").TextContent.ShouldBe("Contact");
         cut.Markup.ShouldNotContain("coming soon", Case.Insensitive);
     }
@@ -78,7 +78,7 @@ public sealed class ListingDetailContactTests : WebTestContext
 
         var cut = RenderPage(Listing());
 
-        cut.Find("[data-contact-state=NoEligibleListing]").TextContent.ShouldBe("To contact the author, first publish your own listing.");
+        cut.Find("[data-contact-state=NoEligibleListing]").TextContent.ShouldBe("To contact the finder, first publish your own listing.");
         var link = cut.Find("a[data-create-listing]");
         link.TextContent.ShouldBe("Create a listing");
         link.GetAttribute("href").ShouldBe("/listings/new");
@@ -168,7 +168,7 @@ public sealed class ListingDetailContactTests : WebTestContext
         var cut = RenderPage(Listing(), signedIn: false);
 
         var link = cut.Find("a[data-contact-signin]");
-        link.TextContent.ShouldBe("Contact the author");
+        link.TextContent.ShouldBe("Contact the finder");
         link.GetAttribute("href").ShouldBe("/login?returnUrl=" + Uri.EscapeDataString($"/listings/{_listingId:D}"));
         cut.Find("[data-contact-section] .hint").TextContent.ShouldBe("You will be asked to sign in first.");
         VerifyNoEligibilityCall();

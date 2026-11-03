@@ -40,7 +40,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
         _http.Request.Form = new FormCollection([]);
 
         Eligibility("Available", Card(_m1, "Lost cat Rex"), Card(_m2, "Found dog"), Card(_m3, "Found bird"), Card(_m4, "Lost hamster"));
-        _main.Setup(m => m.GetListingAsync(_listing, Any)).ReturnsAsync(MainResult<ListingDetailsWire>.Success(new ListingDetailsWire { Id = _listing, Title = "Found cat - Antakalnis" }));
+        _main.Setup(m => m.GetListingAsync(_listing, Any)).ReturnsAsync(MainResult<ListingDetailsWire>.Success(new ListingDetailsWire { Id = _listing, Title = "Found cat - Antakalnis", Type = "Lost" }));
     }
 
     private static CancellationToken Any => It.IsAny<CancellationToken>();
@@ -102,7 +102,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
     {
         var cut = RenderPage();
 
-        cut.Find("h1").TextContent.ShouldBe("Contact the author");
+        cut.Find("h1").TextContent.ShouldBe("Contact the owner");
         cut.Find("[data-target]").TextContent.ShouldContain("Found cat - Antakalnis");
         var boxes = cut.FindAll("input[name=attached]");
         boxes.Count.ShouldBe(4);
@@ -127,7 +127,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
     {
         var cut = RenderPage();
 
-        cut.Find("label[for=consent]").TextContent.ShouldBe("I agree to share my e-mail address if the author accepts");
+        cut.Find("label[for=consent]").TextContent.ShouldBe("I agree to share my e-mail address if the owner accepts");
         var consent = cut.Find("input#consent");
         consent.GetAttribute("type").ShouldBe("checkbox");
         consent.GetAttribute("name").ShouldBe("Input.Consent");
@@ -164,7 +164,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         var cut = RenderPage();
 
-        cut.Find("[data-no-eligible]").TextContent.ShouldBe("To contact the author, first publish your own listing.");
+        cut.Find("[data-no-eligible]").TextContent.ShouldBe("To contact the owner, first publish your own listing.");
         var link = cut.Find("a[data-create-listing]");
         link.TextContent.ShouldBe("Create a listing");
         link.GetAttribute("href").ShouldBe("/listings/new");
@@ -256,7 +256,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         await SubmitAsync(cut, consent: true);
 
-        cut.Find("#attach-error").TextContent.ShouldContain("Choose at least one of your listings so the author knows who is asking.");
+        cut.Find("#attach-error").TextContent.ShouldContain("Choose at least one of your listings so the owner knows who is asking.");
         cut.Find("#contact-errors").TextContent.ShouldContain("Choose at least one of your listings");
         VerifyNoCreate();
         _http.Response.StatusCode.ShouldBe(400);
@@ -284,7 +284,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
 
         await SubmitAsync(cut, consent: false);
 
-        cut.Find("#consent-error").TextContent.ShouldContain("Please agree to share your e-mail if the author accepts.");
+        cut.Find("#consent-error").TextContent.ShouldContain("Please agree to share your e-mail if the owner accepts.");
         cut.Find("#consent").GetAttribute("aria-invalid").ShouldBe("true");
         cut.Find("#consent").GetAttribute("aria-describedby").ShouldBe("consent-hint consent-error");
         cut.FindAll("input[name=attached][checked]").Select(b => b.GetAttribute("value")).ShouldBe([_m1.ToString("D"), _m2.ToString("D")]);
@@ -387,7 +387,7 @@ public sealed class ContactAuthorPageTests : WebTestContext
     [Trait("AC", "FEAT-011/US-1/S1")]
     public void SentNotice_IsTheStorySentence()
     {
-        ContactTexts.NoticeText("sent").ShouldBe("Request sent. The author has 7 days to answer.");
+        ContactTexts.NoticeText("sent", "Lost").ShouldBe("Request sent. The owner has 7 days to answer.");
     }
 
     [Theory]

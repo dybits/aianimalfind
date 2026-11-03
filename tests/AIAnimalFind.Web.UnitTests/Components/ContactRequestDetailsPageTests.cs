@@ -258,7 +258,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     // ---- notices ----
 
     [Theory]
-    [InlineData("sent", "Request sent. The author has 7 days to answer.", false)]
+    [InlineData("sent", "Request sent. The owner has 7 days to answer.", false)]
     [InlineData("accepted", "You shared your e-mail address. The requester gets it by e-mail, and you get theirs.", false)]
     [InlineData("declined", "The request was declined. Nothing was shared.", false)]
     [InlineData("withdrawn", "The request was cancelled.", false)]
