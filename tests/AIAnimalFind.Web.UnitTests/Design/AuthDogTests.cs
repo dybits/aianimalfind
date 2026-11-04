@@ -76,7 +76,7 @@ public sealed partial class AuthDogTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S9b")]
-    public void SignInAndCreateAccount_HaveTheDogInTheHiddenSidePanel_AndNoSmallDogOnPhones()
+    public void SignInAndCreateAccount_HaveTheDogInTheHiddenSidePanel_AndTheSmallHeadBesideTheHeading()
     {
         Services.AddSingleton(new Mock<ISignInService>().Object);
         Services.AddSingleton<RedirectManager>();
@@ -91,10 +91,13 @@ public sealed partial class AuthDogTests : WebTestContext
 
         login.Find(".auth-side[aria-hidden=true] svg[data-dog]").ShouldNotBeNull();
         register.Find(".auth-side[aria-hidden=true] svg[data-dog]").ShouldNotBeNull();
-        login.FindAll("svg[data-dog]").Count.ShouldBe(1);
-        register.FindAll("svg[data-dog]").Count.ShouldBe(1);
-        login.FindAll(".dog-small, .auth-head").ShouldBeEmpty("the phone dog is not decided: default is none");
-        register.FindAll(".dog-small, .auth-head").ShouldBeEmpty();
+        login.FindAll("svg[data-dog]").Count.ShouldBe(2);
+        register.FindAll("svg[data-dog]").Count.ShouldBe(2);
+        login.Find(".auth-head h1").TextContent.ShouldBe("Sign in");
+        register.Find(".auth-head h1").TextContent.ShouldBe("Create account");
+        login.Find(".auth-head svg.dog-small[data-dog][aria-hidden=true]").ShouldNotBeNull();
+        register.Find(".auth-head svg.dog-small[data-dog][aria-hidden=true]").ShouldNotBeNull();
+        login.FindAll(".auth-side .dog-small").ShouldBeEmpty();
         login.FindAll(".auth-side img").ShouldBeEmpty("the static picture is replaced by the inline dog");
         login.FindAll("input[autofocus], h1").Count.ShouldBeGreaterThan(0);
     }
