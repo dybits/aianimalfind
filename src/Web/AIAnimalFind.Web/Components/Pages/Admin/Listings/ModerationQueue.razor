@@ -2,6 +2,7 @@
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Main
+@layout AdminLayout
 @attribute [Authorize(Policy = SessionCookie.ModeratorPolicy)]
 @* Convenience only (BR-7): the policy checks the ticket role. Main asks Auth for the current role on every call and answers 403 for a
    revoked Moderator (the access denied page) and 503 when Auth cannot be asked ("Moderation is temporarily unavailable"). *@
@@ -14,21 +15,25 @@
 
 @if (_unavailable)
 {
-    <p class="notice" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
+    <p class="notice notice-error" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
 }
 else if (_queue is { Total: 0 })
 {
-    <p data-queue-empty>@UiText.NoReportedListings</p>
+    <div class="empty">
+        <p class="empty-title" data-queue-empty>@UiText.NoReportedListings</p>
+    </div>
 }
 else if (_queue is not null)
 {
-    <ul class="listing-list" data-moderation-queue>
+    <ul class="listing-list admin-list" data-moderation-queue>
         @foreach (var item in _queue.Items ?? [])
         {
             <li class="listing-row">
-                <div>
-                    <a href="/admin/listings/@item.ListingId.ToString("D")">@item.Title</a>
-                    <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
+                <div class="queue-row">
+                    <div class="queue-title">
+                        <a href="/admin/listings/@item.ListingId.ToString("D")">@item.Title</a>
+                        <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
+                    </div>
                     <p class="hint">
                         <span data-report-count>@UiText.ReportCount(item.OpenReportCount)</span>,
                         oldest on @item.OldestOpenReportAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)
@@ -44,15 +49,15 @@ else if (_queue is not null)
         }
     </ul>
 
-    <nav aria-label="Pages">
+    <nav aria-label="Pages" class="pager">
         @if (CurrentPage > 1)
         {
-            <a href="/admin/listings/reports?page=@(CurrentPage - 1)">Previous page</a>
+            <a class="button button-sm secondary" href="/admin/listings/reports?page=@(CurrentPage - 1)"><Icon Name="chev-left" />Previous page</a>
         }
 
         @if (CurrentPage * PageSize < _queue.Total)
         {
-            <a href="/admin/listings/reports?page=@(CurrentPage + 1)">Next page</a>
+            <a class="button button-sm secondary" href="/admin/listings/reports?page=@(CurrentPage + 1)">Next page<Icon Name="chev-right" /></a>
         }
     </nav>
 }

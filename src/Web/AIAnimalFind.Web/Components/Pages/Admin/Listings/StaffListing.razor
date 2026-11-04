@@ -3,6 +3,7 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
+@layout AdminLayout
 @attribute [Authorize(Policy = SessionCookie.ModeratorPolicy)]
 @* Convenience only (BR-7): the policy checks the ticket role. Every call goes to Main, which asks Auth for the current role; a 403 sends the
    person to the access denied page, a 503 role-check-unavailable shows "Moderation is temporarily unavailable". Personal data on this page
@@ -28,12 +29,12 @@ else if (_view?.Listing is { } listing)
 
     @if (StatusMessage is not null)
     {
-        <p class="notice" role="status" data-moderation-done>@StatusMessage</p>
+        <p class="notice notice-ok" role="status" data-moderation-done>@StatusMessage</p>
     }
 
     @if (_message is not null)
     {
-        <p class="notice" role="alert" data-moderation-message>@_message</p>
+        <p class="notice notice-error" role="alert" data-moderation-message>@_message</p>
     }
 
     @if (listing.Status == "Removed" && listing.Removal is { } removal)
@@ -41,167 +42,167 @@ else if (_view?.Listing is { } listing)
         <p data-removal>Removed - @removal.Reason</p>
     }
 
-    <section aria-label="Photos">
-        @if ((listing.Photos ?? []).Count == 0)
-        {
-            <p class="no-photo">@UiText.NoPhoto</p>
-        }
-        else
-        {
-            <ul class="gallery">
-                @foreach (var photo in listing.Photos!.OrderBy(photo => photo.Position))
+    <div class="admin-grid">
+        <div class="admin-panel">
+            <section aria-label="Photos">
+                @if ((listing.Photos ?? []).Count == 0)
                 {
-                    <li>
-                        <a href="@ListingPhotoProxyEndpoint.PathOf(listing.Id, photo.Id, "full")">
-                            <img src="@ListingPhotoProxyEndpoint.PathOf(listing.Id, photo.Id, "thumb")" loading="lazy" alt="Photo @(photo.Position + 1)" />
-                        </a>
-                    </li>
+                    <p class="no-photo">@UiText.NoPhoto</p>
                 }
-            </ul>
-        }
-    </section>
-
-    <dl class="facts">
-        <dt>Kind</dt>
-        <dd>@listing.Type @(listing.Species?.ToLowerInvariant())</dd>
-        <dt>Date</dt>
-        <dd>@listing.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
-        <dt>Area</dt>
-        <dd>@listing.AreaText</dd>
-        @if (listing.ExactLocation is { } exact)
-        {
-            <dt>Exact location</dt>
-            <dd data-exact-location>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(listing.ChipNumber))
-        {
-            <dt>Microchip number</dt>
-            <dd>@listing.ChipNumber</dd>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(listing.AuthorEmail))
-        {
-            <dt>Author</dt>
-            <dd data-author-email>@listing.AuthorEmail</dd>
-        }
-    </dl>
-
-    @if (!string.IsNullOrWhiteSpace(listing.Description))
-    {
-        <section aria-label="Description">
-            <h2>Description</h2>
-            <p class="description">@listing.Description</p>
-        </section>
-    }
-
-    <section aria-label="Reports">
-        <h2>Reports</h2>
-        @if (_reports.Count == 0)
-        {
-            <p>No reports.</p>
-        }
-        else
-        {
-            <ul class="report-list" data-reports>
-                @foreach (var report in _reports)
+                else
                 {
-                    <li>
-                        <strong>@UiText.ReportReasonText(report.Reason)</strong>
-                        <span class="hint">@UiText.ReportResolutionText(report.Resolution) - @report.CreatedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span>
-                        @if (!string.IsNullOrWhiteSpace(report.Comment))
+                    <ul class="gallery">
+                        @foreach (var photo in listing.Photos!.OrderBy(photo => photo.Position))
                         {
-                            <p>@report.Comment</p>
+                            <li>
+                                <a href="@ListingPhotoProxyEndpoint.PathOf(listing.Id, photo.Id, "full")">
+                                    <img src="@ListingPhotoProxyEndpoint.PathOf(listing.Id, photo.Id, "thumb")" loading="lazy" alt="Photo @(photo.Position + 1)" />
+                                </a>
+                            </li>
                         }
-
-                        @* An erased reporter has no email (FEAT-010): the report stays, shown as from a deleted user. *@
-                        <p class="hint" data-reporter>Reported by @DisplayName(report.ReporterEmail)</p>
-                    </li>
+                    </ul>
                 }
-            </ul>
-        }
-    </section>
+            </section>
 
-    <section aria-label="Audit trail">
-        <h2>Audit trail</h2>
-        @if (_audit.Count == 0)
-        {
-            <p>No moderator action yet.</p>
-        }
-        else
-        {
-            <ul class="audit-list" data-audit>
-                @foreach (var entry in _audit)
+            <dl class="facts">
+                <div><dt>Kind</dt><dd>@listing.Type @(listing.Species?.ToLowerInvariant())</dd></div>
+                <div><dt>Date</dt><dd>@listing.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd></div>
+                <div><dt>Area</dt><dd>@listing.AreaText</dd></div>
+                @if (listing.ExactLocation is { } exact)
                 {
-                    <li>
-                        <strong>@UiText.AuditActionText(entry.Action)</strong>
-                        <span class="hint">@entry.OccurredAt.ToString("d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) UTC - @DisplayName(entry.ActorEmail)</span>
-                        @if (UiText.AuditOutcomeText(entry.ResultingStatus, entry.ActiveLimitApplied) is { Length: > 0 } outcome)
-                        {
-                            <span class="hint" data-audit-outcome>@outcome</span>
-                        }
-
-                        <p>@entry.Reason</p>
-                    </li>
+                    <div><dt>Exact location</dt><dd data-exact-location>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd></div>
                 }
-            </ul>
-        }
-    </section>
 
-    <section aria-label="Actions">
-        <h2>Actions</h2>
+                @if (!string.IsNullOrWhiteSpace(listing.ChipNumber))
+                {
+                    <div><dt>Microchip number</dt><dd>@listing.ChipNumber</dd></div>
+                }
 
-        @if (listing.Status != "Removed")
-        {
-            <EditForm Model="_removeInput" FormName="remove" OnSubmit="RemoveAsync" method="post" novalidate data-submit-once>
-                <div class="field">
-                    <label for="remove-reason">Reason for removing this listing</label>
-                    <textarea id="remove-reason" name="RemoveInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "remove" ? "true" : null)">@_removeInput.Reason</textarea>
-                    @if (_invalid == "remove")
-                    {
-                        <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
-                    }
-                </div>
-                <SubmitButton Label="Remove listing" />
-            </EditForm>
-        }
-        else
-        {
-            <EditForm Model="_restoreInput" FormName="restore" OnSubmit="RestoreAsync" method="post" novalidate data-submit-once>
-                <div class="field">
-                    <label for="restore-reason">Reason for restoring this listing</label>
-                    <textarea id="restore-reason" name="RestoreInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "restore" ? "true" : null)">@_restoreInput.Reason</textarea>
-                    @if (_invalid == "restore")
-                    {
-                        <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
-                    }
-                </div>
-                <SubmitButton Label="Restore listing" />
-            </EditForm>
-        }
+                @if (!string.IsNullOrWhiteSpace(listing.AuthorEmail))
+                {
+                    <div><dt>Author</dt><dd data-author-email>@listing.AuthorEmail</dd></div>
+                }
+            </dl>
 
-        @if (_reports.Any(report => report.IsOpen))
-        {
-            <EditForm Model="_dismissInput" FormName="dismiss" OnSubmit="DismissAsync" method="post" novalidate data-submit-once>
-                <div class="field">
-                    <label for="dismiss-reason">Reason for dismissing the reports</label>
-                    <textarea id="dismiss-reason" name="DismissInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "dismiss" ? "true" : null)">@_dismissInput.Reason</textarea>
-                    @if (_invalid == "dismiss")
-                    {
-                        <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
-                    }
-                </div>
-                <SubmitButton Label="Dismiss reports" />
-            </EditForm>
-        }
-    </section>
+            @if (!string.IsNullOrWhiteSpace(listing.Description))
+            {
+                <section aria-label="Description">
+                    <h2>Description</h2>
+                    <p class="description">@listing.Description</p>
+                </section>
+            }
+
+            <section aria-label="Reports">
+                <h2>Reports</h2>
+                @if (_reports.Count == 0)
+                {
+                    <p>No reports.</p>
+                }
+                else
+                {
+                    <ul class="report-list" data-reports>
+                        @foreach (var report in _reports)
+                        {
+                            <li>
+                                <strong>@UiText.ReportReasonText(report.Reason)</strong>
+                                <span class="hint">@UiText.ReportResolutionText(report.Resolution) - @report.CreatedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span>
+                                @if (!string.IsNullOrWhiteSpace(report.Comment))
+                                {
+                                    <p>@report.Comment</p>
+                                }
+
+                                @* An erased reporter has no email (FEAT-010): the report stays, shown as from a deleted user. *@
+                                <p class="hint" data-reporter>Reported by @DisplayName(report.ReporterEmail)</p>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section aria-label="Audit trail">
+                <h2>Audit trail</h2>
+                @if (_audit.Count == 0)
+                {
+                    <p>No moderator action yet.</p>
+                }
+                else
+                {
+                    <ul class="audit-list" data-audit>
+                        @foreach (var entry in _audit)
+                        {
+                            <li>
+                                <strong>@UiText.AuditActionText(entry.Action)</strong>
+                                <span class="hint">@entry.OccurredAt.ToString("d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) UTC - @DisplayName(entry.ActorEmail)</span>
+                                @if (UiText.AuditOutcomeText(entry.ResultingStatus, entry.ActiveLimitApplied) is { Length: > 0 } outcome)
+                                {
+                                    <span class="hint" data-audit-outcome>@outcome</span>
+                                }
+
+                                <p>@entry.Reason</p>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        <div class="admin-panel">
+            <section aria-label="Actions">
+                <h2>Actions</h2>
+
+                @if (listing.Status != "Removed")
+                {
+                    <EditForm Model="_removeInput" FormName="remove" OnSubmit="RemoveAsync" method="post" novalidate data-submit-once>
+                        <div class="field">
+                            <label for="remove-reason">Reason for removing this listing</label>
+                            <textarea id="remove-reason" name="RemoveInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "remove" ? "true" : null)">@_removeInput.Reason</textarea>
+                            @if (_invalid == "remove")
+                            {
+                                <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
+                            }
+                        </div>
+                        <SubmitButton Label="Remove listing" Danger="true" />
+                    </EditForm>
+                }
+                else
+                {
+                    <EditForm Model="_restoreInput" FormName="restore" OnSubmit="RestoreAsync" method="post" novalidate data-submit-once>
+                        <div class="field">
+                            <label for="restore-reason">Reason for restoring this listing</label>
+                            <textarea id="restore-reason" name="RestoreInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "restore" ? "true" : null)">@_restoreInput.Reason</textarea>
+                            @if (_invalid == "restore")
+                            {
+                                <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
+                            }
+                        </div>
+                        <SubmitButton Label="Restore listing" />
+                    </EditForm>
+                }
+
+                @if (_reports.Any(report => report.IsOpen))
+                {
+                    <EditForm Model="_dismissInput" FormName="dismiss" OnSubmit="DismissAsync" method="post" novalidate data-submit-once>
+                        <div class="field">
+                            <label for="dismiss-reason">Reason for dismissing the reports</label>
+                            <textarea id="dismiss-reason" name="DismissInput.Reason" rows="3" maxlength="@ModerationReasonInput.MaxReasonLength" autocomplete="off" aria-invalid="@(_invalid == "dismiss" ? "true" : null)">@_dismissInput.Reason</textarea>
+                            @if (_invalid == "dismiss")
+                            {
+                                <p class="field-error" role="alert">@UiText.ModerationReasonRequired</p>
+                            }
+                        </div>
+                        <SubmitButton Label="Dismiss reports" />
+                    </EditForm>
+                }
+            </section>
+        </div>
+    </div>
 }
 else if (_state == PageState.Unavailable)
 {
     <PageTitle>Moderation</PageTitle>
 
     <h1>Moderation</h1>
-    <p class="notice" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
+    <p class="notice notice-error" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
 }
 
 @code {

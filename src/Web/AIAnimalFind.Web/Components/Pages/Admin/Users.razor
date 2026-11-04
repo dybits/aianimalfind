@@ -4,6 +4,7 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Auth.Users
 @using AIAnimalFind.Web.Main
+@layout AdminLayout
 @attribute [Authorize(Policy = SessionCookie.AdminPolicy)]
 @* Convenience only (BR-1): the policy checks the ticket role. Auth re-reads the caller's current roles on every call, so a demoted Admin with
    an unexpired cookie gets 403 and is sent to /access-denied before any user data is shown. A role change is a POST with the antiforgery token

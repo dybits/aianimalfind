@@ -1,5 +1,6 @@
 @page "/admin"
 @using AIAnimalFind.Web.Auth
+@layout AdminLayout
 @attribute [Authorize(Policy = SessionCookie.AdminPolicy)]
 @* Convenience only (BR-7): Auth checks the current roles on every API call. A signed-in non-admin is sent to /access-denied. *@
 
@@ -7,7 +8,7 @@
 
 <h1>Administration</h1>
 
-<ul class="admin-links">
-    <li><a href="/admin/users">@UiText.UsersLink</a></li>
-    <li><a href="/admin/listings/reports">Reported listings</a></li>
+<ul class="link-tiles">
+    <li><a href="/admin/users"><Icon Name="user" />@UiText.UsersLink<Icon Name="chev-right" /></a></li>
+    <li><a href="/admin/listings/reports"><Icon Name="flag" />Reported listings<Icon Name="chev-right" /></a></li>
 </ul>
