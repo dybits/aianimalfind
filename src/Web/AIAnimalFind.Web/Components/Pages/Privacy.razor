@@ -1,0 +1,81 @@
+@page "/privacy"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@attribute [AllowAnonymous]
+@* Public on purpose: a static information page, the same for everyone. It shows no personal data of any user and calls no service.
+   The text must stay true: change it together with a new LastUpdated date and a new revision in PrivacyPageTests (FEAT-015). *@
+
+<PageTitle>Privacy - AIAnimalFind</PageTitle>
+
+<h1>Privacy</h1>
+<p>Last updated: <span data-last-updated>@LastUpdated.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span>. This page explains what AIAnimalFind does with your data. It is information, not legal advice.</p>
+
+<h2>Who runs this site</h2>
+<p>AIAnimalFind is run by Dzianis Lukashevich. You can write to us at <a href="mailto:20220547@student.ehu.lt">20220547@student.ehu.lt</a>.</p>
+
+<h2>What we store about your account</h2>
+<p>Your e-mail address and either a password or a link to your Google account. Passwords are stored only as a salted hash, never as plain text. If you sign in with Google, Google tells us your verified e-mail address; we never see your Google password. We do not ask for a phone number. If you register with a password you must confirm your e-mail address through a link.</p>
+
+<h2>What you publish in a listing</h2>
+<p>Lost or found, species, title, description, the place (as text), the date, and optional breed, colour, size, collar and chip number, plus up to 5 photos. For found animals you can say where the animal is now, or that you only saw it.</p>
+
+<h2>What other people can see</h2>
+<p>Everyone, signed in or not, can see a listing: the type, species, title, description, the place text, the date, breed, colour, size, collar, whether a chip number exists, where the animal is now, the photos and an approximate location. They cannot see your e-mail address, the exact location or the chip number.</p>
+<p>Staff (Moderators and Admins) can also see the exact location, the chip number and your account e-mail address, and the e-mail addresses of people who reported a listing.</p>
+
+<h2>Location</h2>
+<p>We store the exact point you choose. Public pages show the centre of a grid square of about 300 metres instead, so the shown point can be up to about 215 metres away from the real one. Only you and staff see the exact point. The "Use my current location" button asks your browser for your position only when you press it, and the position only fills in the form. On the search page the position you search around is part of the page address (rounded to about 100 metres), so it appears in your browser history and is sent to our server to find nearby listings.</p>
+
+<h2>Photos</h2>
+<p>We re-save each photo when you upload it. This removes location, camera and other hidden data from the file and we do not keep the original. The picture itself can still show a place or a person, so choose your photos with care. Photos of an active listing can be seen by anyone.</p>
+
+<h2>Contact between users</h2>
+<p>Nothing is shared automatically. A signed-in user can ask a listing owner to exchange e-mail addresses. The request names 1 to 3 of the sender's own active listings and needs their agreement; there is no free-text message. The owner sees the request and decides. Your address is shared only if you accept, and only in an e-mail to the two of you. If you decline or do not answer within 7 days, nothing is shared and the sender cannot see why. After that you talk by normal e-mail; we do not read or keep those messages. We keep a record that two people agreed to share addresses (who, with whom, which listing, when) until one of the listings or accounts involved is deleted. Requests that ended without sharing are deleted 30 days after they end. Be careful with personal details and never pay money in advance.</p>
+
+<h2>E-mails we send</h2>
+<p>Only these: the link to confirm your address; "someone would like to contact you about your listing" (it does not name the sender); "your request was accepted" with the other person's address; "your request was not accepted"; and one confirmation when you delete your account. They are sent through Microsoft Azure Communication Services. There is no newsletter, no advertising and no tracking in them.</p>
+
+<h2>Cookies</h2>
+<p>We use two cookies of our own, both needed for the site to work, and no others: one keeps you signed in (for up to 14 days from signing in; it is set when you sign in or create an account) and one protects forms against forgery. We do not use analytics, advertising or tracking. The sign-in button of Google (see below) may use Google's own cookies on the Sign in and Create account pages; we do not control them.</p>
+
+<h2>Outside services</h2>
+<ul>
+    <li>OpenStreetMap: on the pages with a map (the search page and the pages where you publish or edit a listing), your browser loads map pictures from OpenStreetMap, which therefore sees your IP address, the part of the map you look at and the name of this site. When you are signed in and search for an address, our server sends the text you typed to OpenStreetMap's search service, which sees our server and not you.</li>
+    <li>Google: on the Sign in and Create account pages only, your browser loads Google's sign-in button, so Google sees your IP address there. No other page loads anything from Google.</li>
+    <li>Microsoft Azure: our data is stored on Microsoft Azure, and our e-mails are sent through it.</li>
+    <li>No other outside service receives your data today.</li>
+</ul>
+
+<h2>Logs and abuse protection</h2>
+<p>As set up today, our server logs record account events (such as sign-in) with a shortened e-mail address and the IP address of the request. They do not record listing positions, address search text or full e-mail addresses. To stop abuse we limit how often the same account or IP address can use some actions.</p>
+
+<h2>Reports and moderation</h2>
+<p>Anyone signed in can report a listing. Staff see the report and the reporter's e-mail address; the listing owner does not. Staff actions are recorded (who, when, why) with the staff member's account id and e-mail address; if that person deletes their account, the e-mail address is removed and only an anonymous id stays.</p>
+
+<h2>How long we keep data</h2>
+<p>Listings, photos and accounts stay until they are deleted; nothing expires by itself. Closing a listing hides it from the public but keeps it. Deleting a single listing hides it at once and deletes its photos; its written details stay in our database, hidden, until you delete your account. Some small records have a fixed life: a sign-in session record is removed one day after it expires, and an e-mail confirmation record after 30 days.</p>
+
+<h2>Deleting your account</h2>
+<p>Choose "Delete my account" on your account page. It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the comments of your reports and your contact requests. Photo files are deleted by a job that retries until it succeeds, so it can take a short while. What stays: reports you filed on other people's listings (shown as from a deleted user), moderation records with an anonymous id only, and your e-mail address only until one confirmation e-mail has been sent (at most 24 hours after deletion). Backups can keep copies for up to 7 days. There is no data export yet; write to us at <a href="mailto:20220547@student.ehu.lt">20220547@student.ehu.lt</a> if you want a copy of your data.</p>
+
+<h2>Planned: AI photo matching (not running yet)</h2>
+<p>No photo or listing is sent to any AI service today. Nothing on this site analyses your photos or compares listings with artificial intelligence now.</p>
+<p>We plan to add this later. It is not final: the work is paused, the details may change, and we have not decided when or whether it starts. This is what we currently intend:</p>
+<ul>
+    <li>Each photo of an active listing would be sent, one after another, to Anthropic (the company behind the Claude model) so the model can read what is visible: for example species, a guess at the breed, colours, size, collar and markings, and a short description. After the first photo, later photos would be sent together with what was already found, and the model would only add what is new.</li>
+    <li>What is sent to Anthropic would be the photo (already stripped of hidden data, see "Photos") and a fixed instruction. It would not include the title, place, description, your name or e-mail address, a phone number, the chip number or the location. The model would be told to ignore text in the picture and not to describe people, but a picture can still show them.</li>
+    <li>The short descriptions would be combined into one English text per listing and sent to Microsoft Azure OpenAI, which would turn it into a list of numbers (a "vector") that lets us compare listings. If Azure OpenAI is not available, another provider (Voyage AI) could be used instead.</li>
+    <li>The traits, the text and the vector would be stored in our own database on Microsoft Azure. Only the approximate location would be used, never the exact point.</li>
+    <li>We would compare listings by how similar the descriptions are, the distance between the approximate locations, the dates and the species, and suggest possible matches with a score. Suggestions can be wrong, and nothing would change or be contacted automatically. Who sees the suggestions is not decided.</li>
+    <li>If a listing is removed, closed or deleted, its AI data would be hidden at once and deleted within about 24 hours.</li>
+    <li>How long Anthropic and Microsoft keep the data they receive is not confirmed yet, so we state nothing about it here.</li>
+</ul>
+<p>Before this starts we will rewrite this section to say what really happens and change the "Last updated" date.</p>
+
+<h2>Changes</h2>
+<p>We change this page when what we do changes, and update the date above.</p>
+
+@code {
+    /// <summary>Changed by hand together with a new revision in PrivacyPageTests (Q3).</summary>
+    internal static readonly DateOnly LastUpdated = new(2026, 11, 4);
+}

@@ -190,6 +190,8 @@ public sealed partial class ConfigurationHygieneTests
             .SelectMany(file => EmailAddress().Matches(File.ReadAllText(file)).Select(m => (File: Path.GetRelativePath(SourceTree.WebProject, file), m.Value)))
             .Where(hit => !hit.Value.EndsWith("@example.com", StringComparison.OrdinalIgnoreCase) && !hit.Value.EndsWith("@example.org", StringComparison.OrdinalIgnoreCase))
             .Where(hit => !(hit.File == "appsettings.Development.json" && hit.Value == ProjectContactEmail))
+            // FEAT-015 (Q1): the operator published this one address on the privacy page, on purpose. No other file, no other address.
+            .Where(hit => !(hit.File == Path.Combine("Components", "Pages", "Privacy.razor") && hit.Value == ProjectContactEmail))
             .ToList();
 
         offenders.ShouldBeEmpty();

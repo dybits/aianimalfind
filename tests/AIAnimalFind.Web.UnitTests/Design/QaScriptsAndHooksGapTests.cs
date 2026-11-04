@@ -186,7 +186,7 @@ public sealed partial class QaScriptsAndHooksGapTests
 
     [Fact]
     [Trait("AC", "FEAT-014/S10")]
-    public void Decisions_NoNextStepLink_NoPrivacyLink_NoForgotPassword_NoDarkMode_NoMapOnDetails()
+    public void Decisions_NoNextStepLink_NoForgotPassword_NoDarkMode_NoMapOnDetails()
     {
         var components = Directory.EnumerateFiles(Path.Combine(SourceTree.WebProject, "Components"), "*.razor", SearchOption.AllDirectories)
             .ToDictionary(f => Path.GetRelativePath(SourceTree.WebProject, f), File.ReadAllText);
@@ -194,7 +194,6 @@ public sealed partial class QaScriptsAndHooksGapTests
         var all = string.Concat(components.Values) + ui;
 
         all.ShouldNotContain("Continue to the listing", Case.Insensitive);
-        all.ShouldNotContain("href=\"/privacy", Case.Insensitive);
         all.ShouldNotContain("Forgot password", Case.Insensitive);
         all.ShouldNotContain("Forgot your password", Case.Insensitive);
         File.ReadAllText(Wwwroot("css", "site.css")).ShouldNotContain("prefers-color-scheme");

@@ -1,4 +1,5 @@
-@* The footer links only to pages that exist (no Privacy, About or legal link yet). Not drawn on the /admin pages. *@
+@* The footer links only to pages that exist (a unit test checks every link against the routes). Not drawn on the /admin pages. *@
+@inject NavigationManager Navigation
 
 <footer class="site-footer">
     <div class="footer-inner">
@@ -17,6 +18,7 @@
                     <li><a href="/login">Sign in</a></li>
                     <li><a href="/register">Create account</a></li>
                 }
+                <li><a href="/privacy" aria-current="@PrivacyCurrent()">Privacy</a></li>
             </ul>
         </nav>
     </div>
@@ -27,6 +29,13 @@
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    // Same path check as AdminLayout.Current: no query, no fragment, no trailing slash, case-insensitive. A null value draws no attribute.
+    private string? PrivacyCurrent()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        return string.Equals(path, "/privacy", StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    }
 
     protected override async Task OnInitializedAsync()
     {

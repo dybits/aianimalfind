@@ -1,7 +1,9 @@
+using System.Reflection;
 using AIAnimalFind.Web.Components.Account;
 using AIAnimalFind.Web.Components.Layout;
 using AIAnimalFind.Web.UnitTests.TestSupport;
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AIAnimalFind.Web.UnitTests.Design;
 
@@ -133,18 +135,57 @@ public sealed class HeaderFooterTests : WebTestContext
             ("I found a pet", "/listings/new?type=found"),
             ("Sign in", "/login"),
             ("Create account", "/register"),
+            ("Privacy", "/privacy"),
         ]);
     }
 
     [Fact]
     [Trait("AC", "FEAT-014/S2")]
-    public void Footer_SignedIn_OffersMyListingsInsteadOfSignIn_AndHasNoPrivacyLink()
+    public void Footer_SignedIn_OffersMyListingsInsteadOfSignIn_AndEndsWithPrivacy()
     {
         var cut = Render<SiteFooter>(p => p.AddCascadingValue(State(User())));
 
-        cut.FindAll("nav[aria-label='Footer'] a").Select(a => a.TextContent).ShouldBe(["Browse", "I lost a pet", "I found a pet", "My listings"]);
-        cut.Markup.ShouldNotContain("Privacy");
+        cut.FindAll("nav[aria-label='Footer'] a").Select(a => a.TextContent).ShouldBe(["Browse", "I lost a pet", "I found a pet", "My listings", "Privacy"]);
         cut.Find(".brand").TextContent.ShouldBe("AIAnimalFind");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-015/US-2/S3")]
+    [InlineData("/privacy", true)]
+    [InlineData("/Privacy/", true)]
+    [InlineData("/privacy?x=1#top", true)]
+    [InlineData("/", false)]
+    [InlineData("/listings", false)]
+    public void Footer_PrivacyLink_IsMarkedAsTheCurrentPageOnlyOnThePrivacyPage(string path, bool current)
+    {
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo(path);
+
+        var cut = Render<SiteFooter>(p => p.AddCascadingValue(State(Anonymous())));
+
+        var link = cut.Find("nav[aria-label='Footer'] a[href='/privacy']");
+        link.GetAttribute("aria-current").ShouldBe(current ? "page" : null);
+        cut.FindAll("nav[aria-label='Footer'] a[aria-current]").Count.ShouldBe(current ? 1 : 0);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-015/US-2/S5")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Footer_EveryLink_PointsToARoutableRazorPage(bool signedIn)
+    {
+        var routes = typeof(Program).Assembly.GetTypes()
+            .SelectMany(type => type.GetCustomAttributes<Microsoft.AspNetCore.Components.RouteAttribute>())
+            .Select(route => route.Template)
+            .ToList();
+        var cut = Render<SiteFooter>(p => p.AddCascadingValue(State(signedIn ? User() : Anonymous())));
+
+        var hrefs = cut.FindAll("nav[aria-label='Footer'] a[href]").Select(a => a.GetAttribute("href")!.Split('?', '#')[0]).ToList();
+
+        hrefs.ShouldContain("/privacy");
+        foreach (var href in hrefs)
+        {
+            routes.ShouldContain(href, $"the footer links to {href}, but no page has that route");
+        }
     }
 
     [Fact]
