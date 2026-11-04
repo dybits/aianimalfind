@@ -3603,3 +3603,51 @@ body {
 .page .form-actions {
   margin-top: var(--s4);
 }
+
+/* Footer at the bottom of short pages: the body is a column and the main area takes the spare height. The admin shell does the same with its paper. */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body > main.page,
+body > main.page-bleed,
+body > .admin-shell {
+  flex: 1 0 auto;
+}
+
+body > .site-footer {
+  flex: 0 0 auto;
+}
+
+/* Staff listing: the line under the heading, the lists and the action forms. */
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.report-list,
+.audit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-list > li,
+.audit-list > li {
+  margin-bottom: var(--s4);
+}
+
+.report-list .hint,
+.audit-list .hint {
+  display: inline-block;
+  margin-left: var(--s3);
+}
+
+.page-admin section[aria-label="Actions"] form {
+  margin-bottom: var(--s6);
+}

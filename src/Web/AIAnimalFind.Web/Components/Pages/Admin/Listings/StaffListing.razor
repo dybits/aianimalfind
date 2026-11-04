@@ -21,7 +21,7 @@ else if (_view?.Listing is { } listing)
     <PageTitle>@listing.Title</PageTitle>
 
     <h1>@listing.Title</h1>
-    <p>
+    <p class="meta-row">
         <span class="badge badge-@(listing.Status?.ToLowerInvariant())" data-status>@listing.Status</span>
         <a href="/listings/@listing.Id.ToString("D")">Public page</a>
         <a href="/admin/listings/reports">Reported listings</a>
