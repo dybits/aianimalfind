@@ -1,0 +1,154 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Components.Pages;
+using AIAnimalFind.Web.Hosting;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+using Microsoft.AspNetCore.Http;
+
+namespace AIAnimalFind.Web.UnitTests.Design;
+
+/// <summary>
+/// FEAT-015 QA: the privacy page names facts that the Web project itself decides (where a map or the Google button is drawn, which cookies
+/// exist, what the delete page promises). These tests tie the page text to that code, so a later change of the code that would make a
+/// sentence untrue fails here (BR-1, US-3).
+/// </summary>
+public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
+{
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRun();
+
+    private string PageText() =>
+        WhitespaceRun().Replace(string.Join(" ", Render<Privacy>(p => p.AddCascadingValue(State(Anonymous()))).Nodes.Select(n => n.TextContent)), " ").Trim();
+
+    [Theory]
+    [InlineData("/listings", true)]
+    [InlineData("/Listings", true)]
+    [InlineData("/listings/new", true)]
+    [InlineData("/listings/3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10/edit", true)]
+    [InlineData("/listings/3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10", false)]
+    [InlineData("/", false)]
+    [InlineData("/login", false)]
+    [InlineData("/register", false)]
+    [InlineData("/privacy", false)]
+    [InlineData("/account/delete", false)]
+    [Trait("AC", "FEAT-015/BR-1")]
+    public void OpenStreetMapSentence_MatchesThePagesThatDrawAMap(string path, bool map)
+    {
+        // The page says: the search page and the pages where you publish or edit a listing (and by omission not the details page).
+        ListingPaths.UsesMap(new PathString(path)).ShouldBe(map);
+        PageText().ShouldContain("on the pages with a map (the search page and the pages where you publish or edit a listing)");
+    }
+
+    [Theory]
+    [InlineData("/login", true)]
+    [InlineData("/register", true)]
+    [InlineData("/Login", true)]
+    [InlineData("/", false)]
+    [InlineData("/privacy", false)]
+    [InlineData("/listings", false)]
+    [InlineData("/listings/new", false)]
+    [InlineData("/account/delete", false)]
+    [Trait("AC", "FEAT-015/BR-1")]
+    public void GoogleSentence_MatchesTheOnlyTwoPagesWithTheGoogleProfile(string path, bool google)
+    {
+        CspProfiles.UsesGoogleProfile(new PathString(path)).ShouldBe(google);
+        CspProfiles.GooglePaths.Count.ShouldBe(2);
+        PageText().ShouldContain("on the Sign in and Create account pages only, your browser loads Google's sign-in button");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/BR-1")]
+    public void PrivacyPage_ItselfDrawsNoMapAndNoGoogleButton()
+    {
+        var path = new PathString("/privacy");
+        ListingPaths.UsesMap(path).ShouldBeFalse();
+        ListingPaths.UsesLocationProfile(path).ShouldBeFalse();
+        CspProfiles.UsesGoogleProfile(path).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/BR-1")]
+    public void CookieSentence_TwoCookiesOfOurOwn_MatchesTheCookieNamesInTheCode()
+    {
+        // "two cookies of our own": exactly two names are defined, both host-prefixed (Secure, no Domain), and no other cookie is written.
+        var names = typeof(SessionCookie).GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .Where(f => f.IsLiteral && f.Name.EndsWith("CookieName", StringComparison.Ordinal))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .Order()
+            .ToList();
+        names.ShouldBe(["__Host-aaf.af", "__Host-aaf.session"]);
+
+        var writers = SourceTree.ShippedFiles()
+            .Where(p => Path.GetExtension(p) is ".cs" or ".razor" or ".js")
+            .Where(p => Regex.IsMatch(File.ReadAllText(p), @"Cookies\.Append|\.Cookies\.Delete|document\.cookie|new CookieOptions", RegexOptions.None, TimeSpan.FromSeconds(5)))
+            .Select(p => Path.GetRelativePath(SourceTree.WebProject, p).Replace('\\', '/'))
+            .Order()
+            .ToList();
+        writers.ShouldBeEmpty("a new place that writes a cookie means /privacy (Cookies) must be revised first");
+
+        PageText().ShouldContain("We use two cookies of our own, both needed for the site to work, and no others");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/BR-1")]
+    public void DeleteAccountPage_AndPrivacyPage_SayTheSameNumbers()
+    {
+        var page = PageText();
+
+        // 7 days of backups and 24 hours of e-mail address are promised on both screens.
+        UiText.AccountDeleteBackupNote.ShouldContain("up to 7 days");
+        page.ShouldContain("Backups can keep copies for up to 7 days.");
+        UiText.AccountDeleteKeptEmail.ShouldContain("24 hours");
+        page.ShouldContain("(at most 24 hours after deletion)");
+
+        // The same four things go and the same three stay.
+        page.ShouldContain("It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the comments of your reports and your contact requests.");
+        UiText.AccountDeleteDeletedReportTexts.ShouldContain("comments of the reports you filed");
+        UiText.AccountDeleteKeptReports.ShouldContain("shown as from a deleted user");
+        page.ShouldContain("reports you filed on other people's listings (shown as from a deleted user)");
+        UiText.AccountDeleteKeptAudit.ShouldContain("anonymous id");
+        page.ShouldContain("moderation records with an anonymous id only");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/Q-B")]
+    public void DeleteListingWarning_AndPrivacyPage_AgreeOnWhatASingleDeleteDoes()
+    {
+        // The warning promises exactly what the page promises: hidden at once, photo files deleted, text stays hidden until the account goes.
+        UiText.DeleteWarning.ShouldContain("removes the listing from the site");
+        UiText.DeleteWarning.ShouldContain("deletes its photo files");
+        UiText.DeleteWarning.ShouldContain("text stays hidden until you delete your account");
+        PageText().ShouldContain("Deleting a single listing hides it at once and deletes its photos; its written details stay in our database, hidden, until you delete your account.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/Q-A")]
+    public void NoScreenPromisesMoreThanThePageDoes_NoOnlyToYouAndNoForGood()
+    {
+        // The page says staff can see the exact point and the e-mail address. No string of the site may say "only to you" about them.
+        var strings = typeof(UiText).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (f.Name, Value: (string)f.GetRawConstantValue()!))
+            .ToList();
+
+        strings.Where(s => Regex.IsMatch(s.Value, @"shown only to you|for good|never shared|only you can see", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(5)))
+            .Select(s => s.Name)
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/US-1/S1")]
+    public void LocationSentence_GridAndErrorFigures_AreAsTheFuzzerSaysThem()
+    {
+        // 300 m cell, error at most about 215 m: half the diagonal of a 300 m square is 212.1 m (rounded up to 215 on the page).
+        var halfDiagonal = 300d * Math.Sqrt(2) / 2d;
+        halfDiagonal.ShouldBeInRange(210d, 215d);
+
+        var text = PageText();
+        text.ShouldContain("grid square of about 300 metres");
+        text.ShouldContain("up to about 215 metres away from the real one");
+        text.ShouldContain("rounded to about 100 metres");
+    }
+}
