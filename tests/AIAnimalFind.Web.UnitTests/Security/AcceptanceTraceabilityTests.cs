@@ -224,8 +224,18 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-014/(S([1-9]|1[0-3])b?|NFR-[A-Za-z]+)$")]
     private static partial Regex Feature014Tag();
 
+    // FEAT-015 (privacy page): story scenarios FEAT-015/US-n/Sk (3 stories), the decisions FEAT-015/Q-A and Q-B, business rules and named rules.
+    [GeneratedRegex(@"^FEAT-015/(US-[1-3]/S\d+|Q-[AB]|BR-[1-6]|NFR-[A-Za-z]+)$")]
+    private static partial Regex Feature015Tag();
+
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-015/", StringComparison.Ordinal))
+        {
+            Feature015Tag().IsMatch(tag).ShouldBeTrue("FEAT-015 tags are FEAT-015/US-n/Sk, FEAT-015/Q-A, Q-B, BR-n or NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-014/", StringComparison.Ordinal))
         {
             Feature014Tag().IsMatch(tag).ShouldBeTrue("FEAT-014 tags are FEAT-014/S<n> (n 1 to 13, S9b) or FEAT-014/NFR-x");

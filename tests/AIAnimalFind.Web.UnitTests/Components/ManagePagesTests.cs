@@ -435,6 +435,24 @@ public sealed class ManagePagesTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-015/Q-B")]
+    public void DeleteWarning_SaysWhatTheCodeDoes_NotForGood()
+    {
+        UiText.DeleteWarning.ShouldBe("Deleting removes the listing from the site and deletes its photo files. Its text stays hidden until you delete your account. This cannot be undone.");
+        UiText.DeleteWarning.ShouldNotContain("for good");
+        UiText.DeleteWarning.ShouldContain("deletes its photo files");
+        UiText.DeleteWarning.ShouldContain("removes the listing from the site");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/Q-A")]
+    public void ExactPointTexts_DoNotClaimOnlyTheOwnerSeesIt()
+    {
+        UiText.PickerHint.ShouldBe("Click the map, search for an address or place, or enter the coordinates. The exact point is not shown publicly.");
+        UiText.AuthSideLocation.ShouldBe("The exact point of a listing is not shown publicly.");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-3/S5")]
     public void Delete_Render_IsAConfirmationWithTheWarning()
     {

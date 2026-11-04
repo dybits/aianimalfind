@@ -185,7 +185,7 @@ internal static class UiText
 
     // The location picker (FEAT-008, US-1 and US-2).
     public const string PickerLegend = "Where was the pet lost or found?";
-    public const string PickerHint = "Click the map, search for an address or place, or enter the coordinates. The exact point is shown only to you.";
+    public const string PickerHint = "Click the map, search for an address or place, or enter the coordinates. The exact point is not shown publicly.";
     public const string SearchAddressButton = "Find address";
     public const string SearchMapNeedsJavaScript = "The map needs JavaScript. Enter the address and press Find address, or type the coordinates and the radius.";
     public const string SearchMapNeedsJavaScriptAnonymous = "The map needs JavaScript. Type the coordinates and the radius.";
@@ -237,7 +237,7 @@ internal static class UiText
     public const string OnlyClosedCanBeReopened = "Only a closed listing can be reopened.";
     public const string ManageUnavailable = "This is temporarily unavailable. Please try again in a moment.";
     public const string CloseReasonRequired = "Choose a reason.";
-    public const string DeleteWarning = "Deleting removes the listing and its photos for good. This cannot be undone.";
+    public const string DeleteWarning = "Deleting removes the listing from the site and deletes its photo files. Its text stays hidden until you delete your account. This cannot be undone.";
 
     // Reports (US-6).
     public const string ReportThanks = "Thank you, a moderator will review this";
@@ -475,7 +475,7 @@ internal static class UiText
 
     // The side panel of the sign-in pages.
     public const string AuthSideTitle = "Your contact details stay private.";
-    public const string AuthSideLocation = "The exact point of a listing is shown only to you.";
+    public const string AuthSideLocation = "The exact point of a listing is not shown publicly.";
     public const string AuthSideEmail = "Your e-mail is shared only if you accept a request.";
 
     // The listing form (FEAT-014): steps, folded questions, the wait wording of an upload.
@@ -497,9 +497,9 @@ internal static class UiText
     public const string HomeBrowse = "Browse listings";
     public const string HomeRecentHeading = "Recently posted";
     public const string HomePrivacyLabel = "Privacy";
-    public const string HomePromiseLocationTitle = "Your exact location is shown only to you.";
+    public const string HomePromiseLocationTitle = "Your exact location is not shown publicly.";
     public const string HomePromiseLocationText = "The public page shows an approximate area.";
-    public const string HomePromiseEmailTitle = "Your e-mail stays private.";
+    public const string HomePromiseEmailTitle = "Your e-mail is not shown on listings.";
     public const string HomePromiseEmailText = "It is shared only if you accept a contact request.";
     public const string BackToListings = "Back to listings";
     public const string ApproximateAreaLabel = "Approximate area";
