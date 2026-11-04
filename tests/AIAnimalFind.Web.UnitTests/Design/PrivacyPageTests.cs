@@ -25,6 +25,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 11, 4), "E5A498168071BF492F45EC26481DC619E9541EB1AA0CA04B3A9B58BB4EAF613E"),
         // Same day: corrected before publication (QA D1, D2): retention and e-mail address wording.
         (new DateOnly(2026, 11, 4), "AB871B9100F62FF5E92306DA1FDECE7113A67E4F3F2C5D691286BC49909CBFD0"),
+        // Same day, still before publication (security SEC-015-01 to 04): single delete, logs, both-sides agreement, place text.
+        (new DateOnly(2026, 11, 4), "1799432B003102FDD702E2D712EC6281093574F8848FA193EA4ECF25895C8475"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -301,7 +303,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
         text.ShouldContain("They cannot see your e-mail address, the exact location or the chip number.");
         text.ShouldContain("Staff (Moderators and Admins) can also see the exact location, the chip number and your account e-mail address, and the e-mail addresses of people who reported a listing.");
-        text.ShouldContain("Deleting a single listing hides it at once and deletes its photos; its written details stay in our database, hidden, until you delete your account.");
+        text.ShouldContain("Deleting a single listing hides it at once and deletes its photos; its details, including the exact point and chip number, stay in our database, hidden, until you delete your account.");
         text.ShouldContain("We use two cookies of our own, both needed for the site to work, and no others");
         text.ShouldContain("Backups can keep copies for up to 7 days.");
         text.ShouldContain("nothing expires by itself");

@@ -102,7 +102,7 @@ public sealed class HomeDesignTests : WebTestContext
 
         var band = cut.Find("section.promises[aria-label=Privacy]");
         band.QuerySelectorAll(".promise h2").Select(h => h.TextContent).ShouldBe(["Your exact location is not shown publicly.", "Your e-mail is not shown on listings."]);
-        band.QuerySelectorAll(".promise p").Select(p => p.TextContent).ShouldBe(["The public page shows an approximate area.", "It is shared only if you accept a contact request."]);
+        band.QuerySelectorAll(".promise p").Select(p => p.TextContent).ShouldBe(["The public page shows an approximate area.", "It is shared only if both people agree to a contact request."]);
         cut.Markup.ShouldNotContain("style=");
         cut.FindAll("script").ShouldBeEmpty();
     }

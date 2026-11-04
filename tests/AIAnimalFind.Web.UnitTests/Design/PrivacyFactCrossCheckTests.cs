@@ -119,8 +119,8 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
         // The warning promises exactly what the page promises: hidden at once, photo files deleted, text stays hidden until the account goes.
         UiText.DeleteWarning.ShouldContain("removes the listing from the site");
         UiText.DeleteWarning.ShouldContain("deletes its photo files");
-        UiText.DeleteWarning.ShouldContain("text stays hidden until you delete your account");
-        PageText().ShouldContain("Deleting a single listing hides it at once and deletes its photos; its written details stay in our database, hidden, until you delete your account.");
+        UiText.DeleteWarning.ShouldContain("details, including the exact point and chip number, stay hidden until you delete your account");
+        PageText().ShouldContain("Deleting a single listing hides it at once and deletes its photos; its details, including the exact point and chip number, stay in our database, hidden, until you delete your account.");
     }
 
     [Fact]

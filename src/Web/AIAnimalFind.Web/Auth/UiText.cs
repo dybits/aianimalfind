@@ -237,7 +237,7 @@ internal static class UiText
     public const string OnlyClosedCanBeReopened = "Only a closed listing can be reopened.";
     public const string ManageUnavailable = "This is temporarily unavailable. Please try again in a moment.";
     public const string CloseReasonRequired = "Choose a reason.";
-    public const string DeleteWarning = "Deleting removes the listing from the site and deletes its photo files. Its text stays hidden until you delete your account. This cannot be undone.";
+    public const string DeleteWarning = "Deleting removes the listing from the site and deletes its photo files. Its details, including the exact point and chip number, stay hidden until you delete your account. This cannot be undone.";
 
     // Reports (US-6).
     public const string ReportThanks = "Thank you, a moderator will review this";
@@ -476,7 +476,7 @@ internal static class UiText
     // The side panel of the sign-in pages.
     public const string AuthSideTitle = "Your contact details stay off listings.";
     public const string AuthSideLocation = "The exact point of a listing is not shown publicly.";
-    public const string AuthSideEmail = "Your e-mail goes to another user only if you accept a request.";
+    public const string AuthSideEmail = "Your e-mail goes to another user only if both people agree.";
 
     // The listing form (FEAT-014): steps, folded questions, the wait wording of an upload.
     public const string StepPhotos = "Photos";
@@ -500,7 +500,7 @@ internal static class UiText
     public const string HomePromiseLocationTitle = "Your exact location is not shown publicly.";
     public const string HomePromiseLocationText = "The public page shows an approximate area.";
     public const string HomePromiseEmailTitle = "Your e-mail is not shown on listings.";
-    public const string HomePromiseEmailText = "It is shared only if you accept a contact request.";
+    public const string HomePromiseEmailText = "It is shared only if both people agree to a contact request.";
     public const string BackToListings = "Back to listings";
     public const string ApproximateAreaLabel = "Approximate area";
 

@@ -438,7 +438,7 @@ public sealed class ManagePagesTests : WebTestContext
     [Trait("AC", "FEAT-015/Q-B")]
     public void DeleteWarning_SaysWhatTheCodeDoes_NotForGood()
     {
-        UiText.DeleteWarning.ShouldBe("Deleting removes the listing from the site and deletes its photo files. Its text stays hidden until you delete your account. This cannot be undone.");
+        UiText.DeleteWarning.ShouldBe("Deleting removes the listing from the site and deletes its photo files. Its details, including the exact point and chip number, stay hidden until you delete your account. This cannot be undone.");
         UiText.DeleteWarning.ShouldNotContain("for good");
         UiText.DeleteWarning.ShouldContain("deletes its photo files");
         UiText.DeleteWarning.ShouldContain("removes the listing from the site");
@@ -451,7 +451,7 @@ public sealed class ManagePagesTests : WebTestContext
         UiText.PickerHint.ShouldBe("Click the map, search for an address or place, or enter the coordinates. The exact point is not shown publicly.");
         UiText.AuthSideLocation.ShouldBe("The exact point of a listing is not shown publicly.");
         UiText.AuthSideTitle.ShouldBe("Your contact details stay off listings.");
-        UiText.AuthSideEmail.ShouldBe("Your e-mail goes to another user only if you accept a request.");
+        UiText.AuthSideEmail.ShouldBe("Your e-mail goes to another user only if both people agree.");
     }
 
     [Fact]
