@@ -18,7 +18,8 @@ internal interface IRecentListings
 /// whatever the number of visitors (single flight); the others wait for that answer, but never longer than the wait limit. A moderated or closed listing can
 /// stay up to one lifetime; its link then gives the normal "no longer available" page and its photo is refused by the proxy at once.
 /// </summary>
-internal sealed class RecentListingsCache(TimeProvider time) : IDisposable
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Singleton for the whole process; the semaphore has no wait handle, and disposing it could race an in-flight Release.")]
+internal sealed class RecentListingsCache(TimeProvider time)
 {
     /// <summary>How long a good answer is used.</summary>
     internal static readonly TimeSpan SuccessLifetime = TimeSpan.FromSeconds(60);
@@ -28,6 +29,7 @@ internal sealed class RecentListingsCache(TimeProvider time) : IDisposable
 
     private static readonly IReadOnlyList<ListingSummaryWire> _none = [];
 
+    // Not disposed on purpose: a singleton for the whole process, the semaphore never creates a wait handle, and a Dispose could race an in-flight Release.
     private readonly SemaphoreSlim _refill = new(1, 1);
     private Entry? _entry;
 
@@ -91,8 +93,6 @@ internal sealed class RecentListingsCache(TimeProvider time) : IDisposable
             _refill.Release();
         }
     }
-
-    public void Dispose() => _refill.Dispose();
 
     private bool TryFresh(out IReadOnlyList<ListingSummaryWire> items)
     {

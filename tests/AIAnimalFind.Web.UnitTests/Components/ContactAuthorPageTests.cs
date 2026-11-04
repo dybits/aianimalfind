@@ -570,6 +570,23 @@ public sealed class ContactAuthorPageTests : WebTestContext
         cut.Find("form").ShouldNotBeNull();
     }
 
+    [Theory]
+    [InlineData("Available", true)]
+    [InlineData("RequestOpen", false)]
+    [InlineData("CoolDown", false)]
+    public void Get_TheListingReadFails_KeepsTheStateAndTheNeutralHeading(string state, bool showsForm)
+    {
+        Eligibility(state, Card(_m1, "Lost cat Rex"));
+        _main.Setup(m => m.GetListingAsync(_listing, Any)).ReturnsAsync(MainResult<ListingDetailsWire>.Failed(MainFailure.Unavailable(MainUnavailableReason.Timeout)));
+
+        var cut = RenderPage();
+
+        cut.Find("h1").TextContent.ShouldBe(ContactTexts.FormHeading(null));
+        cut.Find("h1").TextContent.ShouldBe("Contact request");
+        (cut.FindAll("form").Count == 1).ShouldBe(showsForm);
+        _http.Response.StatusCode.ShouldBe(200);
+    }
+
     // ---- the page itself ----
 
     [Fact]
