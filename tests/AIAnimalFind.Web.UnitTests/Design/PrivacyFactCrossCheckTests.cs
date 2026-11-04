@@ -101,7 +101,7 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
         UiText.AccountDeleteBackupNote.ShouldContain("up to 7 days");
         page.ShouldContain("Backups can keep copies for up to 7 days.");
         UiText.AccountDeleteKeptEmail.ShouldContain("24 hours");
-        page.ShouldContain("(at most 24 hours after deletion)");
+        page.ShouldContain("(within 24 hours after your data is erased; if erasure is delayed it can take longer, up to 30 days)");
 
         // The same four things go and the same three stay.
         page.ShouldContain("It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the comments of your reports and your contact requests.");

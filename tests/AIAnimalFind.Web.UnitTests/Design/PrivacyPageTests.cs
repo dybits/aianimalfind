@@ -23,6 +23,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
     private static readonly (DateOnly Date, string Hash)[] _revisions =
     [
         (new DateOnly(2026, 11, 4), "E5A498168071BF492F45EC26481DC619E9541EB1AA0CA04B3A9B58BB4EAF613E"),
+        // Same day: corrected before publication (QA D1, D2): retention and e-mail address wording.
+        (new DateOnly(2026, 11, 4), "AB871B9100F62FF5E92306DA1FDECE7113A67E4F3F2C5D691286BC49909CBFD0"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>

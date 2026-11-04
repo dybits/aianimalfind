@@ -474,9 +474,9 @@ internal static class UiText
     public const string PasswordsDoNotMatch = "The passwords do not match. Please enter both again.";
 
     // The side panel of the sign-in pages.
-    public const string AuthSideTitle = "Your contact details stay private.";
+    public const string AuthSideTitle = "Your contact details stay off listings.";
     public const string AuthSideLocation = "The exact point of a listing is not shown publicly.";
-    public const string AuthSideEmail = "Your e-mail is shared only if you accept a request.";
+    public const string AuthSideEmail = "Your e-mail goes to another user only if you accept a request.";
 
     // The listing form (FEAT-014): steps, folded questions, the wait wording of an upload.
     public const string StepPhotos = "Photos";
