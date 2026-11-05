@@ -4,6 +4,8 @@
 @attribute [AllowAnonymous]
 @* Public on purpose: this is where an anonymous person signs in. A signed-in person is sent on. *@
 @inject RedirectManager Redirect
+@inject Microsoft.Extensions.Options.IOptions<AIAnimalFind.Web.Hosting.GoogleOptions> Google
+@inject NavigationManager Navigation
 
 <PageTitle>Sign in</PageTitle>
 
@@ -25,7 +27,10 @@
             <GoogleSignInButton ReturnUrl="@ReturnUrl" />
 
             <div class="secondary-links">
-                <p class="hint">@UiText.GoogleHint</p>
+                @if (GoogleSignInButton.IsShown(Google.Value, Navigation))
+                {
+                    <p class="hint">@UiText.GoogleHint</p>
+                }
                 <p class="auth-foot">No account yet? <a href="/register">Create account</a></p>
             </div>
         </div>

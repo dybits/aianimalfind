@@ -55,7 +55,7 @@ public sealed class LoginPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-004/US-2/S3")]
-    public void Render_Anonymous_ShowsTheFormWithLabelsAutocompleteAndTheStaticGoogleHint()
+    public void Render_AnonymousGoogleOff_ShowsTheFormWithLabelsAutocompleteAndNoGoogleHint()
     {
         var cut = RenderLogin();
 
@@ -72,7 +72,8 @@ public sealed class LoginPageTests : WebTestContext
         password.GetAttribute("name").ShouldBe("Input.Password");
         cut.Find("form").GetAttribute("method").ShouldBe("post");
         cut.Find("button[type=submit]").TextContent.ShouldBe("Sign in");
-        cut.Find("p.hint").TextContent.ShouldBe("Signed up with Google? Use the Google button instead.");
+        cut.FindAll("p.hint").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain("Use the Google button");
         cut.Find("a[href='/register']").TextContent.ShouldBe("Create account");
         cut.Markup.ShouldNotContain("forgot", Case.Insensitive);
         _signIn.VerifyNoOtherCalls();

@@ -218,6 +218,31 @@ public sealed class GoogleSignInButtonTests : WebTestContext
     // ---- the pages ----
 
     [Fact]
+    [Trait("AC", "FEAT-004/US-3/S9")]
+    public void LoginPage_GoogleOff_ShowsNoHintAboutAGoogleButtonThatIsNotThere()
+    {
+        SetGoogle(enabled: false);
+
+        var cut = RenderLogin();
+
+        cut.FindAll("[data-google-signin]").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain(UiText.GoogleHint);
+        cut.Find("a[href='/register']").TextContent.ShouldBe("Create account");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-004/US-3/S9")]
+    public void LoginPage_GoogleOnButThePathHasNoGoogleProfile_ShowsNeitherTheButtonNorTheHint()
+    {
+        SetGoogle(enabled: true);
+
+        var cut = RenderLogin("/login/");
+
+        cut.FindAll("[data-google-signin]").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain(UiText.GoogleHint);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-004/US-3/S1")]
     public void LoginPage_GoogleEnabled_ShowsTheButtonAreaBelowThePasswordFormWithTheNote()
     {
@@ -231,6 +256,7 @@ public sealed class GoogleSignInButtonTests : WebTestContext
         cut.Find("[data-google-signin]").GetAttribute("data-return-url").ShouldBeNull();
         var order = cut.Markup;
         order.IndexOf("<form", StringComparison.Ordinal).ShouldBeLessThan(order.IndexOf("data-google-signin", StringComparison.Ordinal));
+        cut.Find("p.hint:not([data-google-note])").TextContent.ShouldBe(UiText.GoogleHint);
         cut.Find("p.hint:not([data-google-note])").TextContent.ShouldBe("Signed up with Google? Use the Google button instead.");
     }
 

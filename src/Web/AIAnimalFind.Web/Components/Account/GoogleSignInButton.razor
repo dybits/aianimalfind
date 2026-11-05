@@ -5,7 +5,7 @@
 @inject AntiforgeryStateProvider Antiforgery
 @inject NavigationManager Navigation
 
-@if (Google.Value.Enabled && CspProfiles.UsesGoogleProfile(CurrentPath))
+@if (IsShown(Google.Value, Navigation))
 {
     @* Hidden until google-signin.js runs, so without script nothing of the Google area shows. The script loads Google's library only now,
        on this page (BR-10). The attributes carry public values and the antiforgery request token; the nonce verifier of an attempt is
@@ -26,10 +26,14 @@
     [Parameter]
     public string? ReturnUrl { get; set; }
 
+    /// <summary>Whether the Google area is rendered: Google sign-in is on and the page has the Google CSP profile. The login page asks the same, so its hint about the Google button shows only when there is a button.</summary>
+    internal static bool IsShown(GoogleOptions options, NavigationManager navigation) =>
+        options.Enabled && CspProfiles.UsesGoogleProfile(PathOf(navigation));
+
+    private static PathString PathOf(NavigationManager navigation) => new("/" + navigation.ToBaseRelativePath(navigation.Uri).Split('?', '#')[0]);
+
     // The area only exists where the Google CSP profile applies (exact /login and /register): elsewhere (for example /login/)
     // Google's script would be blocked and the area would be broken.
-    private PathString CurrentPath => new("/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]);
-
     private string? SafeReturnUrl => ReturnUrlPolicy.IsAllowed(ReturnUrl) ? ReturnUrl : null;
 
     private string? CsrfToken => Antiforgery.GetAntiforgeryToken()?.Value;
