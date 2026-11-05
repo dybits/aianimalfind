@@ -1436,6 +1436,11 @@ details[open] > summary .chev {
   box-shadow: 0 0 0 1px var(--line);
 }
 
+/* Leaflet's own link blue (#0078a8) is 3.64:1 on its white panel; the focus blue of the design tokens clears 4.5:1 even over the darkest tile. */
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--focus);
+}
+
 .address-signin {
   margin: var(--s2) 0;
 }

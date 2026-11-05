@@ -113,6 +113,39 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S1")]
+    public void MapAttributionLink_UsesADesignTokenColourWithContrastOfAtLeast4Point5()
+    {
+        var css = Css();
+
+        css.ShouldContain(".leaflet-container .leaflet-control-attribution a {\n  color: var(--focus);\n}");
+        var focus = System.Text.RegularExpressions.Regex.Match(css, @"--focus:\s*#([0-9a-fA-F]{6});").Groups[1].Value;
+        focus.ShouldNotBeNullOrEmpty();
+
+        // Leaflet paints the panel white at 80 %: over the darkest tile that is #cccccc, over a light one nearly white.
+        Contrast(focus, "cccccc").ShouldBeGreaterThanOrEqualTo(4.5);
+        Contrast(focus, "ffffff").ShouldBeGreaterThanOrEqualTo(4.5);
+    }
+
+    private static double Contrast(string foreground, string background)
+    {
+        var a = Luminance(foreground);
+        var b = Luminance(background);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    private static double Luminance(string hex)
+    {
+        double Channel(int start)
+        {
+            var c = Convert.ToInt32(hex.Substring(start, 2), 16) / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(0)) + (0.7152 * Channel(2)) + (0.0722 * Channel(4));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
     public void TheSheet_IsReadable_NotMinified()
     {
         var lines = Css().Split('\n');
