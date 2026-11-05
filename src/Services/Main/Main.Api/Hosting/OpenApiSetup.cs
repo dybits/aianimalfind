@@ -51,6 +51,7 @@ internal static class OpenApiSetup
         options.AddOperationTransformer<PhotoResponseOperationTransformer>();
         options.AddOperationTransformer<ProblemResponseExamplesOperationTransformer>();
         options.AddOperationTransformer<SuccessExamplesOperationTransformer>();
+        options.AddOperationTransformer<JsonRequestExamplesOperationTransformer>();
         options.AddOperationTransformer<ResponseHeadersOperationTransformer>();
         options.AddOperationTransformer<QueryParameterDescriptionsOperationTransformer>();
     }

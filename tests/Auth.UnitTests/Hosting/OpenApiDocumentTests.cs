@@ -124,6 +124,45 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "US-3/S2")]
+    public void EveryOperation_WithAJsonBodyOrASuccessJsonResponse_HasAnExample()
+    {
+        var checkedBodies = 0;
+        var checkedResponses = 0;
+        foreach (var path in _document["paths"]!.AsObject())
+        {
+            foreach (var operation in path.Value!.AsObject())
+            {
+                var where = $"{operation.Key} {path.Key}";
+                var body = operation.Value!["requestBody"]?["content"]?.AsObject();
+                foreach (var media in body ?? [])
+                {
+                    if (media.Key is "application/json" or "multipart/form-data")
+                    {
+                        media.Value!["examples"].ShouldNotBeNull($"{where} request {media.Key} has no example");
+                        media.Value["examples"]!.AsObject().ShouldNotBeEmpty($"{where} request {media.Key} has no example");
+                        checkedBodies++;
+                    }
+                }
+
+                foreach (var response in operation.Value["responses"]!.AsObject().Where(r => r.Key.StartsWith('2')))
+                {
+                    var json = response.Value!["content"]?["application/json"];
+                    if (json is not null)
+                    {
+                        json["examples"].ShouldNotBeNull($"{where} response {response.Key} has no example");
+                        json["examples"]!.AsObject().ShouldNotBeEmpty($"{where} response {response.Key} has no example");
+                        checkedResponses++;
+                    }
+                }
+            }
+        }
+
+        checkedBodies.ShouldBeGreaterThanOrEqualTo(7);
+        checkedResponses.ShouldBeGreaterThanOrEqualTo(10);
+    }
+
+    [Fact]
+    [Trait("AC", "US-3/S2")]
     public void Logout_Succeeding_Has204WithoutABody()
     {
         Operation("/api/auth/logout", "post")["responses"]!["204"].ShouldNotBeNull();

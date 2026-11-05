@@ -140,6 +140,12 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
             }),
     }.ToFrozenDictionary();
 
+    /// <summary>Success statuses beyond the main one of an operation, when the endpoint documents more than one.</summary>
+    private static readonly FrozenDictionary<string, AdditionalResponse> _additional = new Dictionary<string, AdditionalResponse>
+    {
+        [EmailVerificationEndpoints.ResendName] = new("200", "The account is verified already: no mail was sent", new JsonObject { ["result"] = "AlreadyVerified" }),
+    }.ToFrozenDictionary();
+
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
@@ -154,6 +160,11 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         if (operation.Responses is not null && operation.Responses.TryGetValue(example.ResponseStatus, out var response))
         {
             AddExample(response.Content, example.Response, "A successful response");
+        }
+
+        if (_additional.TryGetValue(operation.OperationId, out var more) && operation.Responses is not null && operation.Responses.TryGetValue(more.Status, out var moreResponse))
+        {
+            AddExample(moreResponse.Content, more.Value, more.Summary);
         }
 
         return Task.CompletedTask;
@@ -178,6 +189,8 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         mediaType.Examples ??= new Dictionary<string, IOpenApiExample>();
         mediaType.Examples[ExampleName] = new OpenApiExample { Summary = summary, Value = value.DeepClone() };
     }
+
+    private sealed record AdditionalResponse(string Status, string Summary, JsonNode Value);
 
     private sealed record OperationExample(string ResponseStatus, JsonNode? Request, JsonNode? Response);
 }

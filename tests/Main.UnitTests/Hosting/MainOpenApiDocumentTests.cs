@@ -168,6 +168,55 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "Recheck/R-1")]
+    public void ChipNumberField_IsDescribedAsShownToTheAuthorAndToModerators()
+    {
+        var chip = Operation("/api/listings", "post")["requestBody"]!["content"]!["multipart/form-data"]!["schema"]!["properties"]!["chipNumber"]!;
+
+        chip["description"]!.GetValue<string>().ShouldContain("Shown to the author and to moderators.");
+        chip["description"]!.GetValue<string>().ShouldNotContain("author only");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Docs")]
+    public void EveryOperation_WithAJsonOrMultipartBodyOrASuccessJsonResponse_HasAnExample()
+    {
+        var checkedBodies = 0;
+        var checkedResponses = 0;
+        foreach (var path in _document["paths"]!.AsObject())
+        {
+            foreach (var operation in path.Value!.AsObject())
+            {
+                var where = $"{operation.Key} {path.Key}";
+                var body = operation.Value!["requestBody"]?["content"]?.AsObject();
+                foreach (var media in body ?? [])
+                {
+                    if (media.Key is "application/json" or "multipart/form-data")
+                    {
+                        media.Value!["examples"].ShouldNotBeNull($"{where} request {media.Key} has no example");
+                        media.Value["examples"]!.AsObject().ShouldNotBeEmpty($"{where} request {media.Key} has no example");
+                        checkedBodies++;
+                    }
+                }
+
+                foreach (var response in operation.Value["responses"]!.AsObject().Where(r => r.Key.StartsWith('2')))
+                {
+                    var json = response.Value!["content"]?["application/json"];
+                    if (json is not null)
+                    {
+                        json["examples"].ShouldNotBeNull($"{where} response {response.Key} has no example");
+                        json["examples"]!.AsObject().ShouldNotBeEmpty($"{where} response {response.Key} has no example");
+                        checkedResponses++;
+                    }
+                }
+            }
+        }
+
+        checkedBodies.ShouldBeGreaterThanOrEqualTo(8);
+        checkedResponses.ShouldBeGreaterThanOrEqualTo(15);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/US-4/S2")]
     public void WhereNow_IsDocumentedInTheFormTheExamplesAndTheResponses()
     {
