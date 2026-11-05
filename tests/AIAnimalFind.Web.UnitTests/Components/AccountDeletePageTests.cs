@@ -126,8 +126,10 @@ public sealed class AccountDeletePageTests : WebTestContext
             "All your listings, open or closed",
             "All photos of your listings",
             "The comments of the reports you filed",
+            "Your contact requests, sent and received",
         ]);
-        cut.FindAll("[data-kept] li").Count.ShouldBe(3);
+        cut.FindAll("[data-kept] li").Select(li => li.TextContent).ShouldContain("Server logs (account events with a shortened e-mail address and an IP address), which age out on their own schedule");
+        cut.FindAll("[data-kept] li").Count.ShouldBe(4);
         cut.Find("[data-backup-note]").TextContent.ShouldBe("Backups may keep copies for up to 7 days.");
         var button = cut.Find("button[type=submit]");
         button.TextContent.ShouldBe("Delete my account permanently");

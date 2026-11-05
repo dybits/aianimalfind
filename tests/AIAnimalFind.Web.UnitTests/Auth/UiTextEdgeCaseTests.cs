@@ -33,7 +33,9 @@ public sealed partial class UiTextEdgeCaseTests
         messages.Count.ShouldBeGreaterThan(25);
         foreach (var (name, text) in messages)
         {
-            Technical().IsMatch(text).ShouldBeFalse($"{name}: '{text}'");
+            // Recheck R-3: the deletion page must name "Server logs" like the privacy page does; every other word of it is still checked.
+            var checkedText = name == nameof(UiText.AccountDeleteKeptLogs) ? text.Replace("Server logs", "Logs", StringComparison.Ordinal) : text;
+            Technical().IsMatch(checkedText).ShouldBeFalse($"{name}: '{text}'");
         }
     }
 

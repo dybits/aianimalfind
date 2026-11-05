@@ -397,9 +397,11 @@ internal static class UiText
     public const string AccountDeleteDeletedListings = "All your listings, open or closed";
     public const string AccountDeleteDeletedPhotos = "All photos of your listings";
     public const string AccountDeleteDeletedReportTexts = "The comments of the reports you filed";
+    public const string AccountDeleteDeletedContactRequests = "Your contact requests, sent and received";
     public const string AccountDeleteKeptAudit = "Moderation and audit entries, which carry only an anonymous id and no name or email";
     public const string AccountDeleteKeptEmail = "Your email address, only to send you one confirmation email. It is deleted when the email is sent, at the latest 24 hours after your data is erased.";
     public const string AccountDeleteKeptReports = "Reports you filed on other people's listings stay in the moderation queue, shown as from a deleted user";
+    public const string AccountDeleteKeptLogs = "Server logs (account events with a shortened e-mail address and an IP address), which age out on their own schedule";
     public const string AccountDeletePasswordLabel = "Your current password";
     public const string AccountDeleteWordLabel = "Type DELETE to confirm";
     public const string AccountDeleteWordHint = "You signed in with Google and have no password, so type the word DELETE in capital letters.";

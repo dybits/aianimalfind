@@ -110,6 +110,12 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
         page.ShouldContain("reports you filed on other people's listings (shown as from a deleted user)");
         UiText.AccountDeleteKeptAudit.ShouldContain("anonymous id");
         page.ShouldContain("moderation records with an anonymous id only");
+
+        // Recheck R-3: the logs that stay and the contact requests that go are on both screens.
+        UiText.AccountDeleteKeptLogs.ShouldContain("age out on their own schedule");
+        page.ShouldContain("Server logs (account events with a shortened e-mail address and an IP address) are not erased when you delete your account; they age out on their own schedule.");
+        UiText.AccountDeleteDeletedContactRequests.ShouldContain("contact requests");
+        page.ShouldContain("the comments of your reports and your contact requests.");
     }
 
     [Fact]
