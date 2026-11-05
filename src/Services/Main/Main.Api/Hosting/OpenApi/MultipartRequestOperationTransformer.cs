@@ -98,7 +98,7 @@ internal sealed class MultipartRequestOperationTransformer : IOpenApiOperationTr
             ["breed"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 60, Description = "Up to 60 characters." },
             ["colour"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 100, Description = "Colour and markings, up to 100 characters." },
             ["size"] = Text("Small, Medium or Large (optional).", "Small", "Medium", "Large"),
-            ["chipNumber"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 23, Description = "Microchip number: letters and digits, up to 23. Shown to the author only." },
+            ["chipNumber"] = new OpenApiSchema { Type = JsonSchemaType.String, MaxLength = 23, Description = "Microchip number: letters and digits, up to 23. Shown to the author and to moderators." },
             ["collar"] = Text("Yes, No or Unknown (default Unknown).", "Yes", "No", "Unknown"),
             ["sightingOnly"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Description = "Found listings only: the animal was seen, not taken." },
             ["whereNow"] = Text(

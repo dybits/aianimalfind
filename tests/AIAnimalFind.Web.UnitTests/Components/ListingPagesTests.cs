@@ -82,7 +82,7 @@ public sealed class ListingPagesTests : WebTestContext
         cut.Markup.ShouldNotContain("54.7233");
         cut.Markup.ShouldNotContain("25.3327");
         cut.Markup.ShouldContain("Microchipped");
-        cut.Markup.ShouldNotContain("Only you see this");
+        cut.Markup.ShouldNotContain("Only you and the moderators see this");
         cut.Markup.ShouldNotContain("985112345678901");
         cut.Markup.ShouldNotContain("54.7234");
         cut.Markup.ShouldNotContain("This is your listing");
@@ -128,7 +128,9 @@ public sealed class ListingPagesTests : WebTestContext
         var cut = RenderDetails();
 
         cut.Markup.ShouldContain("This is your listing");
-        cut.Markup.ShouldContain("Only you see this");
+        cut.Markup.ShouldContain("Only you and the moderators see this");
+        cut.Find("section[aria-label=\"Only you and the moderators see this\"] h2").TextContent.ShouldBe("Only you and the moderators see this");
+        cut.Markup.ShouldNotContain("Only you see this");
         cut.Markup.ShouldContain("54.72341, 25.3322");
         cut.Markup.ShouldContain("985112345678901");
     }
