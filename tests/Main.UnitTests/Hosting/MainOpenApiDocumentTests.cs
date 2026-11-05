@@ -168,7 +168,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     }
 
     [Fact]
-    [Trait("AC", "Recheck/R-1")]
+    [Trait("AC", "FEAT-005/NFR-Docs")]
     public void ChipNumberField_IsDescribedAsShownToTheAuthorAndToModerators()
     {
         var chip = Operation("/api/listings", "post")["requestBody"]!["content"]!["multipart/form-data"]!["schema"]!["properties"]!["chipNumber"]!;
