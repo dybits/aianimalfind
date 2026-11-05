@@ -81,6 +81,23 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S1")]
+    public void Favicon_IsAPlainSvgInTheLampPostColours_AndTheAppLinksIt()
+    {
+        var svg = File.ReadAllText(Wwwroot("img", "favicon.svg"));
+        var app = File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor"));
+
+        svg.ShouldStartWith("<svg xmlns=\"http://www.w3.org/2000/svg\"");
+        svg.ShouldContain("#201c17");
+        svg.ShouldContain("#f5b81f");
+        svg.ShouldNotContain("<script", Case.Insensitive);
+        svg.ShouldNotContain("<style", Case.Insensitive);
+        svg.ShouldNotContain("style=", Case.Insensitive);
+        svg.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal).ShouldNotContain("http");
+        app.ShouldContain("<link rel=\"icon\" type=\"image/svg+xml\" href=\"/@Assets[\"img/favicon.svg\"]\" />");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-014/S1")]
     public void TheSheet_LoadsRubikFromThisOrigin_HasNoDarkModeAndKeepsHiddenWorking()
     {
         var css = Css();
