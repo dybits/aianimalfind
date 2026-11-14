@@ -222,10 +222,11 @@ public sealed class AuthDbContextModelTests : IDisposable
     public void Migrations_AllMigrations_MatchTheModel()
     {
         _context.Database.HasPendingModelChanges().ShouldBeFalse();
-        _context.Database.GetMigrations().ToList().Count.ShouldBe(6);
+        _context.Database.GetMigrations().ToList().Count.ShouldBe(7);
         _context.Database.GetMigrations().First().ShouldEndWith("_InitialAuthSchema");
         _context.Database.GetMigrations().Skip(1).First().ShouldEndWith("_GoogleSignInAndSessionStamp");
         _context.Database.GetMigrations().Skip(2).First().ShouldEndWith("_RecordGoogleEmailAuthority");
-        _context.Database.GetMigrations().Last().ShouldEndWith("_AddEmailVerificationTokens");
+        _context.Database.GetMigrations().Skip(5).First().ShouldEndWith("_AddEmailVerificationTokens");
+        _context.Database.GetMigrations().Last().ShouldEndWith("_AddReportingViewsAndEmailMasking");
     }
 }

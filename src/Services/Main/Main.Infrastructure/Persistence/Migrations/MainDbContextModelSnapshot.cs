@@ -487,10 +487,14 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ModerationActions", "main", t =>
                         {
+                            t.HasTrigger("TR_ModerationActions_AppendOnly");
+
                             t.HasCheckConstraint("CK_ModerationActions_Action", "[Action] IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_ModerationActions_ResultingStatus", "[ResultingStatus] IS NULL OR [ResultingStatus] IN (1, 2, 3)");
                         });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Main.Infrastructure.Erasure.PhotoFolderErasure", b =>
