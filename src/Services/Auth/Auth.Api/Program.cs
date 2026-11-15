@@ -1,3 +1,4 @@
+using AIAnimalFind.Observability;
 using Auth.Api.Features;
 using Auth.Api.Hosting;
 using Auth.Api.Hosting.KeyVault;
@@ -28,6 +29,7 @@ try
 
     builder.WebHost.ConfigureKestrel(AuthApiHostingExtensions.ConfigureKestrel);
     builder.Services.AddAuthApi(builder.Configuration, builder.Environment);
+    builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-auth");
 
     var app = builder.Build();
 

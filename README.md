@@ -552,6 +552,34 @@ is outside `/api/`, or when a service address is not a plain https origin.
 | Service to service | Auth calls Main (`/internal/**`) and Main calls Auth (JWKS, the live role check) directly, not through the gateway |
 | Instances | The rate-limit counters are in memory: one gateway instance. Scale-out needs a shared store (hosting feature) |
 
+## Tracing and correlation id
+
+Web, the gateway, Auth and Main register the same set-up from `src/BuildingBlocks/Observability`
+(`AddPlatformTelemetry`, OpenTelemetry): ASP.NET Core, `HttpClient` and SQL client instrumentation, plus the runtime
+metrics and the `AIAnimalFind.*` meters.
+
+- **One trace id per request.** The W3C `traceparent` header travels Web -> gateway -> Auth or Main, and the database
+  call is a child span of the service span. Health probes (`/health`, `/alive`) are not traced.
+- **The correlation id of the logs is that trace id.** Every JSON log line carries `TraceId`, `SpanId` and `ParentId`
+  in its `Scopes`, and every ProblemDetails answer carries `traceId`. To follow one request, search the logs of all
+  processes for its `TraceId`.
+- **SQL spans carry the statement with placeholders only** (`TOP(?)`, `@id`): no parameter value is recorded.
+- **Nothing is exported by default.** Set `OTEL_EXPORTER_OTLP_ENDPOINT` (and, if needed, the other standard
+  `OTEL_EXPORTER_OTLP_*` settings) to send spans and metrics to a collector such as Jaeger, the Aspire dashboard or
+  Azure Monitor. A value of `OTEL_EXPORTER_OTLP_HEADERS` that holds an API key is a secret and belongs in Key Vault.
+- **Local check without a collector:** start a process with `--Telemetry:ConsoleExporter=true` and its spans are
+  printed to the console.
+
+| Process | `service.name` |
+|---|---|
+| Web | `aianimalfind-web` |
+| Gateway | `aianimalfind-gateway` |
+| Auth | `aianimalfind-auth` |
+| Main | `aianimalfind-main` |
+
+The asynchronous path keeps the trace as well: Main stores the `traceparent` of the request with the outbox row and
+writes it into the `ListingStateV1` document that AiAnalysis reads.
+
 ## Running Web locally
 
 `src/Web/AIAnimalFind.Web` is the Blazor Web App (English UI): register, sign in with a password or with Google, a protected

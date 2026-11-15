@@ -1,3 +1,4 @@
+using AIAnimalFind.Observability;
 using Gateway.Api.Hosting;
 
 try
@@ -16,6 +17,7 @@ try
 
     builder.WebHost.ConfigureKestrel(GatewayHostingExtensions.ConfigureKestrel);
     builder.Services.AddGateway(builder.Configuration);
+    builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-gateway");
 
     var app = builder.Build();
 

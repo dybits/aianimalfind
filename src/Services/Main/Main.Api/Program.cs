@@ -1,3 +1,4 @@
+using AIAnimalFind.Observability;
 using Main.Api.Hosting;
 
 try
@@ -16,6 +17,7 @@ try
 
     builder.WebHost.ConfigureKestrel(MainApiHostingExtensions.ConfigureKestrel);
     builder.Services.AddMainApi(builder.Configuration, builder.Environment);
+    builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-main");
 
     var app = builder.Build();
 

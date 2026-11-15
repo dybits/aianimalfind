@@ -117,12 +117,17 @@ public sealed partial class ConfigurationHygieneTests
 
     [Fact]
     [Trait("AC", "FEAT-004/US-8/S8")]
-    public void ProjectFile_HasNoPackageOrProjectReference()
+    public void ProjectFile_HasNoPackageReferenceAndOnlyTheObservabilityProjectReference()
     {
         var project = File.ReadAllText(Path.Combine(SourceTree.WebProject, "AIAnimalFind.Web.csproj"));
 
         project.ShouldNotContain("PackageReference");
-        project.ShouldNotContain("ProjectReference");
+
+        // The one project Web may reference is the tracing set-up shared by every process: no service code, no Azure SDK, no secret.
+        var references = System.Text.RegularExpressions.Regex.Matches(project, "<ProjectReference Include=\"([^\"]+)\"")
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        references.ShouldBe([@"..\..\BuildingBlocks\Observability\AIAnimalFind.Observability.csproj"]);
         project.ShouldNotContain("UserSecretsId");
     }
 
