@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Gateway\Gateway.Api\Gateway.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\src\Gateway\Gateway.Api\appsettings.json" Link="gateway.appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Gateway\Gateway.Api\appsettings.Development.json" Link="gateway.appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

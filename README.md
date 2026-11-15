@@ -7,7 +7,7 @@ The Blazor web app **AIAnimalFind.Web** (register, password and Google sign-in, 
 
 ## Prerequisites
 
-- .NET SDK as pinned in `global.json` (`10.0.401`, newer feature bands are accepted).
+- .NET SDK `10.0.403` or a later patch of the `10.0.4xx` band (`global.json`, `rollForward: latestPatch`).
 - Azure CLI (`az`), signed in (`az login --tenant <tenant-id>`) - required for **every** local run of Auth.Api: it reads the
   secrets from Azure Key Vault and connects to the Azure SQL development database with your identity.
 - Access to the development vault `kv-aianimalfind-dev-sdc`: the owner has the role `Key Vault Secrets Officer`; anyone who
@@ -526,6 +526,32 @@ refuses to start, before the vault or the database is touched, with one line tha
 exit code 1. An address that is not a single valid email also stops the start, naming only the key. The address is not a secret
 (nothing goes into Key Vault) but it is logged only masked and never appears in a response.
 
+## API gateway
+
+`src/Gateway/Gateway.Api` is the single entry point of Web to the services: a reverse proxy (YARP) with three jobs.
+
+| Job | How |
+|---|---|
+| Routing | `/api/auth/**` goes to Auth; `/api/listings/**`, `/api/my/**`, `/api/contact-requests/**` and `/api/moderation/**` go to Main. Nothing else is proxied: the internal routes (`/internal/**`), the health endpoints, the JWKS document and the API reference of a service cannot be reached through the gateway (`404`) |
+| Authorization | The access token is validated with the rules of the services (RS256, `typ=at+jwt`, issuer, audience, lifetime; keys from the JWKS document of Auth). Every route names a policy: `anonymous`, `authenticated`, `staff` (Moderator or Admin) or `admin`. A protected route without a valid token is `401` and never reaches a service; a missing role is `403`. The services keep their own, finer checks (owner, live staff check, e-mail verification) |
+| Rate limiting | Sliding windows per client IP: `gateway-auth` (300 per minute) on the Auth routes, `gateway-general` (1200 per minute) on the Main routes. Above the limit: `429` with `Retry-After` and a ProblemDetails body. The finer limits per endpoint and per caller stay in the services |
+
+The route table is the `ReverseProxy:Routes` section of `appsettings.json`; the addresses of the services
+(`ReverseProxy:Clusters`) and the token settings (`Jwt:Issuer`, `Jwt:Audience`, `Jwt:JwksUrl`) belong to the environment
+(`appsettings.Development.json` locally). The gateway holds **no secret** and needs no `az login`. It refuses to start, with
+one line that names the key and no value, when a route has no known authorization policy or rate-limit policy, when a route
+is outside `/api/`, or when a service address is not a plain https origin.
+
+| What | Value |
+|---|---|
+| Gateway URL | `https://localhost:7401` |
+| `https://localhost:7401/health`, `/alive` | Readiness and liveness of the gateway itself: `200 Healthy` (status text only) |
+| Client address | The gateway trusts `X-Forwarded-For` from loopback only (or from `ForwardedHeaders:KnownProxies` / `KnownIPNetworks`) and passes exactly one address on to the services |
+| Auth is down | Protected routes answer `503 auth-keys-unavailable` with `Retry-After: 30` while the gateway has no signing keys; open routes keep working |
+| A service is down | `502` (or `504` after a timeout) with a ProblemDetails body `upstream-unavailable` and the trace id; no address and no error text |
+| Service to service | Auth calls Main (`/internal/**`) and Main calls Auth (JWKS, the live role check) directly, not through the gateway |
+| Instances | The rate-limit counters are in memory: one gateway instance. Scale-out needs a shared store (hosting feature) |
+
 ## Running Web locally
 
 `src/Web/AIAnimalFind.Web` is the Blazor Web App (English UI): register, sign in with a password or with Google, a protected
@@ -533,20 +559,23 @@ exit code 1. An address that is not a single valid email also stops the start, n
 **static server rendering** (no circuit, no WebSocket); a few small scripts under `wwwroot/js` add the show/hide password
 button, a double-submit guard and the countdown after "too many attempts". Every page also works without them.
 
-Web is the **only** caller of Auth (a server-side "backend for frontend", ADR-0011): the browser never talks to Auth, so Auth
-needs no CORS and no change. Web holds **no secret, no Key Vault provider and needs no `az login`**; the settings are the
-address of Auth and, for Google sign-in, the **public** OAuth client ID.
+Web is a server-side "backend for frontend" (ADR-0011): the browser never talks to a service, so the services need no CORS.
+Web itself reaches Auth and Main **only through the API gateway** (see "API gateway"). Web holds **no secret, no Key Vault
+provider and needs no `az login`**; the settings are the address of the gateway and, for Google sign-in, the **public** OAuth
+client ID.
 
 ```powershell
-# Start order: Auth first, then Web (two shells).
+# Start order: Auth and Main first, then the gateway, then Web (four shells).
 dotnet run --project src/Services/Auth/Auth.Api --launch-profile https     # needs az login, see "Run Auth.Api locally"
+dotnet run --project src/Services/Main/Main.Api --launch-profile https     # needs az login
+dotnet run --project src/Gateway/Gateway.Api --launch-profile https        # needs nothing from Azure
 dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https       # needs nothing from Azure
 ```
 
 | What | Value |
 |---|---|
 | Web URL | `https://localhost:7201` (`http://localhost:5201` only redirects to https) |
-| Auth address | `AuthApi:BaseUrl`, `https://localhost:7101/` in `appsettings.Development.json`. Outside Development there is no default and the start fails with one line that names the key |
+| Service addresses | `AuthApi:BaseUrl` and `MainApi:BaseUrl`, both `https://localhost:7401/` (the gateway) in `appsettings.Development.json`. Outside Development there is no default and the start fails with one line that names the key |
 | Google sign-in | `Authentication:Google:Enabled` (`false` in `appsettings.json`, `true` in `appsettings.Development.json`) and `Authentication:Google:ClientId` (the public client ID, **the same value as in Auth's `appsettings.Development.json`**; not a secret, no client secret exists in Web). When enabled the ID must look like `<digits>-<id>.apps.googleusercontent.com`, otherwise the start fails naming the key. When disabled there is no Google button, no `/account/google` endpoint and no Google source in the content security policy. See "Google sign-in in Web" |
 | Other settings | `AuthApi:Timeout` (65 s, above Auth's 60 s database connect timeout), `AuthApi:LogoutTimeout` (10 s), `Session:RefreshBeforeExpiry` (1 min), `Session:RefreshResultCacheDuration` (30 s), `Session:RefreshFailureBackoff` (30 s). All are validated at start |
 | Cookies | `__Host-aaf.session` (the signed-in session, HttpOnly, Secure, SameSite=Lax, encrypted, ends with Auth's 14-day limit, in chunks `C1`, `C2` when it is large) and `__Host-aaf.af` (anti-forgery, SameSite=Strict). No other cookie, no browser storage |

@@ -96,7 +96,9 @@ public sealed partial class ConfigurationHygieneTests
 
         baseUrl.Select(k => k.File).ShouldBe(["appsettings.Development.json"]);
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(SourceTree.WebProject, "appsettings.Development.json")));
-        document.RootElement.GetProperty("AuthApi").GetProperty("BaseUrl").GetString().ShouldBe("https://localhost:7101/");
+        // Web reaches Auth and Main through the API gateway: both addresses are the local gateway, never a service directly.
+        document.RootElement.GetProperty("AuthApi").GetProperty("BaseUrl").GetString().ShouldBe("https://localhost:7401/");
+        document.RootElement.GetProperty("MainApi").GetProperty("BaseUrl").GetString().ShouldBe("https://localhost:7401/");
         File.ReadAllText(Path.Combine(SourceTree.WebProject, "appsettings.json")).ShouldNotContain("BaseUrl");
     }
 
