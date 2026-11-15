@@ -119,6 +119,12 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-007/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(@"^FEAT-007/US-[1-7]/S\d+$", "FEAT-007 tags are FEAT-007/US-n/Sk");
+            return;
+        }
+
         var scenario = ScenarioTag().Match(tag);
         if (!scenario.Success)
         {

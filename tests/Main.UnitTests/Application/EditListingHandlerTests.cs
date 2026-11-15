@@ -44,7 +44,7 @@ public sealed class EditListingHandlerTests : IDisposable
         result.Value.Photos.Count.ShouldBe(3);
         result.Value.Photos.Select(photo => photo.Id).ShouldContain(_new1);
         result.Value.IsAuthor.ShouldBeTrue();
-        _fixture.OutboxRows.ShouldBe([(ListingBuilder.ListingId, _new1)]);
+        _fixture.OutboxRows.ShouldBe([ListingBuilder.ListingId]);
         _fixture.Commits.ShouldBe(1);
         _fixture.Journal.Count(entry => entry == "upload").ShouldBe(2);
         _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).ShouldBeEmpty();
@@ -68,7 +68,7 @@ public sealed class EditListingHandlerTests : IDisposable
         save.ShouldBeGreaterThanOrEqualTo(0);
         delete.ShouldBeGreaterThan(save);
         _fixture.Store.Verify(s => s.DeleteAsync(ListingBuilder.ListingId, removed, It.IsAny<CancellationToken>()), Times.Once);
-        _fixture.OutboxRows.Select(row => row.PhotoId).ShouldBe([_new1]);
+        _fixture.OutboxRows.ShouldBe([ListingBuilder.ListingId]);
     }
 
     [Fact]

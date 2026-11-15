@@ -38,8 +38,8 @@ public interface IUserErasureStore
     /// <summary>Deletes the reports (by anyone) about the author's listings. Returns the number of rows.</summary>
     Task<int> DeleteReportsOfAuthorListingsAsync(Guid userId, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the outbox rows of <c>PhotoUploadedV1</c> that name one of the listings (they hold the exact point). Returns the number of rows.</summary>
-    Task<int> DeletePhotoUploadedMessagesAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
+    /// <summary>Deletes the outbox rows of <c>ListingStateChangedV1</c> that name one of the listings (the listings are gone, so the rows have nothing to deliver). Returns the number of rows.</summary>
+    Task<int> DeleteListingStateMessagesAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
 
     /// <summary>Hard-deletes every listing of the author (the photo rows go with them). Returns the number of rows.</summary>
     Task<int> DeleteListingsAsync(Guid userId, CancellationToken cancellationToken);

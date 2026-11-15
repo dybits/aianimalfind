@@ -67,7 +67,10 @@ internal sealed class CreateListingFixture : IDisposable
 
     public List<Listing> Added { get; } = [];
 
-    public List<(Guid ListingId, Guid PhotoId)> OutboxRows { get; } = [];
+    /// <summary>The listing ids of the <c>ListingStateChangedV1</c> rows written, in order.</summary>
+    public List<Guid> OutboxRows { get; } = [];
+
+    public Mock<IListingStateSignal> Signal { get; } = new();
 
     public CreateListingFixture()
     {
@@ -91,6 +94,7 @@ internal sealed class CreateListingFixture : IDisposable
         Listings.Object,
         Authors.Object,
         Outbox.Object,
+        Signal.Object,
         Ids.Object,
         Time,
         Microsoft.Extensions.Options.Options.Create(Options),
@@ -206,8 +210,8 @@ internal sealed class CreateListingFixture : IDisposable
         Listings.Setup(l => l.Add(It.IsAny<Listing>())).Callback<Listing>(Added.Add);
         Listings.Setup(l => l.ExistsAsync(ListingId, It.IsAny<CancellationToken>()))
             .Returns<Guid, CancellationToken>((_, _) => ListingStored is { } stored ? Task.FromResult(stored) : Task.FromException<bool>(new TimeoutException("db.internal")));
-        Outbox.Setup(o => o.AddPhotoUploaded(It.IsAny<Listing>(), It.IsAny<ListingPhoto>(), It.IsAny<DateTimeOffset>()))
-            .Callback<Listing, ListingPhoto, DateTimeOffset>((listing, photo, _) => OutboxRows.Add((listing.Id, photo.Id)));
+        Outbox.Setup(o => o.AddListingStateChanged(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>()))
+            .Callback<Guid, DateTimeOffset>((listingId, _) => OutboxRows.Add(listingId));
         return this;
     }
 

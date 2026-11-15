@@ -1,0 +1,105 @@
+using Microsoft.Extensions.Logging;
+
+namespace Main.Infrastructure.Outbox;
+
+/// <summary>
+/// One delivery pass of the listing state dispatcher (ADR-0016): for every listing with pending outbox rows, build the state document
+/// from the listing's <b>current</b> row, write it with optimistic concurrency and mark the rows delivered. Several rows of one listing
+/// produce one document. A failure leaves the rows pending; the pass is repeated after 1, 5 and 30 seconds, and after that the rows wait
+/// for the next signal or the next start-up (there is no poller).
+/// </summary>
+internal sealed class ListingStatePublisher(
+    IListingStateOutboxStore store,
+    IListingStateWriter writer,
+    TimeProvider time,
+    ILogger<ListingStatePublisher> logger)
+{
+    /// <summary>The waits before the second, third and fourth attempt of a pass.</summary>
+    internal static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)];
+
+    /// <summary>Runs a pass, repeating it on failure. Returns <see langword="true"/> when nothing is left pending.</summary>
+    public async Task<bool> PublishPendingAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            if (await TryPassAsync(cancellationToken))
+            {
+                return true;
+            }
+
+            if (attempt >= RetryDelays.Length)
+            {
+                OutboxLog.GaveUp(logger, attempt + 1);
+                return false;
+            }
+
+            await Task.Delay(RetryDelays[attempt], time, cancellationToken);
+        }
+    }
+
+    private async Task<bool> TryPassAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            IReadOnlyList<PendingListingState> pending;
+            try
+            {
+                pending = await store.GetPendingAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                OutboxLog.PassFailed(logger, null, exception.GetType().Name);
+                return false;
+            }
+
+            var allDelivered = true;
+            foreach (var group in pending.GroupBy(row => row.ListingId))
+            {
+                try
+                {
+                    await PublishListingAsync(group.Key, [.. group], cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    OutboxLog.PassFailed(logger, group.Key, exception.GetType().Name);
+                    allDelivered = false;
+                }
+            }
+
+            // A full page may have left more rows behind: read again until a page is not full (a failure ends the pass, the retries repeat it).
+            if (!allDelivered || pending.Count < IListingStateOutboxStore.PageSize)
+            {
+                return allDelivered;
+            }
+        }
+    }
+
+    private async Task PublishListingAsync(Guid listingId, List<PendingListingState> rows, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var listing = await store.GetListingAsync(listingId, cancellationToken);
+
+        if (listing is not null)
+        {
+            var traceParent = rows.OrderByDescending(row => row.OccurredAt).Select(row => row.TraceParent).FirstOrDefault(value => value is not null);
+            var document = ListingStateDocumentBuilder.Build(listing, now, traceParent);
+            var result = await writer.WriteAsync(document, cancellationToken);
+            OutboxLog.Written(logger, listingId, document.Version, result);
+        }
+
+        // A listing that does not exist (cannot happen: deletes are soft) has nothing to tell; its rows are closed so they do not wait for ever.
+        await store.MarkDispatchedAsync([.. rows.Select(row => row.OutboxId)], now, cancellationToken);
+    }
+}
+
+internal static partial class OutboxLog
+{
+    [LoggerMessage(EventId = 8701, Level = LogLevel.Information, Message = "Listing state document of {ListingId} at version {Version}: {Result}.")]
+    public static partial void Written(ILogger logger, Guid listingId, long version, ListingStateWriteResult result);
+
+    [LoggerMessage(EventId = 8702, Level = LogLevel.Warning, Message = "Delivering a listing state document failed (listing {ListingId}, {ExceptionType}); the outbox rows stay pending.")]
+    public static partial void PassFailed(ILogger logger, Guid? listingId, string exceptionType);
+
+    [LoggerMessage(EventId = 8703, Level = LogLevel.Error, Message = "Listing state documents could not be delivered after {Attempts} attempts; the rows wait for the next change or start-up.")]
+    public static partial void GaveUp(ILogger logger, int attempts);
+}

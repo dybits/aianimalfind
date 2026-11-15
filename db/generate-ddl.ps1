@@ -1,13 +1,13 @@
-# Regenerates db/ddl/auth.sql and db/ddl/main.sql from the EF Core migrations.
+# Regenerates db/ddl/auth.sql, db/ddl/main.sql and db/ddl/ai.sql from the EF Core migrations.
 # Run from the repository root:  pwsh db/generate-ddl.ps1
 # No database and no Azure access are needed: the design-time factories use a placeholder connection string.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
-function Export-Ddl([string]$service) {
+function Export-Ddl([string]$service, [string]$startup = "$service.Api", [string]$name = $service.ToLowerInvariant()) {
     $infra = Join-Path $root "src/Services/$service/$service.Infrastructure"
-    $api = Join-Path $root "src/Services/$service/$service.Api"
-    $out = Join-Path $PSScriptRoot "ddl/$($service.ToLowerInvariant()).sql"
+    $api = Join-Path $root "src/Services/$service/$startup"
+    $out = Join-Path $PSScriptRoot "ddl/$name.sql"
 
     dotnet ef migrations script -p $infra -s $api -o $out
     if ($LASTEXITCODE -ne 0) { throw "dotnet ef failed for $service" }
@@ -34,7 +34,7 @@ function Export-Ddl([string]$service) {
     $header = @(
         "-- $service service database: full schema, generated from the EF Core migrations."
         "-- Do not edit by hand. Regenerate with: pwsh db/generate-ddl.ps1"
-        "-- Apply to an empty database: sqlcmd -I -b -d <database> -i db/ddl/$($service.ToLowerInvariant()).sql"
+        "-- Apply to an empty database: sqlcmd -I -b -d <database> -i db/ddl/$name.sql"
         ''
     )
     Set-Content -Path $out -Value ($header + $lines) -Encoding utf8NoBOM
@@ -43,3 +43,4 @@ function Export-Ddl([string]$service) {
 
 Export-Ddl 'Auth'
 Export-Ddl 'Main'
+Export-Ddl 'AiAnalysis' 'AiAnalysis.Functions' 'ai'

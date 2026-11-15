@@ -24,6 +24,8 @@ public sealed class DeleteListingHandler(
     IListingRepository listings,
     IContactRequestLifecycle contactRequests,
     IPhotoStore store,
+    IOutbox outbox,
+    IListingStateSignal signal,
     TimeProvider time,
     ILogger<DeleteListingHandler> logger)
 {
@@ -68,6 +70,7 @@ public sealed class DeleteListingHandler(
 
                     // The requests about the listing end with it, and its Accepted ones (the consent record) are erased (BR-8, FEAT-011).
                     contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: true, token);
+                    outbox.AddListingStateChanged(listing.Id, now);
                     await unitOfWork.SaveChangesAsync(token);
                     deleted = true;
                     return true;
@@ -94,6 +97,7 @@ public sealed class DeleteListingHandler(
         }
 
         contactRequests.Committed(contactOutcome);
+        signal.Notify();
 
         // Committed: the blobs go now, best effort and independent of the request's cancellation.
         foreach (var photoId in photoIds)

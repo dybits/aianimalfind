@@ -22,6 +22,8 @@ public sealed class ReopenListingHandler(
     IUnitOfWork unitOfWork,
     IListingRepository listings,
     IQuotaCounter quota,
+    IOutbox outbox,
+    IListingStateSignal signal,
     TimeProvider time,
     IOptions<ListingsOptions> options,
     ILogger<ReopenListingHandler> logger)
@@ -76,6 +78,7 @@ public sealed class ReopenListingHandler(
                         return false;
                     }
 
+                    outbox.AddListingStateChanged(listing.Id, now);
                     await unitOfWork.SaveChangesAsync(token);
                     reopened = listing;
                     return true;
@@ -101,6 +104,7 @@ public sealed class ReopenListingHandler(
             return denied ?? OperationResult<ListingDetailsView>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
+        signal.Notify();
         MainLog.ListingChanged(logger, reopened.Id, command.UserId, "reopened");
         return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(reopened));
     }

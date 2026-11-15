@@ -58,6 +58,13 @@ internal sealed class ModerationFixture : IDisposable
 
     public FakeLogger<ModerationActionRunner> Logger { get; } = new();
 
+    /// <summary>The listing ids of the <c>ListingStateChangedV1</c> rows written.</summary>
+    public List<Guid> OutboxRows { get; } = [];
+
+    public Mock<IOutbox> Outbox { get; } = new();
+
+    public Mock<IListingStateSignal> Signal { get; } = new();
+
     public List<ModerationAction> AuditEntries { get; } = [];
 
     public List<string> Journal { get; } = [];
@@ -66,7 +73,14 @@ internal sealed class ModerationFixture : IDisposable
 
     public void Dispose() => Meters.Dispose();
 
-    public ModerationActionRunner Runner() => new(
+    public ModerationActionRunner Runner()
+    {
+        Outbox.Setup(o => o.AddListingStateChanged(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>()))
+            .Callback<Guid, DateTimeOffset>((listingId, _) => OutboxRows.Add(listingId));
+        return NewRunner();
+    }
+
+    private ModerationActionRunner NewRunner() => new(
         new ModerationReasonValidator(),
         UnitOfWork.Object,
         Listings.Object,
@@ -77,6 +91,8 @@ internal sealed class ModerationFixture : IDisposable
         ModerationQueries.Object,
         Quota.Object,
         Lifecycle.Object,
+        Outbox.Object,
+        Signal.Object,
         Microsoft.Extensions.Options.Options.Create(Options),
         Time,
         new MainMetrics(Meters),

@@ -67,14 +67,14 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
     public Task<int> DeleteReportsOfAuthorListingsAsync(Guid userId, CancellationToken cancellationToken) =>
         ReportsAboutListingsOf(userId).ExecuteDeleteAsync(cancellationToken);
 
-    public async Task<int> DeletePhotoUploadedMessagesAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
+    public async Task<int> DeleteListingStateMessagesAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(listingIds);
 
         var deleted = 0;
         foreach (var batch in listingIds.Chunk(OutboxBatchSize))
         {
-            deleted += await PhotoUploadedMessages(batch).ExecuteDeleteAsync(cancellationToken);
+            deleted += await ListingStateMessages(batch).ExecuteDeleteAsync(cancellationToken);
         }
 
         return deleted;
@@ -150,11 +150,11 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
         db.ListingReports.Where(report => db.Listings.Any(listing => listing.Id == report.ListingId && listing.AuthorId == userId));
 
     /// <summary>
-    /// The <c>PhotoUploadedV1</c> outbox rows (dispatched or not: they all hold the exact point) whose payload names one of the
+    /// The <c>ListingStateChangedV1</c> outbox rows (dispatched or not) whose payload names one of the
     /// listings. The payload is JSON written by <see cref="OutboxWriter"/> with camelCase names, so a listing is found by
     /// <c>"listingId":"&lt;id&gt;"</c>. The needles are canonical GUID text built here, never user input.
     /// </summary>
-    internal IQueryable<OutboxMessage> PhotoUploadedMessages(IReadOnlyCollection<Guid> listingIds)
+    internal IQueryable<OutboxMessage> ListingStateMessages(IReadOnlyCollection<Guid> listingIds)
     {
         var message = Expression.Parameter(typeof(OutboxMessage), "message");
         var payload = Expression.Property(message, nameof(OutboxMessage.Payload));
@@ -175,8 +175,8 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
             return db.OutboxMessages.Where(_ => false);
         }
 
-        var isPhotoUploaded = Expression.Equal(Expression.Property(message, nameof(OutboxMessage.Type)), Expression.Constant(OutboxWriter.PhotoUploadedType));
-        var predicate = Expression.Lambda<Func<OutboxMessage, bool>>(Expression.AndAlso(isPhotoUploaded, matchesAnyListing), message);
+        var isListingState = Expression.Equal(Expression.Property(message, nameof(OutboxMessage.Type)), Expression.Constant(OutboxWriter.ListingStateChangedType));
+        var predicate = Expression.Lambda<Func<OutboxMessage, bool>>(Expression.AndAlso(isListingState, matchesAnyListing), message);
         return db.OutboxMessages.Where(predicate);
     }
 }

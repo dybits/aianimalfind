@@ -24,3 +24,6 @@ CLAUDE.md
 .claude/
 docs/
 scripts/
+
+# Azure Functions local settings (the .sample.json file is committed)
+local.settings.json

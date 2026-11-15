@@ -71,7 +71,7 @@ public sealed class UserErasureEndpointTests : IDisposable
         _store.Setup(s => s.QueueNeutralNotAcceptedAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
         _store.Setup(s => s.GetListingIdsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync([_listing]);
         _store.Setup(s => s.DeleteReportsOfAuthorListingsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(0);
-        _store.Setup(s => s.DeletePhotoUploadedMessagesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        _store.Setup(s => s.DeleteListingStateMessagesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
         _store.Setup(s => s.DeleteListingsAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(1);
         _store.Setup(s => s.NullReporterCommentsAsync(_user, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _store.Setup(s => s.NullActorEmailsAsync(_user, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);

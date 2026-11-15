@@ -28,6 +28,8 @@ public sealed class ModerationActionRunner(
     IModerationQueries moderationQueries,
     IQuotaCounter quota,
     IContactRequestLifecycle contactRequests,
+    IOutbox outbox,
+    IListingStateSignal signal,
     IOptions<ListingsOptions> options,
     TimeProvider time,
     MainMetrics metrics,
@@ -146,6 +148,12 @@ public sealed class ModerationActionRunner(
                         now,
                         plan.Kind == ModerationActionKind.Removed ? ListingStatus.Removed : outcome?.Result,
                         outcome?.ActiveLimitApplied ?? false));
+
+                    if (plan.Kind is ModerationActionKind.Removed or ModerationActionKind.Restored)
+                    {
+                        outbox.AddListingStateChanged(listing.Id, now);
+                    }
+
                     await unitOfWork.SaveChangesAsync(token);
                     resolved = open.Count;
                     done = true;
@@ -173,6 +181,10 @@ public sealed class ModerationActionRunner(
         }
 
         contactRequests.Committed(contactOutcome);
+        if (plan.Kind is ModerationActionKind.Removed or ModerationActionKind.Restored)
+        {
+            signal.Notify();
+        }
 
         var view = await StaffListingLoader.LoadAsync(listingQueries, moderationQueries, command.ListingId, cancellationToken);
 

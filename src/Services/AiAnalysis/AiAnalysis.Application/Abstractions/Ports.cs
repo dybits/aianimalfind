@@ -1,0 +1,245 @@
+using AiAnalysis.Domain;
+using AIAnimalFind.Contracts.Ai;
+
+namespace AiAnalysis.Application.Abstractions;
+
+/// <summary>Asks the language model about one photo. The only place that talks to the provider; unit tests replace it.</summary>
+public interface ITraitExtractor
+{
+    /// <summary>The version of the frozen system prompt and schemas; part of every chain key.</summary>
+    string PromptVersion { get; }
+
+    /// <summary>The model id; part of every chain key.</summary>
+    string ModelId { get; }
+
+    /// <summary>Analyses one photo. Never throws for provider problems: they come back as an <see cref="ExtractionStatus"/>.</summary>
+    Task<ExtractionResult> ExtractAsync(ExtractionRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>What to ask: a full analysis, or the additions of a later photo to the known traits.</summary>
+/// <param name="Mode">Full or incremental.</param>
+/// <param name="Jpeg">The photo (JPEG bytes).</param>
+/// <param name="Known">The merged traits so far; set for incremental requests only.</param>
+public sealed record ExtractionRequest(StepMode Mode, ReadOnlyMemory<byte> Jpeg, MergedTraits? Known);
+
+/// <summary>How a call ended.</summary>
+public enum ExtractionStatus
+{
+    /// <summary>A valid, validated output.</summary>
+    Succeeded,
+
+    /// <summary>The model refused to look at the photo; it is stored as Unusable and flagged (US-6).</summary>
+    Declined,
+
+    /// <summary>Overload, rate limit, server error or timeout after the retries; one more attempt the next day.</summary>
+    TransientFailure,
+
+    /// <summary>The provider rejected the request or the answer was not valid (counted); no automatic retry.</summary>
+    PermanentFailure,
+
+    /// <summary>The key was rejected (401/403): the AI is unavailable until the next start.</summary>
+    KeyInvalid,
+}
+
+/// <summary>The result of <see cref="ITraitExtractor.ExtractAsync"/>.</summary>
+/// <param name="Status">How the call ended.</param>
+/// <param name="Output">The validated output, for <see cref="ExtractionStatus.Succeeded"/> and <see cref="ExtractionStatus.Declined"/> (nothing contributed).</param>
+/// <param name="Usage">Tokens and estimated cost of the successful attempt(s); zero when nothing was billed.</param>
+/// <param name="Calls">How many requests were sent to the provider for this step (transport retries and the cut-off retry included); the caps count them all.</param>
+public sealed record ExtractionResult(ExtractionStatus Status, StepOutput? Output, StepUsage Usage, int Calls = 1)
+{
+    public static ExtractionResult Succeeded(StepOutput output, StepUsage usage, int calls = 1) => new(ExtractionStatus.Succeeded, output, usage, calls);
+
+    public static ExtractionResult Declined(StepUsage usage, int calls = 1) => new(ExtractionStatus.Declined, StepOutput.Nothing(StepOutcome.Unusable), usage, calls);
+
+    public static ExtractionResult Failed(ExtractionStatus status, int calls = 1) => new(status, null, default, calls);
+}
+
+/// <summary>Turns text into a vector. The only place that talks to the embedding provider.</summary>
+public interface ITextEmbeddingProvider
+{
+    /// <summary>The model id; stored with every vector, vectors of different models are never compared.</summary>
+    string ModelId { get; }
+
+    /// <summary>The number of dimensions (1536).</summary>
+    int Dimensions { get; }
+
+    /// <summary>Embeds the text. Throws when the provider fails (the trigger is retried).</summary>
+    Task<float[]> EmbedAsync(string text, CancellationToken cancellationToken);
+}
+
+/// <summary>Reads Main's listing state documents (<c>listing-state</c> container).</summary>
+public interface IListingStateReader
+{
+    /// <summary>Reads and parses the current document with the given blob name (at most 64 KB).</summary>
+    Task<StateDocumentRead> ReadAsync(string blobName, CancellationToken cancellationToken);
+}
+
+/// <summary>How a state document read ended.</summary>
+public enum StateReadStatus
+{
+    Read,
+    NotFound,
+    Invalid,
+}
+
+/// <summary>The result of reading a state document.</summary>
+/// <param name="Status">Read, not found, or invalid (too large, not JSON).</param>
+/// <param name="Document">The document, for <see cref="StateReadStatus.Read"/>.</param>
+public sealed record StateDocumentRead(StateReadStatus Status, ListingStateV1? Document);
+
+/// <summary>Reads photo bytes from the private <c>photos</c> container.</summary>
+public interface IPhotoReader
+{
+    /// <summary>
+    /// Reads the full-size photo, or its thumbnail when the full one is larger than <paramref name="maxBytes"/>. <see langword="null"/>
+    /// when the photo does not exist (a removed photo whose document is newer is not an error).
+    /// </summary>
+    Task<byte[]?> ReadAsync(string fullBlobName, int maxBytes, CancellationToken cancellationToken);
+}
+
+/// <summary>Writes and removes the result documents (<c>ai-results</c> container).</summary>
+public interface IAiResultsWriter
+{
+    /// <summary>Writes <c>matches/{listingId:N}.json</c>.</summary>
+    Task WriteMatchesAsync(ListingMatchesV1 document, CancellationToken cancellationToken);
+
+    /// <summary>Deletes <c>matches/{listingId:N}.json</c> (and <c>flags/...</c>); no error when it does not exist.</summary>
+    Task DeleteResultsAsync(Guid listingId, CancellationToken cancellationToken);
+}
+
+/// <summary>The marker blob <c>ai-control/next-due.json</c>: tells the daily run whether the database must be opened at all.</summary>
+public interface IMaintenanceMarker
+{
+    /// <summary>The earliest time work is due; <see langword="null"/> when the marker does not exist.</summary>
+    Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken);
+
+    /// <summary>Records that work is due at <paramref name="due"/>; keeps the earlier time when one is already set.</summary>
+    Task SetNextDueAsync(DateTimeOffset due, CancellationToken cancellationToken);
+
+    /// <summary>Sets the marker to exactly <paramref name="due"/>, also when an earlier time is set (the daily run, which has just looked at the database).</summary>
+    Task ReplaceAsync(DateTimeOffset due, CancellationToken cancellationToken);
+
+    /// <summary>Removes the marker.</summary>
+    Task ClearAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Lists and removes the Event Grid dead letters (container <c>eventgrid-deadletter</c>).</summary>
+public interface IDeadLetterReader
+{
+    /// <summary>The dead-letter blobs, each with the state document names its events point at.</summary>
+    Task<IReadOnlyList<DeadLetter>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Deletes a dead-letter blob once its documents were replayed.</summary>
+    Task DeleteAsync(string blobName, CancellationToken cancellationToken);
+}
+
+/// <summary>One dead-letter blob.</summary>
+/// <param name="BlobName">The dead-letter blob name.</param>
+/// <param name="StateBlobNames">The names (<c>{32 hex}.json</c>) of the listing state documents its events were about.</param>
+public sealed record DeadLetter(string BlobName, IReadOnlyList<string> StateBlobNames);
+
+/// <summary>The usage of one UTC day.</summary>
+/// <param name="ClaudeCalls">Model calls made.</param>
+/// <param name="CostMicroUsd">Estimated cost in millionths of a US dollar.</param>
+public readonly record struct DailyUsageSnapshot(int ClaudeCalls, long CostMicroUsd);
+
+/// <summary>Saves the tracked changes of the repository.</summary>
+public interface IUnitOfWork
+{
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The AI database. Aggregate reads are tracked (a later <see cref="IUnitOfWork.SaveChangesAsync"/> writes them); counters and leases are atomic SQL.</summary>
+public interface IAiRepository
+{
+    /// <summary>
+    /// Forgets everything the repository has tracked. Called where no change is pending (the start of a trigger and of every chain cycle), so the
+    /// next <see cref="GetListingAsync"/> reads the row as it is now - another invocation may have changed it meanwhile.
+    /// </summary>
+    void ResetTracking();
+
+    /// <summary>Loads the listing with photos, traits (with colours), embedding and work row; <see langword="null"/> when unknown.</summary>
+    Task<AiListing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>Starts tracking a new listing.</summary>
+    void AddListing(AiListing listing);
+
+    /// <summary>Deletes every row of the listing (photos, steps, traits, embedding, work); nothing happens when it does not exist.</summary>
+    Task DeleteListingAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>All cached steps of the listing's photos.</summary>
+    Task<IReadOnlyList<PhotoStep>> GetStepsAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>Starts tracking a new step.</summary>
+    void AddStep(PhotoStep photoStep);
+
+    /// <summary>Deletes a stored step at once (a step whose result can no longer be read, so its slot in the unique key is free for the new one).</summary>
+    Task DeleteStepAsync(PhotoStep photoStep, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when the last trigger for this listing was not carried through: the listing has no work row yet, a requested version is not
+    /// processed, or the stored <paramref name="sourceVersion"/> is newer than the processed one.
+    /// </summary>
+    Task<bool> HasUnfinishedWorkAsync(Guid listingId, long sourceVersion, CancellationToken cancellationToken);
+
+    /// <summary>Raises <c>RequestedVersion</c> to <paramref name="version"/> (never lowers it).</summary>
+    Task RequestVersionAsync(Guid listingId, long version, CancellationToken cancellationToken);
+
+    /// <summary>Takes the lease when it is free or expired; <see langword="false"/> when another invocation holds it.</summary>
+    Task<bool> TryAcquireLeaseAsync(Guid listingId, Guid owner, DateTimeOffset now, TimeSpan duration, CancellationToken cancellationToken);
+
+    /// <summary>Extends the lease of the owner.</summary>
+    Task RenewLeaseAsync(Guid listingId, Guid owner, DateTimeOffset now, TimeSpan duration, CancellationToken cancellationToken);
+
+    /// <summary>The newest requested version of the listing (0 when there is no work row).</summary>
+    Task<long> GetRequestedVersionAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records <paramref name="processedVersion"/> and releases the lease, but only when no newer version was requested meanwhile.
+    /// Returns <see langword="false"/> when the lease was kept because the requested version moved (the owner runs again).
+    /// </summary>
+    Task<bool> TryReleaseLeaseAsync(Guid listingId, Guid owner, long processedVersion, CancellationToken cancellationToken);
+
+    /// <summary>Gives the lease up after a failure without recording progress, so the next delivery can take over at once.</summary>
+    Task AbandonLeaseAsync(Guid listingId, Guid owner, CancellationToken cancellationToken);
+
+    /// <summary>Counts one Claude call for <paramref name="day"/> unless <paramref name="cap"/> is reached (atomic).</summary>
+    Task<bool> TryReserveClaudeCallAsync(DateOnly day, int cap, CancellationToken cancellationToken);
+
+    /// <summary>Adds the tokens and cost of a finished call to the day's usage.</summary>
+    Task AddClaudeUsageAsync(DateOnly day, StepUsage usage, CancellationToken cancellationToken);
+
+    /// <summary>The model calls and the estimated cost of a UTC day so far (zero when nothing was recorded).</summary>
+    Task<DailyUsageSnapshot> GetDailyUsageAsync(DateOnly day, CancellationToken cancellationToken);
+
+    /// <summary>Counts one embedding call.</summary>
+    Task AddEmbeddingCallAsync(DateOnly day, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts one model call for the author unless <paramref name="cap"/> calls were already counted in the 24 hours before <paramref name="now"/>.
+    /// One atomic statement (check and insert under a range lock), so parallel invocations cannot overshoot; the rows outlive the listing.
+    /// </summary>
+    Task<bool> TryReserveAuthorCallAsync(byte[] authorRef, DateTimeOffset now, int cap, CancellationToken cancellationToken);
+
+    /// <summary>Takes back the author's call reserved at <paramref name="reservedAt"/> (a later cap refused the call, so none was made).</summary>
+    Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken);
+
+    /// <summary>The time of the author's oldest counted call after <paramref name="since"/>; <see langword="null"/> when there is none.</summary>
+    Task<DateTimeOffset?> GetOldestAuthorCallAsync(byte[] authorRef, DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>Counts <paramref name="extra"/> more calls, unconditionally, for the day and for the author (retries that were billed after the first reservation).</summary>
+    Task AddExtraCallsAsync(DateOnly day, byte[] authorRef, DateTimeOffset now, int extra, CancellationToken cancellationToken);
+
+    /// <summary>Listings whose <c>PurgeAfter</c> has passed.</summary>
+    Task<IReadOnlyList<Guid>> GetPurgeDueAsync(DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Active listings with a Pending photo, a Deferred or Failed photo that is due, or unfinished work (a requested version not processed
+    /// and no live lease - a crashed owner), oldest first.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>The earliest time anything is due (a deferred photo or a purge); <see langword="null"/> when nothing waits.</summary>
+    Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken);
+}

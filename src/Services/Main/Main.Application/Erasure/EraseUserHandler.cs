@@ -13,7 +13,7 @@ namespace Main.Application.Erasure;
 /// meets the tombstone): tombstone the author, delete every contact request of the user (as requester, as author or about one of the user's
 /// listings) with the queued e-mails that name the user, queue the neutral "not accepted" e-mail for the people whose open requests asked the
 /// user (FEAT-011), hard-delete the listings of any status with their photos and the reports about them and
-/// their <c>PhotoUploadedV1</c> messages (exact points), remove the comment of the user's own reports and the actor email of
+/// their <c>ListingStateChangedV1</c> outbox rows, remove the comment of the user's own reports and the actor email of
 /// the user's moderation actions, and record a <c>ListingErasedV1</c> message and a pending photo-folder erasure per listing.
 /// After the commit the handler only signals the photo-folder retrier: the pending rows are already stored, and the retrier deletes the
 /// Blob folders asynchronously (never inline in the HTTP request), so a slow or failing Blob Storage cannot hold up or fail the call.
@@ -76,7 +76,7 @@ public sealed class EraseUserHandler(
 
                     // Order matters: the reports reference the listings (NO ACTION), the outbox rows are found through the listing ids.
                     await store.DeleteReportsOfAuthorListingsAsync(userId, token);
-                    await store.DeletePhotoUploadedMessagesAsync(listingIds, token);
+                    await store.DeleteListingStateMessagesAsync(listingIds, token);
                     await store.DeleteListingsAsync(userId, token);
                     await store.NullReporterCommentsAsync(userId, token);
                     await store.NullActorEmailsAsync(userId, token);

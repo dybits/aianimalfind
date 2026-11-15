@@ -65,7 +65,7 @@ public sealed class ManageEndpointsTests : IDisposable
         body.Description.ShouldBe("Updated text");
         body.Photos.Count.ShouldBe(2);
         body.Version.ShouldNotBeNull();
-        _fixture.OutboxRows.Select(row => row.PhotoId).ShouldBe([_new1]);
+        _fixture.OutboxRows.ShouldBe([ListingBuilder.ListingId]);
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class ManageEndpointsTests : IDisposable
     {
         var stored = ManageListingFixture.StoredListing();
         _fixture.WithTransaction(stored);
-        var handler = new CloseListingHandler(new CloseListingValidator(), _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Time, new FakeLogger<CloseListingHandler>());
+        var handler = new CloseListingHandler(new CloseListingValidator(), _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.Time, new FakeLogger<CloseListingHandler>());
 
         var result = await ManageListingEndpoints.CloseAsync(
             ListingBuilder.ListingId, new CloseListingRequest("reunited"), MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);
@@ -190,7 +190,7 @@ public sealed class ManageEndpointsTests : IDisposable
     [InlineData("Because")]
     public async Task Close_BadReason_Is400WithTheReasonCode(string? reason)
     {
-        var handler = new CloseListingHandler(new CloseListingValidator(), _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Time, new FakeLogger<CloseListingHandler>());
+        var handler = new CloseListingHandler(new CloseListingValidator(), _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.Time, new FakeLogger<CloseListingHandler>());
 
         var result = await ManageListingEndpoints.CloseAsync(
             ListingBuilder.ListingId, new CloseListingRequest(reason), MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);
@@ -204,7 +204,7 @@ public sealed class ManageEndpointsTests : IDisposable
     [Trait("AC", "FEAT-005/US-3/S5")]
     public async Task Close_Anonymous_Is401_AndNotTheOwner_Is404()
     {
-        var handler = new CloseListingHandler(new CloseListingValidator(), _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Time, new FakeLogger<CloseListingHandler>());
+        var handler = new CloseListingHandler(new CloseListingValidator(), _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.Time, new FakeLogger<CloseListingHandler>());
 
         (await ManageListingEndpoints.CloseAsync(ListingBuilder.ListingId, new CloseListingRequest("Other"), _nobody, handler, TestContext.Current.CancellationToken))
             .ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(401);
@@ -223,7 +223,7 @@ public sealed class ManageEndpointsTests : IDisposable
         _fixture.WithTransaction(stored);
         _fixture.Quota.Setup(q => q.GetAsync(ListingBuilder.AuthorId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListingQuota(0, null, 1));
         var handler = new ReopenListingHandler(
-            _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Quota.Object, _fixture.Time, Options.Create(_fixture.Options), new FakeLogger<ReopenListingHandler>());
+            _fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Quota.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.Time, Options.Create(_fixture.Options), new FakeLogger<ReopenListingHandler>());
 
         var ok = await ManageListingEndpoints.ReopenAsync(ListingBuilder.ListingId, MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);
         var again = await ManageListingEndpoints.ReopenAsync(ListingBuilder.ListingId, MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);
@@ -240,7 +240,7 @@ public sealed class ManageEndpointsTests : IDisposable
     {
         var stored = ManageListingFixture.StoredListing(photos: 1);
         _fixture.WithTransaction(stored).WithDeletes();
-        var handler = new DeleteListingHandler(_fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Store.Object, _fixture.Time, new FakeLogger<DeleteListingHandler>());
+        var handler = new DeleteListingHandler(_fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Store.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.Time, new FakeLogger<DeleteListingHandler>());
 
         var first = await ManageListingEndpoints.DeleteAsync(ListingBuilder.ListingId, MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);
         var second = await ManageListingEndpoints.DeleteAsync(ListingBuilder.ListingId, MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);

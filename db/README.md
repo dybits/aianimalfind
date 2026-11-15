@@ -13,12 +13,14 @@ Everything needed to read, create and fill the AIAnimalFind databases.
 | [security/verify-auth-roles.sql](security/verify-auth-roles.sql), [security/verify-main-roles.sql](security/verify-main-roles.sql) | Checks that each role can do what it should and nothing more. |
 | [security/add-local-user.sql](security/add-local-user.sql) | Creates a local SQL login and puts it into one role. |
 | [security/add-azure-identity.sql](security/add-azure-identity.sql) | Azure SQL: puts a managed identity into one role (no password). |
-| [generate-ddl.ps1](generate-ddl.ps1) | Regenerates the two schema scripts from the migrations. |
+| [ddl/ai.sql](ddl/ai.sql) | Schema script of the `ai` database of the AiAnalysis service (traits, embeddings in a `vector(1536)` column, usage counters). Needs Azure SQL or SQL Server 2025; see "The ai database". |
+| [generate-ddl.ps1](generate-ddl.ps1) | Regenerates the three schema scripts from the migrations. |
 
 The source of truth for the schema is the EF Core migrations:
 
 - `src/Services/Auth/Auth.Infrastructure/Persistence/Migrations` (7 migrations)
-- `src/Services/Main/Main.Infrastructure/Persistence/Migrations` (9 migrations)
+- `src/Services/Main/Main.Infrastructure/Persistence/Migrations` (10 migrations)
+- `src/Services/AiAnalysis/AiAnalysis.Infrastructure/Persistence/Migrations` (2 migrations)
 
 The scripts in `ddl/` are generated from them and are never edited by hand.
 
@@ -72,6 +74,13 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -d aaf_main -Q "DELETE FROM main.ModerationAc
 
 The second command is refused by the trigger. Each object is described in the data dictionary.
 
+## The ai database
+
+The third service, AiAnalysis, has its own database `ai`. Its script `ddl/ai.sql` is generated the same way, but it
+uses the native `vector` type, which SQL Server LocalDB 2019 does not have, so it was not run locally: it needs
+Azure SQL Database or SQL Server 2025. The data dictionary, the seed scripts and the access roles in this package
+cover `auth` and `main` only.
+
 ## Reference data
 
 - **Roles** (`auth.Roles`: User, Moderator, Admin) are inserted by `ddl/auth.sql` with fixed ids, because they
@@ -96,5 +105,5 @@ After a new migration:
 pwsh db/generate-ddl.ps1
 ```
 
-The script calls `dotnet ef migrations script` for both services and puts every statement into its own batch.
+The script calls `dotnet ef migrations script` for the three services and puts every statement into its own batch.
 It needs no database connection.

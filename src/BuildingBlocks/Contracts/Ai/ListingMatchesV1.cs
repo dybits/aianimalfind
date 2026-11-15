@@ -1,0 +1,49 @@
+namespace AIAnimalFind.Contracts.Ai;
+
+/// <summary>
+/// The result document the AI service writes to <c>ai-results/matches/{listingId:N}.json</c> (ADR-0016) and Main reads for the listing's
+/// author. Carries ids, scores and codes only - never traits, descriptions or model text. PR 1 of FEAT-007 writes the document with an
+/// analysis state and an empty <see cref="Matches"/> list; the matching feature fills the list.
+/// </summary>
+public sealed record ListingMatchesV1
+{
+    /// <summary>The only schema version that exists.</summary>
+    public const int CurrentSchemaVersion = 1;
+
+    /// <summary>The contract version; readers ignore any value other than <see cref="CurrentSchemaVersion"/>.</summary>
+    public required int SchemaVersion { get; init; }
+
+    /// <summary>The listing the matches are for.</summary>
+    public required Guid ListingId { get; init; }
+
+    /// <summary>The <see cref="ListingStateV1.Version"/> this result was computed from.</summary>
+    public required long SourceVersion { get; init; }
+
+    /// <summary>When the result was computed (UTC).</summary>
+    public required DateTimeOffset ComputedAt { get; init; }
+
+    /// <summary>The embedding model id the result is based on; absent while nothing is embedded.</summary>
+    public string? ModelId { get; init; }
+
+    /// <summary><c>Pending</c>, <c>Analysing</c>, <c>Analysed</c>, <c>Unusable</c>, <c>Failed</c> or <c>Disabled</c>.</summary>
+    public required string AnalysisState { get; init; }
+
+    /// <summary><c>null</c> or <c>DifferentAnimalPhoto</c>.</summary>
+    public string? Notice { get; init; }
+
+    /// <summary>The best counterparts, best first (at most 20).</summary>
+    public required IReadOnlyList<ListingMatchItemV1> Matches { get; init; }
+}
+
+/// <summary>One suggested counterpart.</summary>
+/// <param name="CounterpartListingId">The other listing.</param>
+/// <param name="Score">The match score, 0 to 1 (three decimals).</param>
+/// <param name="DistanceBand"><c>Under1Km</c>, <c>From1To5Km</c>, <c>From5To20Km</c> or <c>Over20Km</c>.</param>
+/// <param name="DaysApart">The day difference between the two dates.</param>
+/// <param name="Reasons">Reason codes the UI turns into text.</param>
+public sealed record ListingMatchItemV1(
+    Guid CounterpartListingId,
+    double Score,
+    string DistanceBand,
+    int DaysApart,
+    IReadOnlyList<string> Reasons);

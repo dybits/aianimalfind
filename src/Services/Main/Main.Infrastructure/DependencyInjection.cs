@@ -99,6 +99,8 @@ public static class DependencyInjection
         services.AddScoped<IModerationQueries, EfModerationQueries>();
         services.AddScoped<IModerationAuditWriter, EfModerationAuditWriter>();
         services.AddScoped<IOutbox, OutboxWriter>();
+        services.AddScoped<IListingStateOutboxStore, EfListingStateOutboxStore>();
+        services.AddScoped<ListingStatePublisher>();
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
         services.AddScoped<IContactRequestRepository, EfContactRequestRepository>();
         services.AddScoped<IContactRequestQueries, EfContactRequestQueries>();
@@ -129,6 +131,14 @@ public static class DependencyInjection
         services.AddSingleton<IPhotoStore>(provider => BlobPhotoStoreFactory.Create(
             provider.GetRequiredService<IOptions<StorageOptions>>().Value,
             provider.GetRequiredService<IHostEnvironment>()));
+
+        // The listing state documents (ADR-0016): one dispatcher is both the signal handlers call and the hosted service that delivers.
+        services.AddSingleton<IListingStateWriter>(provider => BlobPhotoStoreFactory.CreateListingStateWriter(
+            provider.GetRequiredService<IOptions<StorageOptions>>().Value,
+            provider.GetRequiredService<IHostEnvironment>()));
+        services.AddSingleton<ListingStateDispatcher>();
+        services.AddSingleton<IListingStateSignal>(provider => provider.GetRequiredService<ListingStateDispatcher>());
+        services.AddHostedService(provider => provider.GetRequiredService<ListingStateDispatcher>());
 
         // Auth's signing keys: fetched lazily (Main starts without Auth), only from the configured address, no redirect, 64 KB cap.
         services.AddHttpClient(AuthJwksDocumentRetriever.ClientName, AuthJwksDocumentRetriever.Configure)

@@ -1,7 +1,7 @@
 # AIAnimalFind: data dictionary and logical schema
 
 This document describes the databases as they are built by the scripts in `db/ddl` (generated from the EF Core
-migrations in `src/Services/*/**/Persistence/Migrations`: 7 for `auth`, 9 for `main`). The tables, columns, keys, indexes and constraints below
+migrations in `src/Services/*/**/Persistence/Migrations`: 7 for `auth`, 10 for `main`). The tables, columns, keys, indexes and constraints below
 were read from a database created with those scripts, so they match the code.
 
 ## Overview
@@ -917,7 +917,7 @@ Integration events recorded in the same transaction as the change (for example "
 |---|---|---|---|---|
 | Id | uniqueidentifier | no | PK | Row id. |
 | MessageId | uniqueidentifier | no |  | Idempotency id of the event; unique. |
-| Type | varchar(100) | no |  | Event type, for example PhotoUploadedV1. |
+| Type | varchar(100) | no |  | Event type, for example ListingStateChangedV1. |
 | Payload | nvarchar(max) | no |  | Event body as JSON (ids and blob names; no contact data). |
 | OccurredAt | datetimeoffset(7) | no |  | When the event happened. |
 | DispatchedAt | datetimeoffset(7) | yes |  | When it was delivered; NULL while pending. |

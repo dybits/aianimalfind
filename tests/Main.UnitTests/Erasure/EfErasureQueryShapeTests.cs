@@ -23,11 +23,11 @@ public sealed class EfErasureQueryShapeTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-010/US-2/S7")]
-    public void PhotoUploadedMessages_MatchTheTypeAndEachListingIdInThePayload()
+    public void ListingStateMessages_MatchTheTypeAndEachListingIdInThePayload()
     {
-        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([_l1, _l2]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).ListingStateMessages([_l1, _l2]).ToQueryString();
 
-        sql.ShouldContain("[Type] = 'PhotoUploadedV1'");
+        sql.ShouldContain("[Type] = 'ListingStateChangedV1'");
         sql.ShouldContain("11111111-2222-3333-4444-555555555551");
         sql.ShouldContain("11111111-2222-3333-4444-555555555552");
         sql.ShouldContain("listingId");
@@ -38,9 +38,9 @@ public sealed class EfErasureQueryShapeTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-010/US-2/S7")]
-    public void PhotoUploadedMessages_OneListing_HasNoOr()
+    public void ListingStateMessages_OneListing_HasNoOr()
     {
-        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([_l1]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).ListingStateMessages([_l1]).ToQueryString();
 
         sql.ShouldContain("11111111-2222-3333-4444-555555555551");
         sql.ShouldNotContain(" OR ");
@@ -48,20 +48,20 @@ public sealed class EfErasureQueryShapeTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-010/US-2/S7")]
-    public void PhotoUploadedMessages_NoIds_MatchesNothing()
+    public void ListingStateMessages_NoIds_MatchesNothing()
     {
-        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).ListingStateMessages([]).ToQueryString();
 
         sql.ShouldContain("WHERE 0 = 1");
     }
 
     [Fact]
     [Trait("AC", "FEAT-010/US-2/S7")]
-    public void PhotoUploadedMessages_NeedleIsTheLowercaseDashedGuid_AsTheOutboxWriterSerialisesIt()
+    public void ListingStateMessages_NeedleIsTheLowercaseDashedGuid_AsTheOutboxWriterSerialisesIt()
     {
         var upper = Guid.Parse("ABCDEF01-2345-6789-ABCD-EF0123456789");
 
-        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).PhotoUploadedMessages([upper]).ToQueryString();
+        var sql = new EfUserErasureStore(_db, Moq.Mock.Of<Main.Application.Abstractions.ISequentialIdGenerator>()).ListingStateMessages([upper]).ToQueryString();
 
         sql.ShouldContain("abcdef01-2345-6789-abcd-ef0123456789");
     }
@@ -72,7 +72,7 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     {
         var writer = new Main.Infrastructure.Outbox.OutboxWriter(_db);
         var listing = Main.Domain.Listings.Listing.Create(TestSupport.ListingBuilder.New(photos: 1), TestSupport.ListingBuilder.Now);
-        writer.AddPhotoUploaded(listing, listing.Photos[0], TestSupport.ListingBuilder.Now);
+        writer.AddListingStateChanged(listing.Id, TestSupport.ListingBuilder.Now);
 
         var payload = _db.OutboxMessages.Local.Single().Payload;
 

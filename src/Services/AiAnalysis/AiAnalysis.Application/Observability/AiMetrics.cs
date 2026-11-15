@@ -1,0 +1,81 @@
+using System.Diagnostics.Metrics;
+
+namespace AiAnalysis.Application.Observability;
+
+/// <summary>The meter <c>AIAnimalFind.AiAnalysis</c> (ADR-0017): counters and histograms for the analysis; tags are codes, never ids or text.</summary>
+public sealed class AiMetrics : IDisposable
+{
+    public const string MeterName = "AIAnimalFind.AiAnalysis";
+
+    private readonly Meter _meter;
+    private readonly Counter<long> _analysed;
+    private readonly Counter<long> _failed;
+    private readonly Counter<long> _skipped;
+    private readonly Counter<long> _capped;
+    private readonly Counter<long> _deferred;
+    private readonly Counter<long> _flagged;
+    private readonly Counter<long> _claudeCalls;
+    private readonly Counter<long> _tokens;
+    private readonly Counter<long> _cost;
+    private readonly Counter<long> _embeddingCalls;
+    private readonly Counter<long> _mergeConflicts;
+    private readonly Histogram<double> _chainDuration;
+    private readonly Histogram<double> _claudeDuration;
+
+    public AiMetrics(IMeterFactory meterFactory)
+    {
+        ArgumentNullException.ThrowIfNull(meterFactory);
+
+        _meter = meterFactory.Create(MeterName);
+        _analysed = _meter.CreateCounter<long>("ai.photos.analysed", description: "Photos with a final step.");
+        _failed = _meter.CreateCounter<long>("ai.photos.failed", description: "Photos the provider failed on.");
+        _skipped = _meter.CreateCounter<long>("ai.photos.skipped", description: "Photos not analysed because the AI is off or the key is missing.");
+        _capped = _meter.CreateCounter<long>("ai.photos.capped", description: "Photos stopped by a usage cap.");
+        _deferred = _meter.CreateCounter<long>("ai.photos.deferred", description: "Photos deferred to a later run.");
+        _flagged = _meter.CreateCounter<long>("ai.photos.flagged", description: "Photos flagged for moderators.");
+        _claudeCalls = _meter.CreateCounter<long>("ai.claude.calls", description: "Model calls.");
+        _tokens = _meter.CreateCounter<long>("ai.claude.tokens", description: "Model tokens by kind.");
+        _cost = _meter.CreateCounter<long>("ai.cost.microusd", description: "Estimated model cost in millionths of a US dollar.");
+        _embeddingCalls = _meter.CreateCounter<long>("ai.embedding.calls", description: "Embedding calls.");
+        _mergeConflicts = _meter.CreateCounter<long>("ai.merge.conflicts", description: "Trait conflicts decided by the merge.");
+        _chainDuration = _meter.CreateHistogram<double>("ai.chain.duration", unit: "ms", description: "Duration of one chain run.");
+        _claudeDuration = _meter.CreateHistogram<double>("ai.claude.duration", unit: "ms", description: "Duration of one model call.");
+    }
+
+    public void PhotoAnalysed(string outcome) => _analysed.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+
+    public void PhotoFailed(string status) => _failed.Add(1, new KeyValuePair<string, object?>("status", status));
+
+    public void PhotoSkipped(string reason) => _skipped.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    public void PhotoCapped(string cap) => _capped.Add(1, new KeyValuePair<string, object?>("cap", cap));
+
+    public void PhotoDeferred(string reason) => _deferred.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    public void PhotoFlagged(string reason) => _flagged.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    public void ClaudeCall(string mode, double durationMs, int input, int output, int cacheRead, int cacheWrite, long costMicroUsd)
+    {
+        _claudeCalls.Add(1, new KeyValuePair<string, object?>("mode", mode));
+        _claudeDuration.Record(durationMs);
+        _tokens.Add(input, new KeyValuePair<string, object?>("kind", "input"));
+        _tokens.Add(output, new KeyValuePair<string, object?>("kind", "output"));
+        _tokens.Add(cacheRead, new KeyValuePair<string, object?>("kind", "cache_read"));
+        _tokens.Add(cacheWrite, new KeyValuePair<string, object?>("kind", "cache_write"));
+        _cost.Add(costMicroUsd);
+    }
+
+    public void EmbeddingCall() => _embeddingCalls.Add(1);
+
+    public void MergeConflicts(int count)
+    {
+        if (count > 0)
+        {
+            _mergeConflicts.Add(count);
+        }
+    }
+
+    public void ChainRun(double durationMs) => _chainDuration.Record(durationMs);
+
+    public void Dispose() => _meter.Dispose();
+}

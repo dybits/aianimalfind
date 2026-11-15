@@ -34,6 +34,8 @@ public sealed class CloseListingHandler(
     IUnitOfWork unitOfWork,
     IListingRepository listings,
     IContactRequestLifecycle contactRequests,
+    IOutbox outbox,
+    IListingStateSignal signal,
     TimeProvider time,
     ILogger<CloseListingHandler> logger)
 {
@@ -79,6 +81,7 @@ public sealed class CloseListingHandler(
 
                     listing.Close(command.Reason, now);
                     contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: false, token);
+                    outbox.AddListingStateChanged(listing.Id, now);
                     await unitOfWork.SaveChangesAsync(token);
                     closed = listing;
                     return true;
@@ -105,6 +108,7 @@ public sealed class CloseListingHandler(
         }
 
         contactRequests.Committed(contactOutcome);
+        signal.Notify();
         MainLog.ListingChanged(logger, closed.Id, command.UserId, "closed");
         return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(closed));
     }

@@ -26,6 +26,14 @@ internal static class BlobPhotoStoreFactory
         },
     };
 
+    /// <summary>Creates the writer of the listing state documents. The client does not connect or sign in until the first call.</summary>
+    [ExcludeFromCodeCoverage(Justification = "Constructs the SDK client with the credential chain; verified by the manual session.")]
+    public static BlobListingStateWriter CreateListingStateWriter(StorageOptions storage, IHostEnvironment environment)
+    {
+        var service = new BlobServiceClient(new Uri(storage.BlobEndpoint!, UriKind.Absolute), AzureCredentialFactory.Create(environment), ClientOptions());
+        return new BlobListingStateWriter(service.GetBlobContainerClient(storage.ListingStateContainer));
+    }
+
     /// <summary>Creates the store. The client does not connect or sign in until the first call.</summary>
     [ExcludeFromCodeCoverage(Justification = "Constructs the SDK client with the credential chain; verified by the manual session MA.")]
     public static BlobPhotoStore Create(StorageOptions storage, IHostEnvironment environment)

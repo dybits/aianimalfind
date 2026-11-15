@@ -93,7 +93,7 @@ public sealed class EraseUserHandlerTests : IDisposable
                 return Task.FromResult<IReadOnlyList<Guid>>(listingIds);
             });
         _store.Setup(s => s.DeleteReportsOfAuthorListingsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Count("reports", 0));
-        _store.Setup(s => s.DeletePhotoUploadedMessagesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).Returns(() => Count("outbox-photo", 0));
+        _store.Setup(s => s.DeleteListingStateMessagesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).Returns(() => Count("outbox-photo", 0));
         _store.Setup(s => s.DeleteListingsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Count("listings", listingIds.Length));
         _store.Setup(s => s.NullReporterCommentsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Step("comments"));
         _store.Setup(s => s.NullActorEmailsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Step("actor-emails"));
@@ -146,7 +146,7 @@ public sealed class EraseUserHandlerTests : IDisposable
 
         await Handler().HandleAsync(_user, Ct);
 
-        _store.Verify(s => s.DeletePhotoUploadedMessagesAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _listing1, _listing2 })), It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.DeleteListingStateMessagesAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _listing1, _listing2 })), It.IsAny<CancellationToken>()), Times.Once);
         _store.Verify(s => s.AddFolderErasuresAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _listing1, _listing2 })), ListingBuilder.Now, It.IsAny<CancellationToken>()), Times.Once);
     }
 

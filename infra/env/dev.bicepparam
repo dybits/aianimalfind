@@ -1,6 +1,7 @@
 // Dev environment parameters. Personal identifiers (UPN, object id, home IP, email) are NOT committed:
 // they are read from environment variables set before what-if / deploy (values listed in the local
-// change requests docs/infra/changes/INFRA-001-auth-sql-dev.md, INFRA-002-key-vault-dev.md, INFRA-003-main-db-photos-storage-dev.md).
+// change requests docs/infra/changes/INFRA-001-auth-sql-dev.md, INFRA-002-key-vault-dev.md, INFRA-003-main-db-photos-storage-dev.md,
+// INFRA-004-ai-phase1-dev.md).
 // The changeRequest tag is pinned per module in main.bicep (no global parameter).
 using '../main.bicep'
 
@@ -18,6 +19,11 @@ param keyVaultDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_O
 param keyVaultSoftDeleteRetentionInDays = 7
 
 param storageDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-003)
+
+param aiDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-004)
+param deployOpenAi = true // false only if the Azure OpenAI quota check fails (Voyage fallback, FEAT-007)
+param anthropicSecretName = 'Anthropic--ApiKey' // placeholder created by CLI, value set by the human only
+param deployAiEventSubscription = true // INFRA-005: function code published 2026-10-19 (webhook validation needs it)
 
 param alertEmail = readEnvironmentVariable('AAF_ALERT_EMAIL')
 param deployBudget = true

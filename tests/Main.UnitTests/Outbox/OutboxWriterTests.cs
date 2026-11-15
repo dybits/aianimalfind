@@ -1,7 +1,5 @@
 using System.Text.Json;
 using AIAnimalFind.Contracts.Listings;
-using AIAnimalFind.Contracts.Photos;
-using Main.Domain.Listings;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
 using Main.UnitTests.TestSupport;
@@ -50,79 +48,51 @@ public sealed class OutboxWriterTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-1/S1")]
-    [Trait("AC", "FEAT-005/BR-12")]
-    public void AddPhotoUploaded_OneRowPerPhoto_WithTheContractNameAndTheBlobName()
+    [Trait("AC", "FEAT-007/US-5/S1")]
+    public void AddListingStateChanged_WritesOnePendingRowWithTheContractNameAndOnlyTheListingId()
     {
-        var listing = Listing.Create(ListingBuilder.New(photos: 2, chip: "985112345678901"), ListingBuilder.Now);
+        var listingId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+        new OutboxWriter(_db).AddListingStateChanged(listingId, ListingBuilder.Now);
+
+        var row = _db.OutboxMessages.Local.ShouldHaveSingleItem();
+        row.Type.ShouldBe("ListingStateChangedV1");
+        row.OccurredAt.ShouldBe(ListingBuilder.Now);
+        row.DispatchedAt.ShouldBeNull();
+        row.Attempts.ShouldBe(0);
+        row.MessageId.Version.ShouldBe(7);
+
+        var payload = JsonSerializer.Deserialize<ListingStateChangedV1>(row.Payload, _json)!;
+        payload.ListingId.ShouldBe(listingId);
+        row.Payload.ShouldNotContain("Author");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-007/US-5/S1")]
+    public void AddListingStateChanged_OneRowPerCall_SoOneRowPerTriggeringCommand()
+    {
         var writer = new OutboxWriter(_db);
 
-        foreach (var photo in listing.Photos)
-        {
-            writer.AddPhotoUploaded(listing, photo, ListingBuilder.Now);
-        }
+        writer.AddListingStateChanged(Guid.NewGuid(), ListingBuilder.Now);
+        writer.AddListingStateChanged(Guid.NewGuid(), ListingBuilder.Now);
 
-        var rows = _db.OutboxMessages.Local.ToList();
-        rows.Count.ShouldBe(2);
-        rows.ShouldAllBe(row => row.Type == "PhotoUploadedV1" && row.OccurredAt == ListingBuilder.Now && row.DispatchedAt == null && row.Attempts == 0);
-        rows.Select(row => row.MessageId).Distinct().Count().ShouldBe(2);
-
-        var messages = rows.Select(row => JsonSerializer.Deserialize<PhotoUploadedV1>(row.Payload, _json)!).ToList();
-        messages.Select(message => message.PhotoId).ShouldBe(listing.Photos.Select(photo => photo.Id));
-        messages.ShouldAllBe(message => message.ListingId == listing.Id);
-        messages[0].BlobName.ShouldBe($"listings/{listing.Id:N}/{listing.Photos[0].Id:N}/full.jpg");
-        messages[0].ListingType.ShouldBe("Found");
-        messages[0].Species.ShouldBe("Cat");
-        messages[0].Traits.HasChip.ShouldBeTrue();
-        messages[0].MessageId.ShouldBe(rows[0].MessageId);
+        _db.OutboxMessages.Local.Count.ShouldBe(2);
+        _db.OutboxMessages.Local.Select(row => row.MessageId).Distinct().Count().ShouldBe(2);
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/BR-12")]
-    public void AddPhotoUploaded_Payload_NeverContainsPersonalOrPrivateData()
+    public void AddListingStateChanged_EmptyId_Throws()
     {
-        var listing = Listing.Create(ListingBuilder.New(chip: "985112345678901", description: "Very secret description"), ListingBuilder.Now);
-
-        new OutboxWriter(_db).AddPhotoUploaded(listing, listing.Photos[0], ListingBuilder.Now);
-
-        var payload = _db.OutboxMessages.Local.Single().Payload;
-        payload.ShouldNotContain("985112345678901");
-        payload.ShouldNotContain("secret");
-        payload.ShouldNotContain(ListingBuilder.AuthorId.ToString());
-        payload.ShouldNotContain("@");
-        payload.ShouldContain("\"hasChip\":true");
+        Should.Throw<ArgumentException>(() => new OutboxWriter(_db).AddListingStateChanged(Guid.Empty, ListingBuilder.Now));
     }
 
-    [Fact]
-    [Trait("AC", "FEAT-005/BR-12")]
-    public void AddPhotoUploaded_CarriesTheExactPointForTheLaterMatchingOnly()
+    [Theory]
+    [InlineData("{\"listingId\":\"11111111-2222-3333-4444-555555555555\",\"traceParent\":\"00-aa-bb-01\"}", true)]
+    [InlineData("{\"listingId\":\"00000000-0000-0000-0000-000000000000\"}", false)]
+    [InlineData("not json", false)]
+    [InlineData("null", false)]
+    public void TryParse_ReadsOnlyAValidPayload(string payload, bool valid)
     {
-        var listing = ListingBuilder.Created();
-
-        new OutboxWriter(_db).AddPhotoUploaded(listing, listing.Photos[0], ListingBuilder.Now);
-
-        var message = JsonSerializer.Deserialize<PhotoUploadedV1>(_db.OutboxMessages.Local.Single().Payload, _json)!;
-        message.Location.ShouldBe(new GeoPointV1(listing.Location.Latitude, listing.Location.Longitude));
-        message.Location.ShouldNotBe(new GeoPointV1(listing.PublicLocation.Latitude, listing.PublicLocation.Longitude));
-    }
-
-    [Fact]
-    public void AddPhotoUploaded_MessageId_IsAVersionSevenGuid()
-    {
-        var listing = ListingBuilder.Created();
-
-        new OutboxWriter(_db).AddPhotoUploaded(listing, listing.Photos[0], ListingBuilder.Now);
-
-        _db.OutboxMessages.Local.Single().MessageId.Version.ShouldBe(7);
-    }
-
-    [Fact]
-    public void AddPhotoUploaded_NullArguments_Throw()
-    {
-        var listing = ListingBuilder.Created();
-        var writer = new OutboxWriter(_db);
-
-        Should.Throw<ArgumentNullException>(() => writer.AddPhotoUploaded(null!, listing.Photos[0], ListingBuilder.Now));
-        Should.Throw<ArgumentNullException>(() => writer.AddPhotoUploaded(listing, null!, ListingBuilder.Now));
+        (ListingStateChangedV1.TryParse(payload) is not null).ShouldBe(valid);
     }
 }

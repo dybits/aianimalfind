@@ -527,3 +527,16 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+DELETE FROM [main].[OutboxMessages] WHERE [Type] = N'PhotoUploadedV1';
+GO
+
+INSERT INTO [main].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+VALUES (N'20261115135415_RemovePhotoUploadedOutboxRows', N'10.0.12');
+GO
+
+COMMIT;
+GO
+
