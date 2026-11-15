@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 860" width="1120" height="860" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <title>AIAnimalFind - deployment</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#374151"/>
+    </marker>
+    <style>
+      .zone { fill: #f8fafc; stroke: #64748b; stroke-width: 1.5; }
+      .rg { fill: #eef2ff; stroke: #4338ca; stroke-width: 1.5; stroke-dasharray: 6 3; }
+      .node { fill: #ffffff; stroke: #374151; stroke-width: 1.5; }
+      .done { fill: #e0ecff; stroke: #1d4ed8; stroke-width: 1.8; }
+      .plan { fill: #ffffff; stroke: #6b7280; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .proc { fill: #dcfce7; stroke: #15803d; stroke-width: 1.8; }
+      .db { fill: #f3f4f6; stroke: #374151; stroke-width: 1.5; }
+      .h { fill: #111827; font-weight: 600; font-size: 14px; }
+      .hz { fill: #0f172a; font-weight: 700; font-size: 16px; }
+      .s { fill: #4b5563; font-size: 12px; }
+      .p { fill: #6b7280; font-size: 12px; font-style: italic; }
+      .l { fill: #374151; font-size: 11.5px; }
+      .link { stroke: #374151; stroke-width: 1.4; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1120" height="860" fill="#ffffff"/>
+
+  <!-- ================= Azure ================= -->
+  <rect class="zone" x="16" y="16" width="1088" height="470" rx="10"/>
+  <text class="hz" x="32" y="42">Azure - subscription "Azure for Students", region Sweden Central</text>
+  <text class="s" x="32" y="60">One resource group per environment: rg-aianimalfind-dev-sdc. Everything is created from Bicep (infra/) after an approved change request.</text>
+
+  <!-- planned compute -->
+  <rect class="rg" x="32" y="78" width="500" height="196" rx="8"/>
+  <text class="h" x="44" y="100">Azure Container Apps environment (planned)</text>
+  <text class="p" x="44" y="117">not deployed yet: these four processes run locally today</text>
+  <rect class="plan" x="48" y="130" width="226" height="58" rx="6"/>
+  <text class="h" x="161" y="153" text-anchor="middle">Web</text>
+  <text class="s" x="161" y="171" text-anchor="middle">public ingress, HTTPS</text>
+  <rect class="plan" x="290" y="130" width="226" height="58" rx="6"/>
+  <text class="h" x="403" y="153" text-anchor="middle">API gateway</text>
+  <text class="s" x="403" y="171" text-anchor="middle">internal ingress</text>
+  <rect class="plan" x="48" y="202" width="226" height="58" rx="6"/>
+  <text class="h" x="161" y="225" text-anchor="middle">Auth service</text>
+  <text class="s" x="161" y="243" text-anchor="middle">internal ingress, managed identity</text>
+  <rect class="plan" x="290" y="202" width="226" height="58" rx="6"/>
+  <text class="h" x="403" y="225" text-anchor="middle">Main service</text>
+  <text class="s" x="403" y="243" text-anchor="middle">internal ingress, managed identity</text>
+
+  <!-- Function App -->
+  <rect class="done" x="560" y="78" width="250" height="88" rx="8"/>
+  <text class="h" x="685" y="100" text-anchor="middle">Function App (Flex Consumption)</text>
+  <text class="s" x="685" y="118" text-anchor="middle">func-aianimalfind-dev-sdc</text>
+  <text class="s" x="685" y="134" text-anchor="middle">AiAnalysis, .NET 10 isolated, 512 MB</text>
+  <text class="s" x="685" y="150" text-anchor="middle">at most 1 instance, managed identity</text>
+
+  <!-- Event Grid -->
+  <rect class="done" x="836" y="78" width="252" height="88" rx="8"/>
+  <text class="h" x="962" y="100" text-anchor="middle">Event Grid system topic</text>
+  <text class="s" x="962" y="118" text-anchor="middle">on the storage account</text>
+  <text class="s" x="962" y="134" text-anchor="middle">BlobCreated in listing-state/*.json</text>
+  <text class="s" x="962" y="150" text-anchor="middle">retry 24 h, dead-letter container</text>
+
+  <!-- Storage -->
+  <rect class="done" x="560" y="186" width="528" height="88" rx="8"/>
+  <text class="h" x="824" y="208" text-anchor="middle">Storage account staianimalfinddevsdc (Standard LRS, no shared key)</text>
+  <text class="s" x="824" y="228" text-anchor="middle">private containers: photos · listing-state · ai-results</text>
+  <text class="s" x="824" y="246" text-anchor="middle">plus the host storage and the dead-letter storage of the Function App</text>
+  <text class="s" x="824" y="264" text-anchor="middle">access with Microsoft Entra ID roles only</text>
+
+  <!-- SQL -->
+  <rect class="done" x="32" y="296" width="500" height="172" rx="8"/>
+  <text class="h" x="282" y="318" text-anchor="middle">Azure SQL logical server sql-aianimalfind-dev-sdc</text>
+  <text class="s" x="282" y="336" text-anchor="middle">Microsoft Entra authentication only, TLS 1.2, one database per service</text>
+  <path class="db" d="M60,366 v40 a60,10 0 0 0 120,0 v-40 a60,10 0 0 0 -120,0 a60,10 0 0 0 120,0"/>
+  <text class="h" x="120" y="394" text-anchor="middle">auth</text>
+  <path class="db" d="M222,366 v40 a60,10 0 0 0 120,0 v-40 a60,10 0 0 0 -120,0 a60,10 0 0 0 120,0"/>
+  <text class="h" x="282" y="394" text-anchor="middle">main</text>
+  <path class="db" d="M384,366 v40 a60,10 0 0 0 120,0 v-40 a60,10 0 0 0 -120,0 a60,10 0 0 0 120,0"/>
+  <text class="h" x="444" y="394" text-anchor="middle">ai</text>
+  <text class="s" x="282" y="446" text-anchor="middle">serverless General Purpose, free offer, auto-pause after 60 min</text>
+  <text class="s" x="282" y="462" text-anchor="middle">a native vector(1536) column in ai</text>
+
+  <!-- Key Vault, monitoring, AI -->
+  <rect class="done" x="560" y="296" width="250" height="78" rx="8"/>
+  <text class="h" x="685" y="318" text-anchor="middle">Key Vault kv-aianimalfind-dev-sdc</text>
+  <text class="s" x="685" y="336" text-anchor="middle">Standard, RBAC only, purge protection</text>
+  <text class="s" x="685" y="352" text-anchor="middle">JWT signing key, Anthropic API key</text>
+  <text class="s" x="685" y="368" text-anchor="middle">values set by a person only</text>
+
+  <rect class="done" x="836" y="296" width="252" height="78" rx="8"/>
+  <text class="h" x="962" y="318" text-anchor="middle">Azure OpenAI</text>
+  <text class="s" x="962" y="336" text-anchor="middle">deployment text-embedding-3-small</text>
+  <text class="s" x="962" y="352" text-anchor="middle">Entra ID access, no key</text>
+
+  <rect class="done" x="560" y="390" width="250" height="78" rx="8"/>
+  <text class="h" x="685" y="412" text-anchor="middle">Log Analytics, App Insights</text>
+  <text class="s" x="685" y="430" text-anchor="middle">daily cap 0.1 GB, 30-day retention</text>
+  <text class="s" x="685" y="446" text-anchor="middle">Key Vault audit, Function telemetry</text>
+
+  <rect class="done" x="836" y="390" width="252" height="78" rx="8"/>
+  <text class="h" x="962" y="412" text-anchor="middle">Cost guard</text>
+  <text class="s" x="962" y="430" text-anchor="middle">budget 8 USD a month, e-mail alerts</text>
+  <text class="s" x="962" y="446" text-anchor="middle">alert on the free SQL allowance</text>
+
+  <!-- ================= External ================= -->
+  <rect class="plan" x="16" y="500" width="1088" height="48" rx="8"/>
+  <text class="h" x="32" y="521">Outside Azure</text>
+  <text class="s" x="32" y="539">Claude API (photo description, key from Key Vault) · Google Identity Services (sign-in) · OpenStreetMap tiles and Nominatim (map, address search)</text>
+
+  <!-- ================= Local ================= -->
+  <rect class="zone" x="16" y="566" width="1088" height="278" rx="10"/>
+  <text class="hz" x="32" y="592">Developer machine (Windows, .NET 10 SDK) - how the system runs today</text>
+  <text class="s" x="32" y="610">Each process is started with dotnet run; the HTTPS development certificate is trusted once with dotnet dev-certs https --trust.</text>
+
+  <rect class="node" x="32" y="626" width="120" height="44" rx="6"/>
+  <text class="h" x="92" y="646" text-anchor="middle">Browser</text>
+  <text class="s" x="92" y="662" text-anchor="middle">any</text>
+
+  <rect class="proc" x="190" y="626" width="170" height="62" rx="6"/>
+  <text class="h" x="275" y="648" text-anchor="middle">Web</text>
+  <text class="s" x="275" y="666" text-anchor="middle">https://localhost:7201</text>
+  <text class="s" x="275" y="681" text-anchor="middle">dotnet process</text>
+
+  <rect class="proc" x="400" y="626" width="170" height="62" rx="6"/>
+  <text class="h" x="485" y="648" text-anchor="middle">API gateway</text>
+  <text class="s" x="485" y="666" text-anchor="middle">https://localhost:7401</text>
+  <text class="s" x="485" y="681" text-anchor="middle">dotnet process</text>
+
+  <rect class="proc" x="620" y="624" width="190" height="62" rx="6"/>
+  <text class="h" x="715" y="646" text-anchor="middle">Auth service</text>
+  <text class="s" x="715" y="664" text-anchor="middle">https://localhost:7101</text>
+  <text class="s" x="715" y="679" text-anchor="middle">dotnet process</text>
+
+  <rect class="proc" x="620" y="700" width="190" height="62" rx="6"/>
+  <text class="h" x="715" y="722" text-anchor="middle">Main service</text>
+  <text class="s" x="715" y="740" text-anchor="middle">https://localhost:7301</text>
+  <text class="s" x="715" y="755" text-anchor="middle">dotnet process</text>
+
+  <rect class="node" x="852" y="626" width="236" height="120" rx="6"/>
+  <text class="h" x="970" y="648" text-anchor="middle">What the local processes use</text>
+  <text class="s" x="970" y="668" text-anchor="middle">Azure SQL and Blob Storage above,</text>
+  <text class="s" x="970" y="684" text-anchor="middle">with the developer's az login</text>
+  <text class="s" x="970" y="704" text-anchor="middle">or SQL Server LocalDB with the</text>
+  <text class="s" x="970" y="720" text-anchor="middle">scripts of db/ (no Azure needed)</text>
+  <text class="s" x="970" y="738" text-anchor="middle">e-mail: a local pickup folder</text>
+
+  <path class="link" d="M152,648 H190"/>
+  <path class="link" d="M360,657 H400"/>
+  <path class="link" d="M570,648 L620,652"/>
+  <path class="link" d="M570,672 L620,728"/>
+  <path class="link" d="M810,655 H852"/>
+  <path class="link" d="M810,730 H852"/>
+  <text class="l" x="540" y="716">/api/**</text>
+
+  <text class="s" x="32" y="786">Ports: Web 7201, gateway 7401, Auth 7101, Main 7301. Only the gateway is called by Web; Auth and Main also call each other directly</text>
+  <text class="s" x="32" y="802">(signing keys, the live role check, account erasure). AiAnalysis runs only in Azure: its trigger needs Event Grid.</text>
+  <text class="s" x="32" y="826">Legend: blue = deployed (INFRA-001 to INFRA-006, October 2026); dashed = planned, not deployed. The student subscription has been disabled</text>
+  <text class="s" x="32" y="842">since 28 October 2026, when its credit expired: the deployed resources exist in Bicep and in the change requests, but are not running now.</text>
+</svg>

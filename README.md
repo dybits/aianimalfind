@@ -10,8 +10,9 @@ AI-powered platform for lost and found pets. Users publish lost and found listin
 | API gateway | `src/Gateway/Gateway.Api` | The single entry point of Web to Auth and Main: routing, authorization, rate limiting, resilience. See [API gateway](#api-gateway) |
 | Web | `src/Web/AIAnimalFind.Web` | The Blazor web app (a backend for frontend). See [Running Web locally](#running-web-locally) |
 
-The contracts of the services are files in [contracts/](contracts/README.md) (OpenAPI 3.0 and AsyncAPI 3.0); the database
-package is in [db/](db/README.md).
+The architecture, the reasons for the split into services and the deployment are in [architecture/](architecture/README.md),
+with two diagrams. The contracts of the services are files in [contracts/](contracts/README.md) (OpenAPI 3.0 and
+AsyncAPI 3.0); the database package is in [db/](db/README.md).
 
 ## Prerequisites
 
