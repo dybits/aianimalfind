@@ -549,6 +549,9 @@ is outside `/api/`, or when a service address is not a plain https origin.
 | Client address | The gateway trusts `X-Forwarded-For` from loopback only (or from `ForwardedHeaders:KnownProxies` / `KnownIPNetworks`) and passes exactly one address on to the services |
 | Auth is down | Protected routes answer `503 auth-keys-unavailable` with `Retry-After: 30` while the gateway has no signing keys; open routes keep working |
 | A service is down | `502` (or `504` after a timeout) with a ProblemDetails body `upstream-unavailable` and the trace id; no address and no error text |
+| Retry | A read (GET or HEAD without a body) is sent again, up to 2 times with a doubling, jittered wait from 200 ms, when no connection could be made. A request that changes something is never repeated |
+| Circuit breaker | One per service: when at least half of 6 or more calls within 60 s fail at the transport level, the gateway stops calling that service for 15 s and answers `503 upstream-unavailable` with `Retry-After` at once; then one trial call decides. An answer of a service, whatever its status, never counts as a failure |
+| Timeout | One attempt of a read waits at most 70 s for the answer to begin (`504`); other requests are bounded by the inactivity timeout of the proxy (100 s). All values are in the `Resilience` section |
 | Service to service | Auth calls Main (`/internal/**`) and Main calls Auth (JWKS, the live role check) directly, not through the gateway |
 | Instances | The rate-limit counters are in memory: one gateway instance. Scale-out needs a shared store (hosting feature) |
 

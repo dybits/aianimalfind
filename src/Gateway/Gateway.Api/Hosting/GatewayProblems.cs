@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace Gateway.Api.Hosting;
@@ -16,7 +17,7 @@ internal static class GatewayProblems
     /// <summary>The code of a failure to fetch the signing keys of Auth: protected routes answer 503 instead of 401, like the services.</summary>
     internal const string AuthKeysUnavailableCode = "auth-keys-unavailable";
 
-    /// <summary>The code of a service that could not be reached or did not answer in time (502 or 504).</summary>
+    /// <summary>The code of a service that could not be reached (502), did not answer in time (504) or is not called for now (503).</summary>
     internal const string UpstreamUnavailableCode = "upstream-unavailable";
 
     internal const string TooManyRequestsType = "https://datatracker.ietf.org/doc/html/rfc6585#section-4";
@@ -57,19 +58,34 @@ internal static class GatewayProblems
 
     /// <summary>
     /// Runs inside the proxy pipeline, after the forwarder. When the service could not be reached, or did not answer in time, and
-    /// nothing was sent yet, the status the proxy chose (502 or 504) gets a ProblemDetails body with the trace id. The cause is in the
-    /// log of the proxy only: no address and no exception text reaches the caller.
+    /// nothing was sent yet, the answer gets a ProblemDetails body with the trace id: 502 (no connection), 504 (no answer in time) or
+    /// 503 with <c>Retry-After</c> (the circuit of the service is open, the service was not called). The cause is in the log of the
+    /// proxy only: no address and no exception text reaches the caller.
     /// </summary>
     public static async Task WriteProxyErrorAsync(HttpContext httpContext)
     {
         ArgumentNullException.ThrowIfNull(httpContext);
 
-        if (httpContext.Features.Get<IForwarderErrorFeature>() is null || httpContext.Response.HasStarted)
+        if (httpContext.Features.Get<IForwarderErrorFeature>() is not { } error || httpContext.Response.HasStarted)
         {
             return;
         }
 
-        var status = httpContext.Response.StatusCode == StatusCodes.Status504GatewayTimeout
+        if (GatewayResilience.FindBrokenCircuit(error.Exception) is { } broken)
+        {
+            var wait = broken.RetryAfter
+                ?? httpContext.RequestServices.GetRequiredService<IOptions<GatewayResilienceOptions>>().Value.BreakDuration;
+            await WriteAsync(
+                httpContext,
+                StatusCodes.Status503ServiceUnavailable,
+                "Service Unavailable",
+                TypePrefix + UpstreamUnavailableCode,
+                detail: null,
+                wait);
+            return;
+        }
+
+        var status = httpContext.Response.StatusCode == StatusCodes.Status504GatewayTimeout || GatewayResilience.IsAttemptTimeout(error.Exception)
             ? StatusCodes.Status504GatewayTimeout
             : StatusCodes.Status502BadGateway;
 

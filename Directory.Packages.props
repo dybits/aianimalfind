@@ -58,8 +58,9 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
   </ItemGroup>
-  <ItemGroup Label="API gateway: YARP reverse proxy">
+  <ItemGroup Label="API gateway: YARP reverse proxy, Polly resilience pipelines">
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
+    <PackageVersion Include="Polly.Core" Version="8.9.1" />
   </ItemGroup>
   <ItemGroup Label="Observability: OpenTelemetry tracing and metrics, one version for the SDK packages">
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />

@@ -25,6 +25,7 @@ internal static class GatewayHostingExtensions
         services.AddGatewayForwardedHeaders(configuration);
         services.AddGatewayAuthentication(configuration);
         services.AddGatewayRateLimiting(configuration);
+        services.AddGatewayResilience(configuration);
         services.AddHealthChecks();
 
         // Routes and clusters come from the ReverseProxy section. The one transform: the services receive exactly one X-Forwarded-For
@@ -51,6 +52,7 @@ internal static class GatewayHostingExtensions
 
         _ = services.GetRequiredService<IOptions<GatewayJwtOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GatewayRateLimitingOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<GatewayResilienceOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value;
 
         ProxyConfigurationGuard.EnsureValid(services.GetRequiredService<IProxyConfigProvider>().GetConfig());
