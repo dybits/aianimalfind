@@ -1,0 +1,327 @@
+asyncapi: 3.0.0
+info:
+  title: AIAnimalFind - asynchronous contract between Main and AiAnalysis
+  version: 1.0.0
+  description: |
+    Main and AiAnalysis never call each other. They exchange JSON documents in Azure Blob Storage (ADR-0016):
+
+    1. Main writes the current state of a listing to the private container `listing-state`.
+    2. Storage raises a `Microsoft.Storage.BlobCreated` event; Event Grid delivers it to the AiAnalysis function
+       `ListingStateTrigger`. The event only says "this blob changed": the function reads the blob, never the event payload.
+    3. AiAnalysis writes its result to the private container `ai-results`, where Main reads it for the author of the listing.
+
+    The documents are the contract. Their C# definitions are `ListingStateV1` and `ListingMatchesV1` in
+    `src/BuildingBlocks/Contracts/Ai`; JSON uses camelCase and leaves out members that have no value.
+
+    Delivery rules:
+    - A document is the full state, never a delta. A reader compares `version` and ignores anything that is not newer, so
+      a repeated or late event is harmless (at-least-once delivery, idempotent reader).
+    - Main writes with optimistic concurrency (the blob metadata `version` and the ETag), so an older state never
+      replaces a newer one.
+    - Main records every change in its outbox table in the same database transaction as the change itself and publishes
+      from there, so a change is not lost when Blob Storage is unavailable.
+    - Both sides reach storage with managed identities; there is no key and no connection string.
+
+    Personal data: the documents carry ids, codes and the public (about 300 m grid) point only. They never carry the
+    exact location, the title, the description, the chip number, an e-mail address or the author id.
+  license:
+    name: Proprietary
+defaultContentType: application/json
+
+servers:
+  blobStorage:
+    host: '{account}.blob.core.windows.net'
+    protocol: https
+    description: The storage account that holds the two private containers. Access with Microsoft Entra ID only.
+    variables:
+      account:
+        description: The storage account name of the environment.
+
+channels:
+  listingState:
+    address: 'listing-state/{listingId}.json'
+    description: One blob per listing, overwritten with every newer state. A deleted listing is a tombstone.
+    servers:
+      - $ref: '#/servers/blobStorage'
+    parameters:
+      listingId:
+        description: The listing id as 32 hexadecimal digits without dashes (GUID format N).
+    messages:
+      listingState:
+        $ref: '#/components/messages/ListingState'
+      listingTombstone:
+        $ref: '#/components/messages/ListingTombstone'
+  listingMatches:
+    address: 'ai-results/matches/{listingId}.json'
+    description: One blob per listing with the analysis state and the suggested counterparts.
+    servers:
+      - $ref: '#/servers/blobStorage'
+    parameters:
+      listingId:
+        description: The listing id as 32 hexadecimal digits without dashes (GUID format N).
+    messages:
+      listingMatches:
+        $ref: '#/components/messages/ListingMatches'
+
+operations:
+  publishListingState:
+    action: send
+    channel:
+      $ref: '#/channels/listingState'
+    summary: Main publishes the state of a listing after every change that matters to the analysis.
+    description: |
+      Sent after a listing is created, edited, closed, reopened, removed or restored by a moderator, or deleted.
+      Sender: the in-process dispatcher of Main (`ListingStatePublisher`), fed by the outbox rows `ListingStateChangedV1`.
+    messages:
+      - $ref: '#/channels/listingState/messages/listingState'
+      - $ref: '#/channels/listingState/messages/listingTombstone'
+  analyseListingState:
+    action: receive
+    channel:
+      $ref: '#/channels/listingState'
+    summary: AiAnalysis analyses the photos of a listing, or purges what it holds when the listing is gone.
+    description: |
+      Receiver: the Azure Function `ListingStateTrigger` (blob trigger with the Event Grid source).
+      For an `Active` listing the function stores the state and analyses new photos. For `Closed` and `Removed` it hides
+      the listing from matching and schedules the purge of its data. For a tombstone it purges the data at once.
+    messages:
+      - $ref: '#/channels/listingState/messages/listingState'
+      - $ref: '#/channels/listingState/messages/listingTombstone'
+  publishListingMatches:
+    action: send
+    channel:
+      $ref: '#/channels/listingMatches'
+    summary: AiAnalysis publishes the analysis state and the suggested counterparts of a listing.
+    messages:
+      - $ref: '#/channels/listingMatches/messages/listingMatches'
+  readListingMatches:
+    action: receive
+    channel:
+      $ref: '#/channels/listingMatches'
+    summary: Main reads the result for the author of the listing.
+    description: Planned for the matching feature; in the current code Main does not read this document yet.
+    messages:
+      - $ref: '#/channels/listingMatches/messages/listingMatches'
+
+components:
+  messages:
+    ListingState:
+      name: ListingStateV1
+      title: The current state of a listing
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ListingStateV1'
+      examples:
+        - name: activeLostDog
+          payload:
+            schemaVersion: 1
+            listingId: 0d34057f-697f-48f8-e49d-08df3ae06a82
+            version: 48213
+            changedAt: '2026-11-05T09:14:22.5310000+00:00'
+            status: Active
+            statusSince: '2026-11-05T09:14:21.9000000+00:00'
+            listingType: Lost
+            species: Dog
+            occurredOn: '2026-11-05'
+            publicLocation:
+              latitude: 55.7335
+              longitude: 24.3581
+            authorRef: 5f0c1f6e2b1f4c0e9a3d7b6c8e1a2f3d4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e
+            photos:
+              - photoId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                position: 0
+                blobName: listings/0d34057f697f48f8e49d08df3ae06a82/7c9e6679742540de944be07fc1f90ae7/full.jpg
+            traceParent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+    ListingTombstone:
+      name: ListingStateV1 (tombstone)
+      title: A deleted listing
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ListingTombstoneV1'
+      examples:
+        - name: deletedListing
+          payload:
+            schemaVersion: 1
+            listingId: 0d34057f-697f-48f8-e49d-08df3ae06a82
+            version: 48390
+            changedAt: '2026-11-09T18:02:11.0000000+00:00'
+            status: Deleted
+    ListingMatches:
+      name: ListingMatchesV1
+      title: The analysis state and the suggested counterparts of a listing
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ListingMatchesV1'
+      examples:
+        - name: analysedWithoutMatches
+          payload:
+            schemaVersion: 1
+            listingId: 0d34057f-697f-48f8-e49d-08df3ae06a82
+            sourceVersion: 48213
+            computedAt: '2026-11-05T09:14:40.0000000+00:00'
+            modelId: text-embedding-3-small
+            analysisState: Analysed
+            matches: []
+
+  schemas:
+    ListingStateV1:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, listingId, version, changedAt, status]
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+          description: The contract version. A reader ignores a document with any other value.
+        listingId:
+          type: string
+          format: uuid
+          description: The listing id (the blob name without `.json`).
+        version:
+          type: integer
+          format: int64
+          description: The SQL rowversion of the listing as a number; a higher number is a newer state.
+        changedAt:
+          type: string
+          format: date-time
+          description: When Main built this document (UTC).
+        status:
+          type: string
+          enum: [Active, Closed, Removed, Deleted]
+          description: '`Deleted` marks a tombstone.'
+        statusSince:
+          type: string
+          format: date-time
+          description: Since when the listing has this status (UTC).
+        listingType:
+          type: string
+          enum: [Lost, Found]
+        species:
+          type: string
+          enum: [Dog, Cat, Bird, Other]
+        occurredOn:
+          type: string
+          format: date
+          description: The day the pet was lost or found.
+        publicLocation:
+          $ref: '#/components/schemas/ListingStatePointV1'
+        authorRef:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: >-
+            Hex SHA-256 of "aianimalfind/ai-author/v1:" + author id. Lets the analysis count per author without
+            knowing who the author is.
+        photos:
+          type: array
+          maxItems: 5
+          description: The photos in gallery order.
+          items:
+            $ref: '#/components/schemas/ListingStatePhotoV1'
+        traceParent:
+          type: string
+          description: The W3C trace parent of the request that caused this document, so one trace spans the change and its analysis.
+    ListingTombstoneV1:
+      type: object
+      additionalProperties: false
+      description: The same document for a deleted listing; every member that is not listed here is absent.
+      required: [schemaVersion, listingId, version, changedAt, status]
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        listingId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+        changedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          const: Deleted
+    ListingStatePointV1:
+      type: object
+      additionalProperties: false
+      description: A WGS 84 point on the public grid of about 300 m, never the exact place (ADR-0015).
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    ListingStatePhotoV1:
+      type: object
+      additionalProperties: false
+      required: [photoId, position, blobName]
+      properties:
+        photoId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+          description: The zero-based gallery position.
+        blobName:
+          type: string
+          description: 'The full-size JPEG in the private container `photos`: `listings/{listingId:N}/{photoId:N}/full.jpg`.'
+    ListingMatchesV1:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, listingId, sourceVersion, computedAt, analysisState, matches]
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        listingId:
+          type: string
+          format: uuid
+        sourceVersion:
+          type: integer
+          format: int64
+          description: The `version` of the listing state this result was computed from.
+        computedAt:
+          type: string
+          format: date-time
+        modelId:
+          type: string
+          description: The embedding model the result is based on; absent while nothing is embedded.
+        analysisState:
+          type: string
+          enum: [Pending, Analysing, Analysed, Unusable, Failed, Disabled]
+        notice:
+          type: string
+          enum: [DifferentAnimalPhoto]
+        matches:
+          type: array
+          maxItems: 20
+          description: The best counterparts, best first.
+          items:
+            $ref: '#/components/schemas/ListingMatchItemV1'
+    ListingMatchItemV1:
+      type: object
+      additionalProperties: false
+      required: [counterpartListingId, score, distanceBand, daysApart, reasons]
+      properties:
+        counterpartListingId:
+          type: string
+          format: uuid
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+        distanceBand:
+          type: string
+          enum: [Under1Km, From1To5Km, From5To20Km, Over20Km]
+        daysApart:
+          type: integer
+        reasons:
+          type: array
+          description: Reason codes the user interface turns into text.
+          items:
+            type: string

@@ -1,0 +1,3122 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "Auth.Api",
+    "description": "Authentication service of AIAnimalFind: accounts, JWT access tokens and refresh tokens.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "https://localhost:7101/"
+    }
+  ],
+  "paths": {
+    "/.well-known/jwks.json": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Public signing keys (JWKS)",
+        "description": "Returns the public RSA keys that verify Auth's access tokens, as a JSON Web Key Set. Other services cache the document and validate tokens offline; match the key by the token's 'kid' header. The response contains public key material only and may be cached for five minutes.",
+        "operationId": "GetJwks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JwksResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "keys": [
+                        {
+                          "kty": "RSA",
+                          "use": "sig",
+                          "alg": "RS256",
+                          "kid": "<RFC 7638 thumbprint of the key>",
+                          "n": "<RSA modulus, base64url>",
+                          "e": "AQAB"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Register with email and password",
+        "description": "Creates an account with the role User. The email is trimmed and stored in lower case; an address that is already registered (compared case-insensitively) gives 409. The password must have 10-128 characters with at least one letter and one digit and must not equal the email. No token is issued: call POST /api/auth/login next. The account starts unverified; registration also sends a verification link by email in the same request (at most 5 seconds) and reports it in verificationEmail: Sent, or NotSent when the mail could not be sent now (the registration still succeeds; the user can request a new link after signing in). Role fields in the body are ignored. Registration is limited to 10 requests per hour per client IP (429). The response is sent with Cache-Control: no-store.",
+        "operationId": "Register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "email": "anna.k@example.com",
+                    "password": "Sunny-Meadow-42"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                      "email": "anna.k@example.com",
+                      "roles": [
+                        "User"
+                      ],
+                      "createdAt": "2026-10-04T12:00:00+00:00",
+                      "verificationEmail": "Sent"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "ValidationFailed": {
+                    "summary": "A field is invalid",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "email": [
+                          "Email must be a valid email address."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "EmailTaken": {
+                    "summary": "The email is already registered",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/email-taken",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "An account with this email already exists.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 8 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "InternalServerError": {
+                    "summary": "An unexpected error occurred",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+                      "title": "An error occurred while processing your request.",
+                      "status": 500,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log in with email and password",
+        "description": "Exchanges email and password for a 15-minute JWT access token and a refresh token (14-day session). The email is case-insensitive. A wrong password, an unknown email and a locked account give the identical 401 'Invalid email or password.'. Five consecutive failures lock the account for 15 minutes. Limited to 20 requests per minute per client IP (429). The response is sent with Cache-Control: no-store.",
+        "operationId": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "email": "anna.k@example.com",
+                    "password": "Sunny-Meadow-42"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "access_token": "<JWT access token, valid for 15 minutes>",
+                      "token_type": "Bearer",
+                      "expires_in": 900,
+                      "refresh_token": "<refresh token, single use>",
+                      "refresh_token_expires_in": 1209600
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "ValidationFailed": {
+                    "summary": "A field is invalid",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "email": [
+                          "Email must be a valid email address."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "Invalid email or password.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 8 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Exchange a refresh token for new tokens",
+        "description": "Exchanges a valid refresh token for a new access token and a new refresh token; the old refresh token stops working (rotation, single use). The session ends 14 days after login whatever the activity. Presenting a token that was already exchanged is treated as theft: the whole session is revoked and the call returns 401. Unknown, empty, expired or revoked tokens also return 401. Call this endpoint one request at a time. Limited to 30 requests per minute per client IP (429). The response is sent with Cache-Control: no-store.",
+        "operationId": "Refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "refreshToken": "<refresh token, single use>"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "access_token": "<JWT access token, valid for 15 minutes>",
+                      "token_type": "Bearer",
+                      "expires_in": 900,
+                      "refresh_token": "<refresh token, single use>",
+                      "refresh_token_expires_in": 1209600
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "BadRequest": {
+                    "summary": "The request body is not valid JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request body is not valid JSON or is not a JSON object.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "Invalid refresh token.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 8 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log out (revoke a refresh token)",
+        "description": "Revokes the session of the given refresh token. Requires a valid access token; a refresh token that belongs to another user is ignored. Always returns 204 for an authenticated caller, also for unknown or empty tokens. The access token stays valid until it expires (at most 15 minutes). Limited to 30 requests per minute per client IP (429).",
+        "operationId": "Logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogoutRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "refreshToken": "<refresh token, single use>"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "BadRequest": {
+                    "summary": "The request body is not valid JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request body is not valid JSON or is not a JSON object.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 8 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get my account",
+        "description": "Returns the account of the caller: id, email, roles, registration date and whether the email address is verified (emailVerified). The account is identified by the access token only; there is no way to ask for another user. A missing, malformed, expired or wrongly signed token, or a token whose account no longer exists, returns 401 with a WWW-Authenticate: Bearer header. The response is sent with Cache-Control: no-store.",
+        "operationId": "GetMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                      "email": "anna.k@example.com",
+                      "roles": [
+                        "User"
+                      ],
+                      "createdAt": "2026-10-04T12:00:00+00:00",
+                      "emailVerified": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/google": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in with Google",
+        "description": "Signs in with a Google ID token and returns the same token pair as the password login. The client uses Google Identity Services with a nonce that is the base64url SHA-256 hash of a random secret (the nonce verifier) and posts { idToken, nonceVerifier } here. The token is checked offline (RS256 signature against Google's published keys, issuer, audience, expiry, not older than Authentication:Google:MaxTokenAge (5 minutes by default), a verified email, the nonce) and can be used once. A first-time Google user gets an account with the role User and no password. A Google email that matches a password account links the Google identity to it (Gmail addresses and Google Workspace domains only): the password is removed and every refresh session of the account is revoked. Any invalid proof is 401 'Google sign-in failed.'; an unverified email is 401 'Your Google email address is not verified.'; a different Google identity on the same email, or an email that may not be linked automatically, is 409. 503 with Retry-After means Google's keys cannot be reached; password login keeps working. Rate limited per client IP (RateLimiting:Google, 20 requests per minute by default; 429 with Retry-After). The response is sent with Cache-Control: no-store.",
+        "operationId": "GoogleSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignInRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "idToken": "<Google ID token: the compact JWS that Google Identity Services returned>",
+                    "nonceVerifier": "<43 base64url characters: the random secret whose SHA-256 hash was the nonce>"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "access_token": "<JWT access token, valid for 15 minutes>",
+                      "token_type": "Bearer",
+                      "expires_in": 900,
+                      "refresh_token": "<refresh token, single use>",
+                      "refresh_token_expires_in": 1209600
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "ValidationFailed": {
+                    "summary": "A field is invalid",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "nonceVerifier": [
+                          "NonceVerifier must be exactly 43 base64url characters (32 random bytes)."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "GoogleSignInFailed": {
+                    "summary": "The Google proof is not acceptable (forged, expired, replayed, wrong audience, ...)",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "Google sign-in failed.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "GoogleEmailNotVerified": {
+                    "summary": "Google did not verify the email address",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "detail": "Your Google email address is not verified.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "GoogleLinkNotAllowed": {
+                    "summary": "The email matches a password account that Google may not vouch for",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/google-link-not-allowed",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This email address cannot be linked automatically. Sign in with your password.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "GoogleSubjectConflict": {
+                    "summary": "The email belongs to an account with another Google identity",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/google-account-conflict",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "This Google account cannot be used to sign in to this account.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "GoogleSignInConflict": {
+                    "summary": "A concurrent request won the race; try again with a new Google token",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/sign-in-conflict",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The sign-in conflicted with another request. Please try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 8 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "GoogleUnavailable": {
+                    "summary": "Google's signing keys cannot be reached",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "Google sign-in is temporarily unavailable.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Find users",
+        "description": "Admin only. Looks users up by email prefix (3 to 254 characters, case-insensitive, matched from the start of the address) and/or by role, and returns one page (default 20, at most 50) ordered by email, with id, email, roles, emailProvenByGoogle (the account has a Google login from an authoritative email, so it can be granted Moderator or Admin), the sign-in methods (password, google) and the creation date. With no filter all users are listed, paged. The response never contains a password hash, security stamp, lockout data or token. Every lookup is audited (who, which kind of filter, how many results; never the term or the list). The caller's current roles are read from the database, so a demoted Admin gets 403 at once. Rate limited per caller (RateLimiting:RoleManagement, 30 requests per minute by default; 429 with Retry-After). The response is sent with Cache-Control: no-store.",
+        "operationId": "ListUsers",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Email prefix, 3 to 254 characters, matched case-insensitively from the start of the address. Example: ben@",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Only users holding this role: User, Moderator or Admin (case-sensitive).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "1-based page number (default 1).",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Users per page, 1 to 50 (default 20).",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPageResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                          "email": "ben@gmail.com",
+                          "roles": [
+                            "User",
+                            "Moderator"
+                          ],
+                          "emailProvenByGoogle": true,
+                          "signInMethods": [
+                            "google"
+                          ],
+                          "createdAt": "2026-10-04T12:00:00+00:00"
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 20,
+                      "total": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "ValidationFailed": {
+                    "summary": "A query parameter is invalid",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "email": [
+                          "Email must be at least 3 characters."
+                        ],
+                        "pageSize": [
+                          "PageSize must be between 1 and 50."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Forbidden": {
+                    "summary": "The caller does not hold the Admin role now",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/users/{userId}/roles": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Grant a role",
+        "description": "Admin only. Grants Moderator or Admin to an account; granting a role the account already holds is a no-op (200, nothing audited as granted). Only an account whose email was proven by a Google login from an authoritative address (Gmail, or a Workspace address in its own domain) can receive a staff role: otherwise 409. The role User is the baseline and cannot be granted (400). The caller's current roles are read from the database and checked again under the role lock, so a demoted Admin gets 403 even with an unexpired token; a non-Admin gets 403 whether or not the user id exists. Two role changes never run at the same time; if another one holds the lock for more than 5 seconds the answer is 409 (try again). Role grants take effect at the next refresh or login; a revoke also ends all the user's refresh sessions. Access tokens issued earlier stay valid until they expire (at most 15 minutes). Rate limited per caller (RateLimiting:RoleManagement, 30 requests per minute by default; 429 with Retry-After). The response is sent with Cache-Control: no-store.",
+        "operationId": "GrantRole",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantRoleRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "role": "Moderator"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRolesResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "id": "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                      "roles": [
+                        "User",
+                        "Moderator"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "InvalidRole": {
+                    "summary": "The role is not Moderator or Admin",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "role": [
+                          "Role must be Moderator or Admin."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Forbidden": {
+                    "summary": "The caller does not hold the Admin role now",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UserNotFound": {
+                    "summary": "No account has this id",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "User not found.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "RoleNotEligible": {
+                    "summary": "The user has no Google login from an authoritative email",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/role-not-eligible",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The user has not verified their email with Google.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "RoleChangeInProgress": {
+                    "summary": "Another role change holds the role lock",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/role-change-in-progress",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Another role change is in progress. Try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 8 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/users/{userId}/roles/{role}": {
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Revoke a role",
+        "description": "Admin only. Revokes Moderator or Admin from an account; revoking a role the account does not hold is a no-op (200, nothing audited as revoked). The last Admin can never be removed, not even by themselves (409 'The last Admin cannot be removed.'), also when two Admins act at the same moment. The baseline role User cannot be revoked (400). An applied revoke also changes the account's security stamp and revokes all its refresh sessions, so the next sign-in carries only the roles it still holds. The caller's current roles are read from the database and checked again under the role lock; a non-Admin gets 403 whether or not the user id exists. Role grants take effect at the next refresh or login; a revoke also ends all the user's refresh sessions. Access tokens issued earlier stay valid until they expire (at most 15 minutes). Rate limited per caller (RateLimiting:RoleManagement, 30 requests per minute by default; 429 with Retry-After). The response is sent with Cache-Control: no-store.",
+        "operationId": "RevokeRole",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRolesResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "id": "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                      "roles": [
+                        "User"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "InvalidRole": {
+                    "summary": "The role is not Moderator or Admin",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "role": [
+                          "Role must be Moderator or Admin."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Forbidden": {
+                    "summary": "The caller does not hold the Admin role now",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UserNotFound": {
+                    "summary": "No account has this id",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "User not found.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "LastAdmin": {
+                    "summary": "The revoke would remove the last Admin",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/last-admin",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "The last Admin cannot be removed.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "RoleChangeInProgress": {
+                    "summary": "Another role change holds the role lock",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/role-change-in-progress",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Another role change is in progress. Try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/me/deletion": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Get what is needed to delete my account",
+        "description": "Tells the confirmation page which proof the account needs: 'Password' when the account has a password, 'ConfirmationWord' (type DELETE) for a Google-only account. 'blockedReason' is 'LastAdmin' when the caller is the only Admin and cannot delete the account; the page then shows no form. Changes nothing and spends no password attempt. A caller whose account is deleted already gets 410 'account-deleted'. Acts on the caller only: the account is the subject of the access token, there is no id to change. Rate limited per caller (RateLimiting:AccountDeletion, 10 requests per 15 minutes by default, for the delete call; reading this information has its own, larger budget RateLimiting:AccountDeletionInfo, 60 per 15 minutes; 429 with Retry-After). The response is sent with Cache-Control: no-store.",
+        "operationId": "GetAccountDeletionInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionInfoResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "reauthentication": "Password",
+                      "blockedReason": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "AccountDeleted": {
+                    "summary": "The account was deleted already",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/account-deleted",
+                      "title": "Gone",
+                      "status": 410,
+                      "detail": "This account has been deleted.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database could not be used (for example it is resuming)",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The service is temporarily unavailable. Try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Delete my account permanently",
+        "description": "Permanently deletes the caller's own account after re-authentication. THIS CANNOT BE UNDONE. Send 'password' for an account with a password, or 'confirmationWord' = DELETE for a Google-only account; GET this route says which. The password goes through the same attempt budget as sign-in (five wrong attempts lock the account for 15 minutes: 429 'reauthentication-locked' with Retry-After). A wrong, missing or misplaced proof is 400 'reauthentication-failed' naming the field to fill. The last Admin is refused before the proof is used (409 'You are the last Admin. Make another user an Admin first.'), also when two Admins act at the same moment. The account, its roles, its Google link and all its sessions are deleted in one transaction; no refresh is possible afterwards. An access token that is already issued stays valid for at most 15 minutes, but the Main API refuses every write with it. Main then erases the listings, photos and report texts of the account: 'dataErasure' is 'Completed' when Main confirmed during the request and 'Pending' when it could not be reached; the erasure is then repeated automatically (at the latest within 30 days). Deleted: the account, its listings of every status, their photos and the comments of its reports. Kept: pseudonymous audit entries. If the account has a confirmed e-mail address, one confirmation e-mail is sent after Main confirms the erasure; the address is kept only for that send (at most 24 hours after the erasure completed). A second submit gets 410 'account-deleted'; a role change in progress gets 409 'role-change-in-progress' (nothing changed, try again). The request body is limited to 4 KB. Acts on the caller only: the account is the subject of the access token, there is no id to change. Rate limited per caller (RateLimiting:AccountDeletion, 10 requests per 15 minutes by default, for the delete call; reading this information has its own, larger budget RateLimiting:AccountDeletionInfo, 60 per 15 minutes; 429 with Retry-After). The response is sent with Cache-Control: no-store.",
+        "operationId": "DeleteAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "password": "Sunny-Meadow-42"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "deletedAt": "2026-10-27T10:15:00+00:00",
+                      "dataErasure": "Completed"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "ReauthenticationFailed": {
+                    "summary": "The password is wrong, missing or sent for the other method",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/reauthentication-failed",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "password": [
+                          "The password is incorrect."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "ConfirmationWordRequired": {
+                    "summary": "A Google-only account must type DELETE",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/reauthentication-failed",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "confirmationWord": [
+                          "Type DELETE to confirm."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "ValidationFailed": {
+                    "summary": "A field is too long",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "confirmationWord": [
+                          "ConfirmationWord must be at most 32 characters."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "BadRequest": {
+                    "summary": "The request body is not valid JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "The request body is not valid JSON or is not a JSON object.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "LastAdmin": {
+                    "summary": "The caller is the last Admin",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/last-admin",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "You are the last Admin. Make another user an Admin first.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "RoleChangeInProgress": {
+                    "summary": "Another role change or deletion holds the role lock; nothing changed, try again",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/role-change-in-progress",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Another role change is in progress. Try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "AccountDeleted": {
+                    "summary": "The account was deleted already",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/account-deleted",
+                      "title": "Gone",
+                      "status": 410,
+                      "detail": "This account has been deleted.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 4 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "ReauthenticationLocked": {
+                    "summary": "The password attempt budget is spent; the account is locked for a while",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/reauthentication-locked",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many incorrect attempts. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database could not be used (for example it is resuming)",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The service is temporarily unavailable. Try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/email-verification/confirm": {
+      "post": {
+        "tags": [
+          "EmailVerification"
+        ],
+        "summary": "Confirm my e-mail address with a verification link",
+        "description": "Opens an e-mail verification link: send the token of the link in the body (never in a URL). AllowAnonymous on purpose: the 256-bit single-use token is the credential, and people open the mail on another device where they are not signed in. A malformed token (not 43 characters of A-Z a-z 0-9 - _) is a validation error; a well-formed but unknown or tampered token gets 400 'verification-link-invalid' with no hint whether any account exists. 410 'verification-link-expired' when the link is older than its 24 hours, 410 'verification-link-no-longer-valid' when it was used or replaced by a newer link; nothing changes in these cases. 200 'Verified' when this call confirmed the address, 200 'AlreadyVerified' when it was confirmed before (any old link). Confirming does not change the security stamp and signs nobody out. Rate limited per client IP (RateLimiting:EmailVerificationConfirm, 20 per 15 minutes; 429 with Retry-After). The body is limited to 1 KB. The response is sent with Cache-Control: no-store.",
+        "operationId": "ConfirmEmailVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailVerificationRequest"
+              },
+              "examples": {
+                "Example": {
+                  "summary": "A request body",
+                  "value": {
+                    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmEmailVerificationResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "result": "Verified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "VerificationLinkInvalid": {
+                    "summary": "A well-formed token that is unknown or was tampered with (the same answer for both)",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/verification-link-invalid",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "This verification link is not valid.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "ValidationFailed": {
+                    "summary": "The token is not 43 characters of A-Z a-z 0-9 - _",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "token": [
+                          "Token must be exactly 43 characters from A-Z, a-z, 0-9, '-' and '_'."
+                        ]
+                      },
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "VerificationLinkExpired": {
+                    "summary": "The link is older than 24 hours",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/verification-link-expired",
+                      "title": "Gone",
+                      "status": 410,
+                      "detail": "This verification link has expired.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "VerificationLinkNoLongerValid": {
+                    "summary": "The link was used or replaced by a newer one",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/verification-link-no-longer-valid",
+                      "title": "Gone",
+                      "status": 410,
+                      "detail": "This verification link is no longer valid.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 1 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "UnsupportedMediaType": {
+                    "summary": "The content type is not application/json",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.16",
+                      "title": "Unsupported Media Type",
+                      "status": 415,
+                      "detail": "The request content type must be application/json.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database could not be used (for example it is resuming)",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The service is temporarily unavailable. Try again.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me/email-verification": {
+      "post": {
+        "tags": [
+          "EmailVerification"
+        ],
+        "summary": "Send me a new verification e-mail",
+        "description": "Sends a new verification link to the caller's own address; older links stop working. The account is the subject of the access token, there is no id to change. 202 'Sent' when the mail was accepted; 200 'AlreadyVerified' (no mail) for a verified account, also a Google one. 429 'verification-resend-cooldown' (60 seconds since the last link) and 429 'verification-resend-hourly-limit' (3 links per hour, the registration mail counts) carry Retry-After and 'retryAt' (UTC); nothing is sent. 503 'verification-email-unavailable' (with Retry-After) when the shared send budget is used up (the counter is not consumed) or the mail provider failed (the request then counts towards the cooldown and the hourly cap, because the provider may have accepted the mail). Also rate limited per caller (RateLimiting:EmailVerificationResend, 10 per 15 minutes). The body is limited to 1 KB. The response is sent with Cache-Control: no-store.",
+        "operationId": "ResendEmailVerification",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendEmailVerificationResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "The account is verified already: no mail was sent",
+                    "value": {
+                      "result": "AlreadyVerified"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendEmailVerificationResponse"
+                },
+                "examples": {
+                  "Example": {
+                    "summary": "A successful response",
+                    "value": {
+                      "result": "Sent"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Unauthorized",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "PayloadTooLarge": {
+                    "summary": "The body is larger than 1 KB",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+                      "title": "Payload Too Large",
+                      "status": 413,
+                      "detail": "The request body is larger than the allowed limit.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "VerificationResendCooldown": {
+                    "summary": "The last link was issued less than 60 seconds ago",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/verification-resend-cooldown",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Wait before requesting another verification link.",
+                      "retryAt": "2026-11-01T12:01:00+00:00",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "VerificationResendHourlyLimit": {
+                    "summary": "Three links were issued in the last hour (the registration mail counts)",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/verification-resend-hourly-limit",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many verification links were requested. Try again later.",
+                      "retryAt": "2026-11-01T12:40:00+00:00",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "VerificationEmailUnavailable": {
+                    "summary": "The shared send budget is used up or the mail provider failed",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/verification-email-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "detail": "The verification e-mail could not be sent now. Try again in a few minutes.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConfirmEmailVerificationRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ConfirmEmailVerificationResponse": {
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "DeleteAccountRequest": {
+        "required": [
+          "password",
+          "confirmationWord"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmationWord": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DeleteAccountResponse": {
+        "required": [
+          "deletedAt",
+          "dataErasure"
+        ],
+        "type": "object",
+        "properties": {
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataErasure": {
+            "type": "string"
+          }
+        }
+      },
+      "DeletionInfoResponse": {
+        "required": [
+          "reauthentication",
+          "blockedReason"
+        ],
+        "type": "object",
+        "properties": {
+          "reauthentication": {
+            "type": "string"
+          },
+          "blockedReason": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "GoogleSignInRequest": {
+        "required": [
+          "idToken",
+          "nonceVerifier"
+        ],
+        "type": "object",
+        "properties": {
+          "idToken": {
+            "type": "string"
+          },
+          "nonceVerifier": {
+            "type": "string"
+          }
+        }
+      },
+      "GrantRoleRequest": {
+        "required": [
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "JsonWebKeyResponse": {
+        "required": [
+          "kty",
+          "use",
+          "alg",
+          "kid",
+          "n",
+          "e"
+        ],
+        "type": "object",
+        "properties": {
+          "kty": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string"
+          },
+          "alg": {
+            "type": "string"
+          },
+          "kid": {
+            "type": "string"
+          },
+          "n": {
+            "type": "string"
+          },
+          "e": {
+            "type": "string"
+          }
+        }
+      },
+      "JwksResponse": {
+        "required": [
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JsonWebKeyResponse"
+            }
+          }
+        }
+      },
+      "LoginRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "LogoutRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "MeResponse": {
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "createdAt",
+          "emailVerified"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RegisterRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "RegisterResponse": {
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "createdAt",
+          "verificationEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verificationEmail": {
+            "$ref": "#/components/schemas/VerificationEmailOutcome"
+          }
+        }
+      },
+      "ResendEmailVerificationResponse": {
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "TokenResponse": {
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "refresh_token",
+          "refresh_token_expires_in"
+        ],
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "refresh_token_expires_in": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UserPageResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSummaryResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UserRolesResponse": {
+        "required": [
+          "id",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UserSummaryResponse": {
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "emailProvenByGoogle",
+          "signInMethods",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "emailProvenByGoogle": {
+            "type": "boolean"
+          },
+          "signInMethods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VerificationEmailOutcome": {
+        "enum": [
+          "Sent",
+          "NotSent"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "JWT access token issued by this service. Send it in the Authorization header as a Bearer token.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Keys"
+    },
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Users"
+    },
+    {
+      "name": "Account"
+    },
+    {
+      "name": "EmailVerification"
+    }
+  ]
+}

@@ -1,9 +1,17 @@
 # AIAnimalFind
 
 AI-powered platform for lost and found pets. Users publish lost and found listings; an AI service matches them.
-This repository currently contains the solution foundation and the first service, **Auth.Api**: accounts with email and
-password, JWT access tokens, rotating refresh tokens and a public key set (JWKS) for other services.
-The Blazor web app **AIAnimalFind.Web** (register, password and Google sign-in, session, sign out) is described in [Running Web locally](#running-web-locally).
+
+| Part | Project | What it does |
+|---|---|---|
+| Auth service | `src/Services/Auth` | Accounts with e-mail and password or Google, JWT access tokens, rotating refresh tokens, roles, a public key set (JWKS). Database `auth` |
+| Main service | `src/Services/Main` | Listings with photos and location, search, reports, moderation, contact requests. Database `main` |
+| AiAnalysis service | `src/Services/AiAnalysis` | Azure Functions: reads the listing state documents of Main, describes the photos, stores embeddings. Database `ai` |
+| API gateway | `src/Gateway/Gateway.Api` | The single entry point of Web to Auth and Main: routing, authorization, rate limiting, resilience. See [API gateway](#api-gateway) |
+| Web | `src/Web/AIAnimalFind.Web` | The Blazor web app (a backend for frontend). See [Running Web locally](#running-web-locally) |
+
+The contracts of the services are files in [contracts/](contracts/README.md) (OpenAPI 3.0 and AsyncAPI 3.0); the database
+package is in [db/](db/README.md).
 
 ## Prerequisites
 
