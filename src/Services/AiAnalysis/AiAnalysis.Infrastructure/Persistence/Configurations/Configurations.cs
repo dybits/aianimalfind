@@ -75,6 +75,7 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
         builder.Property(listing => listing.AuthorSize).HasConversion<byte?>();
         builder.Property(listing => listing.AuthorCollar).HasConversion<byte?>();
         builder.Property(listing => listing.ContextDueAt);
+        builder.Property(listing => listing.ContextInvalidKey).HasColumnType("binary(32)");
 
         // The candidate search of the matching feature: opposite type, same species, date window, Active only; the point is carried in the index.
         builder.HasIndex(listing => new { listing.Species, listing.ListingType, listing.OccurredOn }, "IX_Listings_Match")

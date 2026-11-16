@@ -56,6 +56,13 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                 type: "datetimeoffset",
                 nullable: true);
 
+            migrationBuilder.AddColumn<byte[]>(
+                name: "ContextInvalidKey",
+                schema: "ai",
+                table: "Listings",
+                type: "binary(32)",
+                nullable: true);
+
             migrationBuilder.CreateTable(
                 name: "ListingContexts",
                 schema: "ai",
@@ -157,6 +164,11 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropColumn(
                 name: "ContextDueAt",
+                schema: "ai",
+                table: "Listings");
+
+            migrationBuilder.DropColumn(
+                name: "ContextInvalidKey",
                 schema: "ai",
                 table: "Listings");
         }

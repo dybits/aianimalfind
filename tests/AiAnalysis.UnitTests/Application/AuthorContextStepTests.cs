@@ -580,4 +580,73 @@ public sealed class AuthorContextStepTests : IDisposable
 
         listing.AuthorText!.ToString().ShouldNotContain("Sentinel");
     }
+
+    // ---- invalid answers (review should-1, SEC-016-06) ----
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public async Task InvalidAnswer_First_IsTransient_KeepsPreviousFacts_RecordsUsage_AndTheSecondIsFinal()
+    {
+        var listing = Seed(1);
+        await _h.RunAsync();
+        var costBefore = _h.Repo.CostMicroUsd.Values.Sum();
+
+        Edit(listing, 2, _text with { Description = "edited" });
+        _h.ScriptContext(ContextExtractionResult.Invalid(ChainHarness.Usage, calls: 2));
+        await _h.RunAsync();
+
+        listing.ContextDueAt.ShouldBe(_nextRun);
+        listing.ContextInvalidKey.ShouldNotBeNull();
+        listing.Context!.Outcome.ShouldBe(ContextOutcome.Facts);
+        listing.Context.AuthorFacts.ShouldBe(ChainHarness.DefaultFacts);
+        _h.EmbeddedTexts.Count.ShouldBe(1);
+        _h.Repo.CostMicroUsd.Values.Sum().ShouldBe(costBefore + ChainHarness.Usage.CostMicroUsd);
+        _h.MarkerDue.ShouldContain(_nextRun);
+
+        _h.Time.SetUtcNow(_nextRun.AddMinutes(1));
+        _h.ScriptContext(ContextExtractionResult.Invalid(ChainHarness.Usage));
+        await _h.RunAsync();
+
+        listing.Context.Outcome.ShouldBe(ContextOutcome.Failed);
+        listing.ContextDueAt.ShouldBeNull();
+        listing.ContextInvalidKey.ShouldBeNull();
+        _h.ContextRequests.Count.ShouldBe(3);
+        _h.EmbeddedTexts.Last().ShouldNotContain("Reporter notes");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public async Task InvalidAnswer_ForANewText_StartsOverAsTheFirst()
+    {
+        var listing = Seed(1);
+        _h.ScriptContext(ContextExtractionResult.Invalid(ChainHarness.Usage));
+        await _h.RunAsync();
+        listing.ContextDueAt.ShouldBe(_nextRun);
+
+        Edit(listing, 2, _text with { Description = "different text" });
+        _h.ScriptContext(ContextExtractionResult.Invalid(ChainHarness.Usage));
+        await _h.RunAsync();
+
+        listing.Context.ShouldBeNull();
+        listing.ContextDueAt.ShouldBe(_nextRun);
+
+        _h.Time.SetUtcNow(_nextRun.AddMinutes(1));
+        await _h.RunAsync();
+
+        listing.Context!.Outcome.ShouldBe(ContextOutcome.Facts);
+        listing.ContextInvalidKey.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public async Task ProviderRejection_StaysFinalAtOnce_AndRecordsNoInvalidKey()
+    {
+        var listing = Seed(1);
+        _h.ScriptContext(ContextExtractionResult.Failed(ExtractionStatus.PermanentFailure));
+
+        await _h.RunAsync();
+
+        listing.Context!.Outcome.ShouldBe(ContextOutcome.Failed);
+        listing.ContextInvalidKey.ShouldBeNull();
+    }
 }

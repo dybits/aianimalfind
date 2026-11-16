@@ -33,7 +33,7 @@ public sealed class AuthorTextLogHygieneTests : IDisposable
         _results.Setup(r => r.DeleteResultsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _listener.InstrumentPublished = (instrument, listener) =>
         {
-            if (instrument.Meter.Name is AiMetrics.MeterName)
+            if (instrument.Meter.Name is AiMetrics.MeterName && ReferenceEquals(instrument.Meter.Scope, _h.MeterFactory))
             {
                 listener.EnableMeasurementEvents(instrument);
             }

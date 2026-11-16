@@ -392,9 +392,26 @@ public sealed class AnalysisChainRunner(
                     break;
 
                 case ExtractionStatus.PermanentFailure:
-                    // Not retried for the same text: the row says Failed, a changed text changes the key.
-                    listing.SetContext(key, contextExtractor.PromptVersion, contextExtractor.ModelId, ContextOutcome.Failed, null, default, callTime);
                     calls++;
+                    if (result.Usage != default)
+                    {
+                        // An invalid answer is billed too: it counts in the usage and the cost telemetry (SEC-016-06).
+                        await repository.AddClaudeUsageAsync(DailySchedule.DayOf(callTime), result.Usage, cancellationToken);
+                        metrics.ClaudeCall("Context", duration.TotalMilliseconds, result.Usage.InputTokens, result.Usage.OutputTokens, result.Usage.CacheReadTokens, result.Usage.CacheWriteTokens, result.Usage.CostMicroUsd);
+                    }
+
+                    if (result.InvalidAnswer && !listing.HasInvalidAnswerFor(key))
+                    {
+                        // The first invalid answer for this text is treated like a transient failure: previous facts stay, one more try at the next run.
+                        listing.MarkContextInvalid(key);
+                        metrics.ContextCall("InvalidAnswer");
+                        AiLog.ContextFailed(logger, listingId, result.Status);
+                        await DeferContextAsync(listing, DailySchedule.NextRun(callTime), "invalid-answer", cancellationToken);
+                        return previousFacts;
+                    }
+
+                    // Final for this text (a provider rejection, or a second invalid answer in a row): the row says Failed, a changed text changes the key.
+                    listing.SetContext(key, contextExtractor.PromptVersion, contextExtractor.ModelId, ContextOutcome.Failed, null, result.Usage, callTime);
                     metrics.ContextCall(ContextOutcome.Failed.ToString());
                     AiLog.ContextFailed(logger, listingId, result.Status);
                     break;

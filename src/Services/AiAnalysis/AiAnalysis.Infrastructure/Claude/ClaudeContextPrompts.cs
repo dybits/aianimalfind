@@ -52,7 +52,13 @@ internal static class ClaudeContextPrompts
     /// <summary>The schema of the answer: every property required, no extra properties, only the keywords structured output supports.</summary>
     public static JsonElement Schema { get; } = BuildSchema();
 
-    private static readonly JsonSerializerOptions _dataOptions = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+    private static readonly JsonSerializerOptions _dataOptions = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+
+        // Letters of every script stay letters (cheaper and readable for the model); JavaScriptEncoder.Create still escapes < > & ' " and line breaks.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All),
+    };
 
     /// <summary>
     /// The user message: the species, a line that labels the block as untrusted, and the five author values as a JSON object (absent members omitted).

@@ -84,6 +84,7 @@ public sealed record ContextExtractionRequest(SpeciesKind Species, AuthorText Te
 /// <param name="OutputScrubbed">What the output scrubber removed from the facts, per category (counts only).</param>
 /// <param name="Usage">Tokens and estimated cost; zero when nothing was billed.</param>
 /// <param name="Calls">How many requests were sent to the provider (retries included); the caps count them all.</param>
+/// <param name="InvalidAnswer">The model answered but the answer was not valid; billed, and retried once by the runner.</param>
 public sealed record ContextExtractionResult(
     ExtractionStatus Status,
     ContextOutcome? Outcome,
@@ -91,7 +92,8 @@ public sealed record ContextExtractionResult(
     bool InstructionsDetected,
     ScrubCounts OutputScrubbed,
     StepUsage Usage,
-    int Calls = 1)
+    int Calls = 1,
+    bool InvalidAnswer = false)
 {
     public static ContextExtractionResult WithFacts(string facts, StepUsage usage, bool instructionsDetected = false, ScrubCounts scrubbed = default, int calls = 1) =>
         new(ExtractionStatus.Succeeded, ContextOutcome.Facts, facts, instructionsDetected, scrubbed, usage, calls);
@@ -102,8 +104,13 @@ public sealed record ContextExtractionResult(
     public static ContextExtractionResult Declined(StepUsage usage, int calls = 1) =>
         new(ExtractionStatus.Declined, null, null, false, default, usage, calls);
 
-    public static ContextExtractionResult Failed(ExtractionStatus status, int calls = 1) =>
-        new(status, null, null, false, default, default, calls);
+    /// <summary>A failure. <paramref name="usage"/> is what the provider billed for answers that could not be used.</summary>
+    public static ContextExtractionResult Failed(ExtractionStatus status, int calls = 1, StepUsage usage = default) =>
+        new(status, null, null, false, default, usage, calls);
+
+    /// <summary>The model answered but the answer broke the schema (or was cut off twice). Billed; the runner decides whether it is retried (ADR-0026).</summary>
+    public static ContextExtractionResult Invalid(StepUsage usage, int calls = 1) =>
+        new(ExtractionStatus.PermanentFailure, null, null, false, default, usage, calls, InvalidAnswer: true);
 }
 
 /// <summary>Turns text into a vector. The only place that talks to the embedding provider.</summary>

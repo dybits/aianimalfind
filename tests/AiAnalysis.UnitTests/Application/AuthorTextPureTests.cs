@@ -347,4 +347,12 @@ public sealed class AuthorTextPureTests : IDisposable
 
         (Validate(Document(text: Wire() with { Description = "Sentinelword" + new string((char)120, 3000) })) ?? string.Empty).ShouldNotContain("Sentinel");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public void AuthorFacts_Clean_ScrubsPhonesWrittenWithDashesAndSlashes()
+    {
+        AuthorFacts.Clean("grey cat, 555–123–4567 or 555 / 123 / 4567", out var counts).ShouldBe("grey cat, or");
+        counts.Phone.ShouldBe(2);
+    }
 }

@@ -74,7 +74,7 @@ internal sealed class ClaudeContextExtractor(
                         truncatedRetried = true;
                         continue;
                     default:
-                        return ContextExtractionResult.Failed(ExtractionStatus.PermanentFailure, attempts);
+                        return ContextExtractionResult.Invalid(billed, attempts);
                 }
             }
             catch (ClaudeCallException exception)

@@ -14,8 +14,13 @@ public static class AuthorTextScrubber
     // A bare domain is removed only when its top-level domain is on this list, or a path follows. One list, easy to review.
     private static readonly string[] _knownTlds =
     [
-        "com", "org", "net", "edu", "gov", "info", "io", "me", "eu", "lt", "lv", "ee", "pl", "de", "fr", "ru", "by", "ua", "uk", "us",
-        "co", "ly", "gl", "biz", "xyz", "app", "dev", "tv", "cc", "ch", "cz", "sk", "nl", "se", "fi", "dk", "es", "ca", "au", "ie", "ro", "hu", "bg", "gr",
+        // generic and common
+        "com", "org", "net", "edu", "gov", "info", "io", "me", "eu", "biz", "xyz", "app", "dev", "tv", "cc", "co", "ly", "gl",
+        "shop", "online", "site", "store", "page", "link", "top", "club", "live", "blog", "tech", "cloud",
+        // all EU and EEA country domains
+        "at", "be", "bg", "hr", "cy", "cz", "dk", "ee", "fi", "fr", "de", "gr", "hu", "ie", "it", "lv", "lt", "lu", "mt", "nl", "pl", "pt", "ro", "sk", "si", "es", "se", "is", "li", "no",
+        // other common country domains
+        "uk", "us", "ch", "ca", "au", "nz", "jp", "cn", "kr", "in", "br", "mx", "tr", "il", "ae", "za", "ru", "by", "ua",
     ];
 
     private const RegexOptions Options = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
@@ -46,7 +51,16 @@ public static class AuthorTextScrubber
         }
 
         var current = Normalise(text);
-        current = _tag.Replace(current, string.Empty);
+
+        // Repeat until the text stops changing, so interleaved tags cannot re-form a delimiter. Every pass that changes the text removes at
+        // least 14 characters, so this is bounded by length / 14 linear passes.
+        string before;
+        do
+        {
+            before = current;
+            current = _tag.Replace(current, string.Empty);
+        }
+        while (!string.Equals(before, current, StringComparison.Ordinal));
 
         var email = 0;
         current = _email.Replace(current, _ =>
@@ -153,6 +167,23 @@ public static class AuthorTextScrubber
         return value[end..].ToString();
     }
 
+    // Hyphen, dots, brackets, comma, underscore, the Unicode dashes (U+2010 to U+2015) and the minus sign (U+2212) that NFKC leaves alone.
+    private static bool IsSeparator(char c) =>
+        c is '-' or '.' or '(' or ')' or ',' or '_' or '−' or '﹘' or '﹣' || c is >= '‐' and <= '―';
+
+    private static bool NextNonSpaceIsDigit(string text, int from)
+    {
+        for (var index = from; index < text.Length; index++)
+        {
+            if (text[index] != ' ')
+            {
+                return IsDigit(text[index]);
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsDigit(char c) => char.IsAsciiDigit(c) || char.IsDigit(c);
 
     private static string RemovePhones(string text, ref int count)
@@ -186,6 +217,7 @@ public static class AuthorTextScrubber
             var cursor = text[start] == '+' ? start + 1 : start;
             var digits = 0;
             var lastDigitEnd = start;
+            var previousIsDigit = false;
             while (cursor < text.Length)
             {
                 var ch = text[cursor];
@@ -194,14 +226,22 @@ public static class AuthorTextScrubber
                     digits++;
                     cursor++;
                     lastDigitEnd = cursor;
+                    previousIsDigit = true;
                 }
-                else if (ch is ' ' or '-' or '.' or '(' or ')')
+                else if (ch == ' ')
                 {
                     cursor++;
                 }
-                else if (ch == '/' && cursor > start && IsDigit(text[cursor - 1]) && cursor + 1 < text.Length && IsDigit(text[cursor + 1]))
+                else if (IsSeparator(ch))
                 {
                     cursor++;
+                    previousIsDigit = false;
+                }
+                else if (ch == '/' && previousIsDigit && NextNonSpaceIsDigit(text, cursor + 1))
+                {
+                    // A slash joins two digit groups, also with spaces around it ("555 / 123 / 4567"); "4567 / (555)" does not.
+                    cursor++;
+                    previousIsDigit = false;
                 }
                 else
                 {

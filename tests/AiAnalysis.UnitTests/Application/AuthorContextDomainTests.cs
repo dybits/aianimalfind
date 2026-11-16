@@ -160,4 +160,22 @@ public sealed class AuthorContextDomainTests
         listing.ClearContextDue();
         listing.ContextDueAt.ShouldBeNull();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public void ContextInvalidKey_IsRememberedPerKey_AndClearedByAResultOrByClearingTheRow()
+    {
+        var listing = Listing();
+        listing.MarkContextInvalid(_key);
+
+        listing.HasInvalidAnswerFor([.. _key]).ShouldBeTrue();
+        listing.HasInvalidAnswerFor(new byte[32]).ShouldBeFalse();
+
+        listing.SetContext(_key, "context-v1", "model-a", ContextOutcome.Facts, "x", _usage, _now);
+        listing.ContextInvalidKey.ShouldBeNull();
+
+        listing.MarkContextInvalid(_key);
+        listing.ClearContextRow();
+        listing.ContextInvalidKey.ShouldBeNull();
+    }
 }

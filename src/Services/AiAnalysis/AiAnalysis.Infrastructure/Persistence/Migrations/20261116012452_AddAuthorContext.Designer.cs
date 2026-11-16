@@ -14,7 +14,7 @@ using NetTopologySuite.Geometries;
 namespace AiAnalysis.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AiDbContext))]
-    [Migration("20261116004321_AddAuthorContext")]
+    [Migration("20261116012452_AddAuthorContext")]
     partial class AddAuthorContext
     {
         /// <inheritdoc />
@@ -60,6 +60,9 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("ContextDueAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("ContextInvalidKey")
+                        .HasColumnType("binary(32)");
 
                     b.Property<byte>("ListingType")
                         .HasColumnType("tinyint");

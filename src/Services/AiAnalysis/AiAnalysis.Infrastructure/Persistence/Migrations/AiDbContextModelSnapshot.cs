@@ -58,6 +58,9 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ContextDueAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<byte[]>("ContextInvalidKey")
+                        .HasColumnType("binary(32)");
+
                     b.Property<byte>("ListingType")
                         .HasColumnType("tinyint");
 

@@ -417,4 +417,49 @@ public sealed class ClaudeContextTests
         ClaudeRetry.IsRetryable(429).ShouldBeTrue();
         ClaudeRetry.IsRetryable(400).ShouldBeFalse();
     }
+
+    // ---- security fixes ----
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S2")]
+    public void BuildUserText_KeepsLettersOfEveryScript_ButStillEscapesTheDelimiterCharacters()
+    {
+        var text = ClaudeContextPrompts.BuildUserText(SpeciesKind.Dog, new AuthorText("Рыжий šunytis <b> & 'x' \"y\"\n", "čempionas", null, null, null));
+
+        text.ShouldContain("Рыжий");
+        text.ShouldContain("šunytis");
+        text.ShouldContain("čempionas");
+        var payload = text[(text.IndexOf("<reporter_notes>", StringComparison.Ordinal) + 16)..text.IndexOf("</reporter_notes>", StringComparison.Ordinal)];
+        foreach (var raw in new[] { "<", ">", "&", "'", "\n" })
+        {
+            payload.ShouldNotContain(raw);
+        }
+
+        payload.ShouldContain("\\u003C");
+        using var parsed = JsonDocument.Parse(payload);
+        parsed.RootElement.GetProperty("description").GetString()!.ShouldContain("<b>");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public async Task Extract_SchemaBreakingAnswer_IsBilledAndMarkedInvalid()
+    {
+        Reply(Answer("{\"outcome\":\"Maybe\"}", input: 400, output: 30));
+
+        var result = await Extractor().ExtractAsync(Request(), Ct);
+
+        result.Status.ShouldBe(ExtractionStatus.PermanentFailure);
+        result.InvalidAnswer.ShouldBeTrue();
+        result.Usage.InputTokens.ShouldBe(400);
+        result.Usage.CostMicroUsd.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-7/S4")]
+    public async Task Extract_Provider400_IsNotMarkedInvalid()
+    {
+        Reply(new ClaudeCallException(400, null));
+
+        (await Extractor().ExtractAsync(Request(), Ct)).InvalidAnswer.ShouldBeFalse();
+    }
 }

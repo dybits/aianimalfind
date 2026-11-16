@@ -89,6 +89,12 @@ public sealed class AiListing
     /// <summary>When a deferred or transiently failed context step is tried again; <see langword="null"/> when none is waiting.</summary>
     public DateTimeOffset? ContextDueAt { get; private set; }
 
+    /// <summary>
+    /// The context key for which the model has already given one invalid (schema-breaking) answer; <see langword="null"/> when none. The first
+    /// invalid answer for a key is retried once later, a second one in a row is final (ADR-0026).
+    /// </summary>
+    public byte[]? ContextInvalidKey { get; private set; }
+
     /// <summary>The latest context-step result, when there is one.</summary>
     public ListingContext? Context { get; private set; }
 
@@ -188,7 +194,19 @@ public sealed class AiListing
         }
 
         ContextDueAt = null;
+        ContextInvalidKey = null;
     }
+
+    /// <summary>Remembers one invalid answer for this key.</summary>
+    public void MarkContextInvalid(byte[] contextKey)
+    {
+        ArgumentNullException.ThrowIfNull(contextKey);
+
+        ContextInvalidKey = contextKey;
+    }
+
+    /// <summary>True when an invalid answer was already recorded for exactly this key.</summary>
+    public bool HasInvalidAnswerFor(byte[] contextKey) => ContextInvalidKey is not null && ContextInvalidKey.AsSpan().SequenceEqual(contextKey);
 
     /// <summary>Waits with the context step until the given time (a cap, an outage or a transient failure).</summary>
     public void DeferContext(DateTimeOffset until) => ContextDueAt = until;
@@ -201,6 +219,7 @@ public sealed class AiListing
     {
         Context = null;
         ContextDueAt = null;
+        ContextInvalidKey = null;
     }
 
     /// <summary>Stores the merged traits; the existing row is updated in place.</summary>
