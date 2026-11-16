@@ -1,3 +1,4 @@
+using Main.Application.Observability;
 using Microsoft.Extensions.Logging;
 
 namespace Main.Infrastructure.Outbox;
@@ -12,6 +13,7 @@ internal sealed class ListingStatePublisher(
     IListingStateOutboxStore store,
     IListingStateWriter writer,
     TimeProvider time,
+    MainMetrics metrics,
     ILogger<ListingStatePublisher> logger)
 {
     /// <summary>The waits before the second, third and fourth attempt of a pass.</summary>
@@ -34,6 +36,28 @@ internal sealed class ListingStatePublisher(
             }
 
             await Task.Delay(RetryDelays[attempt], time, cancellationToken);
+        }
+    }
+
+    private void RecordAuthorText(Guid listingId, AuthorTextReport report)
+    {
+        foreach (var field in report.SentFields)
+        {
+            metrics.AuthorTextSent(field);
+        }
+
+        foreach (var field in report.FieldsEmptyAfterCleaning)
+        {
+            metrics.AuthorTextEmptyAfterCleaning(field);
+        }
+
+        metrics.AuthorTextRemoved("email", report.Removed.Email);
+        metrics.AuthorTextRemoved("phone", report.Removed.Phone);
+        metrics.AuthorTextRemoved("link", report.Removed.Link);
+        metrics.AuthorTextRemoved("handle", report.Removed.Handle);
+        if (report.FieldsSent > 0 || report.FieldsEmptyAfterCleaning.Count > 0)
+        {
+            OutboxLog.AuthorTextPrepared(logger, listingId, report.FieldsSent, report.Removed.Email, report.Removed.Phone, report.Removed.Link, report.Removed.Handle);
         }
     }
 
@@ -82,7 +106,8 @@ internal sealed class ListingStatePublisher(
         if (listing is not null)
         {
             var traceParent = rows.OrderByDescending(row => row.OccurredAt).Select(row => row.TraceParent).FirstOrDefault(value => value is not null);
-            var document = ListingStateDocumentBuilder.Build(listing, now, traceParent);
+            var (document, report) = ListingStateDocumentBuilder.BuildWithReport(listing, now, traceParent);
+            RecordAuthorText(listingId, report);
             var result = await writer.WriteAsync(document, cancellationToken);
             OutboxLog.Written(logger, listingId, document.Version, result);
         }
@@ -102,4 +127,7 @@ internal static partial class OutboxLog
 
     [LoggerMessage(EventId = 8703, Level = LogLevel.Error, Message = "Listing state documents could not be delivered after {Attempts} attempts; the rows wait for the next change or start-up.")]
     public static partial void GaveUp(ILogger logger, int attempts);
+
+    [LoggerMessage(EventId = 8760, Level = LogLevel.Debug, Message = "Author text of {ListingId} prepared: {Fields} fields, removed {Email}/{Phone}/{Link}/{Handle} (e-mail/phone/link/handle).")]
+    public static partial void AuthorTextPrepared(ILogger logger, Guid listingId, int fields, int email, int phone, int link, int handle);
 }

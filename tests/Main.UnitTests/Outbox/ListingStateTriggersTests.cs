@@ -147,6 +147,8 @@ public sealed class ListingStateTriggersTests : IDisposable
         services.AddSingleton(writer.Object);
         services.AddSingleton(TimeProvider.System);
         services.AddLogging();
+        services.AddSingleton<System.Diagnostics.Metrics.IMeterFactory>(new TestMeterFactory());
+        services.AddSingleton<Main.Application.Observability.MainMetrics>();
         services.AddScoped<ListingStatePublisher>();
         using var provider = services.BuildServiceProvider();
         var dispatcher = new ListingStateDispatcher(provider.GetRequiredService<IServiceScopeFactory>(), new FakeLogger<ListingStateDispatcher>());

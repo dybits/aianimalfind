@@ -18,6 +18,9 @@ public sealed class MainMetrics
     private readonly Histogram<double> _searchDuration;
     private readonly Counter<long> _moderationActions;
     private readonly Counter<long> _reportsFiled;
+    private readonly Counter<long> _aiTextSent;
+    private readonly Counter<long> _aiTextEmpty;
+    private readonly Counter<long> _aiTextRemoved;
 
     public MainMetrics(IMeterFactory meterFactory)
     {
@@ -31,6 +34,9 @@ public sealed class MainMetrics
         _searchDuration = meter.CreateHistogram<double>("main.search.duration", unit: "ms", description: "Time to validate and answer one listing search.");
         _moderationActions = meter.CreateCounter<long>("main.moderation.actions", unit: "{action}", description: "Moderator actions, by action.");
         _reportsFiled = meter.CreateCounter<long>("main.reports.filed", unit: "{report}", description: "Listing reports filed.");
+        _aiTextSent = meter.CreateCounter<long>("main.ai_text.sent", unit: "{field}", description: "Author text fields written into a listing state document, by field code.");
+        _aiTextEmpty = meter.CreateCounter<long>("main.ai_text.empty_after_cleaning", unit: "{field}", description: "Author text fields with nothing left after contact removal, by field code.");
+        _aiTextRemoved = meter.CreateCounter<long>("main.ai_text.removed", unit: "{item}", description: "E-mails, phones, links and handles cut out of the author text, by category.");
     }
 
     public void ListingCreated(string type) => _listingsCreated.Add(1, new KeyValuePair<string, object?>("type", type));
@@ -46,4 +52,16 @@ public sealed class MainMetrics
     public void ModerationActionDone(string action) => _moderationActions.Add(1, new KeyValuePair<string, object?>("action", action));
 
     public void ReportFiled() => _reportsFiled.Add(1);
+
+    public void AuthorTextSent(string field) => _aiTextSent.Add(1, new KeyValuePair<string, object?>("field", field));
+
+    public void AuthorTextEmptyAfterCleaning(string field) => _aiTextEmpty.Add(1, new KeyValuePair<string, object?>("field", field));
+
+    public void AuthorTextRemoved(string category, int count)
+    {
+        if (count > 0)
+        {
+            _aiTextRemoved.Add(count, new KeyValuePair<string, object?>("category", category));
+        }
+    }
 }

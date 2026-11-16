@@ -21,7 +21,8 @@ internal static class EditListingEndpoint
         "keeps 1 to 5 photos (a Found listing at least one). Sharing the phone number needs showPhone and phone; withdrawing consent " +
         "(showEmail false, showPhone false) erases the shared values at once. A listing that is not the caller's, is deleted or unknown " +
         "answers 404; one that is Closed or Removed answers 409 listing-not-editable; a version that is no longer current answers 409 " +
-        "listing-modified and nothing changes. The text fields areaText, description, breed and colour (and phone) must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters.";
+        "listing-modified and nothing changes. The text fields areaText, description, breed and colour (and phone) must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. " +
+        "The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo.";
 
     public static RouteGroupBuilder MapEditListing(this RouteGroupBuilder group)
     {

@@ -66,6 +66,20 @@ public sealed class EndpointMetadataTests : IDisposable
             Route(endpoint) == route
             && endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method));
 
+    [Theory]
+    [Trait("AC", "FEAT-016/US-3/S1")]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    public void CreateAndEditEndpoints_DescribeThatTheTextGoesToTheAiAnalysis(string method)
+    {
+        var route = method == "POST" ? "/api/listings" : "/api/listings/{id:guid}";
+
+        var description = Find(route, method).Metadata.GetMetadata<IEndpointDescriptionMetadata>()!.Description;
+
+        description.ShouldContain("AI analysis");
+        description.ShouldContain("phone numbers, links and @handles are removed");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-8/S4")]
     public void TheMappedApiEndpoints_AreExactlyTheExpectedTable()
