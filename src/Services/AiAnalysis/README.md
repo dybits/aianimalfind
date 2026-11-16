@@ -11,6 +11,23 @@ this service  ->  ai-results/matches/{listingId:N}.json   (this service writes, 
 DailyMaintenance (timer 00:15 UTC)  ->  opens the database only when ai-control/next-due.json or a dead letter says there is work
 ```
 
+## The author text (FEAT-016, ADR-0026)
+
+The listing state document may carry `authorText`: the description, breed, colour, size and collar the author wrote, **after Main removed e-mails,
+phone numbers, links and @handles** (`AuthorTextScrubber`, which this service runs again). It is present only for an Active listing with a photo.
+Title, chip number, exact location, area, contacts and the account id are still never sent.
+
+- The photo steps never see the text (the prompt `traits-v1` and the chain keys are unchanged, so cached steps stay valid).
+- After the photos, one **context step** (prompt `context-v1`, schema `author-context-v1`) asks the model, text only, for at most 400 characters of
+  plain English facts about the animal. The text goes into the request as a JSON-escaped, delimited block that is labelled as untrusted data.
+- The result is cached in `ai.ListingContexts` under a key that does not depend on the photos (prompt version, model, species, cleaned text): a text
+  edit costs one call, none when the cleaned text did not change, and a photo edit never repeats it. The context step is not counted in
+  `Ai:MaxCallsPerCycle`, but it is counted in the daily and per-author caps.
+- The one embedding is built from the AI traits plus `Reporter notes: {facts}`. Without text it is exactly the old string, so no listing is re-embedded.
+- The cleaned copy lives in five columns of `ai.Listings` only while the listing is Active; closing or removing clears it at once. The facts row stays
+  until the 30-day purge. A deferred step is retried by the daily run (`ContextDueAt`).
+- Logs: events 9150 (done), 9151 (reused), 9152 (deferred), 9153 (failed); counters `ai.context.*`. Counts and codes only, never the text or the facts.
+
 Projects: `AiAnalysis.Domain` (entities, no EF) <- `AiAnalysis.Application` (handlers, chain, guards) <- `AiAnalysis.Infrastructure`
 (EF Core `AiDbContext` schema `ai`, Claude, Azure OpenAI, Blob, Key Vault) <- `AiAnalysis.Functions` (host, the two functions).
 Tests: `tests/AiAnalysis.UnitTests` (xUnit v3, Shouldly, Moq; nothing touches Azure).
@@ -108,9 +125,9 @@ The Event Grid subscription (INFRA-004 phase 2) can only be created after the co
 ## Observability
 
 Logs go to Application Insights (`appi-aianimalfind-dev-sdc`, Entra ingestion). Events 9001-9199 carry ids, codes and counts only - never photo
-bytes, traits, descriptions, prompts, model output, the key or the author reference. Per step: tokens and estimated cost (9111); per cycle: the
+bytes, traits, descriptions, the author text or the facts extracted from it, prompts, model output, the key or the author reference. Per step: tokens and estimated cost (9111); per cycle: the
 day total (9140). The meter `AIAnimalFind.AiAnalysis` is registered in-process (counters `ai.photos.*`, `ai.claude.*`, `ai.cost.microusd`,
-`ai.embedding.calls`, `ai.merge.conflicts`; histograms `ai.chain.duration`, `ai.claude.duration`).
+`ai.embedding.calls`, `ai.merge.conflicts`, `ai.context.*`; histograms `ai.chain.duration`, `ai.claude.duration`).
 
 Saved KQL query for the failure-rate condition (more than 50 % failed of attempted in one hour); no paid alert rule (Gate 2, Q4):
 
