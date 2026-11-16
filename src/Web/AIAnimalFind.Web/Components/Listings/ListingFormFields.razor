@@ -51,8 +51,9 @@ else
 
 <div class="field">
     <label for="description">Description (optional)</label>
-    <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description")"
+    <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description", "description-ai-notice")"
               aria-invalid="@Invalid("description")" autofocus="@Focus("description")">@Input.Description</textarea>
+    <p class="hint" id="description-ai-notice">@UiText.AuthorTextAiNotice</p>
     <FieldMessage Id="description-error" Message="@Errors.First("description")" />
 </div>
 

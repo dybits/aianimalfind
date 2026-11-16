@@ -591,4 +591,76 @@ public sealed class ListingPagesTests : WebTestContext
 
         _main.VerifyNoOtherCalls();
     }
+
+    // ---- FEAT-016: the AI notice next to the description ----
+
+    private const string _expectedNotice =
+        "The text of this field (and breed, colour, size and collar) is sent to the AI model (Claude) for analysis to find matches. " +
+        "Do not enter personal data: no phone number, e-mail, address or name. " +
+        "E-mails, phone numbers and links are also removed automatically as a safety net.";
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S1")]
+    public void NewListing_Renders_TheAiNoticeNextToTheDescription()
+    {
+        var cut = RenderNew();
+
+        var notice = cut.Find("#description-ai-notice");
+        notice.TextContent.ShouldBe(UiText.AuthorTextAiNotice);
+        notice.PreviousElementSibling.ShouldNotBeNull().Id.ShouldBe("description");
+        notice.Closest(".field")!.QuerySelector("#description").ShouldNotBeNull();
+        cut.FindAll("#description-ai-notice").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S2")]
+    public void Notice_IsInformationNotAnError_AndAddsNoCheckbox()
+    {
+        var cut = RenderNew();
+
+        var notice = cut.Find("#description-ai-notice");
+        notice.ClassList.ShouldContain("hint");
+        notice.ClassList.ShouldNotContain("field-error");
+        notice.HasAttribute("role").ShouldBeFalse();
+        notice.HasAttribute("aria-live").ShouldBeFalse();
+        notice.Closest(".field-error").ShouldBeNull();
+        cut.FindAll("input[type=checkbox]").Select(box => box.Id).ShouldBe(["showEmail", "showPhone", "sightingOnly"], ignoreOrder: true);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S3")]
+    public async Task DescriptionTextarea_AriaDescribedBy_ListsTheNoticeAndTheError()
+    {
+        var cut = RenderNew();
+        cut.Find("#description").GetAttribute("aria-describedby").ShouldBe("description-ai-notice");
+
+        Fill(InputOf(cut));
+        InputOf(cut).Description = new string('x', 2001);
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("#description-error").TextContent.ShouldContain("Error");
+        cut.Find("#description").GetAttribute("aria-describedby").ShouldBe("description-error description-ai-notice");
+        cut.Find("#description-ai-notice").TextContent.ShouldBe(UiText.AuthorTextAiNotice);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-6/S2")]
+    public void Notice_WordingIsPinned()
+    {
+        UiText.AuthorTextAiNotice.ShouldBe(_expectedNotice);
+        UiText.AuthorTextAiNotice.ShouldContain("(and breed, colour, size and collar)");
+        UiText.AuthorTextAiNotice.ShouldContain("E-mails, phone numbers and links are also removed automatically");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S5")]
+    public void ListingDetailsPage_DoesNotShowTheNotice()
+    {
+        ListingReturns(Listing());
+
+        RenderDetails().Markup.ShouldNotContain("description-ai-notice");
+        RenderDetails().Markup.ShouldNotContain("sent to the AI model");
+        ListingReturns(Listing(author: true));
+        RenderDetails().Markup.ShouldNotContain("sent to the AI model");
+    }
 }

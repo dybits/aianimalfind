@@ -794,4 +794,19 @@ public sealed class ManagePagesTests : WebTestContext
         cut.FindAll(".listing-row")[1].TextContent.ShouldContain("Reunited with my pet");
         cut.FindAll(".listing-row")[2].QuerySelector("[data-removal-reason]")!.TextContent.ShouldBe("Removed by a moderator - Spam");
     }
+
+    // ---- FEAT-016: the AI notice on the edit form ----
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S1")]
+    public void EditListing_Renders_TheSameNotice()
+    {
+        ListingReturns(Author());
+
+        var cut = RenderEdit();
+
+        cut.Find("#description-ai-notice").TextContent.ShouldBe(UiText.AuthorTextAiNotice);
+        cut.Find("#description").GetAttribute("aria-describedby").ShouldBe("description-ai-notice");
+        cut.Find("#description-ai-notice").HasAttribute("role").ShouldBeFalse();
+    }
 }

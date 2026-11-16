@@ -126,6 +126,12 @@ internal static class UiText
     public const string IWantToPostFound = "I found a pet";
     public const string MicrochippedPublic = "Microchipped";
 
+    /// <summary>FEAT-016 US-3: the notice under the description field of the create and edit form. Pinned by a test; the privacy backlog entry uses the same wording.</summary>
+    public const string AuthorTextAiNotice =
+        "The text of this field (and breed, colour, size and collar) is sent to the AI model (Claude) for analysis to find matches. " +
+        "Do not enter personal data: no phone number, e-mail, address or name. " +
+        "E-mails, phone numbers and links are also removed automatically as a safety net.";
+
     // Browse and search (US-4).
     public const string BrowseTitle = "Browse listings";
     public const string NoSearchResults = "No listings match. Try a larger radius or fewer filters.";
