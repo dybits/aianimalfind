@@ -239,4 +239,25 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
         second.Embedding.ShouldNotBeNull();
         _logger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9122);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-4/S5")]
+    public async Task Repository_ListingWithADueContextStep_IsResumable_AndTheNextDueDateIsItsDueTime()
+    {
+        var listing = AiListing.Create(ChainHarness.ListingId);
+        listing.ApplyState(5, AiListingStatus.Active, ChainHarness.Now, ListingKind.Lost, SpeciesKind.Dog, new DateOnly(2026, 10, 19), new GeoPoint(54.7, 25.3), new byte[32]);
+        _h.Repo.AddListing(listing);
+        _h.Repo.Processed[listing.ListingId] = 5;
+        var due = ChainHarness.Now.AddHours(6);
+        listing.DeferContext(due);
+
+        (await _h.Repo.GetResumableAsync(due.AddMinutes(-1), Ct)).ShouldBeEmpty();
+        (await _h.Repo.GetResumableAsync(due, Ct)).ShouldBe([listing.ListingId]);
+        (await _h.Repo.GetNextDueAsync(Ct)).ShouldBe(due);
+
+        listing.ClearContextDue();
+
+        (await _h.Repo.GetResumableAsync(due, Ct)).ShouldBeEmpty();
+        (await _h.Repo.GetNextDueAsync(Ct)).ShouldBeNull();
+    }
 }

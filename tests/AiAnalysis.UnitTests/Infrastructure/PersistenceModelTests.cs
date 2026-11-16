@@ -171,13 +171,28 @@ public sealed class PersistenceModelTests : IDisposable
     {
         var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().Migrations;
 
-        migrations.Count.ShouldBe(2);
+        migrations.Count.ShouldBe(3);
         migrations.Keys.First().ShouldEndWith("_InitialAiSchema");
-        migrations.Keys.Last().ShouldEndWith("_AddAuthorCalls");
+        migrations.Keys.ElementAt(1).ShouldEndWith("_AddAuthorCalls");
+        migrations.Keys.Last().ShouldEndWith("_AddAuthorContext");
         foreach (var type in migrations.Values)
         {
             type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-4/S5")]
+    public void Migration_AddAuthorContext_MatchesTheModel()
+    {
+        // The offline equivalent of "dotnet ef migrations has-pending-model-changes": the snapshot and the current model have no differences.
+        var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>();
+        var snapshotModel = migrations.ModelSnapshot.ShouldNotBeNull().Model;
+        var designModel = _db.GetService<IDesignTimeModel>().Model;
+        var differ = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsModelDiffer>();
+        var snapshot = _db.GetService<Microsoft.EntityFrameworkCore.Infrastructure.IModelRuntimeInitializer>().Initialize(snapshotModel);
+
+        differ.HasDifferences(snapshot.GetRelationalModel(), designModel.GetRelationalModel()).ShouldBeFalse();
     }
 
     [Fact]

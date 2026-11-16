@@ -33,9 +33,30 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.Property<byte>("AnalysisState")
                         .HasColumnType("tinyint");
 
+                    b.Property<string>("AuthorBreed")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<byte?>("AuthorCollar")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("AuthorColour")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AuthorDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<byte[]>("AuthorRef")
                         .IsRequired()
                         .HasColumnType("binary(32)");
+
+                    b.Property<byte?>("AuthorSize")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("ContextDueAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<byte>("ListingType")
                         .HasColumnType("tinyint");
@@ -69,6 +90,9 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "AuthorRef" }, "IX_Listings_AuthorRef");
 
+                    b.HasIndex(new[] { "ContextDueAt" }, "IX_Listings_ContextDueAt")
+                        .HasFilter("[ContextDueAt] IS NOT NULL");
+
                     b.HasIndex(new[] { "Species", "ListingType", "OccurredOn" }, "IX_Listings_Match")
                         .HasFilter("[Status] = 1");
 
@@ -80,6 +104,10 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.ToTable("Listings", "ai", t =>
                         {
                             t.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 5");
+
+                            t.HasCheckConstraint("CK_Listings_AuthorCollar", "[AuthorCollar] IS NULL OR [AuthorCollar] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Listings_AuthorSize", "[AuthorSize] IS NULL OR [AuthorSize] IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_Listings_ListingType", "[ListingType] IN (1, 2)");
 
@@ -177,6 +205,62 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.HasKey("Day");
 
                     b.ToTable("DailyUsage", "ai");
+                });
+
+            modelBuilder.Entity("AiAnalysis.Domain.ListingContext", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorFacts")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("CacheReadTokens")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CacheWriteTokens")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("ContextKey")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<long>("CostMicroUsd")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<byte>("Outcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("ListingId");
+
+                    b.ToTable("ListingContexts", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_ListingContexts_Facts", "([Outcome] = 1 AND [AuthorFacts] IS NOT NULL) OR ([Outcome] <> 1 AND [AuthorFacts] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ListingContexts_Outcome", "[Outcome] IN (1, 2, 3, 4)");
+                        });
                 });
 
             modelBuilder.Entity("AiAnalysis.Domain.ListingEmbedding", b =>
@@ -406,6 +490,15 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AiAnalysis.Domain.ListingContext", b =>
+                {
+                    b.HasOne("AiAnalysis.Domain.AiListing", null)
+                        .WithOne("Context")
+                        .HasForeignKey("AiAnalysis.Domain.ListingContext", "ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AiAnalysis.Domain.ListingEmbedding", b =>
                 {
                     b.HasOne("AiAnalysis.Domain.AiListing", null)
@@ -453,6 +546,8 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AiAnalysis.Domain.AiListing", b =>
                 {
+                    b.Navigation("Context");
+
                     b.Navigation("Embedding");
 
                     b.Navigation("Photos");

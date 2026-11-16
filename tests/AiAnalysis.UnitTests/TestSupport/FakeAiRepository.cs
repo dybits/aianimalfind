@@ -249,10 +249,13 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
         Task.FromResult<IReadOnlyList<Guid>>([.. _listings.Values
             .Where(listing => listing.Status == AiListingStatus.Active
                 && (listing.Photos.Any(photo => photo.State == PhotoState.Pending || photo.IsDue(now))
+                    || (listing.ContextDueAt is { } contextDue && contextDue <= now)
                     || (IsUnfinished(listing.ListingId, listing.SourceVersion) && !(_leases.TryGetValue(listing.ListingId, out var lease) && lease.Until >= now))))
             .OrderBy(listing => listing.Photos.Select(photo => photo.DeferredUntil ?? listing.StatusSince).DefaultIfEmpty(listing.StatusSince).Min())
             .Select(listing => listing.ListingId)]);
 
     public Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(_listings.Values.SelectMany(listing => listing.Photos).Select(photo => photo.DeferredUntil).Where(value => value is not null).Min());
+        Task.FromResult(_listings.Values.SelectMany(listing => listing.Photos).Select(photo => photo.DeferredUntil)
+            .Concat(_listings.Values.Where(listing => listing.Status == AiListingStatus.Active).Select(listing => listing.ContextDueAt))
+            .Where(value => value is not null).Min());
 }
