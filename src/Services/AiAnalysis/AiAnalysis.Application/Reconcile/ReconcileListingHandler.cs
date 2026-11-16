@@ -128,6 +128,10 @@ public sealed class ReconcileListingHandler(
             document.OccurredOn!.Value,
             new GeoPoint(document.PublicLocation!.Latitude, document.PublicLocation.Longitude),
             authorRef);
+
+        // The cleaned author text (ADR-0026): replaced by every document, so a Closed or Removed document, or one without text, clears it at once.
+        // The context row stays until the purge, so a reopen with the same text costs no model call.
+        listing.ApplyAuthorText(StateDocumentRules.AuthorTextOf(document));
         var sync = listing.SyncPhotos([.. document.Photos!.Select(photo => (photo.PhotoId, photo.Position))]);
         if (sync.Changed)
         {

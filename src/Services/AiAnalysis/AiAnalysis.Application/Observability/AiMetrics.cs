@@ -19,6 +19,11 @@ public sealed class AiMetrics : IDisposable
     private readonly Counter<long> _cost;
     private readonly Counter<long> _embeddingCalls;
     private readonly Counter<long> _mergeConflicts;
+    private readonly Counter<long> _contextCalls;
+    private readonly Counter<long> _contextReused;
+    private readonly Counter<long> _contextDeferred;
+    private readonly Counter<long> _contextInjection;
+    private readonly Counter<long> _contextScrubbed;
     private readonly Histogram<double> _chainDuration;
     private readonly Histogram<double> _claudeDuration;
 
@@ -38,6 +43,11 @@ public sealed class AiMetrics : IDisposable
         _cost = _meter.CreateCounter<long>("ai.cost.microusd", description: "Estimated model cost in millionths of a US dollar.");
         _embeddingCalls = _meter.CreateCounter<long>("ai.embedding.calls", description: "Embedding calls.");
         _mergeConflicts = _meter.CreateCounter<long>("ai.merge.conflicts", description: "Trait conflicts decided by the merge.");
+        _contextCalls = _meter.CreateCounter<long>("ai.context.calls", description: "Context-step calls (author text), by outcome.");
+        _contextReused = _meter.CreateCounter<long>("ai.context.reused", description: "Context steps answered from the stored result, no call.");
+        _contextDeferred = _meter.CreateCounter<long>("ai.context.deferred", description: "Context steps deferred to a later run, by reason.");
+        _contextInjection = _meter.CreateCounter<long>("ai.context.injection_suspected", description: "Context answers where the model reported instructions in the author text.");
+        _contextScrubbed = _meter.CreateCounter<long>("ai.context.output_scrubbed", description: "Contacts the scrubber removed from the extracted facts, by category.");
         _chainDuration = _meter.CreateHistogram<double>("ai.chain.duration", unit: "ms", description: "Duration of one chain run.");
         _claudeDuration = _meter.CreateHistogram<double>("ai.claude.duration", unit: "ms", description: "Duration of one model call.");
     }
@@ -63,6 +73,22 @@ public sealed class AiMetrics : IDisposable
         _tokens.Add(cacheRead, new KeyValuePair<string, object?>("kind", "cache_read"));
         _tokens.Add(cacheWrite, new KeyValuePair<string, object?>("kind", "cache_write"));
         _cost.Add(costMicroUsd);
+    }
+
+    public void ContextCall(string outcome) => _contextCalls.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+
+    public void ContextReused() => _contextReused.Add(1);
+
+    public void ContextDeferred(string reason) => _contextDeferred.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    public void ContextInjectionSuspected() => _contextInjection.Add(1);
+
+    public void ContextOutputScrubbed(string category, int count)
+    {
+        if (count > 0)
+        {
+            _contextScrubbed.Add(count, new KeyValuePair<string, object?>("category", category));
+        }
     }
 
     public void EmbeddingCall() => _embeddingCalls.Add(1);

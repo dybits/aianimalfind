@@ -52,6 +52,18 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9116, Level = LogLevel.Warning, Message = "Listing {ListingId}, photo {PhotoId}: the photo blob does not exist; skipped.")]
     public static partial void PhotoMissing(ILogger logger, Guid listingId, Guid photoId);
 
+    [LoggerMessage(EventId = 9150, Level = LogLevel.Information, Message = "Listing {ListingId}: context step {Outcome}; {InputTokens} in, {OutputTokens} out tokens; estimated cost {CostMicroUsd} micro-USD.")]
+    public static partial void ContextDone(ILogger logger, Guid listingId, ContextOutcome outcome, int inputTokens, int outputTokens, long costMicroUsd);
+
+    [LoggerMessage(EventId = 9151, Level = LogLevel.Information, Message = "Listing {ListingId}: context step reused, no model call.")]
+    public static partial void ContextReused(ILogger logger, Guid listingId);
+
+    [LoggerMessage(EventId = 9152, Level = LogLevel.Information, Message = "Listing {ListingId}: context step deferred until {Until:O} ({Reason}).")]
+    public static partial void ContextDeferred(ILogger logger, Guid listingId, DateTimeOffset until, string reason);
+
+    [LoggerMessage(EventId = 9153, Level = LogLevel.Warning, Message = "Listing {ListingId}: the context step ended with {Status}.")]
+    public static partial void ContextFailed(ILogger logger, Guid listingId, ExtractionStatus status);
+
     [LoggerMessage(EventId = 9120, Level = LogLevel.Information, Message = "Daily run: nothing is due ({Reason}); the database was not opened.")]
     public static partial void MaintenanceIdle(ILogger logger, string reason);
 

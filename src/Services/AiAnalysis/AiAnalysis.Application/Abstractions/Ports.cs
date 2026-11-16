@@ -55,6 +55,57 @@ public sealed record ExtractionResult(ExtractionStatus Status, StepOutput? Outpu
     public static ExtractionResult Failed(ExtractionStatus status, int calls = 1) => new(status, null, default, calls);
 }
 
+/// <summary>
+/// Asks the language model for the facts about the animal in the cleaned author text (ADR-0026): a text-only call, no photo. The photo steps
+/// never see the text; this is the only port that receives it.
+/// </summary>
+public interface IAuthorContextExtractor
+{
+    /// <summary>The version of the frozen context prompt and schema (<c>context-v1</c>); part of the context key.</summary>
+    string PromptVersion { get; }
+
+    /// <summary>The model id; part of the context key.</summary>
+    string ModelId { get; }
+
+    /// <summary>Extracts the facts. Never throws for provider problems: they come back as an <see cref="ExtractionStatus"/>.</summary>
+    Task<ContextExtractionResult> ExtractAsync(ContextExtractionRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>What to ask the context step: the species the author chose and the cleaned text.</summary>
+/// <param name="Species">The species of the listing.</param>
+/// <param name="Text">The cleaned author text (never empty).</param>
+public sealed record ContextExtractionRequest(SpeciesKind Species, AuthorText Text);
+
+/// <summary>The result of <see cref="IAuthorContextExtractor.ExtractAsync"/>.</summary>
+/// <param name="Status">How the call ended.</param>
+/// <param name="Outcome">Facts or NoFacts for a succeeded call; <see langword="null"/> otherwise.</param>
+/// <param name="Facts">The cleaned facts (one line, at most 400 characters), for the Facts outcome only.</param>
+/// <param name="InstructionsDetected">The model said the text tried to give it instructions. Counted, never used for a decision.</param>
+/// <param name="OutputScrubbed">What the output scrubber removed from the facts, per category (counts only).</param>
+/// <param name="Usage">Tokens and estimated cost; zero when nothing was billed.</param>
+/// <param name="Calls">How many requests were sent to the provider (retries included); the caps count them all.</param>
+public sealed record ContextExtractionResult(
+    ExtractionStatus Status,
+    ContextOutcome? Outcome,
+    string? Facts,
+    bool InstructionsDetected,
+    ScrubCounts OutputScrubbed,
+    StepUsage Usage,
+    int Calls = 1)
+{
+    public static ContextExtractionResult WithFacts(string facts, StepUsage usage, bool instructionsDetected = false, ScrubCounts scrubbed = default, int calls = 1) =>
+        new(ExtractionStatus.Succeeded, ContextOutcome.Facts, facts, instructionsDetected, scrubbed, usage, calls);
+
+    public static ContextExtractionResult NoFacts(StepUsage usage, bool instructionsDetected = false, ScrubCounts scrubbed = default, int calls = 1) =>
+        new(ExtractionStatus.Succeeded, ContextOutcome.NoFacts, null, instructionsDetected, scrubbed, usage, calls);
+
+    public static ContextExtractionResult Declined(StepUsage usage, int calls = 1) =>
+        new(ExtractionStatus.Declined, null, null, false, default, usage, calls);
+
+    public static ContextExtractionResult Failed(ExtractionStatus status, int calls = 1) =>
+        new(status, null, null, false, default, default, calls);
+}
+
 /// <summary>Turns text into a vector. The only place that talks to the embedding provider.</summary>
 public interface ITextEmbeddingProvider
 {

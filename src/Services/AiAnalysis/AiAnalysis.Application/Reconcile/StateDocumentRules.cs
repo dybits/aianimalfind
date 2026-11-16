@@ -97,7 +97,102 @@ public static partial class StateDocumentRules
             }
         }
 
+        if (document.AuthorText is { } authorText && status == AiListingStatus.Active && document.Photos.Count >= 1 && !IsValidAuthorText(authorText))
+        {
+            return "invalid author text";
+        }
+
         return null;
+    }
+
+    /// <summary>
+    /// The author text a document carries, as the domain value: only for an Active listing with at least one photo (BR-4, defence in depth),
+    /// scrubbed again with the contract constants. <see langword="null"/> when there is none or nothing is left.
+    /// </summary>
+    public static AuthorText? AuthorTextOf(ListingStateV1 document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        if (document.AuthorText is not { } text
+            || document.Status != nameof(AiListingStatus.Active)
+            || document.Photos is not { Count: >= 1 })
+        {
+            return null;
+        }
+
+        var result = new AuthorText(
+            AuthorTextScrubber.Scrub(text.Description, ListingStateAuthorTextV1.MaxDescriptionLength).Text,
+            AuthorTextScrubber.Scrub(text.Breed, ListingStateAuthorTextV1.MaxBreedLength, keepLineBreaks: false).Text,
+            AuthorTextScrubber.Scrub(text.Colour, ListingStateAuthorTextV1.MaxColourLength, keepLineBreaks: false).Text,
+            text.Size switch
+            {
+                "Small" => AnimalSize.Small,
+                "Medium" => AnimalSize.Medium,
+                "Large" => AnimalSize.Large,
+                _ => null,
+            },
+            text.Collar switch
+            {
+                "Yes" => CollarState.Yes,
+                "No" => CollarState.No,
+                _ => null,
+            });
+
+        return result.IsEmpty ? null : result;
+    }
+
+    private static bool IsValidAuthorText(ListingStateAuthorTextV1 text) =>
+        IsValidText(text.Description, ListingStateAuthorTextV1.MaxDescriptionLength, allowLineBreaks: true)
+        && IsValidText(text.Breed, ListingStateAuthorTextV1.MaxBreedLength, allowLineBreaks: false)
+        && IsValidText(text.Colour, ListingStateAuthorTextV1.MaxColourLength, allowLineBreaks: false)
+        && (text.Size is null || ListingStateAuthorTextV1.Sizes.Contains(text.Size, StringComparer.Ordinal))
+        && (text.Collar is null || ListingStateAuthorTextV1.Collars.Contains(text.Collar, StringComparer.Ordinal));
+
+    // Length, no control or format characters (a line break only where allowed) and no lone surrogates. Never returns or logs the text.
+    private static bool IsValidText(string? value, int maxLength, bool allowLineBreaks)
+    {
+        if (value is null)
+        {
+            return true;
+        }
+
+        if (value.Length > maxLength)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < value.Length; index++)
+        {
+            var c = value[index];
+            if (char.IsHighSurrogate(c))
+            {
+                if (index + 1 >= value.Length || !char.IsLowSurrogate(value[index + 1]))
+                {
+                    return false;
+                }
+
+                index++;
+                continue;
+            }
+
+            if (char.IsLowSurrogate(c))
+            {
+                return false;
+            }
+
+            if (allowLineBreaks && (c == '\n' || c == '\r'))
+            {
+                continue;
+            }
+
+            var category = char.GetUnicodeCategory(c);
+            if (category is System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Reads the 64-character hex author reference into its 32 bytes.</summary>
