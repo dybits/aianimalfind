@@ -42,6 +42,7 @@ internal sealed class ChainHarness : IDisposable
 
     private readonly TestMeterFactory _meters = new();
     private readonly Queue<ExtractionResult> _script = new();
+    private readonly Queue<ContextExtractionResult> _contextScript = new();
 
     public ChainHarness(bool keyPresent = true, bool enabled = true)
     {
@@ -55,6 +56,15 @@ internal sealed class ChainHarness : IDisposable
             {
                 Requests.Add(request);
                 return Task.FromResult(_script.Count > 0 ? _script.Dequeue() : ExtractionResult.Succeeded(Outputs.Animal("grey"), Usage));
+            });
+
+        ContextExtractor.SetupGet(e => e.PromptVersion).Returns("context-1");
+        ContextExtractor.SetupGet(e => e.ModelId).Returns("context-model-1");
+        ContextExtractor.Setup(e => e.ExtractAsync(It.IsAny<ContextExtractionRequest>(), It.IsAny<CancellationToken>()))
+            .Returns<ContextExtractionRequest, CancellationToken>((request, _) =>
+            {
+                ContextRequests.Add(request);
+                return Task.FromResult(_contextScript.Count > 0 ? _contextScript.Dequeue() : ContextExtractionResult.WithFacts(DefaultFacts, Usage));
             });
 
         Embeddings.SetupGet(e => e.ModelId).Returns("embedding-1");
@@ -81,6 +91,7 @@ internal sealed class ChainHarness : IDisposable
             Repo,
             Repo,
             Extractor.Object,
+            ContextExtractor.Object,
             Embeddings.Object,
             Photos.Object,
             Guard,
@@ -93,6 +104,9 @@ internal sealed class ChainHarness : IDisposable
             RunnerLogger);
     }
 
+    /// <summary>What the context extractor answers when no answer was scripted.</summary>
+    public const string DefaultFacts = "brown dog, torn left ear";
+
     public static StepUsage Usage { get; } = new(100, 50, 0, 0, 35);
 
     public AiOptions Ai { get; }
@@ -104,6 +118,8 @@ internal sealed class ChainHarness : IDisposable
     public FakeTimeProvider Time { get; } = new(Now);
 
     public Mock<ITraitExtractor> Extractor { get; } = new();
+
+    public Mock<IAuthorContextExtractor> ContextExtractor { get; } = new();
 
     public Mock<ITextEmbeddingProvider> Embeddings { get; } = new();
 
@@ -119,6 +135,8 @@ internal sealed class ChainHarness : IDisposable
 
     public AiMetrics Metrics { get; }
 
+    public IMeterFactory MeterFactory => _meters;
+
     public AiAvailability Availability { get; }
 
     public UsageGuard Guard { get; }
@@ -133,6 +151,9 @@ internal sealed class ChainHarness : IDisposable
 
     public List<DateTimeOffset> MarkerDue { get; } = [];
 
+    public List<ContextExtractionRequest> ContextRequests { get; } = [];
+
+    /// <summary>The photo calls only; the context calls are <see cref="ContextRequests"/>.</summary>
     public int Calls => Requests.Count;
 
     public void Dispose()
@@ -147,6 +168,17 @@ internal sealed class ChainHarness : IDisposable
         foreach (var result in results)
         {
             _script.Enqueue(result);
+        }
+
+        return this;
+    }
+
+    /// <summary>The context extractor answers in this order (a missing answer is <see cref="DefaultFacts"/>).</summary>
+    public ChainHarness ScriptContext(params ContextExtractionResult[] results)
+    {
+        foreach (var result in results)
+        {
+            _contextScript.Enqueue(result);
         }
 
         return this;

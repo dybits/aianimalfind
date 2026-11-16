@@ -84,6 +84,11 @@ public static class DependencyInjection
             provider.GetRequiredService<IOptions<ClaudeOptions>>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClaudeTraitExtractor>>()));
+        services.AddSingleton<IAuthorContextExtractor>(provider => new ClaudeContextExtractor(
+            provider.GetRequiredService<IClaudeCaller>(),
+            provider.GetRequiredService<IOptions<ClaudeOptions>>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClaudeContextExtractor>>()));
         services.AddSingleton<ITextEmbeddingProvider, AzureOpenAiEmbeddingProvider>();
 
         return services;
