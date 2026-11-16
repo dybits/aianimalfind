@@ -594,7 +594,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     // ---- FEAT-016: the AI notice next to the description ----
 
-    private const string _expectedNotice =
+    private const string ExpectedNotice =
         "The text of this field (and breed, colour, size and collar) is sent to the AI model (Claude) for analysis to find matches. " +
         "Do not enter personal data: no phone number, e-mail, address or name. " +
         "E-mails, phone numbers and links are also removed automatically as a safety net.";
@@ -647,7 +647,7 @@ public sealed class ListingPagesTests : WebTestContext
     [Trait("AC", "FEAT-016/US-6/S2")]
     public void Notice_WordingIsPinned()
     {
-        UiText.AuthorTextAiNotice.ShouldBe(_expectedNotice);
+        UiText.AuthorTextAiNotice.ShouldBe(ExpectedNotice);
         UiText.AuthorTextAiNotice.ShouldContain("(and breed, colour, size and collar)");
         UiText.AuthorTextAiNotice.ShouldContain("E-mails, phone numbers and links are also removed automatically");
     }

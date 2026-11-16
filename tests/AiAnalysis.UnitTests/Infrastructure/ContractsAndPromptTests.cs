@@ -58,7 +58,7 @@ public sealed class ContractsAndPromptTests
         JsonSerializer.Serialize(back, AiContractJson.Options).ShouldBe(json);
     }
 
-    private const string _activeJsonPrefix =
+    private const string ActiveJsonPrefix =
         "{\"schemaVersion\":1,\"listingId\":\"11111111-2222-3333-4444-555555555555\",\"version\":2001,\"changedAt\":\"2026-10-14T12:00:00+00:00\",\"status\":\"Active\",";
 
     private static ListingStateV1 ActiveWith(ListingStateAuthorTextV1? text) => new()
@@ -78,7 +78,7 @@ public sealed class ContractsAndPromptTests
         var document = ActiveWith(new ListingStateAuthorTextV1 { Description = "Limps on the left hind leg", Breed = "Beagle", Colour = "tricolour", Size = "Medium", Collar = "Yes" });
 
         JsonSerializer.Serialize(document, AiContractJson.Options).ShouldBe(
-            _activeJsonPrefix.TrimEnd(',') +
+            ActiveJsonPrefix.TrimEnd(',') +
             ",\"authorText\":{\"description\":\"Limps on the left hind leg\",\"breed\":\"Beagle\",\"colour\":\"tricolour\",\"size\":\"Medium\",\"collar\":\"Yes\"}}");
     }
 
@@ -95,7 +95,7 @@ public sealed class ContractsAndPromptTests
     [Trait("AC", "FEAT-016/US-1/S3")]
     public void ListingState_WithoutAuthorText_IsByteIdenticalToTheOldShape()
     {
-        JsonSerializer.Serialize(ActiveWith(null), AiContractJson.Options).ShouldBe(_activeJsonPrefix.TrimEnd(',') + "}");
+        JsonSerializer.Serialize(ActiveWith(null), AiContractJson.Options).ShouldBe(ActiveJsonPrefix.TrimEnd(',') + "}");
     }
 
     private sealed record OldListingState(int SchemaVersion, Guid ListingId, long Version, string Status);
@@ -116,7 +116,7 @@ public sealed class ContractsAndPromptTests
     [Trait("AC", "FEAT-016/US-1/S3")]
     public void ListingState_NewReader_ReadsAnOldDocumentWithoutAuthorText()
     {
-        var back = JsonSerializer.Deserialize<ListingStateV1>(_activeJsonPrefix.TrimEnd(',') + "}", AiContractJson.Options).ShouldNotBeNull();
+        var back = JsonSerializer.Deserialize<ListingStateV1>(ActiveJsonPrefix.TrimEnd(',') + "}", AiContractJson.Options).ShouldNotBeNull();
 
         back.AuthorText.ShouldBeNull();
         back.Status.ShouldBe("Active");
