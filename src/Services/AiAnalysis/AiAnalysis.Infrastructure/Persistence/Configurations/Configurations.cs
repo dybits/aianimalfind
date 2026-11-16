@@ -47,9 +47,12 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
                 table.HasCheckConstraint("CK_Listings_Species", "[Species] IN (1, 2, 3, 4)");
                 table.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 5");
                 table.HasCheckConstraint("CK_Listings_Notice", "[Notice] IN (0, 1)");
+                table.HasCheckConstraint("CK_Listings_AuthorSize", "[AuthorSize] IS NULL OR [AuthorSize] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_Listings_AuthorCollar", "[AuthorCollar] IS NULL OR [AuthorCollar] IN (1, 2)");
             });
 
         builder.Ignore(listing => listing.OrderedPhotos);
+        builder.Ignore(listing => listing.AuthorText);
 
         builder.HasKey(listing => listing.ListingId);
         builder.Property(listing => listing.ListingId).ValueGeneratedNever();
@@ -65,17 +68,27 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
         builder.Property(listing => listing.AnalysisState).HasConversion<byte>();
         builder.Property(listing => listing.Notice).HasConversion<byte>();
 
+        // The cleaned author text (ADR-0026): five plain nullable columns, all null when there is none or the listing is not Active.
+        builder.Property(listing => listing.AuthorDescription).HasMaxLength(2000);
+        builder.Property(listing => listing.AuthorBreed).HasMaxLength(60);
+        builder.Property(listing => listing.AuthorColour).HasMaxLength(100);
+        builder.Property(listing => listing.AuthorSize).HasConversion<byte?>();
+        builder.Property(listing => listing.AuthorCollar).HasConversion<byte?>();
+        builder.Property(listing => listing.ContextDueAt);
+
         // The candidate search of the matching feature: opposite type, same species, date window, Active only; the point is carried in the index.
         builder.HasIndex(listing => new { listing.Species, listing.ListingType, listing.OccurredOn }, "IX_Listings_Match")
             .IncludeProperties(listing => listing.Location)
             .HasFilter("[Status] = 1");
         builder.HasIndex(listing => listing.PurgeAfter, "IX_Listings_PurgeAfter").HasFilter("[PurgeAfter] IS NOT NULL");
         builder.HasIndex(listing => listing.AuthorRef, "IX_Listings_AuthorRef");
+        builder.HasIndex(listing => listing.ContextDueAt, "IX_Listings_ContextDueAt").HasFilter("[ContextDueAt] IS NOT NULL");
 
         builder.HasMany(listing => listing.Photos).WithOne().HasForeignKey(photo => photo.ListingId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(listing => listing.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasOne(listing => listing.Traits).WithOne().HasForeignKey<ListingTraits>(traits => traits.ListingId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(listing => listing.Embedding).WithOne().HasForeignKey<ListingEmbedding>(embedding => embedding.ListingId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(listing => listing.Context).WithOne().HasForeignKey<ListingContext>(context => context.ListingId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(listing => listing.Work).WithOne().HasForeignKey<ListingWork>(work => work.ListingId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -210,6 +223,37 @@ internal sealed class ListingEmbeddingConfiguration : IEntityTypeConfiguration<L
         builder.Property(embedding => embedding.Vector).HasConversion<EmbeddingConverter>().HasColumnType("vector(1536)").IsRequired();
         builder.Property(embedding => embedding.TraitsHash).HasColumnType("binary(32)").IsRequired();
         builder.Property(embedding => embedding.CreatedAt);
+    }
+}
+
+/// <summary><c>ai.ListingContexts</c>: the latest context-step result of a listing (ADR-0026). The facts exist only for the Facts outcome.</summary>
+internal sealed class ListingContextConfiguration : IEntityTypeConfiguration<ListingContext>
+{
+    public void Configure(EntityTypeBuilder<ListingContext> builder)
+    {
+        builder.ToTable(
+            "ListingContexts",
+            table =>
+            {
+                table.HasCheckConstraint("CK_ListingContexts_Outcome", "[Outcome] IN (1, 2, 3, 4)");
+                table.HasCheckConstraint("CK_ListingContexts_Facts", "([Outcome] = 1 AND [AuthorFacts] IS NOT NULL) OR ([Outcome] <> 1 AND [AuthorFacts] IS NULL)");
+            });
+
+        builder.Ignore(context => context.UsableFacts);
+
+        builder.HasKey(context => context.ListingId);
+        builder.Property(context => context.ListingId).ValueGeneratedNever();
+        builder.Property(context => context.ContextKey).HasColumnType("binary(32)").IsRequired();
+        builder.Property(context => context.PromptVersion).HasMaxLength(32).IsUnicode(false).IsRequired();
+        builder.Property(context => context.ModelId).HasMaxLength(64).IsUnicode(false).IsRequired();
+        builder.Property(context => context.Outcome).HasConversion<byte>();
+        builder.Property(context => context.AuthorFacts).HasMaxLength(TraitLimits.MaxAuthorFactsLength);
+        builder.Property(context => context.InputTokens);
+        builder.Property(context => context.OutputTokens);
+        builder.Property(context => context.CacheReadTokens);
+        builder.Property(context => context.CacheWriteTokens);
+        builder.Property(context => context.CostMicroUsd);
+        builder.Property(context => context.CreatedAt);
     }
 }
 

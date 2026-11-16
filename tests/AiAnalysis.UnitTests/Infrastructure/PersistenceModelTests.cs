@@ -12,7 +12,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// </summary>
 public sealed class PersistenceModelTests : IDisposable
 {
-    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
+    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingContexts", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
 
     private readonly AiDbContext _db = new DesignTimeAiDbContextFactory().CreateDbContext([]);
 
@@ -72,9 +72,48 @@ public sealed class PersistenceModelTests : IDisposable
         Entity<PhotoStep>().FindProperty(nameof(PhotoStep.Outcome))!.GetProviderClrType().ShouldBe(typeof(byte));
         var design = _db.GetService<IDesignTimeModel>().Model;
         design.FindEntityType(typeof(AiListing))!.GetCheckConstraints().Select(constraint => constraint.Name).ShouldBe(
-            ["CK_Listings_AnalysisState", "CK_Listings_ListingType", "CK_Listings_Notice", "CK_Listings_Species", "CK_Listings_Status"], ignoreOrder: true);
+            ["CK_Listings_AnalysisState", "CK_Listings_AuthorCollar", "CK_Listings_AuthorSize", "CK_Listings_ListingType", "CK_Listings_Notice", "CK_Listings_Species", "CK_Listings_Status"], ignoreOrder: true);
         design.FindEntityType(typeof(AiPhoto))!.GetCheckConstraints().ShouldNotBeEmpty();
         design.FindEntityType(typeof(PhotoStep))!.GetCheckConstraints().ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S1")]
+    public void Model_AuthorTextColumns_AreNullableTypedAndTheCombinedValueIsNotMapped()
+    {
+        var listing = Entity<AiListing>();
+        listing.FindProperty(nameof(AiListing.AuthorText)).ShouldBeNull();
+        listing.FindNavigation(nameof(AiListing.AuthorText)).ShouldBeNull();
+        listing.FindProperty(nameof(AiListing.AuthorDescription))!.GetMaxLength().ShouldBe(2000);
+        listing.FindProperty(nameof(AiListing.AuthorBreed))!.GetMaxLength().ShouldBe(60);
+        listing.FindProperty(nameof(AiListing.AuthorColour))!.GetMaxLength().ShouldBe(100);
+        foreach (var name in new[] { nameof(AiListing.AuthorDescription), nameof(AiListing.AuthorBreed), nameof(AiListing.AuthorColour), nameof(AiListing.AuthorSize), nameof(AiListing.AuthorCollar), nameof(AiListing.ContextDueAt) })
+        {
+            listing.FindProperty(name)!.IsNullable.ShouldBeTrue(name);
+        }
+
+        listing.FindProperty(nameof(AiListing.AuthorSize))!.GetProviderClrType().ShouldBe(typeof(byte?));
+        listing.FindProperty(nameof(AiListing.AuthorCollar))!.GetProviderClrType().ShouldBe(typeof(byte?));
+        listing.GetIndexes().Single(index => index.GetDatabaseName() == "IX_Listings_ContextDueAt").GetFilter().ShouldBe("[ContextDueAt] IS NOT NULL");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-4/S1")]
+    public void Model_ListingContexts_HasTheDesignedColumnsAndChecks()
+    {
+        var context = Entity<ListingContext>();
+        context.FindProperty(nameof(ListingContext.ContextKey))!.GetColumnType().ShouldBe("binary(32)");
+        context.FindProperty(nameof(ListingContext.PromptVersion))!.GetMaxLength().ShouldBe(32);
+        context.FindProperty(nameof(ListingContext.PromptVersion))!.IsUnicode().ShouldBe(false);
+        context.FindProperty(nameof(ListingContext.ModelId))!.GetMaxLength().ShouldBe(64);
+        context.FindProperty(nameof(ListingContext.AuthorFacts))!.GetMaxLength().ShouldBe(400);
+        context.FindProperty(nameof(ListingContext.AuthorFacts))!.IsNullable.ShouldBeTrue();
+        context.FindProperty(nameof(ListingContext.UsableFacts)).ShouldBeNull();
+        context.GetTableName().ShouldBe("ListingContexts");
+        context.GetSchema().ShouldBe(AiDbContext.Schema);
+        _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(ListingContext))!.GetCheckConstraints().Select(constraint => constraint.Name)
+            .ShouldBe(["CK_ListingContexts_Facts", "CK_ListingContexts_Outcome"], ignoreOrder: true);
+        context.FindPrimaryKey()!.Properties.Single().Name.ShouldBe(nameof(ListingContext.ListingId));
     }
 
     [Fact]
@@ -93,7 +132,7 @@ public sealed class PersistenceModelTests : IDisposable
     [Trait("AC", "FEAT-007/US-5/S2")]
     public void Model_DeletingAListingCascadesToEverythingInsideAi()
     {
-        foreach (var type in new[] { typeof(AiPhoto), typeof(ListingTraits), typeof(ListingEmbedding), typeof(ListingWork), typeof(PhotoStep), typeof(ListingTraitColour) })
+        foreach (var type in new[] { typeof(AiPhoto), typeof(ListingTraits), typeof(ListingEmbedding), typeof(ListingWork), typeof(PhotoStep), typeof(ListingTraitColour), typeof(ListingContext) })
         {
             Entity<AiListing>().ShouldNotBeNull();
             _db.Model.FindEntityType(type)!.GetForeignKeys().ShouldAllBe(key => key.DeleteBehavior == DeleteBehavior.Cascade, type.Name);

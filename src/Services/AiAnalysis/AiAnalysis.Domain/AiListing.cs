@@ -65,6 +65,33 @@ public sealed class AiListing
 
     public ListingWork? Work { get; private set; }
 
+    // The cleaned author text (ADR-0026): five plain nullable columns. A non-Active document clears them. Never logged.
+    public string? AuthorDescription { get; private set; }
+
+    public string? AuthorBreed { get; private set; }
+
+    public string? AuthorColour { get; private set; }
+
+    public AnimalSize? AuthorSize { get; private set; }
+
+    public CollarState? AuthorCollar { get; private set; }
+
+    /// <summary>The author text as one value, or <see langword="null"/> when all five columns are empty. Not mapped.</summary>
+    public AuthorText? AuthorText
+    {
+        get
+        {
+            var text = new AuthorText(AuthorDescription, AuthorBreed, AuthorColour, AuthorSize, AuthorCollar);
+            return text.IsEmpty ? null : text;
+        }
+    }
+
+    /// <summary>When a deferred or transiently failed context step is tried again; <see langword="null"/> when none is waiting.</summary>
+    public DateTimeOffset? ContextDueAt { get; private set; }
+
+    /// <summary>The latest context-step result, when there is one.</summary>
+    public ListingContext? Context { get; private set; }
+
     /// <summary>The photos in gallery order.</summary>
     public IEnumerable<AiPhoto> OrderedPhotos => _photos.OrderBy(photo => photo.Position);
 
@@ -135,6 +162,47 @@ public sealed class AiListing
         return new PhotoSyncResult([.. removed], added, reordered);
     }
 
+    /// <summary>Takes over the cleaned author text; <see langword="null"/> (or an empty value) clears all five columns.</summary>
+    public void ApplyAuthorText(AuthorText? text)
+    {
+        var value = text is { IsEmpty: false } ? text : null;
+        AuthorDescription = value?.Description;
+        AuthorBreed = value?.Breed;
+        AuthorColour = value?.Colour;
+        AuthorSize = value?.Size;
+        AuthorCollar = value?.Collar;
+    }
+
+    /// <summary>Stores the context-step result and clears the due time; an existing row is updated in place.</summary>
+    public void SetContext(byte[] contextKey, string promptVersion, string modelId, ContextOutcome outcome, string? authorFacts, StepUsage usage, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(contextKey);
+
+        if (Context is null)
+        {
+            Context = new ListingContext(ListingId, contextKey, promptVersion, modelId, outcome, authorFacts, usage, now);
+        }
+        else
+        {
+            Context.Replace(contextKey, promptVersion, modelId, outcome, authorFacts, usage, now);
+        }
+
+        ContextDueAt = null;
+    }
+
+    /// <summary>Waits with the context step until the given time (a cap, an outage or a transient failure).</summary>
+    public void DeferContext(DateTimeOffset until) => ContextDueAt = until;
+
+    /// <summary>Nothing waits for the context step any more.</summary>
+    public void ClearContextDue() => ContextDueAt = null;
+
+    /// <summary>Deletes the context row and the due time (the author text is gone).</summary>
+    public void ClearContextRow()
+    {
+        Context = null;
+        ContextDueAt = null;
+    }
+
     /// <summary>Stores the merged traits; the existing row is updated in place.</summary>
     public void SetTraits(MergedTraits merged, byte[] traitsHash, DateTimeOffset now)
     {
@@ -167,11 +235,12 @@ public sealed class AiListing
     /// <summary>Makes sure the work row exists (the lease and the cycle counter live there).</summary>
     public ListingWork EnsureWork() => Work ??= new ListingWork(ListingId);
 
-    /// <summary>Deletes the merged traits and the embedding (no usable photo is left).</summary>
+    /// <summary>Deletes the merged traits, the embedding and the context result (no usable photo is left; ADR-0026).</summary>
     public void ClearAnalysis()
     {
         Traits = null;
         Embedding = null;
+        ClearContextRow();
     }
 
     /// <summary>Sets what the author is told.</summary>
