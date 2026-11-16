@@ -7,7 +7,8 @@ namespace AIAnimalFind.Contracts.Ai;
 /// <para>
 /// A deleted listing is a tombstone: only <see cref="SchemaVersion"/>, <see cref="ListingId"/>, <see cref="Version"/>,
 /// <see cref="ChangedAt"/> and <see cref="Status"/> (<c>Deleted</c>) are set; every other member is absent.
-/// Never present: the exact location, title, description, area, breed or colour text, chip number, e-mail, phone, author id.
+/// Never present: the exact location, title, area, chip number, e-mail, phone, author id. The author's text appears only in <see cref="AuthorText"/>,
+/// only for an Active listing with a photo, only after cleaning.
 /// </para>
 /// </summary>
 public sealed record ListingStateV1
@@ -53,6 +54,9 @@ public sealed record ListingStateV1
 
     /// <summary>The photos in gallery order (at most five). Absent in a tombstone.</summary>
     public IReadOnlyList<ListingStatePhotoV1>? Photos { get; init; }
+
+    /// <summary>The author's description, breed, colour, size and collar after cleaning (ADR-0026). Absent when nothing is left, and in a tombstone.</summary>
+    public ListingStateAuthorTextV1? AuthorText { get; init; }
 
     /// <summary>The W3C trace parent of the change that caused this document, so one trace spans upload and analysis. Optional.</summary>
     public string? TraceParent { get; init; }

@@ -58,6 +58,83 @@ public sealed class ContractsAndPromptTests
         JsonSerializer.Serialize(back, AiContractJson.Options).ShouldBe(json);
     }
 
+    private const string _activeJsonPrefix =
+        "{\"schemaVersion\":1,\"listingId\":\"11111111-2222-3333-4444-555555555555\",\"version\":2001,\"changedAt\":\"2026-10-14T12:00:00+00:00\",\"status\":\"Active\",";
+
+    private static ListingStateV1 ActiveWith(ListingStateAuthorTextV1? text) => new()
+    {
+        SchemaVersion = 1,
+        ListingId = _id,
+        Version = 2001,
+        ChangedAt = new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero),
+        Status = "Active",
+        AuthorText = text,
+    };
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S1")]
+    public void ListingState_WithAuthorText_MatchesTheApprovedSnapshot()
+    {
+        var document = ActiveWith(new ListingStateAuthorTextV1 { Description = "Limps on the left hind leg", Breed = "Beagle", Colour = "tricolour", Size = "Medium", Collar = "Yes" });
+
+        JsonSerializer.Serialize(document, AiContractJson.Options).ShouldBe(
+            _activeJsonPrefix.TrimEnd(',') +
+            ",\"authorText\":{\"description\":\"Limps on the left hind leg\",\"breed\":\"Beagle\",\"colour\":\"tricolour\",\"size\":\"Medium\",\"collar\":\"Yes\"}}");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S2")]
+    public void ListingState_AuthorTextWithOnlyColour_OmitsTheOtherMembers()
+    {
+        var json = JsonSerializer.Serialize(ActiveWith(new ListingStateAuthorTextV1 { Colour = "black" }), AiContractJson.Options);
+
+        json.ShouldContain("\"authorText\":{\"colour\":\"black\"}");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S3")]
+    public void ListingState_WithoutAuthorText_IsByteIdenticalToTheOldShape()
+    {
+        JsonSerializer.Serialize(ActiveWith(null), AiContractJson.Options).ShouldBe(_activeJsonPrefix.TrimEnd(',') + "}");
+    }
+
+    private sealed record OldListingState(int SchemaVersion, Guid ListingId, long Version, string Status);
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S1")]
+    public void ListingState_OldReaderShape_IgnoresAuthorText()
+    {
+        var json = JsonSerializer.Serialize(ActiveWith(new ListingStateAuthorTextV1 { Description = "x" }), AiContractJson.Options);
+
+        var old = JsonSerializer.Deserialize<OldListingState>(json, AiContractJson.Options).ShouldNotBeNull();
+
+        old.Status.ShouldBe("Active");
+        AiContractJson.Options.UnmappedMemberHandling.ShouldNotBe(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S3")]
+    public void ListingState_NewReader_ReadsAnOldDocumentWithoutAuthorText()
+    {
+        var back = JsonSerializer.Deserialize<ListingStateV1>(_activeJsonPrefix.TrimEnd(',') + "}", AiContractJson.Options).ShouldNotBeNull();
+
+        back.AuthorText.ShouldBeNull();
+        back.Status.ShouldBe("Active");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S4")]
+    public void AuthorTextType_HasExactlyTheFiveMembers_AndNothingPrivate()
+    {
+        var names = typeof(ListingStateAuthorTextV1).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.Name).Order().ToList();
+
+        names.ShouldBe(["Breed", "Collar", "Colour", "Description", "Size"]);
+        foreach (var forbidden in new[] { "Title", "Area", "Chip", "Email", "Phone", "Location", "Author" })
+        {
+            names.ShouldNotContain(name => name.Contains(forbidden, StringComparison.OrdinalIgnoreCase), forbidden);
+        }
+    }
+
     [Fact]
     [Trait("AC", "FEAT-007/US-2/S1")]
     public void ListingMatches_MatchesTheApprovedSnapshot_AndHasNoTraitsOrText()
