@@ -21,13 +21,15 @@ internal static class CreateListingEndpoint
         "Creates a listing for the signed-in user. The text fields areaText, description, breed and colour (and phone) must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species " +
         "(Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), " +
         "latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed " +
-        "(60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23), collar (Yes, No, Unknown) and " +
+        "(60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23 after spaces and dashes are removed; at most 64 characters as typed), collar (Yes, No, Unknown) and " +
         "sightingOnly (true for a Found listing where the animal was only seen), plus up to 5 files in the field photos (JPEG, PNG or " +
         "WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its " +
         "content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones " +
         "count) and have 20 Active listings. Contact details are opt-in: showEmail shares the account email and showPhone with phone shares a phone number, " +
         "both only with signed-in users (off by default). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...). " +
-        "The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo.";
+        "The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo. " +
+        "The response member chipMatchFound is always present on this operation: true means the saved chip number (9 or more characters) matches a live listing of the opposite type by another author, so the client may show the possible-match page; it is false for no chip, a short chip, no match and a failed lookup (one shape for every case). " +
+        "The chip number is normalised (spaces and dashes removed, upper case; other characters answer 400 chipNumber.characters, a longer number 400 chipNumber.invalid) and is never returned to anyone but the author.";
 
     public static RouteGroupBuilder MapCreateListing(this RouteGroupBuilder group)
     {

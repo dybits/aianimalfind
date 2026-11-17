@@ -1,5 +1,6 @@
 using FluentValidation;
 using Main.Application.Abstractions;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Details;
 using Main.Application.Observability;
 using Main.Application.Photos;
@@ -30,9 +31,13 @@ public sealed class EditListingHandler(
     ISequentialIdGenerator ids,
     TimeProvider time,
     IOptions<ListingsOptions> options,
+    ChipMatchStep chipStep,
+    ChipFanOut chipFanOut,
     MainMetrics metrics,
     ILogger<EditListingHandler> logger)
 {
+    private static readonly TimeSpan _lookupBudget = TimeSpan.FromSeconds(3);
+
     private readonly PhotoIntake _intake = new(images, store, metrics, logger);
 
     public async Task<OperationResult<ListingDetailsView>> HandleAsync(EditListingCommand command, CancellationToken cancellationToken)
@@ -133,6 +138,7 @@ public sealed class EditListingHandler(
     {
         var now = time.GetUtcNow();
         Listing? updated = null;
+        string? chipBefore = null;
         IReadOnlyList<Guid> removed = [];
         OperationResult<ListingDetailsView>? denied = null;
 
@@ -143,6 +149,7 @@ public sealed class EditListingHandler(
                 {
                     // The operation may run again after a transient fault: start from nothing every time.
                     updated = null;
+                    chipBefore = null;
                     removed = [];
                     denied = null;
 
@@ -161,8 +168,17 @@ public sealed class EditListingHandler(
 
                     await authors.UpsertAsync(command.UserId, command.Email, now, token);
 
+                    var before = listing.ChipNumber;
                     removed = listing.Edit(ToEdit(command, newPhotoIds, processed), now, options.Value.MaxPhotos);
                     outbox.AddListingStateChanged(listing.Id, now);
+
+                    // A changed or cleared chip ends the old match: the counterparts of the old key publish a newer state (same transaction).
+                    if (!string.Equals(before, listing.ChipNumber, StringComparison.Ordinal))
+                    {
+                        await chipFanOut.OnLossAsync(listing.Id, listing.Type, listing.AuthorId, before, now, token);
+                    }
+
+                    chipBefore = before;
 
                     await unitOfWork.SaveChangesAsync(token);
                     updated = listing;
@@ -208,7 +224,22 @@ public sealed class EditListingHandler(
         // Committed: only now are the blobs of the removed photos deleted.
         await _intake.CleanUpAsync(command.ListingId, removed);
         MainLog.ListingChanged(logger, updated.Id, command.UserId, "edited");
-        return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(updated));
+        var chipMatchFound = chipStep.ShouldLookupAfterEdit(chipBefore, updated.ChipNumber) && await LookupChipAsync(updated);
+        return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(updated) with { ChipMatchFound = chipMatchFound });
+    }
+
+    /// <summary>The redirect decision after the commit (FEAT-017 US-3): never throws, never delays long, never fails the request (BR-3).</summary>
+    private async Task<bool> LookupChipAsync(Listing updated)
+    {
+        using var budget = new CancellationTokenSource(_lookupBudget, time);
+        try
+        {
+            return await chipStep.LookupAsync(updated, budget.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -237,7 +268,7 @@ public sealed class EditListingHandler(
                 if (authorOnly is not null)
                 {
                     MainLog.ListingChanged(logger, command.ListingId, command.UserId, "edited");
-                    return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(row!, authorOnly));
+                    return OperationResult<ListingDetailsView>.Ok(ListingViews.ForAuthor(row!, authorOnly) with { ChipMatchFound = false });
                 }
             }
             else

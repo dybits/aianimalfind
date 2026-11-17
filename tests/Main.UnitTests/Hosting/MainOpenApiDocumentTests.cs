@@ -198,6 +198,20 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
             .Select(pair => pair.Key).ShouldContain("DailyListingLimit");
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-017/US-7/S1")]
+    [InlineData("post", "201")]
+    [InlineData("put", "200")]
+    public void CreateAndEdit_DescribeChipMatchFoundAndGiveAMatchExample(string verb, string status)
+    {
+        var path = verb == "post" ? "/api/listings" : "/api/listings/{id}";
+        var operation = Operation(path, verb);
+
+        operation["description"]!.GetValue<string>().ShouldContain("chipMatchFound");
+        operation["responses"]![status]!["content"]!["application/json"]!["examples"]!["ChipMatch"]!["value"]!["chipMatchFound"]!.GetValue<bool>().ShouldBeTrue();
+        operation["responses"]![status]!["content"]!["application/json"]!["examples"]!["AuthorView"]!["value"]!["chipMatchFound"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
     public void Edit_RequestIsMultipartWithTheVersionAndWithoutTypeAndSpecies()

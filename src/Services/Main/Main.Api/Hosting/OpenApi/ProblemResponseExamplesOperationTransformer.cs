@@ -288,6 +288,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
                     ["description"] = new JsonArray("description.unsafe-characters"),
                     ["phone"] = new JsonArray("phone.invalid"),
+                    ["chipNumber"] = new JsonArray("chipNumber.characters"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
         ManageListingEndpoints.CloseName => (
@@ -307,6 +308,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
                     ["areaText"] = new JsonArray("areaText.unsafe-characters"),
                     ["radiusMetres"] = new JsonArray("radius.out-of-range"),
+                    ["chipNumber"] = new JsonArray("chipNumber.invalid"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
         ReportListingEndpoint.Name => (

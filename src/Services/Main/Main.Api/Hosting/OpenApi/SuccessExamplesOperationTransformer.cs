@@ -25,6 +25,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     internal const string StaffExampleName = "StaffView";
     internal const string ReportedExampleName = "Reported";
     internal const string RestoredAsClosedExampleName = "RestoredAsClosed";
+    internal const string ChipMatchExampleName = "ChipMatch";
 
     private const string ListingId = "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
     private const string PhotoId = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47";
@@ -36,11 +37,19 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         switch (operation.OperationId)
         {
             case CreateListingEndpoint.Name:
-                AddExamples(operation, "201", (AuthorExampleName, "The listing as its author sees it", AuthorListing()));
+                AddExamples(
+                    operation,
+                    "201",
+                    (AuthorExampleName, "The listing as its author sees it; chipMatchFound is false (no chip, a short chip or no match)", WithChipMatch(AuthorListing(), found: false)),
+                    (ChipMatchExampleName, "The chip number matches a live listing of the opposite type: the client shows the possible-match page", WithChipMatch(AuthorListing(), found: true)));
                 break;
 
             case EditListingEndpoint.Name:
-                AddExamples(operation, "200", (AuthorExampleName, "The listing as its author sees it, with the new version", AuthorListing()));
+                AddExamples(
+                    operation,
+                    "200",
+                    (AuthorExampleName, "The listing as its author sees it, with the new version; chipMatchFound is false when the chip did not change", WithChipMatch(AuthorListing(), found: false)),
+                    (ChipMatchExampleName, "The edit set a chip number that matches a live listing of the opposite type", WithChipMatch(AuthorListing(), found: true)));
                 break;
 
             case ManageListingEndpoints.CloseName:
@@ -151,6 +160,12 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         listing["chipNumber"] = "<microchip number>";
         listing["version"] = "AAAAAAAAB9E=";
         listing["contactSettings"] = new JsonObject { ["showEmail"] = false, ["showPhone"] = false };
+        return listing;
+    }
+
+    private static JsonObject WithChipMatch(JsonObject listing, bool found)
+    {
+        listing["chipMatchFound"] = found;
         return listing;
     }
 

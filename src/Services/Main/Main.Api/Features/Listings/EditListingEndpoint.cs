@@ -22,7 +22,9 @@ internal static class EditListingEndpoint
         "(showEmail false, showPhone false) erases the shared values at once. A listing that is not the caller's, is deleted or unknown " +
         "answers 404; one that is Closed or Removed answers 409 listing-not-editable; a version that is no longer current answers 409 " +
         "listing-modified and nothing changes. The text fields areaText, description, breed and colour (and phone) must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. " +
-        "The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo.";
+        "The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo. " +
+        "The response member chipMatchFound is always present on this operation: true only when the normalised chip number changed, the new one has 9 or more characters and it matches a live listing of the opposite type by another author; false otherwise (one shape for every case). " +
+        "A changed or cleared chip ends the old match for the other side. The chip number is normalised as on publish and is never returned to anyone but the author.";
 
     public static RouteGroupBuilder MapEditListing(this RouteGroupBuilder group)
     {

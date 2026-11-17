@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Create;
 using Main.Application.Listings.Edit;
 using Main.Application.Observability;
@@ -53,6 +54,38 @@ internal sealed class ManageListingFixture : IDisposable
 
     public Mock<IListingStateSignal> Signal { get; } = new();
 
+    /// <summary>The chip collaborators; by default no match and no counterparts.</summary>
+    public Mock<IChipMatchQueries> ChipQueries { get; } = new();
+
+    public Mock<IAiSignals> AiSignals { get; } = new();
+
+    /// <summary>The listing ids whose signal version was bumped, in order.</summary>
+    public List<Guid> Bumped { get; } = [];
+
+    public FakeLogger<ChipMatchStep> ChipLogger { get; } = new();
+
+    public FakeLogger<ChipFanOut> FanOutLogger { get; } = new();
+
+    public ManageListingFixture()
+    {
+        ChipQueries.Setup(q => q.FindForRedirectAsync(It.IsAny<Guid>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ChipCounterpartRows.Empty);
+        ChipQueries.Setup(q => q.GetFanOutIdsAsync(It.IsAny<string>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        AiSignals.Setup(s => s.BumpAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Callback<Guid, DateTimeOffset, CancellationToken>((id, _, _) => Bumped.Add(id))
+            .Returns(Task.CompletedTask);
+    }
+
+    private MainMetrics? _metrics;
+
+    /// <summary>One instance per fixture: a second one would create a second meter and double every measurement.</summary>
+    public MainMetrics Metrics => _metrics ??= new MainMetrics(Meters);
+
+    public ChipMatchStep ChipStep() => new(ChipQueries.Object, Microsoft.Extensions.Options.Options.Create(new ChipMatchingOptions()), Metrics, ChipLogger);
+
+    public ChipFanOut FanOut() => new(ChipQueries.Object, Outbox.Object, AiSignals.Object, Microsoft.Extensions.Options.Options.Create(new ChipMatchingOptions()), Metrics, FanOutLogger);
+
     public int Transactions { get; private set; }
 
     public int Commits { get; private set; }
@@ -75,12 +108,14 @@ internal sealed class ManageListingFixture : IDisposable
         Ids.Object,
         Time,
         Microsoft.Extensions.Options.Options.Create(Options),
-        new MainMetrics(Meters),
+        ChipStep(),
+        FanOut(),
+        Metrics,
         EditLogger);
 
-    public static Listing StoredListing(ListingType type = ListingType.Found, int photos = 2, Guid? authorId = null)
+    public static Listing StoredListing(ListingType type = ListingType.Found, int photos = 2, Guid? authorId = null, string? chip = null)
     {
-        var listing = Listing.Create(ListingBuilder.New(type, photos), ListingBuilder.Now);
+        var listing = Listing.Create(ListingBuilder.New(type, photos, chip: chip), ListingBuilder.Now);
         typeof(Listing).GetProperty(nameof(Listing.Version))!.SetValue(listing, Version);
         if (authorId is not null)
         {
@@ -224,7 +259,8 @@ internal sealed class ManageListingFixture : IDisposable
         bool showPhone = false,
         string? phone = null,
         byte[]? version = null,
-        string? description = "Updated text") =>
+        string? description = "Updated text",
+        string? chip = null) =>
         new(
             userId ?? ListingBuilder.AuthorId,
             "anna@example.com",
@@ -239,7 +275,7 @@ internal sealed class ManageListingFixture : IDisposable
             "Domestic shorthair",
             "Grey",
             AnimalSize.Small,
-            null,
+            chip,
             CollarInfo.Unknown,
             false,
             showEmail,

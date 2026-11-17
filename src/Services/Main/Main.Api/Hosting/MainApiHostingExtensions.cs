@@ -128,6 +128,8 @@ internal static class MainApiHostingExtensions
     {
         services.AddValidatorsFromAssemblyContaining<CreateListingValidator>(includeInternalTypes: true);
 
+        services.AddScoped<Main.Application.Listings.ChipMatching.ChipMatchStep>();
+        services.AddScoped<Main.Application.Listings.ChipMatching.ChipFanOut>();
         services.AddScoped<CreateListingHandler>();
         services.AddScoped<GetListingHandler>();
         services.AddScoped<GetPhotoHandler>();

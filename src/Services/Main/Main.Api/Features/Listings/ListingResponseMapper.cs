@@ -50,6 +50,7 @@ internal static class ListingResponseMapper
             removalReason is { } reason ? new RemovalResponse(reason, removedAt) : null,
             author is null ? null : Convert.ToBase64String(author.Version),
             author is null ? null : new ContactSettingsResponse(view.EmailShared, view.PhoneShared, author.ContactPhone),
-            staff?.AuthorEmail);
+            staff?.AuthorEmail,
+            view.ChipMatchFound);
     }
 }

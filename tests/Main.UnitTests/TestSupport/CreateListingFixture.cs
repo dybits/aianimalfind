@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using Main.Application.Abstractions;
 using Main.Application.Listings;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Create;
 using Main.Application.Observability;
 using Main.Application.Photos;
@@ -72,8 +73,20 @@ internal sealed class CreateListingFixture : IDisposable
 
     public Mock<IListingStateSignal> Signal { get; } = new();
 
+    /// <summary>The chip lookup collaborator; by default no match.</summary>
+    public Mock<IChipMatchQueries> ChipQueries { get; } = new();
+
+    public FakeLogger<ChipMatchStep> ChipLogger { get; } = new();
+
+    private MainMetrics? _metrics;
+
+    /// <summary>One instance per fixture: a second one would create a second meter and double every measurement.</summary>
+    private MainMetrics Metrics => _metrics ??= new MainMetrics(Meters);
+
     public CreateListingFixture()
     {
+        ChipQueries.Setup(q => q.FindForRedirectAsync(It.IsAny<Guid>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ChipCounterpartRows.Empty);
         // The header check passes unless a test says otherwise; rejections are set up on ProcessAsync (or on CheckAsync for the all-first rule).
         Images.Setup(i => i.CheckAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync((RejectedImage?)null);
     }
@@ -98,7 +111,8 @@ internal sealed class CreateListingFixture : IDisposable
         Ids.Object,
         Time,
         Microsoft.Extensions.Options.Options.Create(Options),
-        new MainMetrics(Meters),
+        new ChipMatchStep(ChipQueries.Object, Microsoft.Extensions.Options.Options.Create(new ChipMatchingOptions()), Metrics, ChipLogger),
+        Metrics,
         Logger);
 
     public void Dispose() => Meters.Dispose();
@@ -222,7 +236,8 @@ internal sealed class CreateListingFixture : IDisposable
         int photos = 2,
         string email = "anna@example.com",
         bool sightingOnly = false,
-        DateOnly? occurredOn = null) =>
+        DateOnly? occurredOn = null,
+        string? chip = null) =>
         new(
             ListingBuilder.AuthorId,
             email,
@@ -237,7 +252,7 @@ internal sealed class CreateListingFixture : IDisposable
             "Domestic shorthair",
             "Grey",
             AnimalSize.Small,
-            null,
+            chip,
             CollarInfo.Unknown,
             sightingOnly,
             [.. Enumerable.Range(0, photos).Select(_ => Upload())]);
