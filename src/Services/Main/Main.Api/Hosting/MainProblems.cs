@@ -37,6 +37,12 @@ internal static class MainProblems
         title: "Not Found",
         type: NotFoundType);
 
+    /// <summary>A 404 with a stable code in the type (the matches endpoints); the same body for every reason it can have.</summary>
+    public static ProblemHttpResult NotFound(string code) => TypedResults.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Not Found",
+        type: TypeOf(code));
+
     /// <summary>A valid token without a usable subject or email: 401 with a problem body like every other error.</summary>
     public static ProblemHttpResult Unauthorized() => TypedResults.Problem(
         statusCode: StatusCodes.Status401Unauthorized,
@@ -112,7 +118,7 @@ internal static class MainProblems
         return result.Status switch
         {
             ResultStatus.Invalid => Validation(result.Errors),
-            ResultStatus.NotFound => NotFound(),
+            ResultStatus.NotFound => result.Code is null ? NotFound() : NotFound(result.Code),
             ResultStatus.Gone => Gone(),
             ResultStatus.Forbidden => Forbidden(result.Code),
             ResultStatus.Conflict => Conflict(result.Code ?? "conflict"),

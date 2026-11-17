@@ -16,4 +16,8 @@ public static class ResultCodes
     public const string ReportLimit = "report-limit";
     public const string NoOpenReports = "no-open-reports";
     public const string RoleCheckUnavailable = "role-check-unavailable";
+
+    // Matches (FEAT-017).
+    public const string ListingNotFound = "listing-not-found";
+    public const string MatchNotFound = "match-not-found";
 }

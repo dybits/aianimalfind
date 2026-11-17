@@ -85,6 +85,9 @@ public sealed class OperationResult<T>
 
     public static OperationResult<T> NotFound() => new(ResultStatus.NotFound);
 
+    /// <summary>A not-found with a stable code (the matches endpoints: <c>listing-not-found</c>, <c>match-not-found</c>); the code never tells which of the reasons applied.</summary>
+    public static OperationResult<T> NotFound(string code) => new(ResultStatus.NotFound, code: code);
+
     public static OperationResult<T> Gone() => new(ResultStatus.Gone);
 
     public static OperationResult<T> Forbidden(string code) => new(ResultStatus.Forbidden, code: code);
