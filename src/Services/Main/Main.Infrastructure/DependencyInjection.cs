@@ -80,6 +80,8 @@ public static class DependencyInjection
         services.AddScoped<IListingRepository, EfListingRepository>();
         services.AddScoped<IListingQueries, EfListingQueries>();
         services.AddScoped<IListingSearch, EfListingSearch>();
+        services.AddScoped<IChipMatchQueries, EfChipMatchQueries>();
+        services.AddScoped<IAiSignals, EfAiSignals>();
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
         services.AddScoped<IReportRepository, EfReportRepository>();
         services.AddScoped<IModerationQueries, EfModerationQueries>();
