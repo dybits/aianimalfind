@@ -27,6 +27,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     public ListingPagesTests()
     {
+        MainClientDefaults.NoMatches(_main);
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();

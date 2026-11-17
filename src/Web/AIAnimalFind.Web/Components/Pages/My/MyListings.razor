@@ -39,6 +39,10 @@ else if (_list is not null)
                 <div>
                     <a href="/listings/@item.Id.ToString("D")">@item.Title</a>
                     <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
+                    @if (item.NewMatchCount > 0)
+                    {
+                        <span class="badge badge-matches" data-new-matches aria-label="@UiText.PossibleMatchesBadgeLabel(item.NewMatchCount, item.Title)">@UiText.PossibleMatchesBadge(item.NewMatchCount)</span>
+                    }
                     <p class="hint">@item.AreaText, @item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)@(item.Status == "Closed" && UiText.CloseReasonText(item.CloseReason) is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
                     @if (item.Status == "Removed" && !string.IsNullOrWhiteSpace(item.RemovalReason))
                     {

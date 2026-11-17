@@ -1,0 +1,169 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+@* The "Possible matches" section of the author's own Active listing (FEAT-017): chip matches first, then the analysis state and the AI suggestions.
+   The page renders it for the author only, so nobody else triggers the call. No chip number, exact point or contact is ever in the markup. *@
+<section id="possible-matches" aria-labelledby="possible-matches-heading" data-possible-matches>
+    <h2 id="possible-matches-heading">@UiText.PossibleMatchesHeading</h2>
+
+    <div aria-live="polite" role="status" data-match-status>
+        @if (_justDismissed is { } removed)
+        {
+            <p data-dismissed>@UiText.RemovedFromList</p>
+            <EditForm Model="_formModel" FormName="undo-dismissal" OnSubmit="@(() => UndoAsync(removed))" method="post" novalidate data-submit-once>
+                <SubmitButton Label="@UiText.UndoDismissal" />
+            </EditForm>
+        }
+
+        @if (_actionMessage is not null)
+        {
+            <p class="notice" data-action-message>@_actionMessage</p>
+        }
+    </div>
+
+    @if (_matches is null)
+    {
+        <p class="notice" role="status" data-unavailable>@UiText.AnalysisUnavailable</p>
+    }
+    else
+    {
+        @if (_matches.ChipItems is { Count: > 0 } chipItems)
+        {
+            <ul class="listing-list" data-chip-matches>
+                @foreach (var card in chipItems)
+                {
+                    <MatchCard Card="card">
+                        <Actions>
+                            <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
+                                <SubmitButton Label="@UiText.NotTheSameAnimal" />
+                            </EditForm>
+                        </Actions>
+                    </MatchCard>
+                }
+            </ul>
+
+            @if (_matches.MoreChipMatches > 0)
+            {
+                <p data-more>@UiText.AndMore(_matches.MoreChipMatches)</p>
+            }
+        }
+
+        @if (UiText.AnalysisStateText(_matches.AnalysisState) is { } stateText)
+        {
+            <p class="notice" role="status" data-analysis-state="@_matches.AnalysisState">@stateText</p>
+        }
+
+        @if (_matches.Notice == "DifferentAnimalPhoto")
+        {
+            <p class="notice" role="status" data-different-animal>@UiText.DifferentAnimalNotice</p>
+        }
+
+        @if (_matches.Items is { Count: > 0 } items)
+        {
+            <ul class="listing-list" data-ai-matches>
+                @foreach (var card in items)
+                {
+                    <MatchCard Card="card">
+                        <Actions>
+                            <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
+                                <SubmitButton Label="@UiText.NotTheSameAnimal" />
+                            </EditForm>
+                        </Actions>
+                    </MatchCard>
+                }
+            </ul>
+        }
+        else if (_matches.AnalysisState == "Analysed" && _matches.ChipItems is not { Count: > 0 })
+        {
+            <p data-no-matches>@UiText.NoLikelyMatches</p>
+        }
+    }
+</section>
+
+@code {
+    private ListingMatchesWire? _matches;
+    private Guid? _justDismissed;
+    private string? _actionMessage;
+    private readonly object _formModel = new();
+
+    /// <summary>The author's own Active listing.</summary>
+    [Parameter, EditorRequired]
+    public Guid ListingId { get; set; }
+
+    /// <summary>The counterpart the author just dismissed (from the address after the redirect); shows "Removed from the list" with an Undo form.</summary>
+    [Parameter]
+    public string? Dismissed { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private static string DismissFormName(Guid counterpart) => $"dismiss-match-{counterpart:N}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _justDismissed = Guid.TryParse(Dismissed, out var parsed) ? parsed : null;
+
+        var cancellation = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var result = await MainApi.GetMatchesAsync(ListingId, cancellation);
+        if (result.IsSuccess)
+        {
+            _matches = result.Value;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{ListingId:D}"))
+        {
+            return;
+        }
+
+        // Any other failure (the listing is not Active, an outage): the rest of the page is unaffected; the section says it is unavailable.
+        _matches = null;
+    }
+
+    private async Task DismissAsync(Guid counterpart)
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var result = await MainApi.DismissMatchAsync(ListingId, counterpart, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo($"/listings/{ListingId:D}?dismissed={counterpart:D}#possible-matches");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{ListingId:D}"))
+        {
+            return;
+        }
+
+        _actionMessage = UiText.MatchActionFailed;
+    }
+
+    private async Task UndoAsync(Guid counterpart)
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var result = await MainApi.UndoDismissalAsync(ListingId, counterpart, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            Redirect.RedirectTo($"/listings/{ListingId:D}#possible-matches");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{ListingId:D}"))
+        {
+            return;
+        }
+
+        _actionMessage = UiText.MatchActionFailed;
+    }
+}

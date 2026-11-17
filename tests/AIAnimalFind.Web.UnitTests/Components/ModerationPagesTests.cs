@@ -28,6 +28,7 @@ public sealed class ModerationPagesTests : WebTestContext
 
     public ModerationPagesTests()
     {
+        MainClientDefaults.NoMatches(_main);
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();

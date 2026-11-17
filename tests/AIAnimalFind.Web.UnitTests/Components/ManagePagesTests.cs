@@ -28,6 +28,7 @@ public sealed class ManagePagesTests : WebTestContext
 
     public ManagePagesTests()
     {
+        MainClientDefaults.NoMatches(_main);
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero));
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
