@@ -423,6 +423,17 @@ public sealed class ListingPagesTests : WebTestContext
         cut.Find("button[type=submit]").TextContent.ShouldBe("Publish listing");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S4")]
+    public void Form_ChipField_Allows64Chars_AndShowsHint()
+    {
+        var cut = RenderNew();
+
+        cut.Find("#chipNumber").GetAttribute("maxlength").ShouldBe("64");
+        cut.Find("#chipNumber-hint").TextContent.ShouldContain(UiText.ChipHint);
+        cut.Find("#chipNumber-hint").TextContent.ShouldNotContain("981");
+    }
+
     [Theory]
     [Trait("AC", "FEAT-005/US-1/S1")]
     [InlineData("/listings/new?type=lost", "I lost a pet", "Lost")]

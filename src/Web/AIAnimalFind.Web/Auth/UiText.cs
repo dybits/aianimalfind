@@ -90,7 +90,9 @@ internal static class UiText
     public const string DescriptionTooLong = "Description must be at most 2000 characters.";
     public const string BreedTooLong = "Breed must be at most 60 characters.";
     public const string ColourTooLong = "Colour must be at most 100 characters.";
-    public const string ChipInvalid = "The chip number can have letters and digits only, at most 23.";
+    public const string ChipInvalid = "The chip number can have at most 23 letters and digits (spaces and dashes are ignored).";
+    public const string ChipCharacters = "The chip number can contain only letters and digits.";
+    public const string ChipHint = "Spaces and dashes are ignored.";
     public const string SizeInvalid = "Choose one of the listed sizes.";
     public const string CollarInvalid = "Choose one of the listed answers.";
     public const string SightingOnlyInvalid = "Only a found pet can be marked as only seen.";

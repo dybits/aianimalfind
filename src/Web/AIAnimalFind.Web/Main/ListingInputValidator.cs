@@ -109,7 +109,16 @@ internal sealed class ListingInputValidator(TimeProvider time)
         RequireText(errors, "description", input.Description, allowLineBreaks: true, 2000, UiText.DescriptionTooLong, UiText.DescriptionUnsafe);
         RequireText(errors, "breed", input.Breed, allowLineBreaks: false, 60, UiText.BreedTooLong, UiText.BreedUnsafe);
         RequireText(errors, "colour", input.Colour, allowLineBreaks: false, 100, UiText.ColourTooLong, UiText.ColourUnsafe);
-        Require(errors, "chipNumber", IsChipNumber(input.ChipNumber), UiText.ChipInvalid);
+        switch (ChipInput.Check(input.ChipNumber))
+        {
+            case ChipInputCheck.Characters:
+                Require(errors, "chipNumber", false, UiText.ChipCharacters);
+                break;
+            case ChipInputCheck.TooLong:
+                Require(errors, "chipNumber", false, UiText.ChipInvalid);
+                break;
+        }
+
         Require(errors, "size", string.IsNullOrWhiteSpace(input.Size) || _sizes.Contains(input.Size.Trim(), StringComparer.Ordinal), UiText.SizeInvalid);
         Require(errors, "collar", string.IsNullOrWhiteSpace(input.Collar) || _collars.Contains(input.Collar.Trim(), StringComparer.Ordinal), UiText.CollarInvalid);
         if (input.ShowPhone && UnsafeText.HasUnsafeCharacters(input.Phone, allowLineBreaks: false))
@@ -226,11 +235,5 @@ internal sealed class ListingInputValidator(TimeProvider time)
 
         var scaled = number * 1_000_000d;
         return Math.Abs(scaled - Math.Round(scaled)) < 0.001;
-    }
-
-    private static bool IsChipNumber(string? value)
-    {
-        var text = value?.Trim();
-        return string.IsNullOrEmpty(text) || (text.Length <= 23 && text.All(char.IsAsciiLetterOrDigit));
     }
 }

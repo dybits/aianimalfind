@@ -61,6 +61,7 @@ internal static partial class MainProblemMapper
         ["breed.too-long"] = UiText.BreedTooLong,
         ["colour.too-long"] = UiText.ColourTooLong,
         ["chipNumber.invalid"] = UiText.ChipInvalid,
+        ["chipNumber.characters"] = UiText.ChipCharacters,
         ["size.invalid"] = UiText.SizeInvalid,
         ["collar.invalid"] = UiText.CollarInvalid,
         ["sightingOnly.not-found"] = UiText.SightingOnlyInvalid,

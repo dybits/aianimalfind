@@ -96,9 +96,9 @@ else
 
 <div class="field">
     <label for="chipNumber">Microchip number (optional)</label>
-    <input type="text" id="chipNumber" name="Input.ChipNumber" value="@Input.ChipNumber" maxlength="23" autocomplete="off" spellcheck="false"
+    <input type="text" id="chipNumber" name="Input.ChipNumber" value="@Input.ChipNumber" maxlength="64" autocomplete="off" spellcheck="false"
            aria-describedby="@Describes("chipNumber", "chipNumber-hint")" aria-invalid="@Invalid("chipNumber")" autofocus="@Focus("chipNumber")" />
-    <p class="hint" id="chipNumber-hint">Only you and the moderators see this number. Everyone else sees "@UiText.MicrochippedPublic".</p>
+    <p class="hint" id="chipNumber-hint">Only you and the moderators see this number. Everyone else sees "@UiText.MicrochippedPublic". @UiText.ChipHint</p>
     <FieldMessage Id="chipNumber-error" Message="@Errors.First("chipNumber")" />
 </div>
 
