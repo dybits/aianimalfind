@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
@@ -75,6 +76,18 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     (PublicExampleName, "What a visitor or another user gets", PublicListing()),
                     (AuthorExampleName, "What the author gets", AuthorListing()),
                     (StaffExampleName, "What a Moderator or Admin (confirmed by Auth) gets", StaffListing()));
+                break;
+
+            case MatchesEndpoints.ChipMatchesName:
+                AddExamples(operation, "200", (ChipMatchExampleName, "One chip match: the other listing carries the same microchip number", ChipMatches()));
+                break;
+
+            case MatchesEndpoints.MatchesName:
+                AddExamples(
+                    operation,
+                    "200",
+                    (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
+                    ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)));
                 break;
 
             case ReportListingEndpoint.Name:
@@ -162,6 +175,32 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         listing["contactSettings"] = new JsonObject { ["showEmail"] = false, ["showPhone"] = false };
         return listing;
     }
+
+    private static JsonObject ChipCard() => new()
+    {
+        ["listingId"] = "c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37",
+        ["kind"] = "Chip",
+        ["title"] = "Found cat - Antakalnis",
+        ["type"] = "Found",
+        ["species"] = "Cat",
+        ["occurredOn"] = "2026-10-14",
+        ["areaText"] = "Vilnius, Antakalnis",
+        ["thumbnailPhotoId"] = PhotoId,
+        ["scorePercent"] = 100,
+        ["distanceBand"] = "Under1Km",
+        ["daysApart"] = 2,
+        ["reasons"] = new JsonArray("SameMicrochip"),
+    };
+
+    private static JsonObject ChipMatches() => new() { ["items"] = new JsonArray(ChipCard()), ["moreCount"] = 0 };
+
+    private static JsonObject ListingMatches(string state, bool withChip = true) => new()
+    {
+        ["analysisState"] = state,
+        ["chipItems"] = withChip ? new JsonArray(ChipCard()) : new JsonArray(),
+        ["moreChipMatches"] = 0,
+        ["items"] = new JsonArray(),
+    };
 
     private static JsonObject WithChipMatch(JsonObject listing, bool found)
     {

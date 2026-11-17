@@ -21,7 +21,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
         "/api/listings/{id}/contact", "/api/listings/{id}/close", "/api/listings/{id}/reopen",
-        "/api/listings/{id}/reports", "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
+        "/api/listings/{id}/reports", "/api/listings/{id}/chip-matches", "/api/listings/{id}/matches", "/api/listings/{id}/matches/{counterpartId}/dismissal",
+        "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
     ];
 
@@ -64,6 +65,10 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/listings/{id}/close", "post" },
         { "/api/listings/{id}/reopen", "post" },
         { "/api/listings/{id}/reports", "post" },
+        { "/api/listings/{id}/chip-matches", "get" },
+        { "/api/listings/{id}/matches", "get" },
+        { "/api/listings/{id}/matches/{counterpartId}/dismissal", "post" },
+        { "/api/listings/{id}/matches/{counterpartId}/dismissal", "delete" },
         { "/api/moderation/reports", "get" },
         { "/api/moderation/listings/{id}", "get" },
         { "/api/moderation/listings/{id}/remove", "post" },
@@ -196,6 +201,43 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
             .Select(pair => pair.Key).ShouldBe(["ActiveListingLimit", "TryAgain"], ignoreOrder: true);
         Operation("/api/listings", "post")["responses"]!["429"]!["content"]!["application/problem+json"]!["examples"]!.AsObject()
             .Select(pair => pair.Key).ShouldContain("DailyListingLimit");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-9/S1")]
+    [InlineData("/api/listings/{id}/chip-matches", "get", "GetChipMatches", "200", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches", "get", "GetListingMatches", "200", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/dismissal", "post", "DismissMatch", "204", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/dismissal", "delete", "UndoMatchDismissal", "204", "401,404,429,503")]
+    public void MatchesOperations_AreDocumentedWithEveryStatusAndTheMatchesTag(string path, string verb, string operationId, string success, string problems)
+    {
+        var operation = Operation(path, verb);
+
+        operation["operationId"]!.GetValue<string>().ShouldBe(operationId);
+        operation["tags"]!.AsArray().Select(t => t!.GetValue<string>()).ShouldBe(["Matches"]);
+        operation["responses"]!.AsObject().Select(p => p.Key).ShouldBe([success, .. problems.Split(',')], ignoreOrder: true);
+        foreach (var status in problems.Split(','))
+        {
+            operation["responses"]![status]!["content"]!["application/problem+json"]!["examples"]!.AsObject().ShouldNotBeEmpty();
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S3")]
+    public void Dismiss_404HasBothTheListingAndTheMatchExample()
+    {
+        Operation("/api/listings/{id}/matches/{counterpartId}/dismissal", "post")["responses"]!["404"]!["content"]!["application/problem+json"]!["examples"]!.AsObject()
+            .Select(p => p.Key).ShouldBe(["ListingNotFound", "MatchNotFound"], ignoreOrder: true);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-6/S1")]
+    public void Matches_200HasANotStartedChipMatchExample()
+    {
+        var examples = Operation("/api/listings/{id}/matches", "get")["responses"]!["200"]!["content"]!["application/json"]!["examples"]!;
+
+        examples["ChipMatch"]!["value"]!["analysisState"]!.GetValue<string>().ShouldBe("NotStartedChipMatch");
+        examples["ChipMatch"]!["value"]!["chipItems"]![0]!["reasons"]![0]!.GetValue<string>().ShouldBe("SameMicrochip");
     }
 
     [Theory]

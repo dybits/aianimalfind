@@ -1,5 +1,6 @@
 using FluentValidation;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
@@ -99,6 +100,7 @@ internal static class MainApiHostingExtensions
         ArgumentNullException.ThrowIfNull(endpoints);
 
         endpoints.MapListings();
+        endpoints.MapMatches();
         endpoints.MapMyListings();
         endpoints.MapReports();
         endpoints.MapModeration();
@@ -130,6 +132,10 @@ internal static class MainApiHostingExtensions
 
         services.AddScoped<Main.Application.Listings.ChipMatching.ChipMatchStep>();
         services.AddScoped<Main.Application.Listings.ChipMatching.ChipFanOut>();
+        services.AddScoped<Main.Application.Listings.Matches.GetChipMatchesHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.GetListingMatchesHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.DismissMatchHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.UndoDismissalHandler>();
         services.AddScoped<CreateListingHandler>();
         services.AddScoped<GetListingHandler>();
         services.AddScoped<GetPhotoHandler>();

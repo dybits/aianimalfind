@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
@@ -83,6 +84,23 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "404":
+                if (IsMatches(operationId))
+                {
+                    yield return (
+                        "ListingNotFound",
+                        "Unknown, deleted or someone else's listing: one answer for all three",
+                        Problem(404, "Not Found", MainProblems.TypeOf("listing-not-found")));
+                    if (operationId == MatchesEndpoints.DismissName)
+                    {
+                        yield return (
+                            "MatchNotFound",
+                            "The counterpart is not a current suggestion for this listing (also when it does not exist): one answer for both",
+                            Problem(404, "Not Found", MainProblems.TypeOf("match-not-found")));
+                    }
+
+                    break;
+                }
+
                 yield return ("NotFound", "Unknown, deleted or hidden: one answer for all three", Problem(404, "Not Found", Rfc9110 + "15.5.5"));
                 break;
 
@@ -186,6 +204,9 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         }
     }
 
+    private static bool IsMatches(string? operationId) =>
+        operationId is MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.UndoName;
+
     private static bool IsModeration(string? operationId) =>
         operationId is ModerationEndpoints.QueueName or ModerationEndpoints.StaffListingName or ModerationEndpoints.RemoveName
             or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName;
@@ -246,6 +267,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 "ListingNotEditable",
                 "The listing is Closed or Removed: only an Active listing can be edited",
                 Problem(409, "Conflict", MainProblems.TypeOf("listing-not-editable")));
+        }
+
+        if (operationId is MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName)
+        {
+            yield return (
+                "ListingNotActive",
+                "The listing is Closed or Removed: matches exist only for an Active listing",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-not-active")));
         }
 
         if (operationId == ManageListingEndpoints.CloseName)
