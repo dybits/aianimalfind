@@ -1,7 +1,7 @@
+using Main.Application.Abstractions;
 using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
 using Main.Application.Results;
-using Main.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 

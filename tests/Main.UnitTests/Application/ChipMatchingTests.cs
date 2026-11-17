@@ -3,9 +3,9 @@ using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
 using Main.Domain.Listings;
 using Main.UnitTests.TestSupport;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Moq;
 
 namespace Main.UnitTests.Application;
