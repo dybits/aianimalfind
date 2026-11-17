@@ -61,6 +61,11 @@ internal sealed class ModerationFixture : IDisposable
 
     public Mock<IListingStateSignal> Signal { get; } = new();
 
+    /// <summary>The chip collaborators of the fan-out; by default no counterparts.</summary>
+    public Mock<Main.Application.Listings.ChipMatching.IChipMatchQueries> ChipQueries { get; } = new();
+
+    public Mock<Main.Application.Listings.ChipMatching.IAiSignals> AiSignals { get; } = new();
+
     public List<ModerationAction> AuditEntries { get; } = [];
 
     public List<string> Journal { get; } = [];
@@ -88,10 +93,32 @@ internal sealed class ModerationFixture : IDisposable
         Quota.Object,
         Outbox.Object,
         Signal.Object,
+        FanOut(),
         Microsoft.Extensions.Options.Options.Create(Options),
         Time,
-        new MainMetrics(Meters),
+        Metrics,
         Logger);
+
+    private MainMetrics? _metrics;
+
+    private MainMetrics Metrics => _metrics ??= new MainMetrics(Meters);
+
+    public ModerationFixture()
+    {
+        ChipQueries.Setup(q => q.GetFanOutIdsAsync(It.IsAny<string>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+    }
+
+    public Main.Application.Listings.ChipMatching.ChipFanOut FanOut()
+    {
+        return new(
+            ChipQueries.Object,
+            Outbox.Object,
+            AiSignals.Object,
+            Microsoft.Extensions.Options.Options.Create(new Main.Application.Listings.ChipMatching.ChipMatchingOptions()),
+            Metrics,
+            new Microsoft.Extensions.Logging.Testing.FakeLogger<Main.Application.Listings.ChipMatching.ChipFanOut>());
+    }
 
     public RemoveListingHandler Remove() => new(Runner());
 

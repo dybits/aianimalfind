@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Application.Results;
@@ -24,6 +25,7 @@ public sealed class DeleteListingHandler(
     IPhotoStore store,
     IOutbox outbox,
     IListingStateSignal signal,
+    ChipFanOut chipFanOut,
     TimeProvider time,
     ILogger<DeleteListingHandler> logger)
 {
@@ -62,8 +64,17 @@ public sealed class DeleteListingHandler(
                         return false;
                     }
 
+                    // Delete() erases the chip: the old key and the old status are needed for the fan-out of an Active listing.
+                    var chipBefore = listing.ChipNumber;
+                    var wasActive = listing.Status == ListingStatus.Active;
+
                     listing.Delete(now);
                     outbox.AddListingStateChanged(listing.Id, now);
+                    if (wasActive)
+                    {
+                        await chipFanOut.OnLossAsync(listing.Id, listing.Type, listing.AuthorId, chipBefore, now, token);
+                    }
+
                     await unitOfWork.SaveChangesAsync(token);
                     deleted = true;
                     return true;

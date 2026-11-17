@@ -32,7 +32,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing());
         var handler = new CloseListingHandler(
-            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.Time, new FakeLogger<CloseListingHandler>());
+            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<CloseListingHandler>());
 
         var result = await handler.HandleAsync(new CloseListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId, CloseReason.Reunited), Ct);
 
@@ -47,7 +47,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing(authorId: Guid.NewGuid()));
         var handler = new CloseListingHandler(
-            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.Time, new FakeLogger<CloseListingHandler>());
+            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<CloseListingHandler>());
 
         var result = await handler.HandleAsync(new CloseListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId, CloseReason.Reunited), Ct);
 
@@ -81,7 +81,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing(photos: 1)).WithDeletes();
         var handler = new DeleteListingHandler(
-            _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Store.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.Time, new FakeLogger<DeleteListingHandler>());
+            _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Store.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<DeleteListingHandler>());
 
         var result = await handler.HandleAsync(new DeleteListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId), Ct);
 
