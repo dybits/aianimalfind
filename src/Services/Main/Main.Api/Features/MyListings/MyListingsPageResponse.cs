@@ -17,7 +17,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 
         return new MyListingsPageResponse(
             [.. view.Items.Select(item => new MyListingSummaryResponse(
-                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason))],
+                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason, item.NewMatchCount))],
             view.Page,
             view.PageSize,
             view.Total);
@@ -36,6 +36,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 /// <param name="ThumbnailPhotoId">The first photo, for the thumbnail; absent when the listing has none.</param>
 /// <param name="CreatedAt">When the listing was created (UTC).</param>
 /// <param name="RemovalReason">The moderator's reason, for a listing that was removed (Removed listings only).</param>
+/// <param name="NewMatchCount">How many live, not dismissed chip matches are newer than the last time the author looked at the matches of this listing (0 for a listing that is not Active or has no chip match). AI suggestions are not counted.</param>
 internal sealed record MyListingSummaryResponse(
     Guid Id,
     string Title,
@@ -47,4 +48,5 @@ internal sealed record MyListingSummaryResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CloseReason? CloseReason,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ThumbnailPhotoId,
     DateTimeOffset CreatedAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RemovalReason = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RemovalReason = null,
+    int NewMatchCount = 0);

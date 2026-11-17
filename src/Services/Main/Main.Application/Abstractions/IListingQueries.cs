@@ -101,7 +101,8 @@ public sealed record MyListingRow(
     CloseReason? CloseReason,
     Guid? ThumbnailPhotoId,
     DateTimeOffset CreatedAt,
-    string? RemovalReason = null);
+    string? RemovalReason = null,
+    int NewMatchCount = 0);
 
 /// <summary>A page of <see cref="MyListingRow"/> and the total number of the author's listings.</summary>
 public sealed record MyListingsPage(IReadOnlyList<MyListingRow> Items, int Total);
