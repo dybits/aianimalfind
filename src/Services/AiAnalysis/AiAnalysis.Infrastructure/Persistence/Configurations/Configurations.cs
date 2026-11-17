@@ -53,6 +53,7 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
 
         builder.Ignore(listing => listing.OrderedPhotos);
         builder.Ignore(listing => listing.AuthorText);
+        builder.Ignore(listing => listing.AnalysisHeld); // T15 only: mapped by the AddAnalysisHold migration in T16
 
         builder.HasKey(listing => listing.ListingId);
         builder.Property(listing => listing.ListingId).ValueGeneratedNever();

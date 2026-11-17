@@ -215,6 +215,7 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
         var waiting = await (from photo in db.Photos.AsNoTracking()
                              join listing in db.Listings.AsNoTracking() on photo.ListingId equals listing.ListingId
                              where listing.Status == AiListingStatus.Active
+                                 && !listing.AnalysisHeld
                                  && (photo.State == PhotoState.Pending
                                      || ((photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null && photo.DeferredUntil <= now))
                              select new { listing.ListingId, Since = photo.DeferredUntil ?? listing.StatusSince })
@@ -242,7 +243,8 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
     public async Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken)
     {
         var deferred = await db.Photos.AsNoTracking()
-            .Where(photo => (photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null)
+            .Where(photo => (photo.State == PhotoState.Deferred || photo.State == PhotoState.Failed) && photo.DeferredUntil != null
+                && !db.Listings.Any(listing => listing.ListingId == photo.ListingId && listing.AnalysisHeld))
             .MinAsync(photo => photo.DeferredUntil, cancellationToken);
         var purge = await db.Listings.AsNoTracking()
             .Where(listing => listing.PurgeAfter != null)
@@ -251,7 +253,7 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
             .Where(listing => listing.Status == AiListingStatus.Active && listing.ContextDueAt != null)
             .MinAsync(listing => listing.ContextDueAt, cancellationToken);
         var pending = await db.Photos.AsNoTracking()
-            .AnyAsync(photo => photo.State == PhotoState.Pending && db.Listings.Any(listing => listing.ListingId == photo.ListingId && listing.Status == AiListingStatus.Active), cancellationToken)
+            .AnyAsync(photo => photo.State == PhotoState.Pending && db.Listings.Any(listing => listing.ListingId == photo.ListingId && listing.Status == AiListingStatus.Active && !listing.AnalysisHeld), cancellationToken)
             || await (from listing in db.Listings.AsNoTracking()
                       join work in db.ListingWork.AsNoTracking() on listing.ListingId equals work.ListingId
                       where listing.Status == AiListingStatus.Active

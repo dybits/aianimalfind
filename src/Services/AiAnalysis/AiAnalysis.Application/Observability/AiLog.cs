@@ -84,4 +84,7 @@ public static partial class AiLog
 
     [LoggerMessage(EventId = 9140, Level = LogLevel.Information, Message = "Usage today ({Day}): {ClaudeCalls} model calls, estimated {CostMicroUsd} micro-USD.")]
     public static partial void DailyUsageLogged(ILogger logger, DateOnly day, int claudeCalls, long costMicroUsd);
+
+    [LoggerMessage(EventId = 9201, Level = LogLevel.Debug, Message = "Listing {ListingId}: analysis is on hold (live chip match); no call was made.")]
+    public static partial void AnalysisHeld(ILogger logger, Guid listingId);
 }

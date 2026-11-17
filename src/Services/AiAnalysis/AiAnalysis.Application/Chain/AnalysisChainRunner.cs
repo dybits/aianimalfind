@@ -93,6 +93,19 @@ public sealed class AnalysisChainRunner(
         var now = time.GetUtcNow();
         listing.EnsureWork();
 
+        if (listing.AnalysisHeld)
+        {
+            // A live chip match (FEAT-017, ADR-0027): no photo step, no context step, no embedding and no change of the traits. An existing
+            // embedding is kept (it still takes part in matching); new photos stay pending until the hold is lifted. The guard sits before the
+            // photo loop, so the analysis and the context row are never cleared for a held listing.
+            listing.SetAnalysisState(listing.Embedding is null ? AnalysisState.Held : AnalysisState.Analysed, listing.Notice);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await projector.WriteAsync(listing, cancellationToken);
+            metrics.AnalysisHeld();
+            AiLog.AnalysisHeld(logger, listingId);
+            return default;
+        }
+
         foreach (var photo in listing.Photos.Where(photo => photo.IsDue(now)))
         {
             photo.ResetToPending();

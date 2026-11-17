@@ -55,6 +55,12 @@ public sealed class AiListing
 
     public ListingNotice Notice { get; private set; }
 
+    /// <summary>
+    /// True while Main's state document says the listing has a live chip match (<c>analysisHold</c>, FEAT-017, ADR-0027): the chain makes no
+    /// model call, no context call and no embedding call and changes no trait; an existing embedding is kept.
+    /// </summary>
+    public bool AnalysisHeld { get; private set; }
+
     public IReadOnlyList<AiPhoto> Photos => _photos;
 
     /// <summary>The merged traits, when at least one usable photo exists.</summary>
@@ -261,6 +267,9 @@ public sealed class AiListing
         Embedding = null;
         ClearContextRow();
     }
+
+    /// <summary>Takes over the hold flag of the newest state document.</summary>
+    public void SetAnalysisHold(bool held) => AnalysisHeld = held;
 
     /// <summary>Sets what the author is told.</summary>
     public void SetAnalysisState(AnalysisState state, ListingNotice notice)

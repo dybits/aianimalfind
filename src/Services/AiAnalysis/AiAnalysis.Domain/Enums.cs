@@ -79,6 +79,9 @@ public enum AnalysisState : byte
     Unusable = 3,
     Failed = 4,
     Disabled = 5,
+
+    /// <summary>The listing has a live chip match: no new model or embedding call is made (FEAT-017, ADR-0027) and no embedding exists yet.</summary>
+    Held = 6,
 }
 
 /// <summary>A hint shown next to the analysis. Stored as <c>tinyint</c>.</summary>

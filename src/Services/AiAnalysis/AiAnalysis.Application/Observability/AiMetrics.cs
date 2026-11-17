@@ -24,6 +24,7 @@ public sealed class AiMetrics : IDisposable
     private readonly Counter<long> _contextDeferred;
     private readonly Counter<long> _contextInjection;
     private readonly Counter<long> _contextScrubbed;
+    private readonly Counter<long> _held;
     private readonly Histogram<double> _chainDuration;
     private readonly Histogram<double> _claudeDuration;
 
@@ -48,6 +49,7 @@ public sealed class AiMetrics : IDisposable
         _contextDeferred = _meter.CreateCounter<long>("ai.context.deferred", description: "Context steps deferred to a later run, by reason.");
         _contextInjection = _meter.CreateCounter<long>("ai.context.injection_suspected", description: "Context answers where the model reported instructions in the author text.");
         _contextScrubbed = _meter.CreateCounter<long>("ai.context.output_scrubbed", description: "Contacts the scrubber removed from the extracted facts, by category.");
+        _held = _meter.CreateCounter<long>("ai.analysis.held", description: "Chain cycles that made no call because the listing has a live chip match.");
         _chainDuration = _meter.CreateHistogram<double>("ai.chain.duration", unit: "ms", description: "Duration of one chain run.");
         _claudeDuration = _meter.CreateHistogram<double>("ai.claude.duration", unit: "ms", description: "Duration of one model call.");
     }
@@ -100,6 +102,8 @@ public sealed class AiMetrics : IDisposable
             _mergeConflicts.Add(count);
         }
     }
+
+    public void AnalysisHeld() => _held.Add(1);
 
     public void ChainRun(double durationMs) => _chainDuration.Record(durationMs);
 

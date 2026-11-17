@@ -106,6 +106,17 @@ public static partial class StateDocumentRules
     }
 
     /// <summary>
+    /// Whether the document puts the listing on hold (FEAT-017): only an Active listing can be held. A hold on a Closed, Removed or deleted document is
+    /// ignored without an error (defence in depth: Main never writes one).
+    /// </summary>
+    public static bool AnalysisHoldOf(ListingStateV1 document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        return document.AnalysisHold == true && document.Status == nameof(AiListingStatus.Active);
+    }
+
+    /// <summary>
     /// The author text a document carries, as the domain value: only for an Active listing with at least one photo (BR-4, defence in depth),
     /// scrubbed again with the contract constants. <see langword="null"/> when there is none or nothing is left.
     /// </summary>
@@ -114,6 +125,7 @@ public static partial class StateDocumentRules
         ArgumentNullException.ThrowIfNull(document);
 
         if (document.AuthorText is not { } text
+            || AnalysisHoldOf(document)
             || document.Status != nameof(AiListingStatus.Active)
             || document.Photos is not { Count: >= 1 })
         {
