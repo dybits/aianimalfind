@@ -22,11 +22,25 @@ internal static class ListingStateDocumentBuilder
         BuildWithReport(listing, now, traceParent).Document;
 
     /// <summary>Builds the document and reports, as counts and field codes only, what happened to the author text.</summary>
-    internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(Listing listing, DateTimeOffset now, string? traceParent)
+    internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(Listing listing, DateTimeOffset now, string? traceParent) =>
+        BuildWithReport(listing, signalVersion: null, analysisHold: false, now, traceParent);
+
+    /// <summary>
+    /// The full form (FEAT-017, ADR-0027). <paramref name="signalVersion"/> is the version of the listing's signal row, if any: the document
+    /// version is the larger of the two, so a signal makes the next document newer without touching the listing row. With
+    /// <paramref name="analysisHold"/> (a live chip match) an Active listing carries <c>analysisHold: true</c> and no author text; any
+    /// other status ignores the flag. The chip number, the key and the counterpart never appear.
+    /// </summary>
+    internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(
+        Listing listing,
+        long? signalVersion,
+        bool analysisHold,
+        DateTimeOffset now,
+        string? traceParent)
     {
         ArgumentNullException.ThrowIfNull(listing);
 
-        var version = VersionOf(listing.Version);
+        var version = Math.Max(VersionOf(listing.Version), signalVersion ?? 0);
 
         if (listing.IsDeleted)
         {
@@ -41,7 +55,8 @@ internal static class ListingStateDocumentBuilder
             return (tombstone, AuthorTextReport.None);
         }
 
-        var (authorText, report) = listing.Status == ListingStatus.Active && listing.Photos.Count >= 1
+        var held = analysisHold && listing.Status == ListingStatus.Active;
+        var (authorText, report) = !held && listing.Status == ListingStatus.Active && listing.Photos.Count >= 1
             ? AuthorTextOf(listing)
             : (null, AuthorTextReport.None);
 
@@ -62,6 +77,7 @@ internal static class ListingStateDocumentBuilder
                 .OrderBy(photo => photo.Position)
                 .Select(photo => new ListingStatePhotoV1(photo.Id, photo.Position, BlobNames.Full(listing.Id, photo.Id)))],
             AuthorText = authorText,
+            AnalysisHold = held ? true : null,
             TraceParent = traceParent,
         };
         return (document, report);

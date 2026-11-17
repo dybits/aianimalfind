@@ -31,7 +31,21 @@ public sealed class ListingStatePublisherTests : IDisposable
         return listing;
     }
 
-    private ListingStatePublisher Publisher() => new(_store.Object, _writer.Object, _time, new MainMetrics(_meters), _logger);
+    private ListingStatePublisher Publisher() => new(
+        _store.Object,
+        _writer.Object,
+        _chip.Object,
+        Microsoft.Extensions.Options.Options.Create(new Main.Application.Listings.ChipMatching.ChipMatchingOptions()),
+        _time,
+        new MainMetrics(_meters),
+        _logger);
+
+    public ListingStatePublisherTests()
+    {
+        _store.Setup(s => s.GetSignalVersionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((long?)null);
+    }
+
+    private readonly Mock<Main.Application.Listings.ChipMatching.IChipMatchQueries> _chip = new(MockBehavior.Strict);
 
     public void Dispose() => _meters.Dispose();
 
@@ -131,7 +145,8 @@ public sealed class ListingStatePublisherTests : IDisposable
 
         (await Publisher().PublishPendingAsync(Ct)).ShouldBeTrue();
 
-        _store.VerifyAll();
+        _store.Verify(s => s.GetPendingAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.GetListingAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _writer.VerifyNoOtherCalls();
     }
 

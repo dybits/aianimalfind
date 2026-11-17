@@ -1,5 +1,8 @@
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
+using Main.Domain.Listings;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Main.Infrastructure.Outbox;
 
@@ -12,6 +15,8 @@ namespace Main.Infrastructure.Outbox;
 internal sealed class ListingStatePublisher(
     IListingStateOutboxStore store,
     IListingStateWriter writer,
+    IChipMatchQueries chipQueries,
+    IOptions<ChipMatchingOptions> chipOptions,
     TimeProvider time,
     MainMetrics metrics,
     ILogger<ListingStatePublisher> logger)
@@ -61,6 +66,15 @@ internal sealed class ListingStatePublisher(
         }
     }
 
+    /// <summary>
+    /// Whether the listing has a live chip match (decision D2). Only an Active, not deleted listing with a chip key asks the database. A failing
+    /// query fails the pass (the rows stay pending and the retries run): publishing "no hold" on a timeout would start a paid analysis.
+    /// </summary>
+    private async Task<bool> HasHoldAsync(Listing listing, CancellationToken cancellationToken) =>
+        listing is { IsDeleted: false, Status: ListingStatus.Active }
+        && ChipNumber.MatchKeyOf(listing.ChipNumber, chipOptions.Value.MinKeyLength) is not null
+        && await chipQueries.HasLiveChipMatchAsync(listing.Id, cancellationToken);
+
     private async Task<bool> TryPassAsync(CancellationToken cancellationToken)
     {
         while (true)
@@ -106,7 +120,14 @@ internal sealed class ListingStatePublisher(
         if (listing is not null)
         {
             var traceParent = rows.OrderByDescending(row => row.OccurredAt).Select(row => row.TraceParent).FirstOrDefault(value => value is not null);
-            var (document, report) = ListingStateDocumentBuilder.BuildWithReport(listing, now, traceParent);
+            var signalVersion = await store.GetSignalVersionAsync(listingId, cancellationToken);
+            var hold = await HasHoldAsync(listing, cancellationToken);
+            var (document, report) = ListingStateDocumentBuilder.BuildWithReport(listing, signalVersion, hold, now, traceParent);
+            if (document.AnalysisHold == true)
+            {
+                metrics.ChipHoldPublished();
+            }
+
             RecordAuthorText(listingId, report);
             var result = await writer.WriteAsync(document, cancellationToken);
             OutboxLog.Written(logger, listingId, document.Version, result);

@@ -145,6 +145,8 @@ public sealed class ListingStateTriggersTests : IDisposable
             .ReturnsAsync([]);
         services.AddSingleton(store.Object);
         services.AddSingleton(writer.Object);
+        services.AddSingleton(new Mock<Main.Application.Listings.ChipMatching.IChipMatchQueries>().Object);
+        services.AddOptions<Main.Application.Listings.ChipMatching.ChipMatchingOptions>();
         services.AddSingleton(TimeProvider.System);
         services.AddLogging();
         services.AddSingleton<System.Diagnostics.Metrics.IMeterFactory>(new TestMeterFactory());
