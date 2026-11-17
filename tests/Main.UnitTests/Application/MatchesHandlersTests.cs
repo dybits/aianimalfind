@@ -320,7 +320,6 @@ public sealed class MatchesHandlersTests : IDisposable
         result.Value.AnalysisState.ShouldBe("Unavailable");
         result.Value.ChipItems.Count.ShouldBe(1);
         result.Value.Notice.ShouldBeNull();
-        _logger.Collector.GetSnapshot().Single().Id.Id.ShouldBe(8781);
     }
 
     [Fact]

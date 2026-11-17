@@ -100,3 +100,35 @@ public sealed class StorageOptionsValidatorTests
         new StorageOptions().PhotosContainer.ShouldBe("photos");
     }
 }
+
+/// <summary>FEAT-017: the container of the AI result documents.</summary>
+public sealed class AiResultsContainerOptionsTests
+{
+    private static readonly StorageOptionsValidator _validator = new();
+
+    private static Microsoft.Extensions.Options.ValidateOptionsResult Validate(string container) =>
+        _validator.Validate(null, new StorageOptions { BlobEndpoint = "https://a.blob.core.windows.net/", AiResultsContainer = container });
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S5")]
+    public void Default_IsAiResults_AndValid()
+    {
+        new StorageOptions().AiResultsContainer.ShouldBe("ai-results");
+        StorageOptions.AiResultsContainerKey.ShouldBe("Storage:AiResultsContainer");
+        Validate("ai-results").Succeeded.ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-9/S5")]
+    [InlineData("")]
+    [InlineData("A")]
+    [InlineData("Ai_Results")]
+    [InlineData("ai--results")]
+    public void InvalidName_NamesTheKey(string container)
+    {
+        var result = Validate(container);
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("Storage:AiResultsContainer");
+    }
+}

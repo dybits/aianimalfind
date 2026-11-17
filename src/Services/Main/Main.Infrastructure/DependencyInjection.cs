@@ -1,6 +1,7 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
 using Main.Application.Listings.ChipMatching;
+using Main.Application.Listings.Matches;
 using Main.Application.Listings.Search;
 using Main.Application.Observability;
 using Main.Application.Photos;
@@ -82,6 +83,8 @@ public static class DependencyInjection
         services.AddScoped<IListingSearch, EfListingSearch>();
         services.AddScoped<IChipMatchQueries, EfChipMatchQueries>();
         services.AddScoped<IAiSignals, EfAiSignals>();
+        services.AddScoped<IMatchDismissals, EfMatchDismissals>();
+        services.AddScoped<IMatchSeen, EfMatchSeen>();
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
         services.AddScoped<IReportRepository, EfReportRepository>();
         services.AddScoped<IModerationQueries, EfModerationQueries>();
@@ -105,6 +108,11 @@ public static class DependencyInjection
         services.AddSingleton<IListingStateWriter>(provider => BlobPhotoStoreFactory.CreateListingStateWriter(
             provider.GetRequiredService<IOptions<StorageOptions>>().Value,
             provider.GetRequiredService<IHostEnvironment>()));
+        services.AddSingleton<IAiResultsReader>(provider => BlobPhotoStoreFactory.CreateAiResultsReader(
+            provider.GetRequiredService<IOptions<StorageOptions>>().Value,
+            provider.GetRequiredService<IHostEnvironment>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<BlobAiResultsReader>>()));
         services.AddSingleton<ListingStateDispatcher>();
         services.AddSingleton<IListingStateSignal>(provider => provider.GetRequiredService<ListingStateDispatcher>());
         services.AddHostedService(provider => provider.GetRequiredService<ListingStateDispatcher>());

@@ -3,6 +3,7 @@ using Azure.Core;
 using Azure.Storage.Blobs;
 using Main.Infrastructure.Identity;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Main.Infrastructure.Storage;
 
@@ -32,6 +33,14 @@ internal static class BlobPhotoStoreFactory
     {
         var service = new BlobServiceClient(new Uri(storage.BlobEndpoint!, UriKind.Absolute), AzureCredentialFactory.Create(environment), ClientOptions());
         return new BlobListingStateWriter(service.GetBlobContainerClient(storage.ListingStateContainer));
+    }
+
+    /// <summary>Creates the reader of the AI result documents. The client does not connect or sign in until the first call.</summary>
+    [ExcludeFromCodeCoverage(Justification = "Constructs the SDK client with the credential chain; verified by the manual session.")]
+    public static BlobAiResultsReader CreateAiResultsReader(StorageOptions storage, IHostEnvironment environment, TimeProvider time, ILogger<BlobAiResultsReader> logger)
+    {
+        var service = new BlobServiceClient(new Uri(storage.BlobEndpoint!, UriKind.Absolute), AzureCredentialFactory.Create(environment), ClientOptions());
+        return new BlobAiResultsReader(service.GetBlobContainerClient(storage.AiResultsContainer), time, logger);
     }
 
     /// <summary>Creates the store. The client does not connect or sign in until the first call.</summary>

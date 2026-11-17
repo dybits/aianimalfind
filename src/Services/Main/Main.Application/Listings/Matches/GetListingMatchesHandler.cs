@@ -37,10 +37,6 @@ public sealed class GetListingMatchesHandler(
             var more = found.HasMore ? await chipQueries.CountMoreAsync(listingId, take, cancellationToken) : 0;
 
             var read = await results.ReadMatchesAsync(listingId, cancellationToken);
-            if (read.Status == AiResultsStatus.Unreadable)
-            {
-                MainLog.ResultDocumentInvalid(logger, listingId, "unreadable");
-            }
 
             var state = MatchStateMapper.Map(
                 read.Document?.AnalysisState,
