@@ -206,6 +206,23 @@ public sealed class ManagePagesTests : WebTestContext
 
     private static void Change(IRenderedComponent<EditListing> cut, Action<ListingFormInput> change) => change(InputOf(cut));
 
+    [Theory]
+    [Trait("AC", "FEAT-017/US-3/S1")]
+    [Trait("AC", "FEAT-017/US-3/S2")]
+    [InlineData(true, "/possible-match")]
+    [InlineData(false, "")]
+    public async Task EditListing_ChipMatchFound_DecidesTheRedirect(bool found, string suffix)
+    {
+        ListingReturns(Author());
+        _main.Setup(m => m.EditListingAsync(It.IsAny<EditListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Success(new ListingDetailsWire { Id = _listingId, Title = "t", Type = "Found", Species = "Cat", Status = "Active", ChipMatchFound = found }));
+        var cut = RenderEdit();
+
+        await cut.Find("form").SubmitAsync();
+
+        Uri.ShouldEndWith($"/listings/{_listingId:D}{suffix}");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
     public async Task Edit_Submit_SendsTheVersionTheRemovedPhotosAndTheEditFieldsThenGoesToTheListing()

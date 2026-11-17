@@ -86,7 +86,10 @@
         var result = await MainApi.CreateListingAsync(new NewListingRequest(_input.ToFields(), photos), HttpContext.RequestAborted);
         if (result.IsSuccess)
         {
-            Redirect.RedirectTo($"/listings/{result.Value.Id:D}");
+            // A chip match goes to the "possible match" page; every other answer, also a failed lookup, goes to the listing (one shape for all).
+            Redirect.RedirectTo(result.Value.ChipMatchFound == true
+                ? $"/listings/{result.Value.Id:D}/possible-match"
+                : $"/listings/{result.Value.Id:D}");
             return;
         }
 

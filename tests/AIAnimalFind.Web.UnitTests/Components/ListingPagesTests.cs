@@ -39,7 +39,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     private static MainFailure Failure(int status, string? code = null) => new(status, code, MainFailure.NoFieldErrors, null, null, null);
 
-    private static ListingDetailsWire Listing(bool author = false, string status = "Active") => new()
+    private static ListingDetailsWire Listing(bool author = false, string status = "Active", bool? chipMatchFound = null) => new()
     {
         Id = _listingId,
         Title = "Found cat - Antakalnis",
@@ -56,6 +56,7 @@ public sealed class ListingPagesTests : WebTestContext
         Viewer = new ViewerWire(author, false),
         ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198) : null,
         ChipNumber = author ? "985112345678901" : null,
+        ChipMatchFound = chipMatchFound,
     };
 
     private void ListingReturns(ListingDetailsWire listing) =>
@@ -501,6 +502,26 @@ public sealed class ListingPagesTests : WebTestContext
         sent.ShouldNotBeNull().Photos.ShouldBeEmpty();
         sent.Fields["type"].ShouldBe("Lost");
         sent.Fields["latitude"].ShouldBe("54.7234");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-2/S1")]
+    [Trait("AC", "FEAT-017/US-2/S5")]
+    [InlineData(true, "/possible-match")]
+    [InlineData(false, "")]
+    [InlineData(null, "")]
+    public async Task NewListing_ChipMatchFound_DecidesTheRedirect(bool? found, string suffix)
+    {
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Success(Listing(author: true, chipMatchFound: found)));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        var uri = Services.GetRequiredService<NavigationManager>().Uri;
+        uri.ShouldEndWith($"/listings/{_listingId:D}{suffix}");
+        uri.ShouldNotContain("985112345678901");
     }
 
     [Fact]

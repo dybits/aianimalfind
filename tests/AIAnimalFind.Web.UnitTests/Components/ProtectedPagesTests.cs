@@ -101,6 +101,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         ["/listings/{id:guid}/close"] = new(false, true, null),
         ["/listings/{id:guid}/delete"] = new(false, true, null),
 
+        // FEAT-017: the redirect page after a chip match.
+        ["/listings/{id:guid}/possible-match"] = new(false, true, null),
+
         // FEAT-005 PR 4: reports and moderation (the Moderator policy is the UI check of the ticket role: Moderator or Admin).
         ["/listings/{id:guid}/report"] = new(false, true, null),
         ["/admin/listings/reports"] = new(false, true, "Moderator"),
@@ -158,6 +161,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/listings/{id:guid}/edit", false, true, true, true },
         { "/listings/{id:guid}/close", false, true, true, true },
         { "/listings/{id:guid}/delete", false, true, true, true },
+        { "/listings/{id:guid}/possible-match", false, true, true, true },
         { "/listings/{id:guid}/report", false, true, true, true },
         { "/admin/listings/reports", false, false, true, true },
         { "/admin/listings/{id:guid}", false, false, true, true },

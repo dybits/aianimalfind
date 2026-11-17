@@ -273,4 +273,78 @@ internal static class UiText
     /// <summary>The alternative text of a gallery photo ("Photo 1 of 3 of a found cat").</summary>
     public static string PhotoAlt(int number, int total, string description) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Photo {number} of {total} of {description}");
+
+    // ---- Possible matches (FEAT-017): the redirect page, the section on the listing page and the badge in "My listings" ----
+
+    public const string PossibleMatchHeadingLost = "Someone may have found your pet";
+    public const string PossibleMatchHeadingFound = "Possible owner listing";
+    public const string ChipMatchNotice = "The chip number matched. This is not proof; check the animal and contact the other person.";
+    public const string SameMicrochip = "Same microchip";
+    public const string OpenMyListing = "Open my listing";
+    public const string NotTheSameAnimal = "Not the same animal";
+    public const string PossibleMatchesHeading = "Possible matches";
+    public const string RemovedFromList = "Removed from the list";
+    public const string UndoDismissal = "Undo";
+    public const string MatchActionFailed = "That did not work. Try again in a moment.";
+    public const string NoLikelyMatches = "No likely matches yet. We look again when new listings arrive.";
+    public const string AnalysisPending = "We are still analysing your photo.";
+    public const string AnalysisUnusable = "We could not use this photo; add a clearer photo.";
+    public const string AnalysisFailed = "The analysis did not finish. We will try again later.";
+    public const string AnalysisDisabled = "AI suggestions are switched off for now.";
+    public const string AnalysisNotStartedChipMatch = "A listing with the same microchip was found. AI photo analysis is not started.";
+    public const string AnalysisUnavailable = "AI suggestions are not available right now.";
+    public const string DifferentAnimalNotice = "One of your photos seems to show a different animal and is not used.";
+
+    /// <summary>"and 3 more" under the cards of the redirect page.</summary>
+    public static string AndMore(int count) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"and {count} more");
+
+    /// <summary>The label of the "n possible matches" badge in "My listings".</summary>
+    public static string PossibleMatchesBadge(int count) =>
+        count == 1 ? "1 possible match" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} possible matches");
+
+    /// <summary>The accessible label of the badge ("1 possible match for Lost dog - Kaunas").</summary>
+    public static string PossibleMatchesBadgeLabel(int count, string? title) => $"{PossibleMatchesBadge(count)} for {title}";
+
+    /// <summary>The words for a reason code of a match; unknown codes give <see langword="null"/> and are not shown.</summary>
+    public static string? MatchReasonText(string? code) => code switch
+    {
+        "SameMicrochip" => SameMicrochip,
+        "SameSpecies" => "Same species",
+        "SimilarAppearance" => "Looks similar",
+        "VerySimilarAppearance" => "Looks very similar",
+        "Nearby" => "Nearby",
+        "CloseInTime" => "Close in time",
+        _ => null,
+    };
+
+    /// <summary>The words for a distance band of a match; an unknown band gives <see langword="null"/>.</summary>
+    public static string? DistanceBandText(string? band) => band switch
+    {
+        "Under1Km" => "Less than 1 km away",
+        "From1To5Km" => "1 to 5 km away",
+        "From5To20Km" => "5 to 20 km away",
+        "Over20Km" => "More than 20 km away",
+        _ => null,
+    };
+
+    /// <summary>"Same day", "1 day apart", "3 days apart".</summary>
+    public static string DaysApartText(int days) => days switch
+    {
+        <= 0 => "Same day",
+        1 => "1 day apart",
+        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{days} days apart"),
+    };
+
+    /// <summary>The text for the analysis state of the author's matches; <see langword="null"/> for a state with nothing to say (Analysed).</summary>
+    public static string? AnalysisStateText(string? state) => state switch
+    {
+        "Analysed" => null,
+        "Pending" or "Analysing" or "Held" => AnalysisPending,
+        "Unusable" => AnalysisUnusable,
+        "Failed" => AnalysisFailed,
+        "Disabled" => AnalysisDisabled,
+        "NotStartedChipMatch" => AnalysisNotStartedChipMatch,
+        "Unavailable" => AnalysisUnavailable,
+        _ => AnalysisPending,
+    };
 }

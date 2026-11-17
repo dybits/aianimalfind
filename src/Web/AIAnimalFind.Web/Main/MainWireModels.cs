@@ -265,7 +265,7 @@ internal sealed record AuditEntryWire(
 }
 
 /// <summary>One suggested counterpart (public fields only; the reason codes and the state are plain strings so an unknown value never fails the read).</summary>
-internal sealed class MatchCardWire
+public sealed class MatchCardWire
 {
     public Guid ListingId { get; init; }
 

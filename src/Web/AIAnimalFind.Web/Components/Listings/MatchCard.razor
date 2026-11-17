@@ -1,0 +1,47 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* One suggested counterpart (FEAT-017). It shows what Main returns for a match and nothing more: the public fields, a distance band and
+   reason codes. Never a chip number, an exact point, an author or a contact. The score is text, not only a colour. *@
+<li class="listing-row listing-card match-card" data-match-card data-kind="@(Card.Kind?.ToLowerInvariant())">
+    @if (Card.ThumbnailPhotoId is { } thumbnail)
+    {
+        <img src="@ListingPhotoProxyEndpoint.PathOf(Card.ListingId, thumbnail, "thumb")" loading="lazy" alt="@Card.Title" width="96" height="96" />
+    }
+    else
+    {
+        <span class="no-photo" aria-hidden="true">@UiText.NoPhoto</span>
+    }
+
+    <div>
+        <a href="/listings/@Card.ListingId.ToString("D")">@Card.Title</a>
+        <span class="badge badge-type-@(Card.Type?.ToLowerInvariant())">@Card.Type</span>
+        <span class="badge">@Card.Species</span>
+        <p class="hint">@Card.AreaText, @Card.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</p>
+        <p class="hint" data-distance-days>
+            @UiText.DistanceBandText(Card.DistanceBand)@(UiText.DistanceBandText(Card.DistanceBand) is null ? null : " - ")@UiText.DaysApartText(Card.DaysApart)
+        </p>
+        <p class="match-score" data-score><strong>@Card.ScorePercent.ToString(CultureInfo.InvariantCulture)%</strong></p>
+        <ul class="reasons" aria-label="Why this is suggested">
+            @foreach (var reason in KnownReasons)
+            {
+                <li data-reason="@reason.Code">@reason.Text</li>
+            }
+        </ul>
+        @Actions
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchCardWire Card { get; set; } = new();
+
+    /// <summary>Optional controls under the card (the "Not the same animal" form).</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>The reason codes this client knows, in the order Main sent them; an unknown code is ignored.</summary>
+    private IEnumerable<(string Code, string Text)> KnownReasons =>
+        (Card.Reasons ?? []).Select(code => (Code: code, Text: UiText.MatchReasonText(code))).Where(reason => reason.Text is not null).Select(reason => (reason.Code, reason.Text!));
+}

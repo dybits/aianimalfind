@@ -1,0 +1,154 @@
+@page "/listings/{id:guid}/possible-match"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* Protected: an anonymous visitor is sent to /login first. The page shows the chip matches of the signed-in author's own listing (Main decides who
+   the author is; a listing of someone else looks unknown). The chip number never reaches this page: it is not in the URL, the answer or the markup. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+@inject RedirectManager Redirect
+
+@if (_notFound)
+{
+    <NotFound />
+}
+else if (_chips is { Items: { Count: > 0 } items })
+{
+    <PageTitle>@Heading</PageTitle>
+
+    <h1 tabindex="-1" id="possible-match-heading" autofocus>@Heading</h1>
+
+    <p class="notice" role="status" aria-live="polite" data-chip-notice>@UiText.ChipMatchNotice</p>
+
+    @if (_actionMessage is not null)
+    {
+        <p class="notice" role="alert" data-action-message>@_actionMessage</p>
+    }
+
+    <ul class="listing-list" data-match-list>
+        @foreach (var card in items)
+        {
+            var counterpart = card.ListingId;
+            <MatchCard Card="card">
+                <Actions>
+                    <EditForm Model="_dismissModel" FormName="@DismissFormName(counterpart)" OnSubmit="@(() => DismissAsync(counterpart))" method="post" novalidate data-submit-once>
+                        <SubmitButton Label="@UiText.NotTheSameAnimal" />
+                    </EditForm>
+                </Actions>
+            </MatchCard>
+        }
+    </ul>
+
+    @if (_chips.MoreCount > 0)
+    {
+        <p data-more><a href="/listings/@Id.ToString("D")#possible-matches">@UiText.AndMore(_chips.MoreCount)</a></p>
+    }
+
+    <p><a class="button" href="/listings/@Id.ToString("D")">@UiText.OpenMyListing</a></p>
+}
+else if (_unavailable)
+{
+    <PageTitle>@UiText.PossibleMatchesHeading</PageTitle>
+
+    <h1>@UiText.PossibleMatchesHeading</h1>
+    <p class="notice" role="status">@UiText.ListingsUnavailable</p>
+    <p><a class="button" href="/listings/@Id.ToString("D")">@UiText.OpenMyListing</a></p>
+}
+
+@code {
+    private ChipMatchesWire? _chips;
+    private bool _notFound;
+    private bool _unavailable;
+    private string? _actionMessage;
+    private readonly object _dismissModel = new();
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>"Someone may have found your pet" when the other listing is a Found one (so this one is Lost), otherwise "Possible owner listing".</summary>
+    private string Heading => string.Equals(_chips?.Items?.FirstOrDefault()?.Type, "Found", StringComparison.Ordinal)
+        ? UiText.PossibleMatchHeadingLost
+        : UiText.PossibleMatchHeadingFound;
+
+    /// <summary>One form name per card: static rendering finds the submitted form by its name.</summary>
+    private static string DismissFormName(Guid counterpart) => $"dismiss-chip-match-{counterpart:N}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var cancellation = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var result = await MainApi.GetChipMatchesAsync(Id, cancellation);
+
+        if (result.IsSuccess)
+        {
+            if (result.Value.Items is not { Count: > 0 })
+            {
+                // The match is gone (a reload after the other side closed or was removed): nothing to show here.
+                Redirect.RedirectTo($"/listings/{Id:D}");
+                return;
+            }
+
+            _chips = result.Value;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, PossibleMatchPath()))
+        {
+            return;
+        }
+
+        switch (result.Failure.StatusCode)
+        {
+            case StatusCodes.Status404NotFound:
+                _notFound = true;
+                SetStatus(StatusCodes.Status404NotFound);
+                break;
+
+            case StatusCodes.Status409Conflict:
+                // The listing is not Active (any more): the listing page says what it is.
+                Redirect.RedirectTo($"/listings/{Id:D}");
+                break;
+
+            default:
+                _unavailable = true;
+                SetStatus(result.Failure.StatusCode == StatusCodes.Status429TooManyRequests ? StatusCodes.Status429TooManyRequests : StatusCodes.Status503ServiceUnavailable);
+                break;
+        }
+    }
+
+    private async Task DismissAsync(Guid counterpart)
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        var result = await MainApi.DismissMatchAsync(Id, counterpart, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            // Back to this page: it redirects to the listing when nothing is left.
+            Redirect.RedirectTo(PossibleMatchPath());
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, PossibleMatchPath()))
+        {
+            return;
+        }
+
+        _actionMessage = UiText.MatchActionFailed;
+    }
+
+    private string PossibleMatchPath() => $"/listings/{Id:D}/possible-match";
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+}
