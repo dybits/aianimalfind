@@ -30,6 +30,11 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ListingId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AnalysisHeld")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<byte>("AnalysisState")
                         .HasColumnType("tinyint");
 
@@ -106,7 +111,7 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Listings", "ai", t =>
                         {
-                            t.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 5");
+                            t.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 6");
 
                             t.HasCheckConstraint("CK_Listings_AuthorCollar", "[AuthorCollar] IS NULL OR [AuthorCollar] IN (1, 2)");
 

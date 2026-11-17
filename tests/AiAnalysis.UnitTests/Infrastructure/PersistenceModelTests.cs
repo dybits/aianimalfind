@@ -171,10 +171,11 @@ public sealed class PersistenceModelTests : IDisposable
     {
         var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().Migrations;
 
-        migrations.Count.ShouldBe(3);
+        migrations.Count.ShouldBe(4);
         migrations.Keys.First().ShouldEndWith("_InitialAiSchema");
         migrations.Keys.ElementAt(1).ShouldEndWith("_AddAuthorCalls");
-        migrations.Keys.Last().ShouldEndWith("_AddAuthorContext");
+        migrations.Keys.ElementAt(2).ShouldEndWith("_AddAuthorContext");
+        migrations.Keys.Last().ShouldEndWith("_AddAnalysisHold");
         foreach (var type in migrations.Values)
         {
             type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
@@ -193,6 +194,27 @@ public sealed class PersistenceModelTests : IDisposable
         var snapshot = _db.GetService<Microsoft.EntityFrameworkCore.Infrastructure.IModelRuntimeInitializer>().Initialize(snapshotModel);
 
         differ.HasDifferences(snapshot.GetRelationalModel(), designModel.GetRelationalModel()).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-6/S1")]
+    public void Model_AnalysisHeld_IsBitNotNullDefaultFalse()
+    {
+        var property = Entity<AiListing>().FindProperty(nameof(AiListing.AnalysisHeld)).ShouldNotBeNull();
+
+        property.GetColumnType().ShouldBe("bit");
+        property.IsNullable.ShouldBeFalse();
+        property.GetDefaultValue().ShouldBe(false);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-6/S1")]
+    public void Model_AnalysisStateCheck_AllowsHeld()
+    {
+        var design = _db.GetService<IDesignTimeModel>().Model;
+
+        design.FindEntityType(typeof(AiListing))!.GetCheckConstraints().Single(c => c.Name == "CK_Listings_AnalysisState").Sql.ShouldBe("[AnalysisState] BETWEEN 0 AND 6");
+        ((byte)AnalysisState.Held).ShouldBe((byte)6);
     }
 
     [Fact]

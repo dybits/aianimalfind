@@ -45,7 +45,7 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
                 table.HasCheckConstraint("CK_Listings_Status", "[Status] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_ListingType", "[ListingType] IN (1, 2)");
                 table.HasCheckConstraint("CK_Listings_Species", "[Species] IN (1, 2, 3, 4)");
-                table.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 5");
+                table.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 6");
                 table.HasCheckConstraint("CK_Listings_Notice", "[Notice] IN (0, 1)");
                 table.HasCheckConstraint("CK_Listings_AuthorSize", "[AuthorSize] IS NULL OR [AuthorSize] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_AuthorCollar", "[AuthorCollar] IS NULL OR [AuthorCollar] IN (1, 2)");
@@ -53,7 +53,6 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
 
         builder.Ignore(listing => listing.OrderedPhotos);
         builder.Ignore(listing => listing.AuthorText);
-        builder.Ignore(listing => listing.AnalysisHeld); // T15 only: mapped by the AddAnalysisHold migration in T16
 
         builder.HasKey(listing => listing.ListingId);
         builder.Property(listing => listing.ListingId).ValueGeneratedNever();
@@ -68,6 +67,7 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
         builder.Property(listing => listing.PurgeAfter);
         builder.Property(listing => listing.AnalysisState).HasConversion<byte>();
         builder.Property(listing => listing.Notice).HasConversion<byte>();
+        builder.Property(listing => listing.AnalysisHeld).HasDefaultValue(false);
 
         // The cleaned author text (ADR-0026): five plain nullable columns, all null when there is none or the listing is not Active.
         builder.Property(listing => listing.AuthorDescription).HasMaxLength(2000);
