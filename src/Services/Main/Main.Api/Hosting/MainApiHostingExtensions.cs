@@ -120,6 +120,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<AuthApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<MainJwtOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ListingsOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<Main.Application.Listings.ChipMatching.ChipMatchingOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 

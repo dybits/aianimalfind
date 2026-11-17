@@ -29,6 +29,7 @@ public sealed partial class ConfigurationHygieneTests
         "Jwt:ClockSkew",
         "AuthApi:BaseUrl",
         "Listings:",
+        "ChipMatching:",
         "RateLimiting:",
         "ForwardedHeaders:",
     ];

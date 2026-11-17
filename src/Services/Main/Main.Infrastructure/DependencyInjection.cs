@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.Listings;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Search;
 using Main.Application.Observability;
 using Main.Application.Photos;
@@ -47,6 +48,11 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(ListingsOptions.SectionName))
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ListingsOptions>, ListingsOptionsValidator>());
+
+        services.AddOptions<ChipMatchingOptions>()
+            .Bind(configuration.GetSection(ChipMatchingOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ChipMatchingOptions>, ChipMatchingOptionsValidator>());
 
         services.AddOptions<StorageOptions>()
             .Bind(configuration.GetSection(StorageOptions.SectionName))
