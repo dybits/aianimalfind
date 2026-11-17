@@ -58,6 +58,13 @@ public sealed record ListingStateV1
     /// <summary>The author's description, breed, colour, size and collar after cleaning (ADR-0026). Absent when nothing is left, and in a tombstone.</summary>
     public ListingStateAuthorTextV1? AuthorText { get; init; }
 
+    /// <summary>
+    /// <see langword="true"/> while the listing has a live chip match (FEAT-017, ADR-0027); AiAnalysis then makes no new model or embedding call.
+    /// Written only when <see langword="true"/> (absent otherwise), and the author text is omitted while it is set. It never carries the chip,
+    /// a reason or the counterpart.
+    /// </summary>
+    public bool? AnalysisHold { get; init; }
+
     /// <summary>The W3C trace parent of the change that caused this document, so one trace spans upload and analysis. Optional.</summary>
     public string? TraceParent { get; init; }
 }
