@@ -23,12 +23,12 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Tables_AreTheSixTablesInSchemaMain()
+    public void Model_Tables_AreTheNineTablesInSchemaMain()
     {
         var tables = DesignModel.GetRelationalModel().Tables.Where(table => !table.IsExcludedFromMigrations).Select(table => (table.Schema, table.Name)).ToList();
 
         tables.ShouldAllBe(table => table.Schema == "main");
-        tables.Select(table => table.Name).ShouldBe(["Authors", "ListingPhotos", "ListingReports", "Listings", "ModerationActions", "OutboxMessages"], ignoreOrder: true);
+        tables.Select(table => table.Name).ShouldBe(["Authors", "ListingAiSignals", "ListingPhotos", "ListingReports", "Listings", "MatchDismissals", "MatchSeen", "ModerationActions", "OutboxMessages"], ignoreOrder: true);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class MainDbContextModelTests : IDisposable
         checks.Keys.ShouldBe(
             [
                 "CK_Listings_Type", "CK_Listings_Species", "CK_Listings_Status", "CK_Listings_Size", "CK_Listings_Collar",
-                "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly", "CK_Listings_ContactPhone",
+                "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly", "CK_Listings_ContactPhone", "CK_Listings_ChipMatchSince",
             ],
             ignoreOrder: true);
         checks["CK_Listings_RadiusMetres"].ShouldBe("[RadiusMetres] BETWEEN 50 AND 10000");
@@ -242,10 +242,10 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Entities_AreTheSixTablesAndTheKeylessSearchView()
+    public void Model_Entities_AreTheNineTablesAndTheKeylessSearchView()
     {
         DesignModel.GetEntityTypes().Select(type => type.ClrType).ShouldBe(
-            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(ListingSearchRow)],
+            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(ListingSearchRow), typeof(Main.Domain.Matching.ListingAiSignal), typeof(Main.Domain.Matching.MatchDismissal), typeof(Main.Domain.Matching.MatchSeen)],
             ignoreOrder: true);
     }
 }

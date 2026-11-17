@@ -18,6 +18,10 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
     internal const string PublicTypeSpeciesOccurredOnIndex = "IX_Listings_Public_Type_Species_OccurredOn";
     internal const string AuthorCreatedAtIndex = "IX_Listings_AuthorId_CreatedAt";
 
+    /// <summary>The chip lookup (FEAT-017): equality on the normalised chip and the type; only rows that have a chip.</summary>
+    internal const string ChipMatchIndex = "IX_Listings_ChipMatch";
+    internal const string ChipMatchFilter = "[ChipNumber] IS NOT NULL";
+
     /// <summary>The spatial index on the public point; created by raw SQL in the migration because EF Core cannot create spatial indexes.</summary>
     internal const string PublicLocationSpatialIndex = "SIX_Listings_PublicLocation";
 
@@ -36,6 +40,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
                 table.HasCheckConstraint("CK_Listings_StatusBeforeRemoval", "[StatusBeforeRemoval] IS NULL OR [StatusBeforeRemoval] IN (1, 2)");
                 table.HasCheckConstraint("CK_Listings_RadiusMetres", "[RadiusMetres] BETWEEN 50 AND 10000");
                 table.HasCheckConstraint("CK_Listings_SightingOnly", "[SightingOnly] = 0 OR [Type] = 2");
+                table.HasCheckConstraint("CK_Listings_ChipMatchSince", "[ChipMatchSince] IS NULL OR [ChipNumber] IS NOT NULL");
                 table.HasCheckConstraint("CK_Listings_ContactPhone", "[ContactPhone] IS NULL OR LEN([ContactPhone]) BETWEEN 7 AND 16");
             });
 
@@ -63,7 +68,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         builder.Property(listing => listing.Size).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.Collar).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(listing => listing.ChipNumber).HasMaxLength(ChipNumber.MaxLength);
-        builder.Ignore(listing => listing.ChipMatchSince); // T2 only: mapped by the ChipMatching migration in T3
+        builder.Property(listing => listing.ChipMatchSince);
         builder.Property(listing => listing.SightingOnly);
 
         builder.Property(listing => listing.ShowEmail);
@@ -103,5 +108,10 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         // My listings, and the daily and active caps.
         builder.HasIndex(listing => new { listing.AuthorId, listing.CreatedAt }, AuthorCreatedAtIndex)
             .IncludeProperties(listing => new { listing.Status, listing.IsDeleted });
+
+        // The chip lookup, the hold check, the fan-out and the badge: one seek on (chip, type), everything else covered.
+        builder.HasIndex(listing => new { listing.ChipNumber, listing.Type }, ChipMatchIndex)
+            .IncludeProperties(listing => new { listing.Status, listing.IsDeleted, listing.AuthorId, listing.ChipMatchSince, listing.CreatedAt })
+            .HasFilter(ChipMatchFilter);
     }
 }

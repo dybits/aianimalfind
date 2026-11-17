@@ -1,5 +1,6 @@
 using Main.Domain.Authors;
 using Main.Domain.Listings;
+using Main.Domain.Matching;
 using Main.Domain.Moderation;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence.Configurations;
@@ -31,6 +32,15 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
     /// <summary>The append-only audit trail of moderator actions (US-7).</summary>
     public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
 
+    /// <summary>Signal versions that make Main republish a listing's state document without changing the listing (FEAT-017).</summary>
+    public DbSet<ListingAiSignal> ListingAiSignals => Set<ListingAiSignal>();
+
+    /// <summary>Counterparts an author hid from their own list.</summary>
+    public DbSet<MatchDismissal> MatchDismissals => Set<MatchDismissal>();
+
+    /// <summary>When the author last looked at the matches of a listing.</summary>
+    public DbSet<MatchSeen> MatchSeen => Set<MatchSeen>();
+
     /// <summary>The keyless, read-only public view of listings for the search (a SQL query, not a table).</summary>
     internal DbSet<ListingSearchRow> ListingSearch => Set<ListingSearchRow>();
 
@@ -47,6 +57,9 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new ListingReportConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationActionConfiguration());
+        modelBuilder.ApplyConfiguration(new ListingAiSignalConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchDismissalConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchSeenConfiguration());
         modelBuilder.ApplyConfiguration(new ListingSearchRowConfiguration());
     }
 }
