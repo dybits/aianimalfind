@@ -64,6 +64,9 @@ internal sealed class ListingDetailsWire
     // Staff only: the account email of the author. Personal data.
     public string? AuthorEmail { get; init; }
 
+    // Create and edit answers only (FEAT-017): the chip number matches a live listing of the opposite type. Absent everywhere else.
+    public bool? ChipMatchFound { get; init; }
+
     // Personal data (the exact point, the chip number): never through string formatting.
     public override string ToString() => "[redacted]";
 }
@@ -128,6 +131,9 @@ internal sealed class MyListingWire
     public string? RemovalReason { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
+
+    // FEAT-017: live chip matches newer than the last look (0 when none). AI suggestions are not counted.
+    public int NewMatchCount { get; init; }
 }
 
 internal sealed class MainProblemWire
@@ -256,4 +262,54 @@ internal sealed record AuditEntryWire(
     bool ActiveLimitApplied = false)
 {
     public override string ToString() => "[redacted]";
+}
+
+/// <summary>One suggested counterpart (public fields only; the reason codes and the state are plain strings so an unknown value never fails the read).</summary>
+internal sealed class MatchCardWire
+{
+    public Guid ListingId { get; init; }
+
+    public string? Kind { get; init; }
+
+    public string? Title { get; init; }
+
+    public string? Type { get; init; }
+
+    public string? Species { get; init; }
+
+    public DateOnly OccurredOn { get; init; }
+
+    public string? AreaText { get; init; }
+
+    public Guid? ThumbnailPhotoId { get; init; }
+
+    public int ScorePercent { get; init; }
+
+    public string? DistanceBand { get; init; }
+
+    public int DaysApart { get; init; }
+
+    public List<string>? Reasons { get; init; }
+
+    public override string ToString() => "[match card]";
+}
+
+internal sealed class ChipMatchesWire
+{
+    public List<MatchCardWire>? Items { get; init; }
+
+    public int MoreCount { get; init; }
+}
+
+internal sealed class ListingMatchesWire
+{
+    public string? AnalysisState { get; init; }
+
+    public string? Notice { get; init; }
+
+    public List<MatchCardWire>? ChipItems { get; init; }
+
+    public int MoreChipMatches { get; init; }
+
+    public List<MatchCardWire>? Items { get; init; }
 }

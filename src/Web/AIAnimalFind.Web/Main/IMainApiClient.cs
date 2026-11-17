@@ -69,6 +69,18 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
     Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/listings/{id}/chip-matches</c>: the chip matches of the caller's own listing (the redirect page); needs a signed-in person.</summary>
+    Task<MainResult<ChipMatchesWire>> GetChipMatchesAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/listings/{id}/matches</c>: chip matches first, then the analysis state and the AI suggestions; needs a signed-in person.</summary>
+    Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/listings/{id}/matches/{counterpartId}/dismissal</c>: "not the same animal"; success is 204.</summary>
+    Task<MainResult<bool>> DismissMatchAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
+
+    /// <summary><c>DELETE /api/listings/{id}/matches/{counterpartId}/dismissal</c>: puts the counterpart back; success is 204.</summary>
+    Task<MainResult<bool>> UndoDismissalAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/listings/{id}/photos/{photoId}?size=</c>: the answer is streamed; dispose it when the response has been written.</summary>
     Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken);
 }
