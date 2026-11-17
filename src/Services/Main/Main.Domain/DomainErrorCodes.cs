@@ -12,6 +12,7 @@ public static class DomainErrorCodes
     public const string LongitudePrecision = "longitude.precision";
     public const string RadiusOutOfRange = "radius.out-of-range";
     public const string ChipNumberInvalid = "chipNumber.invalid";
+    public const string ChipNumberCharacters = "chipNumber.characters";
     public const string AreaTextLength = "areaText.length";
     public const string DescriptionTooLong = "description.too-long";
     public const string BreedTooLong = "breed.too-long";

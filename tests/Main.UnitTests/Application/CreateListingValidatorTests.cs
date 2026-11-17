@@ -211,11 +211,33 @@ public sealed class CreateListingValidatorTests
     [InlineData("985112345678901", true)]
     [InlineData("ABC123def456ghi789jkl01", true)]
     [InlineData("ABC123def456ghi789jkl012", false)]
-    [InlineData("98 51", false)]
-    [InlineData("98-51", false)]
+    [InlineData("98 51", true)]
+    [InlineData("98-51", true)]
+    [InlineData("98_51", false)]
     public void Validate_ChipNumber_LettersAndDigitsUpToTwentyThree(string? chip, bool valid)
     {
         Errors(CreateListingFixture.Command(photos: 1) with { ChipNumber = chip }).ContainsKey("chipNumber").ShouldBe(!valid);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S3")]
+    public void CreateValidator_ChipWithSymbol_GivesCharactersCode()
+    {
+        Errors(CreateListingFixture.Command(photos: 1) with { ChipNumber = "98102000012345!" })["chipNumber"].ShouldBe([DomainErrorCodes.ChipNumberCharacters]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S4")]
+    public void CreateValidator_24Letters_GivesInvalidCode()
+    {
+        Errors(CreateListingFixture.Command(photos: 1) with { ChipNumber = new string('A', 24) })["chipNumber"].ShouldBe([DomainErrorCodes.ChipNumberInvalid]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    public void CreateValidator_SpacesAndDashes_Pass()
+    {
+        Errors(CreateListingFixture.Command(photos: 1) with { ChipNumber = "981 020-000 123 456" }).ContainsKey("chipNumber").ShouldBeFalse();
     }
 
     [Fact]

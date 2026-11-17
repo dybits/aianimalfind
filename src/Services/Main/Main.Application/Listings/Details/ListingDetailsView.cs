@@ -34,7 +34,8 @@ public sealed record ListingDetailsView(
     bool IsAuthor,
     AuthorOnlyView? AuthorOnly,
     bool IsStaff = false,
-    StaffOnlyView? StaffOnly = null);
+    StaffOnlyView? StaffOnly = null,
+    bool? ChipMatchFound = null);
 
 /// <summary>What only the author sees of a listing.</summary>
 public sealed record AuthorOnlyView(

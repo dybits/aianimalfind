@@ -70,14 +70,7 @@ public sealed class EditListingValidator : AbstractValidator<EditListingCommand>
             .OverridePropertyName("colour")
             .WithMessage(DomainErrorCodes.ColourTooLong);
 
-        RuleFor(command => command.ChipNumber)
-            .Must(chip =>
-            {
-                var trimmed = chip?.Trim();
-                return string.IsNullOrEmpty(trimmed) || (trimmed.Length <= ChipNumber.MaxLength && trimmed.All(char.IsAsciiLetterOrDigit));
-            })
-            .OverridePropertyName("chipNumber")
-            .WithMessage(DomainErrorCodes.ChipNumberInvalid);
+        RuleFor(command => command.ChipNumber).Custom((chip, context) => ChipRules.Check(chip, context.AddFailure));
 
         RuleFor(command => command).Custom((command, context) =>
             TextRules.Check(context, command.AreaText, command.Description, command.Breed, command.Colour));

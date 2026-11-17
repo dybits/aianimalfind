@@ -81,10 +81,7 @@ public sealed class CreateListingValidator : AbstractValidator<CreateListingComm
             .OverridePropertyName("colour")
             .WithMessage(DomainErrorCodes.ColourTooLong);
 
-        RuleFor(command => command.ChipNumber)
-            .Must(IsValidChipNumber)
-            .OverridePropertyName("chipNumber")
-            .WithMessage(DomainErrorCodes.ChipNumberInvalid);
+        RuleFor(command => command.ChipNumber).Custom((chip, context) => ChipRules.Check(chip, context.AddFailure));
 
         RuleFor(command => command)
             .Must(command => !command.SightingOnly || command.Type == ListingType.Found)
@@ -123,11 +120,5 @@ public sealed class CreateListingValidator : AbstractValidator<CreateListingComm
                 }
             }
         });
-    }
-
-    private static bool IsValidChipNumber(string? chipNumber)
-    {
-        var trimmed = chipNumber?.Trim();
-        return string.IsNullOrEmpty(trimmed) || (trimmed.Length <= ChipNumber.MaxLength && trimmed.All(char.IsAsciiLetterOrDigit));
     }
 }

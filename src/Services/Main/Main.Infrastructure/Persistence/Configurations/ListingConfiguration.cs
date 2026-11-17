@@ -63,6 +63,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         builder.Property(listing => listing.Size).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.Collar).HasConversion<byte>().HasColumnType("tinyint");
         builder.Property(listing => listing.ChipNumber).HasMaxLength(ChipNumber.MaxLength);
+        builder.Ignore(listing => listing.ChipMatchSince); // T2 only: mapped by the ChipMatching migration in T3
         builder.Property(listing => listing.SightingOnly);
 
         builder.Property(listing => listing.ShowEmail);

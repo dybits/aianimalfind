@@ -68,6 +68,9 @@ public sealed class Listing
     /// <summary>The microchip number. Author and staff only (Gate 2 Q4); the public sees only that a chip exists.</summary>
     public string? ChipNumber { get; private set; }
 
+    /// <summary>When the current chip number was set (create, or an edit that changed it); <see langword="null"/> without a chip. Feeds the "new match" badge.</summary>
+    public DateTimeOffset? ChipMatchSince { get; private set; }
+
     public bool SightingOnly { get; private set; }
 
     public bool ShowEmail { get; private set; }
@@ -139,6 +142,7 @@ public sealed class Listing
             Size = data.Size,
             Collar = data.Collar,
             ChipNumber = chip,
+            ChipMatchSince = chip is null ? null : now,
             SightingOnly = data.SightingOnly,
             ShowEmail = data.ShowEmail,
             ContactPhone = data.ContactPhone is null ? null : PhoneNumber.Create(data.ContactPhone),
@@ -207,6 +211,11 @@ public sealed class Listing
         Colour = colour;
         Size = data.Size;
         Collar = data.Collar;
+        if (!string.Equals(ChipNumber, chip, StringComparison.Ordinal))
+        {
+            ChipMatchSince = chip is null ? null : now;
+        }
+
         ChipNumber = chip;
         SightingOnly = data.SightingOnly;
         SetContact(data.ShowEmail, phone);
@@ -227,6 +236,9 @@ public sealed class Listing
         UpdatedAt = now;
         return removeIds;
     }
+
+    /// <summary>The matching key of this listing's chip (<see langword="null"/> without a chip or with one shorter than <paramref name="minLength"/>).</summary>
+    public string? ChipKey(int minLength = Listings.ChipNumber.MinMatchKeyLength) => Listings.ChipNumber.MatchKeyOf(ChipNumber, minLength);
 
     /// <summary>Sets the contact consent. A phone number exists only while it is shared: passing <see langword="null"/> erases it.</summary>
     public void SetContact(bool showEmail, string? phone)
@@ -330,6 +342,10 @@ public sealed class Listing
         }
 
         SetContact(false, null);
+
+        // A deleted listing keeps no chip number (privacy): it can neither match nor be found any more.
+        ChipNumber = null;
+        ChipMatchSince = null;
         IsDeleted = true;
         DeletedAt = now;
         UpdatedAt = now;
