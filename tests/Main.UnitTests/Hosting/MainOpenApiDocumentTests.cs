@@ -22,7 +22,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
         "/api/listings/{id}/contact", "/api/listings/{id}/close", "/api/listings/{id}/reopen",
         "/api/listings/{id}/reports", "/api/listings/{id}/chip-matches", "/api/listings/{id}/matches", "/api/listings/{id}/matches/{counterpartId}/dismissal",
-        "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
+        "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/matches", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
     ];
 
@@ -71,6 +71,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/listings/{id}/matches/{counterpartId}/dismissal", "delete" },
         { "/api/moderation/reports", "get" },
         { "/api/moderation/listings/{id}", "get" },
+        { "/api/moderation/listings/{id}/matches", "get" },
         { "/api/moderation/listings/{id}/remove", "post" },
         { "/api/moderation/listings/{id}/restore", "post" },
         { "/api/moderation/listings/{id}/dismiss-reports", "post" },
@@ -220,6 +221,18 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         {
             operation["responses"]![status]!["content"]!["application/problem+json"]!["examples"]!.AsObject().ShouldNotBeEmpty();
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S4")]
+    public void StaffMatches_IsDocumentedWithTheModeratorStatusesAndAnExample()
+    {
+        var operation = Operation("/api/moderation/listings/{id}/matches", "get");
+
+        operation["operationId"]!.GetValue<string>().ShouldBe("GetStaffMatches");
+        operation["responses"]!.AsObject().Select(p => p.Key).ShouldBe(["200", "401", "403", "404", "429", "503"], ignoreOrder: true);
+        operation["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["StaffMatches"]!["value"]!["items"]![0]!["kind"]!.GetValue<string>().ShouldBe("Vector");
+        operation["responses"]!["503"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldContain("RoleCheckUnavailable");
     }
 
     [Fact]

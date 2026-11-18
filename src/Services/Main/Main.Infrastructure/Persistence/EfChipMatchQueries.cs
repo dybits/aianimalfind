@@ -39,6 +39,40 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
     public async Task<IReadOnlyList<Guid>> GetFanOutIdsAsync(string key, ListingType counterpartType, Guid excludeAuthorId, int take, CancellationToken cancellationToken) =>
         await FanOutQuery(key, counterpartType, excludeAuthorId, take).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> FilterLiveChipMatchesAsync(Guid selfId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var wanted = ids.ToList();
+        return (await Counterparts(selfId).Where(l => wanted.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
+    public async Task<IReadOnlyList<ChipCounterpartRow>> GetCounterpartCardsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await CardsQuery(ids).ToListAsync(cancellationToken);
+    }
+
+    public async Task<ChipCounterpartRows> FindForStaffAsync(Guid selfId, int take, CancellationToken cancellationToken) =>
+        Page(await Rows(Counterparts(selfId, includeDismissed: true), take).ToListAsync(cancellationToken), take);
+
+    public async Task<int> CountMoreForStaffAsync(Guid selfId, int take, CancellationToken cancellationToken) =>
+        Math.Max(0, await Counterparts(selfId, includeDismissed: true).CountAsync(cancellationToken) - take);
+
+    /// <summary>The public fields (and the first photo) of the given listings that are Active and not deleted; ordered by id so the answer is stable.</summary>
+    internal IQueryable<ChipCounterpartRow> CardsQuery(IReadOnlyCollection<Guid> ids)
+    {
+        var wanted = ids.ToList();
+        return Project(db.Listings.AsNoTracking().Where(l => wanted.Contains(l.Id) && l.Status == ListingStatus.Active && !l.IsDeleted).OrderBy(l => l.Id));
+    }
+
     /// <summary>The redirect lookup of a just-saved listing: opposite type, Active, not deleted, another author, same key; no dismissal filter.</summary>
     internal IQueryable<ChipCounterpartRow> RedirectQuery(ListingType selfType, Guid authorId, string key, int take)
     {
@@ -67,7 +101,7 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
     /// The live counterparts of a listing: same chip as the listing's own chip (which must have a key), opposite type, Active, not
     /// deleted, another author, not dismissed by this listing's author. The listing's own chip is read inside the query and never leaves it.
     /// </summary>
-    internal IQueryable<Listing> Counterparts(Guid selfId)
+    internal IQueryable<Listing> Counterparts(Guid selfId, bool includeDismissed = false)
     {
         var minKey = options.Value.MinKeyLength;
         return db.Listings.AsNoTracking()
@@ -79,14 +113,17 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
                     && self.ChipNumber!.Length >= minKey
                     && self.Type != l.Type
                     && self.AuthorId != l.AuthorId)
-                && !db.MatchDismissals.Any(d => d.ListingId == selfId && d.CounterpartListingId == l.Id));
+                && (includeDismissed || !db.MatchDismissals.Any(d => d.ListingId == selfId && d.CounterpartListingId == l.Id)));
     }
 
     private static IQueryable<ChipCounterpartRow> Rows(IQueryable<Listing> listings, int take) =>
-        listings
+        Project(listings
             .OrderByDescending(l => l.ChipMatchSince)
             .ThenBy(l => l.Id)
-            .Take(take + 1)
+            .Take(take + 1));
+
+    private static IQueryable<ChipCounterpartRow> Project(IQueryable<Listing> listings) =>
+        listings
             .Select(l => new ChipCounterpartRow(
                 l.Id,
                 l.Title,

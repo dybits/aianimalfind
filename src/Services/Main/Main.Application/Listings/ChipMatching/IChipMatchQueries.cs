@@ -49,6 +49,18 @@ public interface IChipMatchQueries
     /// <summary>True when <paramref name="counterpartId"/> is a live, not dismissed chip match of the listing.</summary>
     Task<bool> IsLiveChipMatchAsync(Guid selfId, Guid counterpartId, CancellationToken cancellationToken);
 
+    /// <summary>Which of <paramref name="ids"/> are live (not dismissed) chip matches of the listing: used to show a counterpart once, as a chip entry.</summary>
+    Task<IReadOnlySet<Guid>> FilterLiveChipMatchesAsync(Guid selfId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>The public fields of the given listings that are Active and not deleted (the others are left out), one query. No chip, no exact point, no author id.</summary>
+    Task<IReadOnlyList<ChipCounterpartRow>> GetCounterpartCardsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>The live chip matches of a listing for staff: like <see cref="FindForListingAsync"/> but with no dismissal filter.</summary>
+    Task<ChipCounterpartRows> FindForStaffAsync(Guid selfId, int take, CancellationToken cancellationToken);
+
+    /// <summary>How many chip matches a listing has beyond the first <paramref name="take"/>, for staff (no dismissal filter).</summary>
+    Task<int> CountMoreForStaffAsync(Guid selfId, int take, CancellationToken cancellationToken);
+
     /// <summary>The ids of the listings that lose a counterpart when a listing with <paramref name="key"/> goes away: Active, same key, <paramref name="counterpartType"/>, not by <paramref name="excludeAuthorId"/>.</summary>
     Task<IReadOnlyList<Guid>> GetFanOutIdsAsync(string key, ListingType counterpartType, Guid excludeAuthorId, int take, CancellationToken cancellationToken);
 }

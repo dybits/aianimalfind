@@ -135,6 +135,7 @@ internal static class MainApiHostingExtensions
         services.AddScoped<Main.Application.Listings.Matches.GetChipMatchesHandler>();
         services.AddScoped<Main.Application.Listings.Matches.GetListingMatchesHandler>();
         services.AddScoped<Main.Application.Listings.Matches.DismissMatchHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.GetStaffMatchesHandler>();
         services.AddScoped<Main.Application.Listings.Matches.UndoDismissalHandler>();
         services.AddScoped<CreateListingHandler>();
         services.AddScoped<GetListingHandler>();

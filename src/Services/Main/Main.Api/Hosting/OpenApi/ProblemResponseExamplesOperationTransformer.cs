@@ -205,11 +205,11 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     }
 
     private static bool IsMatches(string? operationId) =>
-        operationId is MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.UndoName;
+        operationId is ModerationEndpoints.StaffMatchesName or MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.UndoName;
 
     private static bool IsModeration(string? operationId) =>
         operationId is ModerationEndpoints.QueueName or ModerationEndpoints.StaffListingName or ModerationEndpoints.RemoveName
-            or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName;
+            or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName or ModerationEndpoints.StaffMatchesName;
 
     private static IEnumerable<(string Name, string Summary, JsonObject Value)> ConflictExamples(string? operationId)
     {

@@ -17,6 +17,7 @@ public sealed class GetListingMatchesHandler(
     IChipMatchQueries chipQueries,
     IAiResultsReader results,
     IMatchSeen seen,
+    IMatchDismissals dismissals,
     IOptions<ChipMatchingOptions> options,
     TimeProvider time,
     MainMetrics metrics,
@@ -51,7 +52,7 @@ public sealed class GetListingMatchesHandler(
                 read.Status == AiResultsStatus.Read ? read.Document?.Notice : null,
                 [.. found.Items.Select(row => MatchCards.ChipCard(row, own))],
                 more,
-                []));
+                await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals, found.Items, cancellationToken)));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -11,6 +11,9 @@ public static class DistanceBands
     public const string From5To20Km = "From5To20Km";
     public const string Over20Km = "Over20Km";
 
+    /// <summary>Every band of the contract.</summary>
+    public static readonly IReadOnlyList<string> All = [Under1Km, From1To5Km, From5To20Km, Over20Km];
+
     private const double EarthRadiusMetres = 6_371_008.8;
 
     /// <summary>The band of the great-circle distance: below 1 km, from 1 km up to 5 km, from 5 km up to 20 km, 20 km and more (the lower bound belongs to the next band).</summary>

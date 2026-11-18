@@ -17,6 +17,7 @@ public sealed class DismissMatchHandler(
     IListingQueries queries,
     IChipMatchQueries chipQueries,
     IMatchDismissals dismissals,
+    IAiResultsReader results,
     ChipFanOut chipFanOut,
     IUnitOfWork unitOfWork,
     IListingStateSignal signal,
@@ -40,9 +41,15 @@ public sealed class DismissMatchHandler(
                 return OperationResult<bool>.Ok(true);
             }
 
-            if (!await chipQueries.IsLiveChipMatchAsync(listingId, counterpartId, cancellationToken))
+            // Decision D5: a counterpart can be dismissed when it is a live chip match of this listing or is in the listing's current result document.
+            var isChip = await chipQueries.IsLiveChipMatchAsync(listingId, counterpartId, cancellationToken);
+            if (!isChip)
             {
-                return OperationResult<bool>.NotFound(ResultCodes.MatchNotFound);
+                var read = await results.ReadMatchesAsync(listingId, cancellationToken);
+                if (read.Status != AiResultsStatus.Read || read.Document is null || !read.Document.Matches.Any(match => match.CounterpartListingId == counterpartId))
+                {
+                    return OperationResult<bool>.NotFound(ResultCodes.MatchNotFound);
+                }
             }
 
             var now = time.GetUtcNow();
@@ -50,13 +57,22 @@ public sealed class DismissMatchHandler(
                 async token =>
                 {
                     await dismissals.AddAsync(listingId, counterpartId, now, token);
-                    await chipFanOut.OnDismissedAsync(listingId, now, token);
+                    if (isChip)
+                    {
+                        // The own listing may have to resume its analysis; a dismissed AI suggestion changes nothing for the AI side.
+                        await chipFanOut.OnDismissedAsync(listingId, now, token);
+                    }
+
                     await unitOfWork.SaveChangesAsync(token);
                     return true;
                 },
                 cancellationToken);
 
-            signal.Notify();
+            if (isChip)
+            {
+                signal.Notify();
+            }
+
             metrics.MatchDismissal("dismiss");
             return OperationResult<bool>.Ok(true);
         }

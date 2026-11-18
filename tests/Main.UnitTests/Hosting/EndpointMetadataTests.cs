@@ -39,6 +39,7 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/listings/{id:guid}/matches/{counterpartId:guid}/dismissal", "DELETE", false, "write", true },
         { "/api/moderation/reports", "GET", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}", "GET", false, "moderation", true },
+        { "/api/moderation/listings/{id:guid}/matches", "GET", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/remove", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/restore", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/dismiss-reports", "POST", false, "moderation", true },
@@ -109,6 +110,7 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/listings/{id:guid}/matches/{counterpartId:guid}/dismissal", "DELETE"),
                 ("/api/moderation/reports", "GET"),
                 ("/api/moderation/listings/{id:guid}", "GET"),
+                ("/api/moderation/listings/{id:guid}/matches", "GET"),
                 ("/api/moderation/listings/{id:guid}/remove", "POST"),
                 ("/api/moderation/listings/{id:guid}/restore", "POST"),
                 ("/api/moderation/listings/{id:guid}/dismiss-reports", "POST"),
@@ -173,7 +175,7 @@ public sealed class EndpointMetadataTests : IDisposable
     {
         var moderation = ApiEndpoints().Where(endpoint => Route(endpoint).StartsWith("/api/moderation", StringComparison.Ordinal)).ToList();
 
-        moderation.Count.ShouldBe(5);
+        moderation.Count.ShouldBe(6);
         foreach (var endpoint in moderation)
         {
             TestApp.AllowsAnonymous(endpoint).ShouldBeFalse();

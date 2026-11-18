@@ -57,12 +57,13 @@ public sealed class MatchesHandlersTests : IDisposable
 
     private GetChipMatchesHandler ChipHandler() => new(_queries.Object, _chip.Object, _seen.Object, Opts, _time, Metrics, new FakeLogger<GetChipMatchesHandler>());
 
-    private GetListingMatchesHandler MatchesHandler() => new(_queries.Object, _chip.Object, _results.Object, _seen.Object, Opts, _time, Metrics, _logger);
+    private GetListingMatchesHandler MatchesHandler() => new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Opts, _time, Metrics, _logger);
 
     private DismissMatchHandler DismissHandler() => new(
         _queries.Object,
         _chip.Object,
         _dismissals.Object,
+        _results.Object,
         new ChipFanOut(_chip.Object, _outbox.Object, _signals.Object, Opts, Metrics, new FakeLogger<ChipFanOut>()),
         _unitOfWork.Object,
         _signal.Object,
@@ -349,6 +350,7 @@ public sealed class MatchesHandlersTests : IDisposable
         _dismissals.Setup(d => d.GetDismissedAsync(own.Id, It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(counterpart)), It.IsAny<CancellationToken>()))
             .ReturnsAsync(alreadyDismissed ? new HashSet<Guid> { counterpart } : new HashSet<Guid>());
         _chip.Setup(c => c.IsLiveChipMatchAsync(own.Id, counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(live);
+        _results.Setup(r => r.ReadMatchesAsync(own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(AiResultsRead.NotFound);
         _dismissals.Setup(d => d.AddAsync(own.Id, counterpart, ListingBuilder.Now, It.IsAny<CancellationToken>())).Callback(() => _journal.Add("dismiss")).Returns(Task.CompletedTask);
         _outbox.Setup(o => o.AddListingStateChanged(own.Id, ListingBuilder.Now)).Callback(() => _journal.Add("outbox"));
         _signals.Setup(s => s.BumpAsync(own.Id, ListingBuilder.Now, It.IsAny<CancellationToken>())).Callback(() => _journal.Add("bump")).Returns(Task.CompletedTask);

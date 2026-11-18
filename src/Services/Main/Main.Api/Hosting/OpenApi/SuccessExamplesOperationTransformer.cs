@@ -87,7 +87,12 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     operation,
                     "200",
                     (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
-                    ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)));
+                    ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)),
+                    ("AiSuggestions", "The AI analysis found a look-alike nearby", AiSuggestions()));
+                break;
+
+            case ModerationEndpoints.StaffMatchesName:
+                AddExamples(operation, "200", ("StaffMatches", "The matches of a listing as staff see them (no dismissal filter)", AiSuggestions()));
                 break;
 
             case ReportListingEndpoint.Name:
@@ -201,6 +206,19 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         ["moreChipMatches"] = 0,
         ["items"] = new JsonArray(),
     };
+
+    private static JsonObject AiSuggestions()
+    {
+        var card = ChipCard();
+        card["kind"] = "Vector";
+        card["scorePercent"] = 82;
+        card["daysApart"] = 3;
+        card["distanceBand"] = "From1To5Km";
+        card["reasons"] = new JsonArray("SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime");
+        var response = ListingMatches("Analysed", withChip: false);
+        response["items"] = new JsonArray(card);
+        return response;
+    }
 
     private static JsonObject WithChipMatch(JsonObject listing, bool found)
     {

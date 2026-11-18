@@ -64,7 +64,7 @@ public sealed class MatchesEndpointTests : IDisposable
         new(_queries.Object, _chip.Object, _seen.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetChipMatchesHandler>());
 
     private GetListingMatchesHandler MatchesHandler() =>
-        new(_queries.Object, _chip.Object, _results.Object, _seen.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
+        new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
 
     private DismissMatchHandler DismissHandler()
     {
@@ -78,6 +78,7 @@ public sealed class MatchesEndpointTests : IDisposable
             _queries.Object,
             _chip.Object,
             _dismissals.Object,
+            _results.Object,
             new ChipFanOut(_chip.Object, outbox.Object, signals.Object, Options.Create(new ChipMatchingOptions()), Metrics, new FakeLogger<ChipFanOut>()),
             _unitOfWork.Object,
             new Mock<IListingStateSignal>().Object,
