@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<EfAiRepository>();
         services.AddScoped<IAiRepository>(provider => provider.GetRequiredService<EfAiRepository>());
         services.AddScoped<IMatchRepository, EfMatchRepository>();
+        services.AddScoped<AiAnalysis.Application.Matching.IMatchQuery, EfMatchQuery>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<EfAiRepository>());
 
         services.AddSingleton<IListingStateReader>(provider => new BlobListingStateReader(
