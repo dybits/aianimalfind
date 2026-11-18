@@ -51,7 +51,7 @@ internal static class VectorMatches
             return [];
         }
 
-        var cards = (await chipQueries.GetCounterpartCardsAsync(wanted, cancellationToken)).ToDictionary(row => row.Id);
+        var cards = (await chipQueries.GetCounterpartCardsAsync(wanted, own.Type, own.AuthorId, cancellationToken)).ToDictionary(row => row.Id);
         var result = new List<MatchCardView>();
         foreach (var entry in entries)
         {

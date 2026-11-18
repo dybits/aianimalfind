@@ -52,8 +52,11 @@ public interface IChipMatchQueries
     /// <summary>Which of <paramref name="ids"/> are live (not dismissed) chip matches of the listing: used to show a counterpart once, as a chip entry.</summary>
     Task<IReadOnlySet<Guid>> FilterLiveChipMatchesAsync(Guid selfId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
-    /// <summary>The public fields of the given listings that are Active and not deleted (the others are left out), one query. No chip, no exact point, no author id.</summary>
-    Task<IReadOnlyList<ChipCounterpartRow>> GetCounterpartCardsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+    /// <summary>
+    /// The public fields of the given listings that are Active, not deleted, of the type opposite to <paramref name="ownType"/> and by another author than
+    /// <paramref name="ownAuthorId"/> (the others are left out: defence in depth against a wrong document), one query. No chip, no exact point, no author id.
+    /// </summary>
+    Task<IReadOnlyList<ChipCounterpartRow>> GetCounterpartCardsAsync(IReadOnlyCollection<Guid> ids, ListingType ownType, Guid ownAuthorId, CancellationToken cancellationToken);
 
     /// <summary>The live chip matches of a listing for staff: like <see cref="FindForListingAsync"/> but with no dismissal filter.</summary>
     Task<ChipCounterpartRows> FindForStaffAsync(Guid selfId, int take, CancellationToken cancellationToken);

@@ -32,8 +32,8 @@ public sealed class VectorMatchesTests : IDisposable
         _chip.Setup(c => c.FindForListingAsync(_own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
         _chip.Setup(c => c.FindForStaffAsync(_own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
         _chip.Setup(c => c.FilterLiveChipMatchesAsync(_own.Id, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<Guid>());
-        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<Guid> ids, CancellationToken _) => [.. ids.Select(id => Card(id))]);
+        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids, ListingType _, Guid _, CancellationToken _) => [.. ids.Select(id => Card(id))]);
         _dismissals.Setup(d => d.GetDismissedAsync(_own.Id, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<Guid>());
         _seen.Setup(s => s.MarkSeenAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
@@ -86,7 +86,7 @@ public sealed class VectorMatchesTests : IDisposable
         var alive = Guid.NewGuid();
         var gone = Guid.NewGuid();
         Document(Item(alive), Item(gone, 0.9));
-        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([Card(alive)]);
+        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([Card(alive)]);
 
         var view = await Read();
 
@@ -168,7 +168,7 @@ public sealed class VectorMatchesTests : IDisposable
         // The document names a listing that was closed after the document was written: Main's own query says it is not Active, so it is not shown.
         var closed = Guid.NewGuid();
         Document(Item(closed));
-        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         (await Read()).Items.ShouldBeEmpty();
     }
@@ -183,7 +183,7 @@ public sealed class VectorMatchesTests : IDisposable
         var view = await Read();
 
         view.Items.ShouldBeEmpty();
-        _chip.Verify(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _chip.Verify(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -300,6 +300,43 @@ public sealed class VectorMatchesTests : IDisposable
         JsonSerializer.Serialize((await StaffHandler().HandleAsync(_own.Id, Ct)).Value).ShouldNotContain("981020000123456");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S6")]
+    public async Task Vector_AsksForOppositeTypeAndAnotherAuthor_OfTheOwnListing()
+    {
+        Document(Item(Guid.NewGuid()));
+
+        await Read();
+
+        _chip.Verify(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), ListingType.Lost, ListingBuilder.AuthorId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S6")]
+    public async Task Staff_AsksForOppositeTypeAndAnotherAuthor_Too()
+    {
+        Document(Item(Guid.NewGuid()));
+
+        await StaffHandler().HandleAsync(_own.Id, Ct);
+
+        _chip.Verify(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), ListingType.Lost, ListingBuilder.AuthorId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S6")]
+    public async Task Vector_EntryOfTheSameTypeOrTheSameAuthor_IsDropped_NormalEntryStays()
+    {
+        // The port answers only what the query lets through; a same-type or same-author entry is simply not among the cards.
+        var good = Guid.NewGuid();
+        var sameType = Guid.NewGuid();
+        var sameAuthor = Guid.NewGuid();
+        Document(Item(good, 0.9), Item(sameType, 0.95), Item(sameAuthor, 0.97));
+        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Card(good)]);
+
+        (await Read()).Items.Select(i => i.ListingId).ShouldBe([good]);
+    }
+
     // ---- query shapes ----
 
     [Fact]
@@ -308,12 +345,14 @@ public sealed class VectorMatchesTests : IDisposable
     {
         using var db = new DesignTimeMainDbContextFactory().CreateDbContext([]);
 
-        var sql = new EfChipMatchQueries(db, Options.Create(new ChipMatchingOptions())).CardsQuery([Guid.NewGuid(), Guid.NewGuid()]).ToQueryString();
+        var sql = new EfChipMatchQueries(db, Options.Create(new ChipMatchingOptions())).CardsQuery([Guid.NewGuid(), Guid.NewGuid()], ListingType.Lost, Guid.NewGuid()).ToQueryString();
 
         sql.ShouldContain("[l].[Status] = CAST(1 AS tinyint)");
         sql.ShouldContain("[l].[IsDeleted] = CAST(0 AS bit)");
+        sql.ShouldContain("[l].[Type] <> @ownType");
+        sql.ShouldContain("[l].[AuthorId] <> @ownAuthorId");
         sql.ShouldContain("[l].[Id] IN (");
-        var select = sql[..sql.IndexOf("FROM [main].[Listings]", StringComparison.Ordinal)];
+        var select = sql[sql.IndexOf("SELECT", StringComparison.Ordinal)..sql.IndexOf("FROM [main].[Listings]", StringComparison.Ordinal)];
         select.ShouldNotContain("ChipNumber");
         select.ShouldNotContain("[l].[Location]");
         select.ShouldNotContain("AuthorId");

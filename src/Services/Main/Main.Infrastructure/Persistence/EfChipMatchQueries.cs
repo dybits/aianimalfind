@@ -50,14 +50,14 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
         return (await Counterparts(selfId).Where(l => wanted.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken)).ToHashSet();
     }
 
-    public async Task<IReadOnlyList<ChipCounterpartRow>> GetCounterpartCardsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChipCounterpartRow>> GetCounterpartCardsAsync(IReadOnlyCollection<Guid> ids, ListingType ownType, Guid ownAuthorId, CancellationToken cancellationToken)
     {
         if (ids.Count == 0)
         {
             return [];
         }
 
-        return await CardsQuery(ids).ToListAsync(cancellationToken);
+        return await CardsQuery(ids, ownType, ownAuthorId).ToListAsync(cancellationToken);
     }
 
     public async Task<ChipCounterpartRows> FindForStaffAsync(Guid selfId, int take, CancellationToken cancellationToken) =>
@@ -67,10 +67,10 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
         Math.Max(0, await Counterparts(selfId, includeDismissed: true).CountAsync(cancellationToken) - take);
 
     /// <summary>The public fields (and the first photo) of the given listings that are Active and not deleted; ordered by id so the answer is stable.</summary>
-    internal IQueryable<ChipCounterpartRow> CardsQuery(IReadOnlyCollection<Guid> ids)
+    internal IQueryable<ChipCounterpartRow> CardsQuery(IReadOnlyCollection<Guid> ids, ListingType ownType, Guid ownAuthorId)
     {
         var wanted = ids.ToList();
-        return Project(db.Listings.AsNoTracking().Where(l => wanted.Contains(l.Id) && l.Status == ListingStatus.Active && !l.IsDeleted).OrderBy(l => l.Id));
+        return Project(db.Listings.AsNoTracking().Where(l => wanted.Contains(l.Id) && l.Status == ListingStatus.Active && !l.IsDeleted && l.Type != ownType && l.AuthorId != ownAuthorId).OrderBy(l => l.Id));
     }
 
     /// <summary>The redirect lookup of a just-saved listing: opposite type, Active, not deleted, another author, same key; no dismissal filter.</summary>
