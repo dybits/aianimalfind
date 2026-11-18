@@ -41,6 +41,35 @@ public sealed class ChipInputTests
         ChipInput.Check(raw).ShouldBe(expected);
     }
 
+    // The same invisible format characters as in the Main test: removed, never an error (QA D-2).
+    [Theory]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    [InlineData("98102000012345\u200B6", ChipInputCheck.Ok)]
+    [InlineData("981\u200C02000012345\u200D6", ChipInputCheck.Ok)]
+    [InlineData("\u2060981020000123456\u2060", ChipInputCheck.Ok)]
+    [InlineData("\uFEFF981020000123456", ChipInputCheck.Ok)]
+    [InlineData("98102000\u00AD0123456", ChipInputCheck.Ok)]
+    [InlineData("\u200B\uFEFF", ChipInputCheck.Ok)]
+    [InlineData("98102000012345\u212A", ChipInputCheck.Characters)]
+    [InlineData("98102000012345\u017F", ChipInputCheck.Characters)]
+    [InlineData("98102000012345\u0131", ChipInputCheck.Characters)]
+    [InlineData("98102000012\n3456", ChipInputCheck.Characters)]
+    [InlineData("98102000012\r\n3456", ChipInputCheck.Characters)]
+    [InlineData("98102000012\03456", ChipInputCheck.Characters)]
+    public void Check_InvisibleFormatCharactersAreDropped_LookAlikesAndControlCharactersStayRefused(string raw, ChipInputCheck expected)
+    {
+        ChipInput.Check(raw).ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    public void Check_InvisibleCharactersCountInTheRawLength_ButNotInTheNormalisedLength()
+    {
+        ChipInput.Check("1" + new string('\u200B', 64)).ShouldBe(ChipInputCheck.TooLong);
+        ChipInput.Check(new string('1', 23) + new string('\u200B', 30)).ShouldBe(ChipInputCheck.Ok);
+        ChipInput.Check(new string('1', 24) + "\u200B").ShouldBe(ChipInputCheck.TooLong);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-017/US-1/S4")]
     public void Check_RawOver64_IsTooLong()
@@ -81,6 +110,14 @@ public sealed class ListingInputValidatorChipTests
     public void Validate_SpacesAndDashes_Pass()
     {
         Check("981 020-000 123 456").Any.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    public void Validate_InvisibleFormatCharacters_Pass_ButALookAlikeLetterGivesTheCharactersText()
+    {
+        Check("981\u200B020\uFEFF000123456\u00AD").Any.ShouldBeFalse();
+        Check("98102000012345\u212A").Fields["chipNumber"].ShouldBe([UiText.ChipCharacters]);
     }
 
     [Fact]

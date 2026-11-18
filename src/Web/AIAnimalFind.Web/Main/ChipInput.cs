@@ -41,7 +41,8 @@ public static class ChipInput
         var length = 0;
         foreach (var c in raw)
         {
-            if (IsSeparator(c))
+            // The same rule as Main: invisible format characters (category Cf) are dropped.
+            if (char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format || IsSeparator(c))
             {
                 continue;
             }

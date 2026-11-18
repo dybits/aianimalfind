@@ -11,8 +11,6 @@ public sealed class ChipNormalisationQaTests
     [InlineData("98102000012345\u212A")] // Kelvin sign, looks like K
     [InlineData("98102000012345\u017F")] // long s, upper-cases to S
     [InlineData("98102000012345\u0131")] // dotless i, upper-cases to I in Turkish culture
-    [InlineData("98102000012345\u200B")] // zero width space
-    [InlineData("98102000012345\uFEFF")] // byte order mark
     [InlineData("98102000012\n3456")]    // line break
     [InlineData("98102000012\r\n3456")]
     [InlineData("98102000012\03456")]    // NUL
@@ -22,6 +20,31 @@ public sealed class ChipNormalisationQaTests
     {
         ChipNumber.TryNormalize(input, out var normalized).ShouldBe(ChipCheck.Characters);
         normalized.ShouldBeNull();
+    }
+
+    // Invisible format characters (Unicode category Cf) are removed silently: the same key as the clean chip.
+    [Theory]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    [InlineData("98102000012345\u200B6")] // zero width space
+    [InlineData("981\u200C02000012345\u200D6")] // ZWNJ and ZWJ
+    [InlineData("\u2060981020000123456\u2060")] // word joiner
+    [InlineData("\uFEFF981020000123456")] // byte order mark
+    [InlineData("98102000\u00AD0123456")] // soft hyphen
+    [InlineData("\u200B981 020\u200B-000 123 456\uFEFF")]
+    public void Normalize_InvisibleFormatCharacters_AreRemovedAndGiveTheSameKey(string input)
+    {
+        ChipNumber.TryNormalize(input, out var normalized).ShouldBe(ChipCheck.Ok);
+        normalized.ShouldBe("981020000123456");
+        ChipNumber.Normalize(input).ShouldBe("981020000123456");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    public void Normalize_OnlyInvisibleCharacters_MeansNoChip_AndTheyCountInTheRawLength()
+    {
+        ChipNumber.TryNormalize("\u200B\uFEFF\u2060", out var normalized).ShouldBe(ChipCheck.Ok);
+        normalized.ShouldBeNull();
+        ChipNumber.TryNormalize("1" + new string('\u200B', 64), out _).ShouldBe(ChipCheck.TooLong);
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public enum ChipCheck
 }
 
 /// <summary>
-/// A microchip number. Spaces and dashes are separators and are removed, ASCII letters are upper-cased, what remains is 1 to 23 ASCII
+/// A microchip number. Spaces, dashes and invisible format characters (Unicode category Cf) are removed, ASCII letters are upper-cased, what remains is 1 to 23 ASCII
 /// letters or digits (ISO 11784 numbers have 15). The normalised value is what is stored and what matching compares (FEAT-017, ADR-0027).
 /// </summary>
 public readonly record struct ChipNumber
@@ -62,7 +62,8 @@ public readonly record struct ChipNumber
         var length = 0;
         foreach (var c in input)
         {
-            if (IsSeparator(c))
+            // Invisible format characters (zero-width space, joiners, word joiner, BOM, soft hyphen) carry no meaning: dropped, as a pasted chip often has them.
+            if (char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format || IsSeparator(c))
             {
                 continue;
             }
