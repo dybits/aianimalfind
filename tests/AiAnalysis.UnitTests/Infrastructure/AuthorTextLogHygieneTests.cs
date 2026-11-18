@@ -92,7 +92,7 @@ public sealed class AuthorTextLogHygieneTests : IDisposable
         _reader.Setup(r => r.ReadAsync(_name, It.IsAny<CancellationToken>())).ReturnsAsync(new StateDocumentRead(StateReadStatus.Read, document));
         var marker = new Mock<IMaintenanceMarker>();
         marker.Setup(m => m.SetNextDueAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        var handler = new ReconcileListingHandler(_reader.Object, _h.Repo, _h.Repo, _results.Object, marker.Object, _h.Runner, _reconcileLogger);
+        var handler = new ReconcileListingHandler(_reader.Object, _h.Repo, _h.Repo, _results.Object, marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, _reconcileLogger);
         await handler.HandleAsync(_name, Ct);
     }
 

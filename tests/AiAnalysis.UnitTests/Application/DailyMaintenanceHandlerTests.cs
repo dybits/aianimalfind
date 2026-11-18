@@ -42,7 +42,7 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private ReconcileListingHandler Reconcile(IAiRepository repository, IUnitOfWork unitOfWork) =>
-        new(_reader.Object, repository, unitOfWork, _results.Object, _marker.Object, _h.Runner, new FakeLogger<ReconcileListingHandler>());
+        new(_reader.Object, repository, unitOfWork, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, new FakeLogger<ReconcileListingHandler>());
 
     private DailyMaintenanceHandler Handler(IAiRepository? repository = null, ChainHarness? configured = null)
     {
