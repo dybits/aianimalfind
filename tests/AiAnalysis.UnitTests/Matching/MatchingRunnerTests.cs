@@ -119,7 +119,7 @@ public sealed class MatchingRunnerTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-017/US-8/S8")]
-    public async Task Run_Unchanged_NoCounterpartRewrite()
+    public async Task Run_Unchanged_WritesNoPair_ButStillListsTheCounterpartForRewrite()
     {
         var own = Own();
         var other = Counterpart();
@@ -129,7 +129,7 @@ public sealed class MatchingRunnerTests : IDisposable
 
         var run = await _h.Matcher.RunAsync(own, Ct);
 
-        run.AffectedCounterparts.ShouldBeEmpty();
+        run.AffectedCounterparts.ShouldBe([other.ListingId]);
         run.Stored.ShouldBe(0);
         _h.MatchRepo.UpsertCalls.ShouldBe(upserts);
         _h.MatchRepo.DeleteCalls.ShouldBe(0);
@@ -407,9 +407,39 @@ public sealed class MatchingRunnerTests : IDisposable
         await _h.RunAsync();
 
         _h.MatchRepo.Pairs.ShouldHaveSingleItem().Score.ShouldBe(firstPair);
-        // Known limit (recorded in 04-implementation.md): the retry finds the pairs unchanged, so the counterpart document that failed is not rewritten
-        // by it; it heals at the counterpart's next cycle. The pairs themselves are never duplicated.
+        // The retry finds the pairs unchanged but still rewrites the counterpart (review should-1); the pairs are never duplicated.
         _h.MatchRepo.UpsertCalls.ShouldBe(1);
+        _h.MatchRepo.Pairs.Count.ShouldBe(1);
+        var repaired = _h.Written.Single(d => d.ListingId == other.ListingId);
+        repaired.Matches.Single().CounterpartListingId.ShouldBe(own.ListingId);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-8/S8")]
+    public async Task Run_ChangedCounterpartsComeFirst_AndTheCapStillHolds()
+    {
+        var own = Own();
+        var ids = new List<Guid>();
+        for (var i = 0; i < 6; i++)
+        {
+            var other = Counterpart();
+            ids.Add(other.ListingId);
+            _h.MatchQuery.Rows.Add(Row(other.ListingId, distance: 0.05 + (i * 0.01)));
+        }
+
+        await _h.Matcher.RunAsync(own, Ct);
+        var changed = ids[5];
+        _h.MatchQuery.Rows.RemoveAll(row => row.ListingId == changed);
+        _h.MatchQuery.Rows.Add(Row(changed, distance: 0.3));
+        _h.Matching.MaxCounterpartRewrites = 2;
+
+        var run = await _h.Matcher.RunAsync(own, Ct);
+        await _h.Projector.WriteCounterpartsAsync(run.AffectedCounterparts, Ct);
+
+        run.AffectedCounterparts.Count.ShouldBe(6);
+        run.AffectedCounterparts[0].ShouldBe(changed);
+        _h.MatchRepo.ProjectionRequests.Count.ShouldBe(2);
+        _h.ProjectorLogger.Collector.GetSnapshot().ShouldContain(r => r.Id.Id == 9203);
     }
 
     [Fact]

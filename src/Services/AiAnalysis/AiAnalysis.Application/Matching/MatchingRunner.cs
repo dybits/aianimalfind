@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace AiAnalysis.Application.Matching;
 
 /// <summary>The outcome of one matching run.</summary>
-/// <param name="AffectedCounterparts">The listings whose result document must be rewritten (a pair was added, removed or changed).</param>
+/// <param name="AffectedCounterparts">The listings whose result document is rewritten: first those whose pair was added, removed or changed, then the counterparts of the other current pairs (a failed earlier write is repaired).</param>
 /// <param name="Candidates">How many candidates the query returned.</param>
 /// <param name="Stored">How many pairs were inserted or changed.</param>
 /// <param name="Deleted">How many pairs were deleted.</param>
@@ -19,7 +19,7 @@ public sealed record MatchRunResult(IReadOnlyList<Guid> AffectedCounterparts, in
 
 /// <summary>
 /// The vector matching of one listing (FEAT-017, ADR-0018 as amended): query the candidates, score them, keep what reaches the threshold, store the
-/// pairs and say which counterparts' documents changed. It is SQL only (no model call) and idempotent: an unchanged result writes nothing (D6). A
+/// pairs and say which counterparts' documents changed. It is SQL only (no model call) and idempotent: an unchanged result writes no pair (D6) and only re-sends the full-state documents of its counterparts. A
 /// listing that is not Active, has no embedding or an embedding of another model has no pairs: its stored pairs are deleted and nothing is queried.
 /// A failing query propagates (the trigger is retried); no pair is changed then.
 /// </summary>
@@ -103,7 +103,11 @@ public sealed class MatchingRunner(
         await pairs.UpsertAsync(toWrite, cancellationToken);
         await pairs.DeleteAsync([.. stale.Select(pair => (pair.LostListingId, pair.FoundListingId))], cancellationToken);
 
-        var outcome = new MatchRunResult([.. affected.Order()], rows.Count, toWrite.Count, stale.Count);
+        // Documents are full-state and idempotent, so every counterpart of the listing's current pairs (kept and stale) is rewritten, not only the
+        // ones whose pair changed: when an earlier write of a counterpart document failed, the retried trigger sees unchanged pairs and would
+        // otherwise never repair it. The changed ones come first, so the cap per run (MaxCounterpartRewrites) drops unchanged ones first.
+        var unchanged = kept.Select(pair => pair.CounterpartOf(listing.ListingId)).Where(id => !affected.Contains(id)).Distinct().Order();
+        var outcome = new MatchRunResult([.. affected.Order(), .. unchanged], rows.Count, toWrite.Count, stale.Count);
         Record(listing, outcome, started);
         return outcome;
     }
