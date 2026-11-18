@@ -63,6 +63,7 @@
 
         @if (_matches.Items is { Count: > 0 } items)
         {
+            <h3 data-ai-heading>@UiText.AiSuggestionsHeading</h3>
             <ul class="listing-list" data-ai-matches>
                 @foreach (var card in items)
                 {

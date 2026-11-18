@@ -23,7 +23,8 @@
             @UiText.DistanceBandText(Card.DistanceBand)@(UiText.DistanceBandText(Card.DistanceBand) is null ? null : " - ")@UiText.DaysApartText(Card.DaysApart)
         </p>
         <p class="match-score" data-score><strong>@Card.ScorePercent.ToString(CultureInfo.InvariantCulture)%</strong></p>
-        <ul class="reasons" aria-label="Why this is suggested">
+        <p class="hint" data-why>@UiText.WhyThisMatch</p>
+        <ul class="reasons" aria-label="@UiText.WhyThisMatch">
             @foreach (var reason in KnownReasons)
             {
                 <li data-reason="@reason.Code">@reason.Text</li>

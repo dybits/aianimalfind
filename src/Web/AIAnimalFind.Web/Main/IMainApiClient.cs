@@ -81,6 +81,9 @@ internal interface IMainApiClient
     /// <summary><c>DELETE /api/listings/{id}/matches/{counterpartId}/dismissal</c>: puts the counterpart back; success is 204.</summary>
     Task<MainResult<bool>> UndoDismissalAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/moderation/listings/{id}/matches</c>: the matches of any listing as staff see them (a Moderator or Admin).</summary>
+    Task<MainResult<ListingMatchesWire>> GetStaffMatchesAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/listings/{id}/photos/{photoId}?size=</c>: the answer is streamed; dispose it when the response has been written.</summary>
     Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken);
 }

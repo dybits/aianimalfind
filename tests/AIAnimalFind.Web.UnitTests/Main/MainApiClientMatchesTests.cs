@@ -141,6 +141,37 @@ public sealed class MainApiClientMatchesTests
         }
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-017/US-9/S4")]
+    [InlineData(200)]
+    [InlineData(401)]
+    [InlineData(403)]
+    [InlineData(404)]
+    [InlineData(429)]
+    [InlineData(503)]
+    public async Task StaffMatches_RouteAndFailures(int status)
+    {
+        var handler = StubHttpMessageHandler.Responding(
+            (HttpStatusCode)status,
+            status == 200 ? $$"""{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[{{CardJson}}]}""" : Problem("https://aianimalfind.dev/problems/listing-not-found", status),
+            status == 429 ? "30" : null);
+
+        var result = await Create(handler).GetStaffMatchesAsync(_id, Ct);
+
+        handler.Requests.Single().Uri.ShouldBe(new Uri($"https://main.test/api/moderation/listings/{_id:D}/matches"));
+        handler.Requests.Single().Method.ShouldBe(HttpMethod.Get);
+        handler.Requests.Single().Authorization.ShouldBe($"Bearer {AccessToken}");
+        if (status == 200)
+        {
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.Items!.Count.ShouldBe(1);
+        }
+        else
+        {
+            result.Failure.StatusCode.ShouldBe(status);
+        }
+    }
+
     [Fact]
     [Trait("AC", "FEAT-017/US-9/S4")]
     public async Task NobodySignedIn_IsASessionEndWithoutAnyRequest()

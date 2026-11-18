@@ -43,6 +43,7 @@ internal sealed partial class MainApiClient(
     internal const string MatchesOperation = "listing-matches";
     internal const string DismissMatchOperation = "dismiss-match";
     internal const string UndoDismissalOperation = "undo-dismissal";
+    internal const string StaffMatchesOperation = "staff-matches";
 
     /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
     internal const string ProblemTypePrefix = "https://aianimalfind.dev/problems/";
@@ -194,6 +195,12 @@ internal sealed partial class MainApiClient(
     {
         var message = new HttpRequestMessage(HttpMethod.Delete, $"api/listings/{id:D}/matches/{counterpartId:D}/dismissal");
         return await SendAsync<bool>(message, UndoDismissalOperation, options.Value.Timeout, HttpStatusCode.NoContent, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingMatchesWire>> GetStaffMatchesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/moderation/listings/{id:D}/matches");
+        return await SendAsync<ListingMatchesWire>(message, StaffMatchesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
     public async Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken)

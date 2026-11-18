@@ -29,6 +29,7 @@ public sealed class ModerationPagesTests : WebTestContext
     public ModerationPagesTests()
     {
         MainClientDefaults.NoMatches(_main);
+        MainClientDefaults.NoStaffMatches(_main);
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
@@ -861,5 +862,54 @@ public sealed class ModerationPagesTests : WebTestContext
 
         cut.FindAll("img[src='x']").ShouldBeEmpty();
         cut.Find("[data-reports] li").TextContent.ShouldContain("<img src=x onerror=alert(1)>");
+    }
+
+    // ---- staff matches (FEAT-017 T28) ----
+
+    private static MatchCardWire StaffCard(string kind) => new()
+    {
+        ListingId = Guid.Parse("c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37"),
+        Kind = kind,
+        Title = "Lost cat - Antakalnis",
+        Type = "Lost",
+        Species = "Cat",
+        OccurredOn = new DateOnly(2026, 10, 15),
+        AreaText = "Vilnius",
+        ScorePercent = kind == "Chip" ? 100 : 77,
+        DistanceBand = "Under1Km",
+        DaysApart = 1,
+        Reasons = [kind == "Chip" ? "SameMicrochip" : "SameSpecies"],
+    };
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S4")]
+    public void Staff_Section_Renders_ForStaffOnly()
+    {
+        StaffReturns(Staff());
+        _main.Setup(m => m.GetStaffMatchesAsync(_listingId, Any)).ReturnsAsync(MainResult<ListingMatchesWire>.Success(
+            new ListingMatchesWire { AnalysisState = "Analysed", ChipItems = [StaffCard("Chip")], Items = [StaffCard("Vector")] }));
+
+        var cut = RenderStaff();
+
+        var section = cut.Find("[data-staff-matches]");
+        section.QuerySelector("h2")!.TextContent.ShouldBe("Matches (staff)");
+        section.QuerySelectorAll("[data-match-card]").Length.ShouldBe(2);
+        section.QuerySelectorAll("form").Length.ShouldBe(0);
+        section.TextContent.ShouldNotContain("985112345678901");
+        typeof(StaffListing).GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false).Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single().Policy.ShouldBe("Moderator");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S4")]
+    public void Staff_Section_Failure_DoesNotBreakPage()
+    {
+        StaffReturns(Staff());
+        _main.Setup(m => m.GetStaffMatchesAsync(_listingId, Any)).ReturnsAsync(MainResult<ListingMatchesWire>.Failed(Failure(503)));
+
+        var cut = RenderStaff();
+
+        cut.Find("[data-staff-matches-unavailable]").TextContent.ShouldBe(UiText.StaffMatchesUnavailable);
+        cut.Find("h1").TextContent.ShouldBe("Found cat - Antakalnis");
+        cut.FindAll("[data-reports]").ShouldNotBeNull();
     }
 }

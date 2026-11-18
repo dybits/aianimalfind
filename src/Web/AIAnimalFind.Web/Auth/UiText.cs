@@ -286,7 +286,11 @@ internal static class UiText
     public const string RemovedFromList = "Removed from the list";
     public const string UndoDismissal = "Undo";
     public const string MatchActionFailed = "That did not work. Try again in a moment.";
-    public const string NoLikelyMatches = "No likely matches yet. We look again when new listings arrive.";
+    public const string NoLikelyMatches = "No likely matches yet. We will keep looking as new listings arrive.";
+    public const string AiSuggestionsHeading = "AI suggestions - may be wrong";
+    public const string WhyThisMatch = "Why this match";
+    public const string StaffMatchesHeading = "Matches (staff)";
+    public const string StaffMatchesUnavailable = "The matches could not be loaded right now.";
     public const string AnalysisPending = "We are still analysing your photo.";
     public const string AnalysisUnusable = "We could not use this photo; add a clearer photo.";
     public const string AnalysisFailed = "The analysis did not finish. We will try again later.";
@@ -310,8 +314,8 @@ internal static class UiText
     {
         "SameMicrochip" => SameMicrochip,
         "SameSpecies" => "Same species",
-        "SimilarAppearance" => "Looks similar",
-        "VerySimilarAppearance" => "Looks very similar",
+        "SimilarAppearance" => "Similar appearance",
+        "VerySimilarAppearance" => "Very similar appearance",
         "Nearby" => "Nearby",
         "CloseInTime" => "Close in time",
         _ => null,

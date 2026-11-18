@@ -273,7 +273,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         cut.Find("[data-possible-matches]").GetAttribute("aria-labelledby").ShouldBe("possible-matches-heading");
         cut.Find("[data-score]").TextContent.ShouldBe("82%");
         cut.Find("[data-match-card] img, [data-match-card] .no-photo").ShouldNotBeNull();
-        cut.FindAll("[data-reason]").Select(r => r.TextContent).ShouldBe(["Same species", "Looks similar"]);
+        cut.FindAll("[data-reason]").Select(r => r.TextContent).ShouldBe(["Same species", "Similar appearance"]);
     }
 
     [Fact]
@@ -288,6 +288,67 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         section.ShouldNotContain(Chip);
         section.ShouldNotContain("mailto:", Case.Insensitive);
         section.ShouldNotContain("tel:", Case.Insensitive);
+    }
+
+    // ---- AI suggestions (FEAT-017 T28) ----
+
+    private static ListingMatchesWire WithSuggestions(params MatchCardWire[] items) =>
+        new() { AnalysisState = "Analysed", ChipItems = [], MoreChipMatches = 0, Items = [.. items] };
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S1")]
+    public void Vector_Cards_ShowReasonsPercentBandDays()
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(WithSuggestions(Card("Vector", ["SameSpecies", "VerySimilarAppearance", "Nearby", "CloseInTime"], 91)));
+
+        var card = RenderDetails().Find("[data-ai-matches] [data-match-card]");
+
+        card.QuerySelector("[data-score]")!.TextContent.ShouldBe("91%");
+        card.QuerySelectorAll("[data-reason]").Select(r => r.TextContent).ShouldBe(["Same species", "Very similar appearance", "Nearby", "Close in time"]);
+        card.QuerySelector("[data-distance-days]")!.TextContent.ShouldContain("1 to 5 km away");
+        card.QuerySelector("[data-distance-days]")!.TextContent.ShouldContain("1 day apart");
+        card.QuerySelector("[data-why]")!.TextContent.ShouldBe(UiText.WhyThisMatch);
+        card.GetAttribute("data-kind").ShouldBe("vector");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S2")]
+    public void Vector_Empty_ShowsNoLikelyMatchesText()
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(WithSuggestions());
+
+        var cut = RenderDetails();
+
+        cut.Find("[data-no-matches]").TextContent.ShouldBe("No likely matches yet. We will keep looking as new listings arrive.");
+        cut.FindAll("[data-ai-heading]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S1")]
+    public void Vector_Label_IsAiSuggestionsMayBeWrong()
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(WithSuggestions(Card("Vector", ["SameSpecies"], 70)));
+
+        RenderDetails().Find("[data-ai-heading]").TextContent.ShouldBe("AI suggestions - may be wrong");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S5")]
+    public async Task Vector_A11y_KeyboardFormsAndTextScore_DismissPosts()
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(WithSuggestions(Card("Vector", ["SameSpecies"], 70)));
+        _main.Setup(m => m.DismissMatchAsync(_id, _counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<bool>.Success(true));
+        var cut = RenderDetails();
+
+        cut.Find("[data-ai-matches] [data-score]").TextContent.ShouldBe("70%");
+        cut.Find("[data-ai-matches] button[type=submit]").TextContent.ShouldBe(UiText.NotTheSameAnimal);
+        await cut.Find("[data-ai-matches] form").SubmitAsync();
+
+        _main.Verify(m => m.DismissMatchAsync(_id, _counterpart, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ---- My listings badge ----

@@ -10,4 +10,9 @@ internal static class MainClientDefaults
     public static void NoMatches(Mock<IMainApiClient> main) =>
         main.Setup(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(MainResult<ListingMatchesWire>.Success(new ListingMatchesWire { AnalysisState = "Analysed", ChipItems = [], Items = [] }));
+
+    /// <summary>The staff matches call answers "analysed, nothing found".</summary>
+    public static void NoStaffMatches(Mock<IMainApiClient> main) =>
+        main.Setup(m => m.GetStaffMatchesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingMatchesWire>.Success(new ListingMatchesWire { AnalysisState = "Analysed", ChipItems = [], Items = [] }));
 }
