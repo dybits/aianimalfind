@@ -3,6 +3,7 @@ using AiAnalysis.Application;
 using AiAnalysis.Application.Abstractions;
 using AiAnalysis.Application.Chain;
 using AiAnalysis.Application.Guards;
+using AiAnalysis.Application.Matching;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Application.Projection;
 using AiAnalysis.Domain;
@@ -85,6 +86,9 @@ internal sealed class ChainHarness : IDisposable
             .Returns(Task.CompletedTask);
 
         Metrics = new AiMetrics(_meters);
+        MatchRepo = new FakeMatchRepository(Repo);
+        Projector = new ResultProjector(Results.Object, MatchRepo, Options.Create(Matching), Time, Metrics, ProjectorLogger);
+        Matcher = new MatchingRunner(MatchQuery, MatchRepo, Embeddings.Object, Options.Create(Matching), Time, Metrics, MatcherLogger);
         Availability = new AiAvailability(Options.Create(Ai), Options.Create(Key), AvailabilityLogger);
         Guard = new UsageGuard(Availability, Repo, Options.Create(Ai), Time, Metrics);
         Runner = new AnalysisChainRunner(
@@ -96,7 +100,8 @@ internal sealed class ChainHarness : IDisposable
             Photos.Object,
             Guard,
             Availability,
-            new ResultProjector(Results.Object, Time),
+            Projector,
+            Matcher,
             Marker.Object,
             Options.Create(Ai),
             Time,
@@ -114,6 +119,20 @@ internal sealed class ChainHarness : IDisposable
     public AnthropicKeyOptions Key { get; }
 
     public FakeAiRepository Repo { get; } = new();
+
+    public FakeMatchRepository MatchRepo { get; }
+
+    public FakeMatchQuery MatchQuery { get; } = new();
+
+    public MatchingOptions Matching { get; } = new();
+
+    public ResultProjector Projector { get; }
+
+    public MatchingRunner Matcher { get; }
+
+    public FakeLogger<ResultProjector> ProjectorLogger { get; } = new();
+
+    public FakeLogger<MatchingRunner> MatcherLogger { get; } = new();
 
     public FakeTimeProvider Time { get; } = new(Now);
 

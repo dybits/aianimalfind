@@ -25,6 +25,11 @@ public sealed class AiMetrics : IDisposable
     private readonly Counter<long> _contextInjection;
     private readonly Counter<long> _contextScrubbed;
     private readonly Counter<long> _held;
+    private readonly Counter<long> _matchRuns;
+    private readonly Counter<long> _pairsStored;
+    private readonly Counter<long> _pairsDeleted;
+    private readonly Counter<long> _documentsRewritten;
+    private readonly Histogram<double> _matchDuration;
     private readonly Histogram<double> _chainDuration;
     private readonly Histogram<double> _claudeDuration;
 
@@ -50,6 +55,11 @@ public sealed class AiMetrics : IDisposable
         _contextInjection = _meter.CreateCounter<long>("ai.context.injection_suspected", description: "Context answers where the model reported instructions in the author text.");
         _contextScrubbed = _meter.CreateCounter<long>("ai.context.output_scrubbed", description: "Contacts the scrubber removed from the extracted facts, by category.");
         _held = _meter.CreateCounter<long>("ai.analysis.held", description: "Chain cycles that made no call because the listing has a live chip match.");
+        _matchRuns = _meter.CreateCounter<long>("ai.match.runs", description: "Vector matching runs of a listing.");
+        _pairsStored = _meter.CreateCounter<long>("ai.match.pairs_stored", description: "Pairs inserted or changed.");
+        _pairsDeleted = _meter.CreateCounter<long>("ai.match.pairs_deleted", description: "Pairs deleted (no longer suggested, or the listing went away).");
+        _documentsRewritten = _meter.CreateCounter<long>("ai.match.documents_rewritten", description: "Counterpart result documents rewritten because a pair changed.");
+        _matchDuration = _meter.CreateHistogram<double>("ai.match.duration", unit: "ms", description: "Duration of one matching run.");
         _chainDuration = _meter.CreateHistogram<double>("ai.chain.duration", unit: "ms", description: "Duration of one chain run.");
         _claudeDuration = _meter.CreateHistogram<double>("ai.claude.duration", unit: "ms", description: "Duration of one model call.");
     }
@@ -104,6 +114,36 @@ public sealed class AiMetrics : IDisposable
     }
 
     public void AnalysisHeld() => _held.Add(1);
+
+    public void MatchRun(double durationMs)
+    {
+        _matchRuns.Add(1);
+        _matchDuration.Record(durationMs);
+    }
+
+    public void PairsStored(int count)
+    {
+        if (count > 0)
+        {
+            _pairsStored.Add(count);
+        }
+    }
+
+    public void PairsDeleted(int count)
+    {
+        if (count > 0)
+        {
+            _pairsDeleted.Add(count);
+        }
+    }
+
+    public void DocumentsRewritten(int count)
+    {
+        if (count > 0)
+        {
+            _documentsRewritten.Add(count);
+        }
+    }
 
     public void ChainRun(double durationMs) => _chainDuration.Record(durationMs);
 

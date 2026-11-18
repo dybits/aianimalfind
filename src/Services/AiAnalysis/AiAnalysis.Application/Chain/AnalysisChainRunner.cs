@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using AiAnalysis.Application.Abstractions;
 using AiAnalysis.Application.Guards;
+using AiAnalysis.Application.Matching;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Application.Projection;
 using AiAnalysis.Application.Reconcile;
@@ -30,6 +31,7 @@ public sealed class AnalysisChainRunner(
     UsageGuard guard,
     AiAvailability availability,
     ResultProjector projector,
+    MatchingRunner matcher,
     IMaintenanceMarker marker,
     IOptions<AiOptions> options,
     TimeProvider time,
@@ -100,7 +102,7 @@ public sealed class AnalysisChainRunner(
             // photo loop, so the analysis and the context row are never cleared for a held listing.
             listing.SetAnalysisState(listing.Embedding is null ? AnalysisState.Held : AnalysisState.Analysed, listing.Notice);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            await projector.WriteAsync(listing, cancellationToken);
+            await FinishAsync(listing, cancellationToken);
             metrics.AnalysisHeld();
             AiLog.AnalysisHeld(logger, listingId);
             return default;
@@ -325,7 +327,7 @@ public sealed class AnalysisChainRunner(
         var embedded = await UpdateAnalysisAsync(listing, included, merged, facts, cancellationToken);
         listing.SetAnalysisState(StateOf(listing, included.Count, disabled), notice);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await projector.WriteAsync(listing, cancellationToken);
+        await FinishAsync(listing, cancellationToken);
 
         return new CycleSummary(calls, reused, embedded);
 
@@ -448,6 +450,17 @@ public sealed class AnalysisChainRunner(
             await repository.RenewLeaseAsync(listingId, owner, time.GetUtcNow(), settings.LeaseDuration, cancellationToken);
             return usableFacts;
         }
+    }
+
+    /// <summary>
+    /// The end of a cycle (a held listing too): the vector matching (SQL only), then the listing's own result document, then the documents of the
+    /// counterparts whose pairs changed. A failure propagates, the trigger is retried and every step is idempotent.
+    /// </summary>
+    private async Task FinishAsync(AiListing listing, CancellationToken cancellationToken)
+    {
+        var run = await matcher.RunAsync(listing, cancellationToken);
+        await projector.WriteAsync(listing, cancellationToken);
+        await projector.WriteCounterpartsAsync(run.AffectedCounterparts, cancellationToken);
     }
 
     private async Task DeferContextAsync(AiListing listing, DateTimeOffset until, string reason, CancellationToken cancellationToken)

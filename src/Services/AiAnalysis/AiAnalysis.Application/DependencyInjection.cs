@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<AiAvailability>();
 
         services.AddScoped<UsageGuard>();
+        services.AddScoped<MatchingRunner>();
         services.AddScoped<ResultProjector>();
         services.AddScoped<AnalysisChainRunner>();
         services.AddScoped<ReconcileListingHandler>();
