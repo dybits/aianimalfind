@@ -251,4 +251,130 @@ public sealed class EvaluationToolTests
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", """{"unknownMember":1}"""));
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", "nope"));
     }
+
+    // ---- report and program ----
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S2")]
+    public void Report_ComparisonTable_HasBothVariantsAndAllMetrics()
+    {
+        var table = ReportWriter.Table([("similarity-only", Metrics.Compute([2, 5])), ("full", Metrics.Compute([1, 1]))]);
+
+        foreach (var word in new[] { "similarity-only", "full", "recall@1", "recall@5", "recall@10", "MRR", "queries" })
+        {
+            table.ShouldContain(word);
+        }
+
+        table.ShouldContain("1.000");
+        var csv = ReportWriter.Csv([("a,b", Metrics.Compute([1]))]);
+        csv.ShouldContain("variant,queries,recall_at_1,recall_at_5,recall_at_10,mrr");
+        csv.ShouldContain("\"a,b\",1,1.000,1.000,1.000,1.000");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S2")]
+    public void Program_Synthetic_PrintsBothVariants_ExitCode0()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = Program.Run(["--synthetic", "30", "--seed", "5"], output, error);
+
+        code.ShouldBe(0);
+        output.ToString().ShouldContain("similarity-only");
+        output.ToString().ShouldContain("full");
+        error.ToString().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-12/S1")]
+    [InlineData("--bogus")]
+    [InlineData("--set")]
+    [InlineData("--set", "missing-file-that-does-not-exist.json")]
+    [InlineData("--synthetic", "abc")]
+    [InlineData("--synthetic", "0")]
+    public void Program_BadArguments_ExitCode2_NoStackTrace(params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = Program.Run(args, output, error);
+
+        code.ShouldBe(2);
+        error.ToString().ShouldStartWith("Error:");
+        error.ToString().ShouldNotContain(" at ");
+        error.ToString().ShouldNotContain("Exception");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S1")]
+    public void Program_NeitherOrBothInputs_ExitCode2()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Program.Run([], output, error).ShouldBe(2);
+        Program.Run(["--set", "a.json", "--synthetic", "5"], output, error).ShouldBe(2);
+        Program.Run(["--help"], output, error).ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S2")]
+    public void Program_SetFileAndCsv_RoundTrip()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "eval-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var set = Path.Combine(directory, "set.json");
+            var csv = Path.Combine(directory, "out.csv");
+            File.WriteAllText(set, ValidJson());
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            var code = Program.Run(["--set", set, "--csv", csv], output, error);
+
+            code.ShouldBe(0);
+            File.ReadAllText(csv).ShouldContain("full,1,1.000");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S3")]
+    public void Tool_HasNoReferenceToInfrastructureOrAzure()
+    {
+        var references = typeof(Program).Assembly.GetReferencedAssemblies().Select(name => name.Name ?? string.Empty).ToList();
+
+        references.ShouldNotContain(name => name.Contains("Infrastructure", StringComparison.OrdinalIgnoreCase));
+        references.ShouldNotContain(name => name.StartsWith("Azure", StringComparison.OrdinalIgnoreCase));
+        references.ShouldNotContain(name => name.StartsWith("Microsoft.Data.SqlClient", StringComparison.OrdinalIgnoreCase));
+        references.ShouldNotContain(name => name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.OrdinalIgnoreCase));
+        references.ShouldNotContain(name => name.StartsWith("Anthropic", StringComparison.OrdinalIgnoreCase));
+        references.ShouldNotContain("AiAnalysis.Functions");
+        references.ShouldContain("AiAnalysis.Application");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S3")]
+    public void Tool_IsNotPackableAndNoServiceReferencesIt()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "AIAnimalFind.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        root.ShouldNotBeNull();
+        File.ReadAllText(Path.Combine(root.FullName, "tools", "AiAnalysis.Evaluation", "AiAnalysis.Evaluation.csproj")).ShouldContain("<IsPackable>false</IsPackable>");
+        foreach (var project in Directory.EnumerateFiles(Path.Combine(root.FullName, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            File.ReadAllText(project).ShouldNotContain("AiAnalysis.Evaluation");
+        }
+
+        _ = JsonDocument.Parse("{}");
+    }
 }
