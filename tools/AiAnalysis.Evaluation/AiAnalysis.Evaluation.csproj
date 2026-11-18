@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The offline evaluation tool of the vector matching (FEAT-017 US-12). A console program that ranks a labelled set with the same pure code as the
+    service (CandidateFilter, HybridScorer, MatchWindow). It is not part of the product: no service references it, it is not packed or published,
+    and it reads no Azure resource and no network. It references the pure layers only (no Infrastructure).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <RootNamespace>AiAnalysis.Evaluation</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Domain\AiAnalysis.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Application\AiAnalysis.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiAnalysis.Evaluation.UnitTests" />
+  </ItemGroup>
+
+</Project>
