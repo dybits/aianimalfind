@@ -46,6 +46,30 @@ public sealed class EvaluationToolTests
         (values.Queries, values.RecallAt1, values.RecallAt5, values.RecallAt10, values.Mrr).ShouldBe((0, 0, 0, 0, 0));
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S1")]
+    public void Metrics_RankBeyondTen_CountsOnlyInMrr_AndRank5And10AreInclusive()
+    {
+        // Hand computed: ranks 5, 10, 11 and a miss. recall@5 = 1/4, recall@10 = 2/4, MRR = (1/5 + 1/10 + 1/11 + 0) / 4.
+        var values = Metrics.Compute([5, 10, 11, null]);
+
+        values.RecallAt1.ShouldBe(0);
+        values.RecallAt5.ShouldBe(0.25);
+        values.RecallAt10.ShouldBe(0.5);
+        values.Mrr.ShouldBe((1.0 / 5 + 1.0 / 10 + 1.0 / 11) / 4, 1e-12);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-12/S1")]
+    public void Metrics_AllFirst_IsOne_AllMissed_IsZero()
+    {
+        var perfect = Metrics.Compute([1, 1, 1]);
+        (perfect.RecallAt1, perfect.RecallAt5, perfect.RecallAt10, perfect.Mrr).ShouldBe((1, 1, 1, 1));
+
+        var none = Metrics.Compute([null, null]);
+        (none.RecallAt1, none.RecallAt5, none.RecallAt10, none.Mrr).ShouldBe((0, 0, 0, 0));
+    }
+
     // ---- ranking ----
 
     [Fact]
