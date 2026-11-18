@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using AiAnalysis.Domain;
 using AiAnalysis.Infrastructure.Persistence;
 using AiAnalysis.Infrastructure.Persistence.Migrations;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
