@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddMetrics();
 
         services.AddOptions<AiOptions>().Bind(configuration.GetSection(AiOptions.SectionName)).ValidateOnStart();
+        services.AddOptions<AiAnalysis.Application.Matching.MatchingOptions>().Bind(configuration.GetSection(AiAnalysis.Application.Matching.MatchingOptions.SectionName)).ValidateOnStart();
 
         // The key is a secret from Key Vault; it may be absent or the placeholder, which is not a start-up error.
         services.AddOptions<AnthropicKeyOptions>().Bind(configuration.GetSection(AnthropicKeyOptions.SectionName));

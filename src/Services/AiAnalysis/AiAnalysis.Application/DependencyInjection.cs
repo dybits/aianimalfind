@@ -1,5 +1,6 @@
 using AiAnalysis.Application.Chain;
 using AiAnalysis.Application.Guards;
+using AiAnalysis.Application.Matching;
 using AiAnalysis.Application.Maintenance;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Application.Projection;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AiOptions>, AiOptionsValidator>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MatchingOptions>, MatchingOptionsValidator>());
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<AiMetrics>();
