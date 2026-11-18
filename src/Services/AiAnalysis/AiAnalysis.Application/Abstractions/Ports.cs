@@ -301,3 +301,28 @@ public interface IAiRepository
     /// <summary>The earliest time anything is due (a deferred photo or a purge); <see langword="null"/> when nothing waits.</summary>
     Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>What the document of a counterpart needs of its listing (FEAT-017).</summary>
+public sealed record CounterpartDocRow(Guid ListingId, long SourceVersion, AnalysisState AnalysisState, ListingNotice Notice, string? EmbeddingModelId, AiListingStatus Status);
+
+/// <summary>The stored pairs (<c>ai.MatchCandidates</c>). Derived data; every method is a bounded, batched statement (no round trip per row).</summary>
+public interface IMatchRepository
+{
+    /// <summary>The pairs a listing is in, on either side.</summary>
+    Task<IReadOnlyList<MatchCandidate>> GetPairsOfAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>Inserts new pairs and updates the result of existing ones, in one save.</summary>
+    Task UpsertAsync(IReadOnlyList<MatchCandidate> pairs, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the given pairs (Lost id, Found id) in one save.</summary>
+    Task DeleteAsync(IReadOnlyCollection<(Guid Lost, Guid Found)> pairs, CancellationToken cancellationToken);
+
+    /// <summary>Deletes every pair of a listing and returns the other side of each.</summary>
+    Task<IReadOnlyList<Guid>> DeletePairsOfAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>The best <paramref name="take"/> pairs of each listing by score (best first, ties by counterpart id).</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<MatchCandidate>>> GetTopPairsAsync(IReadOnlyCollection<Guid> listingIds, int take, CancellationToken cancellationToken);
+
+    /// <summary>The facts the result document of the given listings needs (listings that do not exist are missing from the answer).</summary>
+    Task<IReadOnlyList<CounterpartDocRow>> GetProjectionRowsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
+}

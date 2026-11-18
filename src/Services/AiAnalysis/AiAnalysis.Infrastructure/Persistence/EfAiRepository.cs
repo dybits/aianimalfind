@@ -37,10 +37,16 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
 
     public async Task DeleteListingAsync(Guid listingId, CancellationToken cancellationToken)
     {
-        // Photos, steps, traits, colours, embedding and work rows go with it through the cascading foreign keys.
+        // The pairs of both sides first (their foreign keys are NoAction), then the listing; photos, steps, traits, colours, embedding and work
+        // rows go with it through the cascading foreign keys.
+        await PairsOf(listingId).ExecuteDeleteAsync(cancellationToken);
         await db.Listings.Where(listing => listing.ListingId == listingId).ExecuteDeleteAsync(cancellationToken);
         db.ChangeTracker.Clear();
     }
+
+    /// <summary>The pairs a listing is in, on either side (internal so a test can translate it and pin that the delete uses it).</summary>
+    internal IQueryable<MatchCandidate> PairsOf(Guid listingId) =>
+        db.MatchCandidates.Where(pair => pair.LostListingId == listingId || pair.FoundListingId == listingId);
 
     public async Task<IReadOnlyList<PhotoStep>> GetStepsAsync(Guid listingId, CancellationToken cancellationToken) =>
         await db.PhotoSteps

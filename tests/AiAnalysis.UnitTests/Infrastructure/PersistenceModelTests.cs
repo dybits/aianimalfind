@@ -12,7 +12,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// </summary>
 public sealed class PersistenceModelTests : IDisposable
 {
-    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingContexts", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
+    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingContexts", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "MatchCandidates", "PhotoSteps", "Photos"];
 
     private readonly AiDbContext _db = new DesignTimeAiDbContextFactory().CreateDbContext([]);
 
@@ -171,11 +171,12 @@ public sealed class PersistenceModelTests : IDisposable
     {
         var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().Migrations;
 
-        migrations.Count.ShouldBe(4);
+        migrations.Count.ShouldBe(5);
         migrations.Keys.First().ShouldEndWith("_InitialAiSchema");
         migrations.Keys.ElementAt(1).ShouldEndWith("_AddAuthorCalls");
         migrations.Keys.ElementAt(2).ShouldEndWith("_AddAuthorContext");
-        migrations.Keys.Last().ShouldEndWith("_AddAnalysisHold");
+        migrations.Keys.ElementAt(3).ShouldEndWith("_AddAnalysisHold");
+        migrations.Keys.Last().ShouldEndWith("_AddMatchCandidates");
         foreach (var type in migrations.Values)
         {
             type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
@@ -215,6 +216,32 @@ public sealed class PersistenceModelTests : IDisposable
 
         design.FindEntityType(typeof(AiListing))!.GetCheckConstraints().Single(c => c.Name == "CK_Listings_AnalysisState").Sql.ShouldBe("[AnalysisState] BETWEEN 0 AND 6");
         ((byte)AnalysisState.Held).ShouldBe((byte)6);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-8/S1")]
+    public void Model_MatchCandidates_KeyIndexesAndNoActionForeignKeys()
+    {
+        var pair = _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(MatchCandidate))!;
+
+        pair.FindPrimaryKey()!.Properties.Select(p => p.Name).ShouldBe(["LostListingId", "FoundListingId"]);
+        pair.GetIndexes().Select(i => i.GetDatabaseName()).ShouldBe(["IX_MatchCandidates_FoundListingId", "IX_MatchCandidates_Lost_Score"], ignoreOrder: true);
+        pair.GetIndexes().Single(i => i.GetDatabaseName() == "IX_MatchCandidates_FoundListingId").GetIncludeProperties().ShouldBe(["Score"]);
+        pair.GetIndexes().Single(i => i.GetDatabaseName() == "IX_MatchCandidates_Lost_Score").IsDescending.ShouldBe([false, true]);
+        pair.GetForeignKeys().Count().ShouldBe(2);
+        pair.GetForeignKeys().ShouldAllBe(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-8/S1")]
+    public void Model_MatchCandidates_ScoreIsDecimal43AndChecked()
+    {
+        var design = _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(MatchCandidate))!;
+
+        design.FindProperty(nameof(MatchCandidate.Score))!.GetColumnType().ShouldBe("decimal(4,3)");
+        design.FindProperty(nameof(MatchCandidate.Similarity))!.GetColumnType().ShouldBe("decimal(4,3)");
+        design.GetCheckConstraints().Single().Sql.ShouldBe("[Score] BETWEEN 0 AND 1");
+        design.FindProperty(nameof(MatchCandidate.ModelId))!.GetColumnType().ShouldBe("varchar(64)");
     }
 
     [Fact]

@@ -310,3 +310,40 @@ internal sealed class AuthorCallConfiguration : IEntityTypeConfiguration<AuthorC
         builder.HasIndex(call => new { call.AuthorRef, call.CreatedAt }, "IX_AuthorCalls_AuthorRef_CreatedAt");
     }
 }
+
+/// <summary>
+/// <c>ai.MatchCandidates</c> (FEAT-017): the key is the pair, both foreign keys are NoAction (two cascade paths from one table are not allowed),
+/// so <c>DeleteListingAsync</c> deletes the pairs of both sides first.
+/// </summary>
+internal sealed class MatchCandidateConfiguration : IEntityTypeConfiguration<MatchCandidate>
+{
+    internal const string FoundIndex = "IX_MatchCandidates_FoundListingId";
+    internal const string LostScoreIndex = "IX_MatchCandidates_Lost_Score";
+
+    public void Configure(EntityTypeBuilder<MatchCandidate> builder)
+    {
+        builder.ToTable(
+            "MatchCandidates",
+            table =>
+            {
+                table.HasCheckConstraint("CK_MatchCandidates_Score", "[Score] BETWEEN 0 AND 1");
+            });
+
+        builder.HasKey(pair => new { pair.LostListingId, pair.FoundListingId });
+        builder.Property(pair => pair.LostListingId).ValueGeneratedNever();
+        builder.Property(pair => pair.FoundListingId).ValueGeneratedNever();
+        builder.Property(pair => pair.Score).HasColumnType("decimal(4,3)");
+        builder.Property(pair => pair.Similarity).HasColumnType("decimal(4,3)");
+        builder.Property(pair => pair.DistanceMetres);
+        builder.Property(pair => pair.DaysApart);
+        builder.Property(pair => pair.ReasonMask);
+        builder.Property(pair => pair.ModelId).IsRequired().HasMaxLength(64).IsUnicode(false);
+        builder.Property(pair => pair.ComputedAt);
+
+        builder.HasOne<AiListing>().WithMany().HasForeignKey(pair => pair.LostListingId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<AiListing>().WithMany().HasForeignKey(pair => pair.FoundListingId).OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasIndex(pair => pair.FoundListingId, FoundIndex).IncludeProperties(pair => pair.Score);
+        builder.HasIndex(pair => new { pair.LostListingId, pair.Score }, LostScoreIndex).IsDescending(false, true);
+    }
+}

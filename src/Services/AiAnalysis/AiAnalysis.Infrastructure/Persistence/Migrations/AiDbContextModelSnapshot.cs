@@ -414,6 +414,53 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.ToTable("ListingWork", "ai");
                 });
 
+            modelBuilder.Entity("AiAnalysis.Domain.MatchCandidate", b =>
+                {
+                    b.Property<Guid>("LostListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FoundListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<short>("DaysApart")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("DistanceMetres")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("ReasonMask")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("decimal(4,3)");
+
+                    b.Property<decimal>("Similarity")
+                        .HasColumnType("decimal(4,3)");
+
+                    b.HasKey("LostListingId", "FoundListingId");
+
+                    b.HasIndex(new[] { "FoundListingId" }, "IX_MatchCandidates_FoundListingId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "FoundListingId" }, "IX_MatchCandidates_FoundListingId"), new[] { "Score" });
+
+                    b.HasIndex(new[] { "LostListingId", "Score" }, "IX_MatchCandidates_Lost_Score")
+                        .IsDescending(false, true);
+
+                    b.ToTable("MatchCandidates", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchCandidates_Score", "[Score] BETWEEN 0 AND 1");
+                        });
+                });
+
             modelBuilder.Entity("AiAnalysis.Domain.PhotoStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -540,6 +587,21 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                         .WithOne("Work")
                         .HasForeignKey("AiAnalysis.Domain.ListingWork", "ListingId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AiAnalysis.Domain.MatchCandidate", b =>
+                {
+                    b.HasOne("AiAnalysis.Domain.AiListing", null)
+                        .WithMany()
+                        .HasForeignKey("FoundListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AiAnalysis.Domain.AiListing", null)
+                        .WithMany()
+                        .HasForeignKey("LostListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 

@@ -34,6 +34,8 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options) : DbConte
 
     public DbSet<AuthorCall> AuthorCalls => Set<AuthorCall>();
 
+    public DbSet<MatchCandidate> MatchCandidates => Set<MatchCandidate>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -51,5 +53,6 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options) : DbConte
         modelBuilder.ApplyConfiguration(new ListingWorkConfiguration());
         modelBuilder.ApplyConfiguration(new DailyUsageConfiguration());
         modelBuilder.ApplyConfiguration(new AuthorCallConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchCandidateConfiguration());
     }
 }

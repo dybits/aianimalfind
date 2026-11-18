@@ -65,6 +65,7 @@ public static class DependencyInjection
             options.UseAiSqlServer(provider.GetRequiredService<IOptions<AiDatabaseOptions>>().Value.ConnectionString));
         services.AddScoped<EfAiRepository>();
         services.AddScoped<IAiRepository>(provider => provider.GetRequiredService<EfAiRepository>());
+        services.AddScoped<IMatchRepository, EfMatchRepository>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<EfAiRepository>());
 
         services.AddSingleton<IListingStateReader>(provider => new BlobListingStateReader(
