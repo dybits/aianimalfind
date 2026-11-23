@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Browser (end-to-end) tests of the Web app. The only exception to the "unit tests only" rule (decision 2026-11-24, for the
+    front-end requirements). They drive a real Chromium through Playwright against a RUNNING system (Web, gateway, Auth and
+    Main) and are skipped unless E2E_BASE_URL is set, so a plain `dotnet test` and the CI pipeline never need a browser or a
+    server. How to run them: README.md next to this file.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+</Project>

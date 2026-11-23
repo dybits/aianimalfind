@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 670" width="1180" height="670" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>AIAnimalFind Web - main user flows</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3d3a35"/></marker></defs>
+<rect width="1180" height="670" fill="#fbf9f4"/>
+<text x="24" y="34" font-size="18" font-weight="700" fill="#1f1d1a">AIAnimalFind Web - main user flows</text>
+<text x="24" y="54" font-size="12" fill="#6a6458">Each box is a page; every form validates on the server and comes back with an error summary and field messages when refused</text>
+<rect x="12" y="70" width="1156" height="128" rx="10" fill="#fdf1d6" stroke="#c9bfa9"/>
+<text x="24" y="92" font-size="14" font-weight="700" fill="#1f1d1a">1. Owner of a lost pet</text>
+<rect x="24" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="97.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Home</text>
+<text x="97.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">“I lost a pet”</text>
+<path d="M170,133.0 L188,133.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="188" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="261.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Sign in / Register</text>
+<text x="261.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">returns to the form</text>
+<path d="M334,133.0 L352,133.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="352" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="425.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">New listing</text>
+<text x="425.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">photos, map, details</text>
+<path d="M498,133.0 L516,133.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="516" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="589.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Listing details</text>
+<text x="589.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">own view, exact point</text>
+<path d="M662,133.0 L680,133.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="680" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="753.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Possible matches</text>
+<text x="753.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">chip first, then AI</text>
+<path d="M826,133.0 L844,133.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="844" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="917.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Contact the finder</text>
+<text x="917.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">or “Not my pet”</text>
+<path d="M990,133.0 L1008,133.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1008" y="106" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="1081.0" y="128" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Close listing</text>
+<text x="1081.0" y="146" font-size="11" text-anchor="middle" fill="#6a6458">reason: Reunited</text>
+<text x="352" y="180" font-size="11.5" fill="#8a3b2e">↳ errors → same form, summary + field messages</text>
+<rect x="12" y="210" width="1156" height="128" rx="10" fill="#e8f0e4" stroke="#c9bfa9"/>
+<text x="24" y="232" font-size="14" font-weight="700" fill="#1f1d1a">2. Finder of a pet</text>
+<rect x="24" y="246" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="97.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Home</text>
+<text x="97.0" y="286" font-size="11" text-anchor="middle" fill="#6a6458">“I found a pet”</text>
+<path d="M170,273.0 L188,273.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="188" y="246" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="261.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Sign in / Register</text>
+<path d="M334,273.0 L352,273.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="352" y="246" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="425.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">New Found listing</text>
+<text x="425.0" y="286" font-size="11" text-anchor="middle" fill="#6a6458">with microchip number</text>
+<path d="M498,273.0 L516,273.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="516" y="246" width="146" height="54" rx="18" fill="#fff" stroke="#3d3a35" stroke-width="1.8"/>
+<text x="589.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Chip match?</text>
+<text x="589.0" y="286" font-size="11" text-anchor="middle" fill="#6a6458">Main checks at once</text>
+<path d="M662,273.0 L680,273.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="680" y="246" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="753.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Possible match</text>
+<text x="753.0" y="286" font-size="11" text-anchor="middle" fill="#6a6458">redirect, 100 % chip</text>
+<path d="M826,273.0 L844,273.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="844" y="246" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="917.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Contact the owner</text>
+<text x="917.0" y="286" font-size="11" text-anchor="middle" fill="#6a6458">contact request</text>
+<path d="M990,273.0 L1008,273.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1008" y="246" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="1081.0" y="268" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">My listings</text>
+<text x="1081.0" y="286" font-size="11" text-anchor="middle" fill="#6a6458">status, edit, close</text>
+<text x="516" y="320" font-size="11.5" fill="#8a3b2e">↳ no chip match → Listing details</text>
+<rect x="12" y="350" width="1156" height="128" rx="10" fill="#e6eef6" stroke="#c9bfa9"/>
+<text x="24" y="372" font-size="14" font-weight="700" fill="#1f1d1a">3. Visitor looking for a pet</text>
+<rect x="24" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="97.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Browse</text>
+<text x="97.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">search, filters, place</text>
+<path d="M170,413.0 L188,413.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="188" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="261.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Listing card</text>
+<text x="261.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">approximate area only</text>
+<path d="M334,413.0 L352,413.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="352" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="425.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Listing details</text>
+<text x="425.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">photos, description</text>
+<path d="M498,413.0 L516,413.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="516" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="589.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Contact author</text>
+<text x="589.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">needs a verified e-mail</text>
+<path d="M662,413.0 L680,413.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="680" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="753.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Author: requests</text>
+<text x="753.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">accept or decline</text>
+<path d="M826,413.0 L844,413.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="844" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="917.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Both see contacts</text>
+<text x="917.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">after acceptance</text>
+<path d="M990,413.0 L1008,413.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1008" y="386" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="1081.0" y="408" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Report listing</text>
+<text x="1081.0" y="426" font-size="11" text-anchor="middle" fill="#6a6458">any signed-in user</text>
+<rect x="12" y="490" width="1156" height="128" rx="10" fill="#f3e6ea" stroke="#c9bfa9"/>
+<text x="24" y="512" font-size="14" font-weight="700" fill="#1f1d1a">4. Moderator / Admin</text>
+<rect x="24" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="97.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Sign in</text>
+<text x="97.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">role Moderator/Admin</text>
+<path d="M170,553.0 L188,553.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="188" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="261.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">/admin</text>
+<text x="261.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">staff area</text>
+<path d="M334,553.0 L352,553.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="352" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="425.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Moderation queue</text>
+<text x="425.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">reported listings</text>
+<path d="M498,553.0 L516,553.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="516" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="589.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Staff listing</text>
+<text x="589.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">exact data, audit</text>
+<path d="M662,553.0 L680,553.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="680" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="753.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Remove / restore</text>
+<text x="753.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">with a reason</text>
+<path d="M826,553.0 L844,553.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="844" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="917.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Users (Admin)</text>
+<text x="917.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">grant / revoke roles</text>
+<path d="M990,553.0 L1008,553.0" stroke="#3d3a35" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="1008" y="526" width="146" height="54" rx="6" fill="#fff" stroke="#3d3a35" stroke-width="1.2"/>
+<text x="1081.0" y="548" font-size="13" font-weight="600" text-anchor="middle" fill="#1f1d1a">Access denied</text>
+<text x="1081.0" y="566" font-size="11" text-anchor="middle" fill="#6a6458">for other users</text>
+</svg>

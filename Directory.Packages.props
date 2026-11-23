@@ -89,5 +89,7 @@
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.10.0" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="10.10.0" />
     <PackageVersion Include="bunit" Version="2.11.3" />
+    <!-- Browser tests only (tests/AIAnimalFind.Web.E2ETests, run on demand against a running system). -->
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.0" />
   </ItemGroup>
 </Project>

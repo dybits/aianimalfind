@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 700" width="1040" height="700" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">
+  <title>AIAnimalFind Web - front-end architecture</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3d3a35"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #3d3a35; stroke-width: 1.2; }
+      .zone { fill: #f6f1e7; stroke: #b9ab90; stroke-width: 1; stroke-dasharray: 5 4; }
+      .web { fill: #fdf6e3; stroke: #c99a2e; stroke-width: 1.6; }
+      .ext { fill: #eef2f6; stroke: #6b7b8c; stroke-width: 1.2; }
+      .h { font-weight: 700; font-size: 14px; fill: #1f1d1a; }
+      .t { fill: #3d3a35; }
+      .s { fill: #6a6458; font-size: 12px; }
+      .line { stroke: #3d3a35; stroke-width: 1.3; fill: none; marker-end: url(#arrow); }
+      .dash { stroke-dasharray: 5 4; }
+      .lbl { fill: #3d3a35; font-size: 11.5px; }
+    </style>
+  </defs>
+
+  <rect width="1040" height="700" fill="#fbf9f4"/>
+  <text x="24" y="34" class="h" font-size="18">AIAnimalFind Web - front-end architecture</text>
+  <text x="24" y="54" class="s">Blazor Web App (.NET 10), static server-side rendering, backend for frontend: the browser talks only to Web</text>
+
+  <!-- Browser -->
+  <rect x="24" y="78" width="992" height="96" rx="10" class="zone"/>
+  <text x="40" y="100" class="h">Browser (desktop or phone)</text>
+  <rect x="40" y="110" width="300" height="52" rx="6" class="box"/>
+  <text x="52" y="131" class="t">HTML pages + one style sheet (site.css)</text>
+  <text x="52" y="149" class="s">mobile-first layout, breakpoints 36/48/56/60/75em</text>
+  <rect x="356" y="110" width="330" height="52" rx="6" class="box"/>
+  <text x="368" y="131" class="t">5 small JavaScript modules (progressive enhancement)</text>
+  <text x="368" y="149" class="s">forms, map (Leaflet), photos, auth-dog, Google</text>
+  <rect x="702" y="110" width="298" height="52" rx="6" class="box"/>
+  <text x="714" y="131" class="t">Session cookie __Host-aaf.session</text>
+  <text x="714" y="149" class="s">HttpOnly, Secure, encrypted - no token in JavaScript</text>
+
+  <!-- Web -->
+  <rect x="24" y="214" width="992" height="300" rx="10" class="web"/>
+  <text x="40" y="238" class="h">Web - src/Web/AIAnimalFind.Web (ASP.NET Core host + Razor components)</text>
+
+  <rect x="40" y="252" width="236" height="246" rx="6" class="box"/>
+  <text x="52" y="274" class="h">Hosting pipeline</text>
+  <text x="52" y="296" class="t">Security headers, CSP</text>
+  <text x="52" y="316" class="t">UseExceptionHandler("/error")</text>
+  <text x="52" y="336" class="t">StatusCodePages -> /not-found</text>
+  <text x="52" y="356" class="t">Antiforgery, upload size limit</text>
+  <text x="52" y="376" class="t">Cookie authentication +</text>
+  <text x="52" y="394" class="t">  token refresh (OnValidatePrincipal)</text>
+  <text x="52" y="414" class="t">Role policies (/admin)</text>
+  <text x="52" y="434" class="t">Minimal endpoints: sign-out,</text>
+  <text x="52" y="452" class="t">  Google, photo proxy, place search</text>
+  <text x="52" y="482" class="s">Hosting/, Auth/, Main/, Places/</text>
+
+  <rect x="292" y="252" width="236" height="246" rx="6" class="box"/>
+  <text x="304" y="274" class="h">Pages (@page, 30)</text>
+  <text x="304" y="296" class="t">Home, Search, Listing details</text>
+  <text x="304" y="316" class="t">New / Edit / Close / Delete listing</text>
+  <text x="304" y="336" class="t">Possible match, Report, Contact</text>
+  <text x="304" y="356" class="t">Register, Login, Verify e-mail</text>
+  <text x="304" y="376" class="t">Account, Delete account</text>
+  <text x="304" y="396" class="t">My listings, Contact requests</text>
+  <text x="304" y="416" class="t">Admin: queue, staff listing, users</text>
+  <text x="304" y="436" class="t">Error, Not found, Privacy</text>
+  <text x="304" y="482" class="s">Components/Pages/</text>
+
+  <rect x="544" y="252" width="220" height="246" rx="6" class="box"/>
+  <text x="556" y="274" class="h">Reusable components (25)</text>
+  <text x="556" y="296" class="t">Layout: MainLayout, AdminLayout,</text>
+  <text x="556" y="314" class="t">  SiteHeader, SiteFooter, Icon,</text>
+  <text x="556" y="332" class="t">  ErrorSummary, FieldMessage</text>
+  <text x="556" y="352" class="t">Account: EmailInput,</text>
+  <text x="556" y="370" class="t">  PasswordInput, SubmitButton</text>
+  <text x="556" y="390" class="t">Listings: ListingCard,</text>
+  <text x="556" y="408" class="t">  ListingFormFields, PhotoPicker,</text>
+  <text x="556" y="426" class="t">  LocationPicker, MatchCard,</text>
+  <text x="556" y="444" class="t">  PossibleMatches</text>
+  <text x="556" y="464" class="t">Contact: ContactBlock, ContactCard</text>
+  <text x="556" y="482" class="s">Components/ (4 folders)</text>
+
+  <rect x="780" y="252" width="220" height="246" rx="6" class="box"/>
+  <text x="792" y="274" class="h">Services (API calls)</text>
+  <text x="792" y="296" class="t">IAuthApiClient</text>
+  <text x="792" y="316" class="t">IAuthAccountClient</text>
+  <text x="792" y="336" class="t">IAuthUsersClient</text>
+  <text x="792" y="356" class="t">IMainApiClient</text>
+  <text x="792" y="376" class="t">ISignInService</text>
+  <text x="792" y="396" class="t">IPlaceSearchProvider</text>
+  <text x="792" y="420" class="s">typed HttpClient, Result types,</text>
+  <text x="792" y="438" class="s">ProblemDetails -> field errors</text>
+  <text x="792" y="456" class="s">(AuthProblemMapper,</text>
+  <text x="792" y="474" class="s">MainProblemMapper), validators</text>
+
+  <path d="M528,370 L544,370" class="line"/>
+  <path d="M764,370 L780,370" class="line"/>
+  <path d="M276,370 L292,370" class="line"/>
+
+  <!-- Browser to Web -->
+  <path d="M520,162 L520,252" class="line"/>
+  <text x="528" y="196" class="lbl">HTTPS: GET pages, POST forms (antiforgery),</text>
+  <text x="528" y="211" class="lbl">multipart uploads, photo and place requests</text>
+
+  <!-- Downstream -->
+  <rect x="300" y="574" width="250" height="92" rx="8" class="ext"/>
+  <text x="314" y="598" class="h">API gateway (YARP)</text>
+  <text x="314" y="620" class="t">https://localhost:7401</text>
+  <text x="314" y="640" class="s">routing, token check, rate limits</text>
+  <text x="314" y="656" class="s">retries / timeouts (resilience)</text>
+
+  <rect x="620" y="574" width="170" height="40" rx="8" class="ext"/>
+  <text x="634" y="599" class="t">Auth API</text>
+  <rect x="620" y="626" width="170" height="40" rx="8" class="ext"/>
+  <text x="634" y="651" class="t">Main API</text>
+
+  <rect x="40" y="574" width="210" height="92" rx="8" class="ext"/>
+  <text x="54" y="598" class="h">OpenStreetMap</text>
+  <text x="54" y="620" class="s">map tiles: browser, after a notice</text>
+  <text x="54" y="638" class="s">Nominatim geocoding: through</text>
+  <text x="54" y="654" class="s">Web only (rate-limited, cached)</text>
+
+  <rect x="830" y="574" width="170" height="92" rx="8" class="ext"/>
+  <text x="844" y="598" class="h">Google Identity</text>
+  <text x="844" y="620" class="s">sign-in button script;</text>
+  <text x="844" y="638" class="s">the ID token goes to Web,</text>
+  <text x="844" y="654" class="s">Auth verifies it</text>
+
+  <path d="M890,498 L425,574" class="line" />
+  <text x="560" y="540" class="lbl">Bearer access token from the cookie</text>
+  <path d="M550,620 L620,594" class="line"/>
+  <path d="M550,630 L620,646" class="line"/>
+  <path d="M158,498 L158,574" class="line dash"/>
+  <text x="166" y="540" class="lbl">place search</text>
+</svg>

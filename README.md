@@ -8,7 +8,7 @@ AI-powered platform for lost and found pets. Users publish lost and found listin
 | Main service | `src/Services/Main` | Listings with photos and location, search, reports, moderation, contact requests. Database `main` |
 | AiAnalysis service | `src/Services/AiAnalysis` | Azure Functions: reads the listing state documents of Main, describes the photos, stores embeddings. Database `ai` |
 | API gateway | `src/Gateway/Gateway.Api` | The single entry point of Web to Auth and Main: routing, authorization, rate limiting, resilience. See [API gateway](#api-gateway) |
-| Web | `src/Web/AIAnimalFind.Web` | The Blazor web app (a backend for frontend). See [Running Web locally](#running-web-locally) |
+| Web | `src/Web/AIAnimalFind.Web` | The Blazor web app (a backend for frontend). Architecture, user flows, technology choices and tests: [frontend/](frontend/README.md). See [Running Web locally](#running-web-locally) |
 
 The architecture, the reasons for the split into services and the deployment are in [architecture/](architecture/README.md),
 with two diagrams. The API documentation is in [contracts/](contracts/README.md): a
@@ -24,7 +24,8 @@ validated OpenAPI 3.0 and AsyncAPI 3.0 files and an offline API reference (Redoc
   only runs the service needs at least `Key Vault Secrets User`. The vault is reachable from all networks and protected by
   Microsoft Entra ID and RBAC only (no IP firewall); every read and write is audited (`AuditEvent` in Log Analytics).
 - PowerShell 7.3 or newer for the copy-paste commands below (`curl.exe` ships with Windows).
-- No Docker is needed: the test suite consists of unit tests only (see [Testing](#testing)).
+- No Docker is needed: the test suite consists of unit tests (see [Testing](#testing)), plus two browser tests of Web that run
+  only on demand against a running system and are skipped otherwise ([tests/AIAnimalFind.Web.E2ETests](tests/AIAnimalFind.Web.E2ETests/README.md)).
 
 ## Build, test, format
 
@@ -894,7 +895,8 @@ database are in the FEAT-011 manual-checks file (local only).
 
 **Policy: unit tests only.** The Auth suite (`tests/Auth.UnitTests`, xUnit v3, Shouldly, Moq) runs without Docker, a
 database, Azure or Key Vault (the vault connector and the credential are mocked or never constructed). There are no
-integration or end-to-end tests. Logic is tested through its seams:
+integration tests. The one exception is two end-to-end browser tests of Web (`tests/AIAnimalFind.Web.E2ETests`,
+Playwright), which run only when `E2E_BASE_URL` points at a running system and are skipped otherwise, also in CI. Logic is tested through its seams:
 handlers are called as methods, ASP.NET Identity runs for real over an in-memory store, the refresh-token rules run over
 a mocked or in-memory repository, and endpoint wiring (authorization, rate-limit policy, status codes, filters) and the
 generated OpenAPI 3.0 document are asserted on a host that is built but never started. Every acceptance test carries

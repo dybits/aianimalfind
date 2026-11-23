@@ -41,6 +41,7 @@
     <Project Path="tests/AIAnimalFind.Email.UnitTests/AIAnimalFind.Email.UnitTests.csproj" />
     <Project Path="tests/AIAnimalFind.Observability.UnitTests/AIAnimalFind.Observability.UnitTests.csproj" />
     <Project Path="tests/AIAnimalFind.Web.UnitTests/AIAnimalFind.Web.UnitTests.csproj" />
+    <Project Path="tests/AIAnimalFind.Web.E2ETests/AIAnimalFind.Web.E2ETests.csproj" />
     <Project Path="tests/AiAnalysis.Evaluation.UnitTests/AiAnalysis.Evaluation.UnitTests.csproj" />
     <Project Path="tests/AiAnalysis.UnitTests/AiAnalysis.UnitTests.csproj" />
     <Project Path="tests/Auth.UnitTests/Auth.UnitTests.csproj" />
