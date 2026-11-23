@@ -3,11 +3,14 @@
   "info": {
     "title": "Main.Api",
     "description": "Core service of AIAnimalFind: Lost and Found pet listings with photos, location.",
+    "license": {
+      "name": "Proprietary - AIAnimalFind diploma project"
+    },
     "version": "v1"
   },
   "servers": [
     {
-      "url": "https://localhost:7301/"
+      "url": "https://localhost:7301"
     }
   ],
   "paths": {
@@ -246,14 +249,17 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       },
       "post": {
         "tags": [
           "Listings"
         ],
         "summary": "Publish a listing",
-        "description": "Creates a listing for the signed-in user. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species (Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed (60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23), collar (Yes, No, Unknown) and sightingOnly (true for a Found listing where the animal was only seen), whereNow (WithFinder, Shelter or VetClinic; required for a Found listing that is not a sighting, refused for Lost and for a sighting) and whereNowName (the public shelter or clinic name), plus up to 5 files in the field photos (JPEG, PNG or WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones count) and have 20 Active listings. Listings carry no contact details (the old showEmail, showPhone and phone fields are ignored). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...).",
+        "description": "Creates a listing for the signed-in user. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species (Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed (60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23 after spaces and dashes are removed; at most 64 characters as typed), collar (Yes, No, Unknown) and sightingOnly (true for a Found listing where the animal was only seen), whereNow (WithFinder, Shelter or VetClinic; required for a Found listing that is not a sighting, refused for Lost and for a sighting) and whereNowName (the public shelter or clinic name), plus up to 5 files in the field photos (JPEG, PNG or WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones count) and have 20 Active listings. Listings carry no contact details (the old showEmail, showPhone and phone fields are ignored). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...). The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo. The response member chipMatchFound is always present on this operation: true means the saved chip number (9 or more characters) matches a live listing of the opposite type by another author, so the client may show the possible-match page; it is false for no chip, a short chip, no match and a failed lookup (one shape for every case). The chip number is normalised (spaces and dashes removed, upper case; other characters answer 400 chipNumber.characters, a longer number 400 chipNumber.invalid) and is never returned to anyone but the author.",
         "operationId": "CreateListing",
         "requestBody": {
           "description": "multipart/form-data, at most 30 MB in total. Text fields as listed; the field `photos` may be repeated up to 5 times (JPEG, PNG or WebP, each up to 5 MB). Unknown fields are ignored.",
@@ -337,9 +343,9 @@
                     "description": "Small, Medium or Large (optional)."
                   },
                   "chipNumber": {
-                    "maxLength": 23,
+                    "maxLength": 64,
                     "type": "string",
-                    "description": "Microchip number: letters and digits, up to 23. Shown to the author and to moderators."
+                    "description": "Microchip number: letters and digits, up to 23 after spaces and dashes are removed (at most 64 characters as typed). Shown to the author and to moderators."
                   },
                   "collar": {
                     "enum": [
@@ -426,7 +432,7 @@
                 },
                 "examples": {
                   "AuthorView": {
-                    "summary": "The listing as its author sees it",
+                    "summary": "The listing as its author sees it; chipMatchFound is false (no chip, a short chip or no match)",
                     "value": {
                       "id": "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10",
                       "title": "Found cat - Antakalnis",
@@ -469,7 +475,56 @@
                         "radiusMetres": 500
                       },
                       "chipNumber": "<microchip number>",
-                      "version": "AAAAAAAAB9E="
+                      "version": "AAAAAAAAB9E=",
+                      "chipMatchFound": false
+                    }
+                  },
+                  "ChipMatch": {
+                    "summary": "The chip number matches a live listing of the opposite type: the client shows the possible-match page",
+                    "value": {
+                      "id": "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10",
+                      "title": "Found cat - Antakalnis",
+                      "type": "Found",
+                      "species": "Cat",
+                      "status": "Active",
+                      "areaText": "Vilnius, Antakalnis",
+                      "approximateLocation": {
+                        "latitude": 54.7233,
+                        "longitude": 25.3327,
+                        "radiusMetres": 500
+                      },
+                      "occurredOn": "2026-10-14",
+                      "description": "Friendly grey cat with a white paw, very calm.",
+                      "breed": "Domestic shorthair",
+                      "colour": "Grey with white paws",
+                      "size": "Small",
+                      "collar": "Unknown",
+                      "hasChip": true,
+                      "sightingOnly": false,
+                      "whereNow": {
+                        "kind": "Shelter",
+                        "name": "Vilnius city shelter"
+                      },
+                      "photos": [
+                        {
+                          "id": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+                          "position": 0
+                        }
+                      ],
+                      "createdAt": "2026-10-14T12:00:00+00:00",
+                      "updatedAt": "2026-10-14T12:00:00+00:00",
+                      "viewer": {
+                        "isAuthor": true,
+                        "isStaff": false
+                      },
+                      "exactLocation": {
+                        "latitude": 54.723412,
+                        "longitude": 25.332187,
+                        "radiusMetres": 500
+                      },
+                      "chipNumber": "<microchip number>",
+                      "version": "AAAAAAAAB9E=",
+                      "chipMatchFound": true
                     }
                   }
                 }
@@ -499,6 +554,9 @@
                         ],
                         "radiusMetres": [
                           "radius.out-of-range"
+                        ],
+                        "chipNumber": [
+                          "chipNumber.invalid"
                         ],
                         "photos[1]": [
                           "photo.unsupported-type"
@@ -959,14 +1017,17 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       },
       "put": {
         "tags": [
           "Listings"
         ],
         "summary": "Edit a listing",
-        "description": "Replaces the editable fields of the signed-in user's own Active listing. The body is multipart/form-data with the same fields as the publish request except type and species (they cannot change), plus version (the row version from the author view, base64), removePhotoIds (repeat the field once per photo to remove) and up to 5 new files in the field photos. The listing keeps 1 to 5 photos (a Found listing at least one, also when it was published before photos were required: add one first). whereNow and whereNowName are sent again with the whole form: switching the sighting flag on clears where-now, switching it off requires it, a name sent with WithFinder is dropped, and a Lost listing or a sighting refuses it (400 whereNow.not-allowed). The old showEmail, showPhone and phone fields are ignored. A listing that is not the caller's, is deleted or unknown answers 404; one that is Closed or Removed answers 409 listing-not-editable; a version that is no longer current answers 409 listing-modified and nothing changes. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters.",
+        "description": "Replaces the editable fields of the signed-in user's own Active listing. The body is multipart/form-data with the same fields as the publish request except type and species (they cannot change), plus version (the row version from the author view, base64), removePhotoIds (repeat the field once per photo to remove) and up to 5 new files in the field photos. The listing keeps 1 to 5 photos (a Found listing at least one, also when it was published before photos were required: add one first). whereNow and whereNowName are sent again with the whole form: switching the sighting flag on clears where-now, switching it off requires it, a name sent with WithFinder is dropped, and a Lost listing or a sighting refuses it (400 whereNow.not-allowed). The old showEmail, showPhone and phone fields are ignored. A listing that is not the caller's, is deleted or unknown answers 404; one that is Closed or Removed answers 409 listing-not-editable; a version that is no longer current answers 409 listing-modified and nothing changes. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo. The response member chipMatchFound is always present on this operation: true only when the normalised chip number changed, the new one has 9 or more characters and it matches a live listing of the opposite type by another author; false otherwise (one shape for every case). A changed or cleared chip ends the old match for the other side. The chip number is normalised as on publish and is never returned to anyone but the author.",
         "operationId": "EditListing",
         "parameters": [
           {
@@ -1055,9 +1116,9 @@
                     "description": "Small, Medium or Large (optional)."
                   },
                   "chipNumber": {
-                    "maxLength": 23,
+                    "maxLength": 64,
                     "type": "string",
-                    "description": "Microchip number: letters and digits, up to 23. Shown to the author and to moderators."
+                    "description": "Microchip number: letters and digits, up to 23 after spaces and dashes are removed (at most 64 characters as typed). Shown to the author and to moderators."
                   },
                   "collar": {
                     "enum": [
@@ -1111,7 +1172,9 @@
                     "description": "Friendly grey cat with a white paw, now at the vet.",
                     "whereNow": "VetClinic",
                     "whereNowName": "Antakalnis vet clinic",
-                    "removePhotoIds": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47"
+                    "removePhotoIds": [
+                      "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47"
+                    ]
                   }
                 }
               },
@@ -1134,7 +1197,7 @@
                 },
                 "examples": {
                   "AuthorView": {
-                    "summary": "The listing as its author sees it, with the new version",
+                    "summary": "The listing as its author sees it, with the new version; chipMatchFound is false when the chip did not change",
                     "value": {
                       "id": "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10",
                       "title": "Found cat - Antakalnis",
@@ -1177,7 +1240,56 @@
                         "radiusMetres": 500
                       },
                       "chipNumber": "<microchip number>",
-                      "version": "AAAAAAAAB9E="
+                      "version": "AAAAAAAAB9E=",
+                      "chipMatchFound": false
+                    }
+                  },
+                  "ChipMatch": {
+                    "summary": "The edit set a chip number that matches a live listing of the opposite type",
+                    "value": {
+                      "id": "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10",
+                      "title": "Found cat - Antakalnis",
+                      "type": "Found",
+                      "species": "Cat",
+                      "status": "Active",
+                      "areaText": "Vilnius, Antakalnis",
+                      "approximateLocation": {
+                        "latitude": 54.7233,
+                        "longitude": 25.3327,
+                        "radiusMetres": 500
+                      },
+                      "occurredOn": "2026-10-14",
+                      "description": "Friendly grey cat with a white paw, very calm.",
+                      "breed": "Domestic shorthair",
+                      "colour": "Grey with white paws",
+                      "size": "Small",
+                      "collar": "Unknown",
+                      "hasChip": true,
+                      "sightingOnly": false,
+                      "whereNow": {
+                        "kind": "Shelter",
+                        "name": "Vilnius city shelter"
+                      },
+                      "photos": [
+                        {
+                          "id": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+                          "position": 0
+                        }
+                      ],
+                      "createdAt": "2026-10-14T12:00:00+00:00",
+                      "updatedAt": "2026-10-14T12:00:00+00:00",
+                      "viewer": {
+                        "isAuthor": true,
+                        "isStaff": false
+                      },
+                      "exactLocation": {
+                        "latitude": 54.723412,
+                        "longitude": 25.332187,
+                        "radiusMetres": 500
+                      },
+                      "chipNumber": "<microchip number>",
+                      "version": "AAAAAAAAB9E=",
+                      "chipMatchFound": true
                     }
                   }
                 }
@@ -1204,6 +1316,9 @@
                         ],
                         "description": [
                           "description.unsafe-characters"
+                        ],
+                        "chipNumber": [
+                          "chipNumber.characters"
                         ],
                         "photos[1]": [
                           "photo.unsupported-type"
@@ -1772,7 +1887,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/listings/{id}/close": {
@@ -2228,6 +2346,804 @@
                       "type": "https://aianimalfind.dev/problems/listing-modified",
                       "title": "Conflict",
                       "status": 409,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit of the endpoint was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database cannot be reached or the unit of work failed",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "AuthKeysUnavailable": {
+                    "summary": "Auth's signing keys cannot be fetched; the session stays valid, try again",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/auth-keys-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/listings/{id}/chip-matches": {
+      "get": {
+        "tags": [
+          "Matches"
+        ],
+        "summary": "Chip matches of my listing",
+        "description": "Returns the live chip matches of the signed-in user's own Active listing for the redirect page after a save: other users' Active listings of the opposite type that carry the same microchip number (9 or more characters), newest counterpart first, at most five plus the number of further ones. The chip number is never part of the response, not even masked; the counterpart is shown with its public fields only. Reading marks the matches as seen. A listing that is unknown, deleted or someone else's answers 404 listing-not-found; the author's own Closed or Removed listing answers 409 listing-not-active.",
+        "operationId": "GetChipMatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChipMatchesResponse"
+                },
+                "examples": {
+                  "ChipMatch": {
+                    "summary": "One chip match: the other listing carries the same microchip number",
+                    "value": {
+                      "items": [
+                        {
+                          "listingId": "c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37",
+                          "kind": "Chip",
+                          "title": "Found cat - Antakalnis",
+                          "type": "Found",
+                          "species": "Cat",
+                          "occurredOn": "2026-10-14",
+                          "areaText": "Vilnius, Antakalnis",
+                          "thumbnailPhotoId": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+                          "scorePercent": 100,
+                          "distanceBand": "Under1Km",
+                          "daysApart": 2,
+                          "reasons": [
+                            "SameMicrochip"
+                          ]
+                        }
+                      ],
+                      "moreCount": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Missing, invalid or expired access token",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotFound": {
+                    "summary": "Unknown, deleted or someone else's listing: one answer for all three",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotActive": {
+                    "summary": "The listing is Closed or Removed: matches exist only for an Active listing",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-active",
+                      "title": "Conflict",
+                      "status": 409,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit of the endpoint was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database cannot be reached or the unit of work failed",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "AuthKeysUnavailable": {
+                    "summary": "Auth's signing keys cannot be fetched; the session stays valid, try again",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/auth-keys-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/listings/{id}/matches": {
+      "get": {
+        "tags": [
+          "Matches"
+        ],
+        "summary": "Matches of my listing",
+        "description": "Returns the matches of the signed-in user's own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions (at most ten, each with a score percentage, a distance band, the days apart and reason codes). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.",
+        "operationId": "GetListingMatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingMatchesResponse"
+                },
+                "examples": {
+                  "ChipMatch": {
+                    "summary": "A chip match is live, so the AI photo analysis has not started",
+                    "value": {
+                      "analysisState": "NotStartedChipMatch",
+                      "chipItems": [
+                        {
+                          "listingId": "c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37",
+                          "kind": "Chip",
+                          "title": "Found cat - Antakalnis",
+                          "type": "Found",
+                          "species": "Cat",
+                          "occurredOn": "2026-10-14",
+                          "areaText": "Vilnius, Antakalnis",
+                          "thumbnailPhotoId": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+                          "scorePercent": 100,
+                          "distanceBand": "Under1Km",
+                          "daysApart": 2,
+                          "reasons": [
+                            "SameMicrochip"
+                          ]
+                        }
+                      ],
+                      "moreChipMatches": 0,
+                      "items": [ ]
+                    }
+                  },
+                  "Analysed": {
+                    "summary": "The AI analysis finished and found nothing yet",
+                    "value": {
+                      "analysisState": "Analysed",
+                      "chipItems": [ ],
+                      "moreChipMatches": 0,
+                      "items": [ ]
+                    }
+                  },
+                  "AiSuggestions": {
+                    "summary": "The AI analysis found a look-alike nearby",
+                    "value": {
+                      "analysisState": "Analysed",
+                      "chipItems": [ ],
+                      "moreChipMatches": 0,
+                      "items": [
+                        {
+                          "listingId": "c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37",
+                          "kind": "Vector",
+                          "title": "Found cat - Antakalnis",
+                          "type": "Found",
+                          "species": "Cat",
+                          "occurredOn": "2026-10-14",
+                          "areaText": "Vilnius, Antakalnis",
+                          "thumbnailPhotoId": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+                          "scorePercent": 82,
+                          "distanceBand": "From1To5Km",
+                          "daysApart": 3,
+                          "reasons": [
+                            "SameSpecies",
+                            "SimilarAppearance",
+                            "Nearby",
+                            "CloseInTime"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Missing, invalid or expired access token",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotFound": {
+                    "summary": "Unknown, deleted or someone else's listing: one answer for all three",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotActive": {
+                    "summary": "The listing is Closed or Removed: matches exist only for an Active listing",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-active",
+                      "title": "Conflict",
+                      "status": 409,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit of the endpoint was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database cannot be reached or the unit of work failed",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "AuthKeysUnavailable": {
+                    "summary": "Auth's signing keys cannot be fetched; the session stays valid, try again",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/auth-keys-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/listings/{id}/matches/{counterpartId}/dismissal": {
+      "post": {
+        "tags": [
+          "Matches"
+        ],
+        "summary": "Dismiss a suggested counterpart",
+        "description": "Hides one counterpart from the signed-in author's own list (\"Not the same animal\"). It never affects the counterpart's author. Only a counterpart that is currently suggested for the listing can be dismissed; anything else, including a counterpart that does not exist, answers the same 404 match-not-found. Dismissing twice is a success. Answers 204 without a body.",
+        "operationId": "DismissMatch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "counterpartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Missing, invalid or expired access token",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotFound": {
+                    "summary": "Unknown, deleted or someone else's listing: one answer for all three",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "MatchNotFound": {
+                    "summary": "The counterpart is not a current suggestion for this listing (also when it does not exist): one answer for both",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/match-not-found",
+                      "title": "Not Found",
+                      "status": 404,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotActive": {
+                    "summary": "The listing is Closed or Removed: matches exist only for an Active listing",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-active",
+                      "title": "Conflict",
+                      "status": 409,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit of the endpoint was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "DatabaseUnavailable": {
+                    "summary": "The database cannot be reached or the unit of work failed",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "AuthKeysUnavailable": {
+                    "summary": "Auth's signing keys cannot be fetched; the session stays valid, try again",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/auth-keys-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Matches"
+        ],
+        "summary": "Undo the dismissal of a counterpart",
+        "description": "Puts a dismissed counterpart back on the author's list. Idempotent: it answers 204 also when nothing was dismissed. Never sends a signal to the AI service.",
+        "operationId": "UndoMatchDismissal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "counterpartId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Missing, invalid or expired access token",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotFound": {
+                    "summary": "Unknown, deleted or someone else's listing: one answer for all three",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-found",
+                      "title": "Not Found",
+                      "status": 404,
                       "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
                     }
                   }
@@ -4867,7 +5783,9 @@
                           "createdAt": "2026-10-15T08:00:00+00:00"
                         }
                       ],
-                      "audit": [ ]
+                      "totalReports": 1,
+                      "audit": [ ],
+                      "totalAudit": 0
                     }
                   }
                 }
@@ -4936,6 +5854,225 @@
                     "summary": "Unknown, deleted or hidden: one answer for all three",
                     "value": {
                       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Not Found",
+                      "status": 404,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request is accepted.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "TooManyRequests": {
+                    "summary": "The rate limit of the endpoint was exceeded",
+                    "value": {
+                      "type": "https://datatracker.ietf.org/doc/html/rfc6585#section-4",
+                      "title": "Too Many Requests",
+                      "status": 429,
+                      "detail": "Too many requests. Try again later.",
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again (30).",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "RoleCheckUnavailable": {
+                    "summary": "Auth could not be asked for the current role; the staff action fails closed, try again after the wait",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/role-check-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "DatabaseUnavailable": {
+                    "summary": "The database cannot be reached or the unit of work failed",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/database-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  },
+                  "AuthKeysUnavailable": {
+                    "summary": "Auth's signing keys cannot be fetched; the session stays valid, try again",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/auth-keys-unavailable",
+                      "title": "Service Unavailable",
+                      "status": 503,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/moderation/listings/{id}/matches": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Get the matches of a listing as staff",
+        "description": "Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, reason SameMicrochip) and the AI suggestions with the analysis state, in the same shape as the author's view but without the author's dismissals and without marking anything as seen. The chip number is never part of the response. Unknown and deleted listings answer 404 listing-not-found. The role is checked against Auth on every call.",
+        "operationId": "GetStaffMatches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingMatchesResponse"
+                },
+                "examples": {
+                  "StaffMatches": {
+                    "summary": "The matches of a listing as staff see them (no dismissal filter)",
+                    "value": {
+                      "analysisState": "Analysed",
+                      "chipItems": [ ],
+                      "moreChipMatches": 0,
+                      "items": [
+                        {
+                          "listingId": "c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37",
+                          "kind": "Vector",
+                          "title": "Found cat - Antakalnis",
+                          "type": "Found",
+                          "species": "Cat",
+                          "occurredOn": "2026-10-14",
+                          "areaText": "Vilnius, Antakalnis",
+                          "thumbnailPhotoId": "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+                          "scorePercent": 82,
+                          "distanceBand": "From1To5Km",
+                          "daysApart": 3,
+                          "reasons": [
+                            "SameSpecies",
+                            "SimilarAppearance",
+                            "Nearby",
+                            "CloseInTime"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "Missing, invalid or expired access token",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+                      "title": "Unauthorized",
+                      "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "NotStaff": {
+                    "summary": "The caller is not a Moderator or Admin now (Auth confirms the role on every call), or the token never said so",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+                      "title": "Forbidden",
+                      "status": 403,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "ListingNotFound": {
+                    "summary": "Unknown, deleted or someone else's listing: one answer for all three",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/listing-not-found",
                       "title": "Not Found",
                       "status": 404,
                       "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
@@ -5134,7 +6271,9 @@
                           "createdAt": "2026-10-15T08:00:00+00:00"
                         }
                       ],
-                      "audit": [ ]
+                      "totalReports": 1,
+                      "audit": [ ],
+                      "totalAudit": 0
                     }
                   }
                 }
@@ -5457,7 +6596,9 @@
                           "createdAt": "2026-10-15T08:00:00+00:00"
                         }
                       ],
-                      "audit": [ ]
+                      "totalReports": 1,
+                      "audit": [ ],
+                      "totalAudit": 0
                     }
                   },
                   "RestoredAsClosed": {
@@ -5516,6 +6657,7 @@
                           "createdAt": "2026-10-15T08:00:00+00:00"
                         }
                       ],
+                      "totalReports": 1,
                       "audit": [
                         {
                           "action": "Restored",
@@ -5526,6 +6668,7 @@
                           "activeLimitApplied": true
                         }
                       ],
+                      "totalAudit": 1,
                       "actionNotice": "restored-as-closed-active-limit"
                     }
                   }
@@ -5858,7 +7001,9 @@
                           "createdAt": "2026-10-15T08:00:00+00:00"
                         }
                       ],
-                      "audit": [ ]
+                      "totalReports": 1,
+                      "audit": [ ],
+                      "totalAudit": 0
                     }
                   }
                 }
@@ -6079,7 +7224,9 @@
           "Medium",
           "Large",
           null
-        ]
+        ],
+        "type": "string",
+        "nullable": true
       },
       "ApproximateLocationResponse": {
         "required": [
@@ -6107,7 +7254,6 @@
         "required": [
           "action",
           "reason",
-          "actorEmail",
           "occurredAt"
         ],
         "type": "object",
@@ -6127,17 +7273,13 @@
             "format": "date-time"
           },
           "resultingStatus": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/ListingStatus"
               }
-            ]
+            ],
+            "nullable": true
           },
           "activeLimitApplied": {
             "type": "boolean",
@@ -6145,10 +7287,26 @@
           }
         }
       },
-      "CloseListingRequest": {
+      "ChipMatchesResponse": {
         "required": [
-          "reason"
+          "items",
+          "moreCount"
         ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchCardResponse"
+            }
+          },
+          "moreCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CloseListingRequest": {
         "type": "object",
         "properties": {
           "reason": {
@@ -6164,7 +7322,9 @@
           "NoLongerSearching",
           "Other",
           null
-        ]
+        ],
+        "type": "string",
+        "nullable": true
       },
       "CollarInfo": {
         "enum": [
@@ -6172,13 +7332,13 @@
           "No",
           "Unknown"
         ],
+        "type": "string",
         "description": "Whether the animal wore a collar. The numeric values are stored as `tinyint` and never change."
       },
       "ContactAnswer": {
         "required": [
           "status",
-          "changed",
-          "emailDelivery"
+          "changed"
         ],
         "type": "object",
         "properties": {
@@ -6189,17 +7349,13 @@
             "type": "boolean"
           },
           "emailDelivery": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/EmailDeliveryState"
               }
-            ]
+            ],
+            "nullable": true
           }
         },
         "description": "The 200 answer of withdraw (and later accept and decline). `Changed = false` means the request had ended already; the status is then the current one."
@@ -6207,13 +7363,6 @@
       "ContactCardView": {
         "required": [
           "id",
-          "title",
-          "type",
-          "species",
-          "areaText",
-          "occurredOn",
-          "sightingOnly",
-          "thumbnailPhotoId",
           "available"
         ],
         "type": "object",
@@ -6227,30 +7376,22 @@
             "nullable": true
           },
           "type": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/ListingType"
               }
-            ]
+            ],
+            "nullable": true
           },
           "species": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/Species"
               }
-            ]
+            ],
+            "nullable": true
           },
           "areaText": {
             "type": "string",
@@ -6279,8 +7420,6 @@
       "ContactEligibility": {
         "required": [
           "state",
-          "openRequestSentAt",
-          "availableAgainAt",
           "eligibleListings"
         ],
         "type": "object",
@@ -6324,6 +7463,7 @@
           "DailyLimit",
           "EmailNotVerified"
         ],
+        "type": "string",
         "description": "What a person may do about a listing's author (the button state of the listing page)."
       },
       "ContactRequestCreated": {
@@ -6360,10 +7500,7 @@
           "status",
           "createdAt",
           "expiresAt",
-          "closedAt",
-          "target",
-          "attached",
-          "emailDelivery"
+          "target"
         ],
         "type": "object",
         "properties": {
@@ -6401,17 +7538,13 @@
             "nullable": true
           },
           "emailDelivery": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/EmailDeliveryState"
               }
-            ]
+            ],
+            "nullable": true
           }
         },
         "description": "The detail of a request. The author's view (`box = \"received\"`) always has `attached` (possibly empty) and the closing time;\r\nthe requester's view (`box = \"sent\"`) has neither, because a closing time before the expiry would separate a decline from an expiry."
@@ -6423,10 +7556,7 @@
           "status",
           "createdAt",
           "expiresAt",
-          "closedAt",
-          "target",
-          "attachedCount",
-          "emailDelivery"
+          "target"
         ],
         "type": "object",
         "properties": {
@@ -6462,17 +7592,13 @@
             "nullable": true
           },
           "emailDelivery": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/EmailDeliveryState"
               }
-            ]
+            ],
+            "nullable": true
           }
         },
         "description": "One row of a list. `ClosedAt` is only ever set in the author's box; `AttachedCount` only there too."
@@ -6517,6 +7643,7 @@
           "NotAccepted",
           "Withdrawn"
         ],
+        "type": "string",
         "description": "The status a person sees. The author sees what is stored; the requester sees ContactStatusView.NotAccepted for declined, expired and\r\nevery cancelled request except their own withdrawal, so a decline cannot be told from an expiry (A6, BR-9)."
       },
       "ContactSummary": {
@@ -6535,7 +7662,6 @@
       "CreateContactRequestBody": {
         "required": [
           "listingId",
-          "attachedListingIds",
           "consent",
           "consentVersion"
         ],
@@ -6568,7 +7694,9 @@
           "Sent",
           "Failed",
           null
-        ]
+        ],
+        "type": "string",
+        "nullable": true
       },
       "ExactLocationResponse": {
         "required": [
@@ -6624,6 +7752,16 @@
                 "type": "string"
               }
             }
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The W3C trace id of the request; it appears in the logs of every service the request passed."
+          },
+          "availableAgainAt": {
+            "type": "string",
+            "description": "When a refused action may be tried again (contact-request cool-down and daily limit only).",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -6638,13 +7776,9 @@
           "approximateLocation",
           "occurredOn",
           "description",
-          "breed",
-          "colour",
-          "size",
           "collar",
           "hasChip",
           "sightingOnly",
-          "whereNow",
           "photos",
           "createdAt",
           "updatedAt",
@@ -6690,17 +7824,13 @@
             "nullable": true
           },
           "size": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/AnimalSize"
               }
-            ]
+            ],
+            "nullable": true
           },
           "collar": {
             "$ref": "#/components/schemas/CollarInfo"
@@ -6712,17 +7842,13 @@
             "type": "boolean"
           },
           "whereNow": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "object",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/WhereNowResponse"
               }
-            ]
+            ],
+            "nullable": true
           },
           "photos": {
             "type": "array",
@@ -6742,34 +7868,26 @@
             "$ref": "#/components/schemas/ViewerResponse"
           },
           "exactLocation": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "object",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/ExactLocationResponse"
               }
-            ]
+            ],
+            "nullable": true
           },
           "chipNumber": {
             "type": "string",
             "nullable": true
           },
           "closeReason": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/CloseReason"
               }
-            ]
+            ],
+            "nullable": true
           },
           "closedAt": {
             "type": "string",
@@ -6777,17 +7895,13 @@
             "nullable": true
           },
           "removal": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "object",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/RemovalResponse"
               }
-            ]
+            ],
+            "nullable": true
           },
           "version": {
             "type": "string",
@@ -6800,6 +7914,44 @@
           "contactable": {
             "type": "boolean",
             "default": true
+          },
+          "chipMatchFound": {
+            "type": "boolean",
+            "nullable": true
+          }
+        }
+      },
+      "ListingMatchesResponse": {
+        "required": [
+          "analysisState",
+          "chipItems",
+          "moreChipMatches",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "analysisState": {
+            "type": "string"
+          },
+          "notice": {
+            "type": "string",
+            "nullable": true
+          },
+          "chipItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchCardResponse"
+            }
+          },
+          "moreChipMatches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchCardResponse"
+            }
           }
         }
       },
@@ -6838,6 +7990,7 @@
           "Closed",
           "Removed"
         ],
+        "type": "string",
         "description": "The lifecycle status of a listing. Soft deletion is a separate flag. The numeric values are stored as `tinyint` and never change."
       },
       "ListingSummaryResponse": {
@@ -6849,8 +8002,6 @@
           "areaText",
           "occurredOn",
           "sightingOnly",
-          "thumbnailPhotoId",
-          "approxDistanceKm",
           "createdAt"
         ],
         "type": "object",
@@ -6899,7 +8050,79 @@
           "Lost",
           "Found"
         ],
+        "type": "string",
         "description": "A pet that was lost (the owner searches) or found (the finder searches for the owner). The numeric values are stored as `tinyint` and never change."
+      },
+      "MatchCardResponse": {
+        "required": [
+          "listingId",
+          "kind",
+          "title",
+          "type",
+          "species",
+          "occurredOn",
+          "areaText",
+          "scorePercent",
+          "distanceBand",
+          "daysApart",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MatchKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ListingType"
+          },
+          "species": {
+            "$ref": "#/components/schemas/Species"
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "areaText": {
+            "type": "string"
+          },
+          "thumbnailPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "scorePercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distanceBand": {
+            "type": "string"
+          },
+          "daysApart": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MatchKind": {
+        "enum": [
+          "Chip",
+          "Vector"
+        ],
+        "type": "string",
+        "description": "Where a match entry comes from."
       },
       "ModerationActionKind": {
         "enum": [
@@ -6907,6 +8130,7 @@
           "Restored",
           "ReportsDismissed"
         ],
+        "type": "string",
         "description": "What a moderator did (the audit trail). The numeric values are stored as `tinyint` and never change."
       },
       "ModerationQueueItemResponse": {
@@ -6984,9 +8208,6 @@
         }
       },
       "ModerationReasonRequest": {
-        "required": [
-          "reason"
-        ],
         "type": "object",
         "properties": {
           "reason": {
@@ -7033,8 +8254,6 @@
           "status",
           "areaText",
           "occurredOn",
-          "closeReason",
-          "thumbnailPhotoId",
           "createdAt"
         ],
         "type": "object",
@@ -7063,17 +8282,13 @@
             "format": "date"
           },
           "closeReason": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/CloseReason"
               }
-            ]
+            ],
+            "nullable": true
           },
           "thumbnailPhotoId": {
             "type": "string",
@@ -7093,17 +8308,18 @@
             "default": false
           },
           "whereNowKind": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/WhereNowKind"
               }
-            ]
+            ],
+            "nullable": true
+          },
+          "newMatchCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -7147,6 +8363,16 @@
           "instance": {
             "type": "string",
             "nullable": true
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The W3C trace id of the request; it appears in the logs of every service the request passed."
+          },
+          "availableAgainAt": {
+            "type": "string",
+            "description": "When a refused action may be tried again (contact-request cool-down and daily limit only).",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -7168,8 +8394,7 @@
       },
       "RemovalResponse": {
         "required": [
-          "reason",
-          "removedAt"
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -7195,10 +8420,6 @@
         }
       },
       "ReportListingRequest": {
-        "required": [
-          "reason",
-          "comment"
-        ],
         "type": "object",
         "properties": {
           "reason": {
@@ -7218,6 +8439,7 @@
           "WrongOrFake",
           "Other"
         ],
+        "type": "string",
         "description": "Why a user reports a listing (US-6). The numeric values are stored as `tinyint` and never change."
       },
       "ReportResolution": {
@@ -7226,7 +8448,9 @@
           "Restored",
           "Dismissed",
           null
-        ]
+        ],
+        "type": "string",
+        "nullable": true
       },
       "Species": {
         "enum": [
@@ -7235,6 +8459,7 @@
           "Bird",
           "Other"
         ],
+        "type": "string",
         "description": "The animal species of a listing (a fixed list in the MVP). The numeric values are stored as `tinyint` and never change."
       },
       "StaffListingResponse": {
@@ -7280,11 +8505,7 @@
         "required": [
           "id",
           "reason",
-          "comment",
-          "reporterEmail",
-          "createdAt",
-          "resolvedAt",
-          "resolution"
+          "createdAt"
         ],
         "type": "object",
         "properties": {
@@ -7313,17 +8534,13 @@
             "nullable": true
           },
           "resolution": {
-            "oneOf": [
-              {
-                "enum": [
-                  null
-                ],
-                "nullable": true
-              },
+            "type": "string",
+            "allOf": [
               {
                 "$ref": "#/components/schemas/ReportResolution"
               }
-            ]
+            ],
+            "nullable": true
           }
         }
       },
@@ -7348,12 +8565,12 @@
           "Shelter",
           "VetClinic"
         ],
+        "type": "string",
         "description": "Where a found animal is now (a non-sighting Found listing only). The numeric values are stored as `tinyint` and never change."
       },
       "WhereNowResponse": {
         "required": [
-          "kind",
-          "name"
+          "kind"
         ],
         "type": "object",
         "properties": {
@@ -7378,19 +8595,28 @@
   },
   "tags": [
     {
-      "name": "Listings"
+      "name": "Listings",
+      "description": "Lost and Found listings: publish, read, search, edit, close, reopen and delete; the listing photos."
     },
     {
-      "name": "My listings"
+      "name": "Matches",
+      "description": "Possible matches of a listing: exact microchip matches first, then suggestions of the AI analysis; \"Not my pet\"."
     },
     {
-      "name": "Reports"
+      "name": "My listings",
+      "description": "The signed-in author's own listings, with the number of new chip matches."
     },
     {
-      "name": "ContactRequests"
+      "name": "Reports",
+      "description": "Reports of a listing by a signed-in user (spam, wrong information, inappropriate content)."
     },
     {
-      "name": "Moderation"
+      "name": "ContactRequests",
+      "description": "Contact requests between the author of a listing and another user: send, accept, decline, withdraw."
+    },
+    {
+      "name": "Moderation",
+      "description": "Staff only: the report queue, the staff view of a listing, remove, restore and dismiss reports."
     }
   ]
 }

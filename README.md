@@ -11,8 +11,9 @@ AI-powered platform for lost and found pets. Users publish lost and found listin
 | Web | `src/Web/AIAnimalFind.Web` | The Blazor web app (a backend for frontend). See [Running Web locally](#running-web-locally) |
 
 The architecture, the reasons for the split into services and the deployment are in [architecture/](architecture/README.md),
-with two diagrams. The contracts of the services are files in [contracts/](contracts/README.md) (OpenAPI 3.0 and
-AsyncAPI 3.0); the database package is in [db/](db/README.md).
+with two diagrams. The API documentation is in [contracts/](contracts/README.md): a
+[Getting Started guide](contracts/getting-started.md), a [step-by-step tutorial](contracts/tutorial-first-listing.md), the
+validated OpenAPI 3.0 and AsyncAPI 3.0 files and an offline API reference (Redoc). The database package is in [db/](db/README.md).
 
 ## Prerequisites
 

@@ -3,11 +3,14 @@
   "info": {
     "title": "Auth.Api",
     "description": "Authentication service of AIAnimalFind: accounts, JWT access tokens and refresh tokens.",
+    "license": {
+      "name": "Proprietary - AIAnimalFind diploma project"
+    },
     "version": "v1"
   },
   "servers": [
     {
-      "url": "https://localhost:7101/"
+      "url": "https://localhost:7101"
     }
   ],
   "paths": {
@@ -47,7 +50,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/auth/register": {
@@ -246,7 +252,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/auth/login": {
@@ -422,7 +431,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/auth/refresh": {
@@ -592,7 +604,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/auth/logout": {
@@ -1084,7 +1099,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/auth/users": {
@@ -2290,7 +2308,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 },
                 "examples": {
                   "VerificationLinkInvalid": {
@@ -2459,7 +2477,10 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          { }
+        ]
       }
     },
     "/api/auth/me/email-verification": {
@@ -2644,9 +2665,6 @@
   "components": {
     "schemas": {
       "ConfirmEmailVerificationRequest": {
-        "required": [
-          "token"
-        ],
         "type": "object",
         "properties": {
           "token": {
@@ -2667,10 +2685,6 @@
         }
       },
       "DeleteAccountRequest": {
-        "required": [
-          "password",
-          "confirmationWord"
-        ],
         "type": "object",
         "properties": {
           "password": {
@@ -2701,8 +2715,7 @@
       },
       "DeletionInfoResponse": {
         "required": [
-          "reauthentication",
-          "blockedReason"
+          "reauthentication"
         ],
         "type": "object",
         "properties": {
@@ -2773,6 +2786,16 @@
                 "type": "string"
               }
             }
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The W3C trace id of the request; it appears in the logs of every service the request passed."
+          },
+          "retryAt": {
+            "type": "string",
+            "description": "When a new verification e-mail may be requested (the resend cool-down only).",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -2899,6 +2922,16 @@
           },
           "instance": {
             "type": "string",
+            "nullable": true
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The W3C trace id of the request; it appears in the logs of every service the request passed."
+          },
+          "retryAt": {
+            "type": "string",
+            "description": "When a new verification e-mail may be requested (the resend cool-down only).",
+            "format": "date-time",
             "nullable": true
           }
         }
@@ -3090,7 +3123,8 @@
         "enum": [
           "Sent",
           "NotSent"
-        ]
+        ],
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -3104,19 +3138,24 @@
   },
   "tags": [
     {
-      "name": "Keys"
+      "name": "Keys",
+      "description": "The public signing keys (JWKS) other services use to verify the access tokens of Auth."
     },
     {
-      "name": "Auth"
+      "name": "Auth",
+      "description": "Accounts and sessions: register, sign in with a password or Google, refresh the tokens, the current user, sign out."
     },
     {
-      "name": "Users"
+      "name": "Users",
+      "description": "Admin only: list the accounts and grant or revoke the Moderator and Admin roles."
     },
     {
-      "name": "Account"
+      "name": "Account",
+      "description": "Delete my account: the proof the account needs, and the deletion itself."
     },
     {
-      "name": "EmailVerification"
+      "name": "EmailVerification",
+      "description": "Verify the e-mail address of a password account: open the link from the e-mail, or ask for a new one."
     }
   ]
 }
