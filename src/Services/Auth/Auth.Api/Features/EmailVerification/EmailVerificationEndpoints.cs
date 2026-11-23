@@ -56,8 +56,8 @@ internal static class EmailVerificationEndpoints
             .WithSummary("Confirm my e-mail address with a verification link")
             .WithDescription(ConfirmDescription)
             .Produces<ConfirmEmailVerificationResponse>(StatusCodes.Status200OK)
+            // One 400 declaration: the validation problem is a superset of the other 400 answers (its "errors" member is optional).
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status410Gone)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)

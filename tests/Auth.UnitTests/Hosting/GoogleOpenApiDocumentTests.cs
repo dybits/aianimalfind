@@ -83,7 +83,8 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
     [Trait("AC", "FEAT-003/US-1/S11")]
     public void Operation_Google_IsAnonymousAndNeedsNoBearerToken()
     {
-        (Operation()["security"] as JsonArray ?? []).ShouldBeEmpty();
+        // Anonymous: the explicit "no authentication" requirement [{}], never the Bearer scheme.
+        (Operation()["security"] is JsonArray s && s.Any(r => r is JsonObject o && o.ContainsKey("Bearer"))).ShouldBeFalse();
     }
 
     [Fact]
@@ -194,7 +195,7 @@ public sealed class GoogleOpenApiDocumentTests : IAsyncLifetime
     {
         var secured = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(operation => (path: path.Key, node: operation.Value!)))
-            .Where(item => item.node["security"] is JsonArray { Count: > 0 })
+            .Where(item => item.node["security"] is JsonArray s && s.Any(r => r is JsonObject o && o.ContainsKey("Bearer")))
             .Select(item => item.path)
             .Distinct()
             .ToList();

@@ -249,7 +249,7 @@ public sealed class EmailVerificationEndpointMetadataTests : IAsyncLifetime
     {
         Operation(ResendRoute)["security"]!.AsArray().Count.ShouldBe(1);
         Operation(ResendRoute)["security"]![0]!.AsObject().Select(pair => pair.Key).ShouldBe(["Bearer"]);
-        Operation(ConfirmRoute)["security"].ShouldBeNull();
+        (Operation(ConfirmRoute)["security"] is JsonArray s && s.Any(r => r is JsonObject o && o.ContainsKey("Bearer"))).ShouldBeFalse();
     }
 
     [Theory]

@@ -52,5 +52,7 @@ internal static class OpenApiSetup
         options.AddOperationTransformer<ResponseHeadersOperationTransformer>();
         options.AddOperationTransformer<QueryParameterDescriptionsOperationTransformer>();
         options.AddSchemaTransformer<RequestSchemaTransformer>();
+        // Last: write the document so that it passes the OpenAPI lint of the published contract files.
+        options.AddDocumentTransformer<SpecificationLintTransformer>();
     }
 }

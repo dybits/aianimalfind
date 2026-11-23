@@ -141,7 +141,7 @@ internal sealed class MultipartRequestOperationTransformer : IOpenApiOperationTr
         ["description"] = "Friendly grey cat with a white paw, now at the vet.",
         ["whereNow"] = "VetClinic",
         ["whereNowName"] = "Antakalnis vet clinic",
-        ["removePhotoIds"] = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47",
+        ["removePhotoIds"] = new JsonArray("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47"),
     };
 
     private static JsonObject Example() => new()

@@ -382,7 +382,9 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
             ["reporterEmail"] = "reporter@example.com",
             ["createdAt"] = "2026-10-15T08:00:00+00:00",
         }),
+        ["totalReports"] = 1,
         ["audit"] = new JsonArray(),
+        ["totalAudit"] = 0,
     };
 
     private static JsonObject RestoredAsClosedResponse()
@@ -398,6 +400,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
             ["resultingStatus"] = "Closed",
             ["activeLimitApplied"] = true,
         });
+        response["totalAudit"] = 1;
         return response;
     }
 

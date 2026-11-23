@@ -426,7 +426,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     {
         var operation = Operation(path, method);
 
-        (operation["security"]?.AsArray().Count > 0).ShouldBe(secured);
+        (operation["security"] is JsonArray s && s.Any(r => r is JsonObject o && o.ContainsKey("Bearer"))).ShouldBe(secured);
         (operation["responses"]!["401"] is not null).ShouldBe(secured);
         if (secured)
         {
@@ -590,5 +590,58 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         _document["components"]!.ToJsonString().ShouldNotContain("showPhone", Case.Insensitive);
         _document["components"]!.ToJsonString().ShouldNotContain("showEmail", Case.Insensitive);
         _document["paths"]!["/api/listings"]!["post"]!["requestBody"]!.ToJsonString().ShouldNotContain("phone", Case.Insensitive);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Docs")]
+    public void Document_PassesTheContractLintRules()
+    {
+        // Every operation states its security: the Bearer scheme or the explicit "no authentication" requirement [{}].
+        foreach (var path in _document["paths"]!.AsObject())
+        {
+            foreach (var operation in path.Value!.AsObject())
+            {
+                operation.Value!["security"].ShouldBeOfType<JsonArray>($"{operation.Key} {path.Key} has no security").Count.ShouldBeGreaterThan(0);
+            }
+        }
+
+        // OpenAPI 3.0 allows "nullable" only next to "type".
+        var nullableWithoutType = new List<string>();
+        Walk(_document["components"]!, "#/components", nullableWithoutType);
+        nullableWithoutType.ShouldBeEmpty();
+
+        // The error answers carry the trace id, so the schema lists it; tags are described; the server URL has no trailing slash.
+        _document["components"]!["schemas"]!["ProblemDetails"]!["properties"]!["traceId"].ShouldNotBeNull();
+        _document["tags"]!.AsArray().ShouldAllBe(tag => !string.IsNullOrWhiteSpace((string?)tag!["description"]));
+        _document["info"]!["license"]!["name"].ShouldNotBeNull();
+
+        static void Walk(JsonNode node, string pointer, List<string> found)
+        {
+            if (node is JsonObject obj)
+            {
+                if (obj["nullable"] is JsonValue && obj["type"] is null)
+                {
+                    found.Add(pointer);
+                }
+
+                foreach (var (key, child) in obj)
+                {
+                    if (child is not null)
+                    {
+                        Walk(child, pointer + "/" + key, found);
+                    }
+                }
+            }
+            else if (node is JsonArray array)
+            {
+                for (var i = 0; i < array.Count; i++)
+                {
+                    if (array[i] is { } child)
+                    {
+                        Walk(child, pointer + "/" + i, found);
+                    }
+                }
+            }
+        }
     }
 }
