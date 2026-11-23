@@ -4,6 +4,7 @@ using Main.Application.Erasure;
 using Main.Domain.Authors;
 using Main.Domain.ContactRequests;
 using Main.Domain.Email;
+using Main.Domain.Listings;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -75,6 +76,29 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
         foreach (var batch in listingIds.Chunk(OutboxBatchSize))
         {
             deleted += await ListingStateMessages(batch).ExecuteDeleteAsync(cancellationToken);
+        }
+
+        return deleted;
+    }
+
+    public async Task<IReadOnlyList<ErasedChipListing>> GetActiveChipListingsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await db.Listings
+            .AsNoTracking()
+            .Where(listing => listing.AuthorId == userId && !listing.IsDeleted && listing.Status == ListingStatus.Active && listing.ChipNumber != null)
+            .Select(listing => new ErasedChipListing(listing.Id, listing.Type, listing.ChipNumber!))
+            .ToListAsync(cancellationToken);
+
+    public async Task<int> DeleteMatchDataAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(listingIds);
+
+        var deleted = 0;
+        foreach (var batch in listingIds.Chunk(OutboxBatchSize))
+        {
+            // Dismissals in both directions: the ones the user made and the ones other people made about the erased listings.
+            deleted += await db.MatchDismissals.Where(row => batch.Contains(row.ListingId) || batch.Contains(row.CounterpartListingId)).ExecuteDeleteAsync(cancellationToken);
+            deleted += await db.MatchSeen.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
+            deleted += await db.ListingAiSignals.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
         }
 
         return deleted;

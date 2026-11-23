@@ -1,5 +1,6 @@
 using Main.Application.Abstractions;
 using Main.Application.Email;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
 using Main.Application.Results;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,7 @@ namespace Main.Application.Erasure;
 /// meets the tombstone): tombstone the author, delete every contact request of the user (as requester, as author or about one of the user's
 /// listings) with the queued e-mails that name the user, queue the neutral "not accepted" e-mail for the people whose open requests asked the
 /// user (FEAT-011), hard-delete the listings of any status with their photos and the reports about them and
-/// their <c>ListingStateChangedV1</c> outbox rows, remove the comment of the user's own reports and the actor email of
+/// their <c>ListingStateChangedV1</c> outbox rows and their match data (dismissals in both directions, the seen marker and the AI signal; FEAT-017), tells the counterparts of an erased chip listing to republish, remove the comment of the user's own reports and the actor email of
 /// the user's moderation actions, and record a <c>ListingErasedV1</c> message and a pending photo-folder erasure per listing.
 /// After the commit the handler only signals the photo-folder retrier: the pending rows are already stored, and the retrier deletes the
 /// Blob folders asynchronously (never inline in the HTTP request), so a slow or failing Blob Storage cannot hold up or fail the call.
@@ -26,6 +27,7 @@ public sealed class EraseUserHandler(
     IOutbox outbox,
     IPhotoFolderErasureSignal signal,
     IEmailDispatchSignal emailSignal,
+    ChipFanOut chipFanOut,
     TimeProvider time,
     MainMetrics metrics,
     ILogger<EraseUserHandler> logger)
@@ -74,9 +76,17 @@ public sealed class EraseUserHandler(
                     pendingMailsDeleted = await store.DeletePendingEmailsAsync(userId, token);
                     neutralQueued = await store.QueueNeutralNotAcceptedAsync(openRequesters, now, token);
 
+                    // FEAT-017: an Active listing with a chip that is erased loses its chip match like a deleted one does, so its counterparts
+                    // publish a newer state document. Read and fanned out while the listings and their chips still exist; the chip stays in memory.
+                    foreach (var chipListing in await store.GetActiveChipListingsAsync(userId, token))
+                    {
+                        await chipFanOut.OnLossAsync(chipListing.Id, chipListing.Type, userId, chipListing.ChipNumber, now, token);
+                    }
+
                     // Order matters: the reports reference the listings (NO ACTION), the outbox rows are found through the listing ids.
                     await store.DeleteReportsOfAuthorListingsAsync(userId, token);
                     await store.DeleteListingStateMessagesAsync(listingIds, token);
+                    await store.DeleteMatchDataAsync(listingIds, token);
                     await store.DeleteListingsAsync(userId, token);
                     await store.NullReporterCommentsAsync(userId, token);
                     await store.NullActorEmailsAsync(userId, token);

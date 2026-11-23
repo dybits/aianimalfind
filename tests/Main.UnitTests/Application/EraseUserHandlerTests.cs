@@ -1,7 +1,9 @@
 using Main.Application.Abstractions;
 using Main.Application.Email;
 using Main.Application.Erasure;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Results;
+using Main.Domain.Listings;
 using Main.UnitTests.TestSupport;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Testing;
@@ -22,6 +24,8 @@ public sealed class EraseUserHandlerTests : IDisposable
     private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
     private readonly Mock<IPhotoFolderErasureSignal> _signal = new(MockBehavior.Strict);
     private readonly Mock<IEmailDispatchSignal> _emailSignal = new(MockBehavior.Strict);
+    private readonly Mock<IChipMatchQueries> _chipQueries = new();
+    private readonly Mock<IAiSignals> _aiSignals = new();
     private readonly FakeTimeProvider _time = new(ListingBuilder.Now);
     private readonly TestMeterFactory _meters = new();
     private readonly FakeLogger<EraseUserHandler> _logger = new();
@@ -33,14 +37,25 @@ public sealed class EraseUserHandlerTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private Main.Application.Observability.MainMetrics? _metrics;
+
+    private Main.Application.Observability.MainMetrics Metrics => _metrics ??= new Main.Application.Observability.MainMetrics(_meters);
+
     private EraseUserHandler Handler() => new(
         _store.Object,
         _unitOfWork.Object,
         _outbox.Object,
         _signal.Object,
         _emailSignal.Object,
+        new ChipFanOut(
+            _chipQueries.Object,
+            _outbox.Object,
+            _aiSignals.Object,
+            Microsoft.Extensions.Options.Options.Create(new ChipMatchingOptions()),
+            Metrics,
+            new FakeLogger<ChipFanOut>()),
         _time,
-        new Main.Application.Observability.MainMetrics(_meters),
+        Metrics,
         _logger);
 
     private void SetupTransaction(bool lockGranted = true, int runs = 1)
@@ -74,7 +89,13 @@ public sealed class EraseUserHandlerTests : IDisposable
 
     private void SetupStore(params Guid[] listingIds) => SetupStore(listingIds, requesters: [], requestsDeleted: 0, pendingMailsDeleted: 0);
 
-    private void SetupStore(Guid[] listingIds, Guid[] requesters, int requestsDeleted, int pendingMailsDeleted)
+    private void SetupStore(Guid[] listingIds, Guid[] requesters, int requestsDeleted, int pendingMailsDeleted, ErasedChipListing[]? chipListings = null)
+    {
+        chipListings ??= [];
+        SetupStoreCore(listingIds, requesters, requestsDeleted, pendingMailsDeleted, chipListings);
+    }
+
+    private void SetupStoreCore(Guid[] listingIds, Guid[] requesters, int requestsDeleted, int pendingMailsDeleted, ErasedChipListing[] chipListings)
     {
         _store.Setup(s => s.GetRequestersOfOpenRequestsAsync(_user, It.IsAny<CancellationToken>())).Returns(() =>
         {
@@ -92,6 +113,13 @@ public sealed class EraseUserHandlerTests : IDisposable
                 _journal.Add("ids");
                 return Task.FromResult<IReadOnlyList<Guid>>(listingIds);
             });
+        _store.Setup(s => s.GetActiveChipListingsAsync(_user, It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                _journal.Add("chip-listings");
+                return Task.FromResult<IReadOnlyList<ErasedChipListing>>(chipListings);
+            });
+        _store.Setup(s => s.DeleteMatchDataAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).Returns(() => Count("match-data", 0));
         _store.Setup(s => s.DeleteReportsOfAuthorListingsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Count("reports", 0));
         _store.Setup(s => s.DeleteListingStateMessagesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).Returns(() => Count("outbox-photo", 0));
         _store.Setup(s => s.DeleteListingsAsync(_user, It.IsAny<CancellationToken>())).Returns(() => Count("listings", listingIds.Length));
@@ -128,7 +156,7 @@ public sealed class EraseUserHandlerTests : IDisposable
         result.Value.ShouldBe(new EraseUserResult(2, 2));
         _journal.ShouldBe(
             [
-                "lock", "author", "ids", "open-requesters", "contact-requests", "pending-mails", "neutral-mails", "reports", "outbox-photo", "listings", "comments", "actor-emails", "folders",
+                "lock", "author", "ids", "open-requesters", "contact-requests", "pending-mails", "neutral-mails", "chip-listings", "reports", "outbox-photo", "match-data", "listings", "comments", "actor-emails", "folders",
                 $"erased:{_listing1:N}", $"erased:{_listing2:N}", "save",
             ],
             "contact requests and their mails go first, then reports before listings (NO ACTION keys); the lock is first; one save at the end");
@@ -148,6 +176,53 @@ public sealed class EraseUserHandlerTests : IDisposable
 
         _store.Verify(s => s.DeleteListingStateMessagesAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _listing1, _listing2 })), It.IsAny<CancellationToken>()), Times.Once);
         _store.Verify(s => s.AddFolderErasuresAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _listing1, _listing2 })), ListingBuilder.Now, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-11/S1")]
+    public async Task Erase_DeletesTheMatchDataOfEveryErasedListing()
+    {
+        SetupTransaction();
+        SetupStore(_listing1, _listing2);
+        _signal.Setup(s => s.Notify());
+
+        await Handler().HandleAsync(_user, Ct);
+
+        _store.Verify(s => s.DeleteMatchDataAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { _listing1, _listing2 })), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-11/S2")]
+    public async Task Erase_ActiveChipListing_RunsTheFanOutForItsCounterparts_BeforeTheListingIsDeleted()
+    {
+        var counterpart = Guid.Parse("cccccccc-0000-0000-0000-000000000001");
+        SetupTransaction();
+        SetupStore([_listing1], [], 0, 0, [new ErasedChipListing(_listing1, ListingType.Lost, "981020000123456")]);
+        _signal.Setup(s => s.Notify());
+        _chipQueries.Setup(q => q.GetFanOutIdsAsync("981020000123456", ListingType.Found, _user, It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([counterpart]);
+        _outbox.Setup(o => o.AddListingStateChanged(counterpart, ListingBuilder.Now)).Callback<Guid, DateTimeOffset>((id, _) => _journal.Add($"republish:{id:N}"));
+        _aiSignals.Setup(a => a.BumpAsync(counterpart, ListingBuilder.Now, It.IsAny<CancellationToken>())).Returns(() => Step("bump"));
+
+        await Handler().HandleAsync(_user, Ct);
+
+        var order = _journal.ToList();
+        order.IndexOf($"republish:{counterpart:N}").ShouldBeGreaterThan(order.IndexOf("chip-listings"));
+        order.IndexOf($"republish:{counterpart:N}").ShouldBeLessThan(order.IndexOf("listings"));
+        order.ShouldContain("bump");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-11/S3")]
+    public async Task Erase_WithoutChipListings_RunsNoFanOutQuery()
+    {
+        SetupTransaction();
+        SetupStore(_listing1);
+        _signal.Setup(s => s.Notify());
+
+        await Handler().HandleAsync(_user, Ct);
+
+        _chipQueries.Verify(q => q.GetFanOutIdsAsync(It.IsAny<string>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -288,7 +363,7 @@ public sealed class EraseUserHandlerTests : IDisposable
     [Fact]
     public void Gauge_ReportsTheLastPendingCountSetByTheRetrier()
     {
-        var metrics = new Main.Application.Observability.MainMetrics(_meters);
+        var metrics = Metrics;
         using var gauge = new MetricCollector<int>(_meters, "AIAnimalFind.Main", "main.erasure.photo_folders.pending");
 
         metrics.SetPhotoFoldersPending(3);

@@ -1,5 +1,12 @@
 namespace Main.Application.Erasure;
 
+/// <summary>An Active listing with a chip, as the erasure needs it for the chip fan-out. The chip is never logged or counted.</summary>
+public sealed record ErasedChipListing(Guid Id, Main.Domain.Listings.ListingType Type, string ChipNumber)
+{
+    /// <inheritdoc />
+    public override string ToString() => $"ErasedChipListing {{ Id = {Id}, Type = {Type} }}";
+}
+
 /// <summary>
 /// The data steps of an account erasure (FEAT-010), a Main-owned port so the handler is unit-testable without a database. Every
 /// method works inside the open unit of work and is idempotent: a repeated or retried call finds nothing left to change. The
@@ -40,6 +47,12 @@ public interface IUserErasureStore
 
     /// <summary>Deletes the outbox rows of <c>ListingStateChangedV1</c> that name one of the listings (the listings are gone, so the rows have nothing to deliver). Returns the number of rows.</summary>
     Task<int> DeleteListingStateMessagesAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
+
+    /// <summary>The Active, not deleted listings of the author that carry a chip (FEAT-017); the chip is only a fan-out key and is never logged.</summary>
+    Task<IReadOnlyList<ErasedChipListing>> GetActiveChipListingsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the match data of the listings (FEAT-017): the dismissals made on them or about them, the seen markers and the AI signal rows. Returns the number of rows.</summary>
+    Task<int> DeleteMatchDataAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
 
     /// <summary>Hard-deletes every listing of the author (the photo rows go with them). Returns the number of rows.</summary>
     Task<int> DeleteListingsAsync(Guid userId, CancellationToken cancellationToken);
