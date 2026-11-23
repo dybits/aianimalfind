@@ -140,13 +140,13 @@ internal sealed class ListingStatePublisher(
 
 internal static partial class OutboxLog
 {
-    [LoggerMessage(EventId = 8701, Level = LogLevel.Information, Message = "Listing state document of {ListingId} at version {Version}: {Result}.")]
+    [LoggerMessage(EventId = 8705, Level = LogLevel.Information, Message = "Listing state document of {ListingId} at version {Version}: {Result}.")]
     public static partial void Written(ILogger logger, Guid listingId, long version, ListingStateWriteResult result);
 
-    [LoggerMessage(EventId = 8702, Level = LogLevel.Warning, Message = "Delivering a listing state document failed (listing {ListingId}, {ExceptionType}); the outbox rows stay pending.")]
+    [LoggerMessage(EventId = 8706, Level = LogLevel.Warning, Message = "Delivering a listing state document failed (listing {ListingId}, {ExceptionType}); the outbox rows stay pending.")]
     public static partial void PassFailed(ILogger logger, Guid? listingId, string exceptionType);
 
-    [LoggerMessage(EventId = 8703, Level = LogLevel.Error, Message = "Listing state documents could not be delivered after {Attempts} attempts; the rows wait for the next change or start-up.")]
+    [LoggerMessage(EventId = 8707, Level = LogLevel.Error, Message = "Listing state documents could not be delivered after {Attempts} attempts; the rows wait for the next change or start-up.")]
     public static partial void GaveUp(ILogger logger, int attempts);
 
     [LoggerMessage(EventId = 8760, Level = LogLevel.Debug, Message = "Author text of {ListingId} prepared: {Fields} fields, removed {Email}/{Phone}/{Link}/{Handle} (e-mail/phone/link/handle).")]
