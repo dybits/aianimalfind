@@ -3,7 +3,8 @@
 This tutorial walks through a complete integration with the AIAnimalFind API: create an account, sign in, publish a Lost
 listing with a photo, find it in the search, read its possible matches, keep the session alive and close the listing when the
 pet is home. Every request below was run against a local system through the API gateway; the answers are the real ones,
-shortened where marked with `…`.
+shortened where marked with `…`. Two exceptions: tokens are shortened, and the matches in step 5 are the documented example,
+because the AI analysis runs only in Azure (locally the list is empty).
 
 Read [getting-started.md](getting-started.md) first for the base URL, tokens and error format.
 
