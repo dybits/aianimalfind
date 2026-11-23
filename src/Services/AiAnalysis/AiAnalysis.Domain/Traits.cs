@@ -10,6 +10,9 @@ public static class TraitLimits
     public const int MaxCollarDescriptionLength = 40;
     public const int MaxDescriptionLength = 400;
 
+    /// <summary>The longest facts string the context step may return (ADR-0026).</summary>
+    public const int MaxAuthorFactsLength = 400;
+
     /// <summary>A losing value is kept as an alternative only when its confidence is at least this (BR-11).</summary>
     public const double MinAlternativeConfidence = 0.5;
 

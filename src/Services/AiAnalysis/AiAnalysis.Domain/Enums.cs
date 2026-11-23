@@ -79,6 +79,9 @@ public enum AnalysisState : byte
     Unusable = 3,
     Failed = 4,
     Disabled = 5,
+
+    /// <summary>The listing has a live chip match: no new model or embedding call is made (FEAT-017, ADR-0027) and no embedding exists yet.</summary>
+    Held = 6,
 }
 
 /// <summary>A hint shown next to the analysis. Stored as <c>tinyint</c>.</summary>
@@ -101,4 +104,20 @@ public enum CollarState : byte
 {
     No = 1,
     Yes = 2,
+}
+
+/// <summary>What the context step found in the author text. Stored as <c>tinyint</c>.</summary>
+public enum ContextOutcome : byte
+{
+    /// <summary>The model extracted facts about the animal.</summary>
+    Facts = 1,
+
+    /// <summary>The text holds no usable fact (for example only contacts, names or noise).</summary>
+    NoFacts = 2,
+
+    /// <summary>The model declined to answer (refusal); not retried for the same text.</summary>
+    Declined = 3,
+
+    /// <summary>The provider failed for good (4xx other than auth, invalid output twice); not retried for the same text.</summary>
+    Failed = 4,
 }

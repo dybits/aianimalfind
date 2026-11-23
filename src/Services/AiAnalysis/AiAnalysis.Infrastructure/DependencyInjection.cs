@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddMetrics();
 
         services.AddOptions<AiOptions>().Bind(configuration.GetSection(AiOptions.SectionName)).ValidateOnStart();
+        services.AddOptions<AiAnalysis.Application.Matching.MatchingOptions>().Bind(configuration.GetSection(AiAnalysis.Application.Matching.MatchingOptions.SectionName)).ValidateOnStart();
 
         // The key is a secret from Key Vault; it may be absent or the placeholder, which is not a start-up error.
         services.AddOptions<AnthropicKeyOptions>().Bind(configuration.GetSection(AnthropicKeyOptions.SectionName));
@@ -64,6 +65,8 @@ public static class DependencyInjection
             options.UseAiSqlServer(provider.GetRequiredService<IOptions<AiDatabaseOptions>>().Value.ConnectionString));
         services.AddScoped<EfAiRepository>();
         services.AddScoped<IAiRepository>(provider => provider.GetRequiredService<EfAiRepository>());
+        services.AddScoped<IMatchRepository, EfMatchRepository>();
+        services.AddScoped<AiAnalysis.Application.Matching.IMatchQuery, EfMatchQuery>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<EfAiRepository>());
 
         services.AddSingleton<IListingStateReader>(provider => new BlobListingStateReader(
@@ -84,6 +87,11 @@ public static class DependencyInjection
             provider.GetRequiredService<IOptions<ClaudeOptions>>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClaudeTraitExtractor>>()));
+        services.AddSingleton<IAuthorContextExtractor>(provider => new ClaudeContextExtractor(
+            provider.GetRequiredService<IClaudeCaller>(),
+            provider.GetRequiredService<IOptions<ClaudeOptions>>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClaudeContextExtractor>>()));
         services.AddSingleton<ITextEmbeddingProvider, AzureOpenAiEmbeddingProvider>();
 
         return services;

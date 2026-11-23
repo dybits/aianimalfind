@@ -209,7 +209,7 @@ public sealed class ListingInputValidatorTests
         input.Collar = "Maybe";
         input.Breed = new string('b', 61);
         input.Colour = new string('c', 101);
-        input.ChipNumber = "98 51";
+        input.ChipNumber = "98_51";
 
         var errors = Check(input, _onePhoto);
 

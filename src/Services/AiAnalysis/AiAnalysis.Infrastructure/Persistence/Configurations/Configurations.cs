@@ -45,11 +45,14 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
                 table.HasCheckConstraint("CK_Listings_Status", "[Status] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_ListingType", "[ListingType] IN (1, 2)");
                 table.HasCheckConstraint("CK_Listings_Species", "[Species] IN (1, 2, 3, 4)");
-                table.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 5");
+                table.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 6");
                 table.HasCheckConstraint("CK_Listings_Notice", "[Notice] IN (0, 1)");
+                table.HasCheckConstraint("CK_Listings_AuthorSize", "[AuthorSize] IS NULL OR [AuthorSize] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_Listings_AuthorCollar", "[AuthorCollar] IS NULL OR [AuthorCollar] IN (1, 2)");
             });
 
         builder.Ignore(listing => listing.OrderedPhotos);
+        builder.Ignore(listing => listing.AuthorText);
 
         builder.HasKey(listing => listing.ListingId);
         builder.Property(listing => listing.ListingId).ValueGeneratedNever();
@@ -64,6 +67,16 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
         builder.Property(listing => listing.PurgeAfter);
         builder.Property(listing => listing.AnalysisState).HasConversion<byte>();
         builder.Property(listing => listing.Notice).HasConversion<byte>();
+        builder.Property(listing => listing.AnalysisHeld).HasDefaultValue(false);
+
+        // The cleaned author text (ADR-0026): five plain nullable columns, all null when there is none or the listing is not Active.
+        builder.Property(listing => listing.AuthorDescription).HasMaxLength(2000);
+        builder.Property(listing => listing.AuthorBreed).HasMaxLength(60);
+        builder.Property(listing => listing.AuthorColour).HasMaxLength(100);
+        builder.Property(listing => listing.AuthorSize).HasConversion<byte?>();
+        builder.Property(listing => listing.AuthorCollar).HasConversion<byte?>();
+        builder.Property(listing => listing.ContextDueAt);
+        builder.Property(listing => listing.ContextInvalidKey).HasColumnType("binary(32)");
 
         // The candidate search of the matching feature: opposite type, same species, date window, Active only; the point is carried in the index.
         builder.HasIndex(listing => new { listing.Species, listing.ListingType, listing.OccurredOn }, "IX_Listings_Match")
@@ -71,11 +84,13 @@ internal sealed class AiListingConfiguration : IEntityTypeConfiguration<AiListin
             .HasFilter("[Status] = 1");
         builder.HasIndex(listing => listing.PurgeAfter, "IX_Listings_PurgeAfter").HasFilter("[PurgeAfter] IS NOT NULL");
         builder.HasIndex(listing => listing.AuthorRef, "IX_Listings_AuthorRef");
+        builder.HasIndex(listing => listing.ContextDueAt, "IX_Listings_ContextDueAt").HasFilter("[ContextDueAt] IS NOT NULL");
 
         builder.HasMany(listing => listing.Photos).WithOne().HasForeignKey(photo => photo.ListingId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(listing => listing.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasOne(listing => listing.Traits).WithOne().HasForeignKey<ListingTraits>(traits => traits.ListingId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(listing => listing.Embedding).WithOne().HasForeignKey<ListingEmbedding>(embedding => embedding.ListingId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(listing => listing.Context).WithOne().HasForeignKey<ListingContext>(context => context.ListingId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(listing => listing.Work).WithOne().HasForeignKey<ListingWork>(work => work.ListingId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -213,6 +228,37 @@ internal sealed class ListingEmbeddingConfiguration : IEntityTypeConfiguration<L
     }
 }
 
+/// <summary><c>ai.ListingContexts</c>: the latest context-step result of a listing (ADR-0026). The facts exist only for the Facts outcome.</summary>
+internal sealed class ListingContextConfiguration : IEntityTypeConfiguration<ListingContext>
+{
+    public void Configure(EntityTypeBuilder<ListingContext> builder)
+    {
+        builder.ToTable(
+            "ListingContexts",
+            table =>
+            {
+                table.HasCheckConstraint("CK_ListingContexts_Outcome", "[Outcome] IN (1, 2, 3, 4)");
+                table.HasCheckConstraint("CK_ListingContexts_Facts", "([Outcome] = 1 AND [AuthorFacts] IS NOT NULL) OR ([Outcome] <> 1 AND [AuthorFacts] IS NULL)");
+            });
+
+        builder.Ignore(context => context.UsableFacts);
+
+        builder.HasKey(context => context.ListingId);
+        builder.Property(context => context.ListingId).ValueGeneratedNever();
+        builder.Property(context => context.ContextKey).HasColumnType("binary(32)").IsRequired();
+        builder.Property(context => context.PromptVersion).HasMaxLength(32).IsUnicode(false).IsRequired();
+        builder.Property(context => context.ModelId).HasMaxLength(64).IsUnicode(false).IsRequired();
+        builder.Property(context => context.Outcome).HasConversion<byte>();
+        builder.Property(context => context.AuthorFacts).HasMaxLength(TraitLimits.MaxAuthorFactsLength);
+        builder.Property(context => context.InputTokens);
+        builder.Property(context => context.OutputTokens);
+        builder.Property(context => context.CacheReadTokens);
+        builder.Property(context => context.CacheWriteTokens);
+        builder.Property(context => context.CostMicroUsd);
+        builder.Property(context => context.CreatedAt);
+    }
+}
+
 /// <summary><c>ai.ListingWork</c>: requested and processed version, the lease and the cycle counter.</summary>
 internal sealed class ListingWorkConfiguration : IEntityTypeConfiguration<ListingWork>
 {
@@ -262,5 +308,42 @@ internal sealed class AuthorCallConfiguration : IEntityTypeConfiguration<AuthorC
         builder.Property(call => call.CreatedAt);
 
         builder.HasIndex(call => new { call.AuthorRef, call.CreatedAt }, "IX_AuthorCalls_AuthorRef_CreatedAt");
+    }
+}
+
+/// <summary>
+/// <c>ai.MatchCandidates</c> (FEAT-017): the key is the pair, both foreign keys are NoAction (two cascade paths from one table are not allowed),
+/// so <c>DeleteListingAsync</c> deletes the pairs of both sides first.
+/// </summary>
+internal sealed class MatchCandidateConfiguration : IEntityTypeConfiguration<MatchCandidate>
+{
+    internal const string FoundIndex = "IX_MatchCandidates_FoundListingId";
+    internal const string LostScoreIndex = "IX_MatchCandidates_Lost_Score";
+
+    public void Configure(EntityTypeBuilder<MatchCandidate> builder)
+    {
+        builder.ToTable(
+            "MatchCandidates",
+            table =>
+            {
+                table.HasCheckConstraint("CK_MatchCandidates_Score", "[Score] BETWEEN 0 AND 1");
+            });
+
+        builder.HasKey(pair => new { pair.LostListingId, pair.FoundListingId });
+        builder.Property(pair => pair.LostListingId).ValueGeneratedNever();
+        builder.Property(pair => pair.FoundListingId).ValueGeneratedNever();
+        builder.Property(pair => pair.Score).HasColumnType("decimal(4,3)");
+        builder.Property(pair => pair.Similarity).HasColumnType("decimal(4,3)");
+        builder.Property(pair => pair.DistanceMetres);
+        builder.Property(pair => pair.DaysApart);
+        builder.Property(pair => pair.ReasonMask);
+        builder.Property(pair => pair.ModelId).IsRequired().HasMaxLength(64).IsUnicode(false);
+        builder.Property(pair => pair.ComputedAt);
+
+        builder.HasOne<AiListing>().WithMany().HasForeignKey(pair => pair.LostListingId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<AiListing>().WithMany().HasForeignKey(pair => pair.FoundListingId).OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasIndex(pair => pair.FoundListingId, FoundIndex).IncludeProperties(pair => pair.Score);
+        builder.HasIndex(pair => new { pair.LostListingId, pair.Score }, LostScoreIndex).IsDescending(false, true);
     }
 }

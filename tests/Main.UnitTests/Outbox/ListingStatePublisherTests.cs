@@ -1,7 +1,9 @@
 using AIAnimalFind.Contracts.Ai;
+using Main.Application.Observability;
 using Main.Domain.Listings;
 using Main.Infrastructure.Outbox;
 using Main.UnitTests.TestSupport;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -9,8 +11,10 @@ using Moq;
 namespace Main.UnitTests.Outbox;
 
 /// <summary>One delivery pass of the dispatcher: current row to document, optimistic write, rows closed, bounded retries (ADR-0016).</summary>
-public sealed class ListingStatePublisherTests
+public sealed class ListingStatePublisherTests : IDisposable
 {
+    private readonly TestMeterFactory _meters = new();
+    private readonly FakeLogger<ListingStatePublisher> _logger = new();
     private static readonly byte[] _rowVersion = [0, 0, 0, 0, 0, 0, 0, 9];
 
     private readonly Mock<IListingStateOutboxStore> _store = new(MockBehavior.Strict);
@@ -27,7 +31,23 @@ public sealed class ListingStatePublisherTests
         return listing;
     }
 
-    private ListingStatePublisher Publisher() => new(_store.Object, _writer.Object, _time, new FakeLogger<ListingStatePublisher>());
+    private ListingStatePublisher Publisher() => new(
+        _store.Object,
+        _writer.Object,
+        _chip.Object,
+        Microsoft.Extensions.Options.Options.Create(new Main.Application.Listings.ChipMatching.ChipMatchingOptions()),
+        _time,
+        new MainMetrics(_meters),
+        _logger);
+
+    public ListingStatePublisherTests()
+    {
+        _store.Setup(s => s.GetSignalVersionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((long?)null);
+    }
+
+    private readonly Mock<Main.Application.Listings.ChipMatching.IChipMatchQueries> _chip = new(MockBehavior.Strict);
+
+    public void Dispose() => _meters.Dispose();
 
     private void WithWriter(ListingStateWriteResult result = ListingStateWriteResult.Written)
     {
@@ -125,7 +145,8 @@ public sealed class ListingStatePublisherTests
 
         (await Publisher().PublishPendingAsync(Ct)).ShouldBeTrue();
 
-        _store.VerifyAll();
+        _store.Verify(s => s.GetPendingAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.GetListingAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _writer.VerifyNoOtherCalls();
     }
 
@@ -221,5 +242,39 @@ public sealed class ListingStatePublisherTests
         }
 
         (await pass).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-2/S5")]
+    [Trait("AC", "FEAT-016/BR-7")]
+    public async Task Publish_ListingWithText_RecordsCountersAndLogsCountsOnly()
+    {
+        var data = ListingBuilder.New(photos: 1, description: "Sentinelword call 555 123 4567 or mail sentinel@example.com") with { Breed = "Beagle", Colour = "https://sentinel.example/x" };
+        var listing = Listing.Create(data, ListingBuilder.Now);
+        typeof(Listing).GetProperty(nameof(Listing.Version))!.SetValue(listing, _rowVersion);
+        _store.Setup(s => s.GetPendingAsync(It.IsAny<CancellationToken>())).ReturnsAsync([new PendingListingState(Guid.NewGuid(), listing.Id, null, ListingBuilder.Now)]);
+        _store.Setup(s => s.GetListingAsync(listing.Id, It.IsAny<CancellationToken>())).ReturnsAsync(listing);
+        _store.Setup(s => s.MarkDispatchedAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        WithWriter();
+        using var sent = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.ai_text.sent");
+        using var empty = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.ai_text.empty_after_cleaning");
+        using var removed = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.ai_text.removed");
+
+        (await Publisher().PublishPendingAsync(Ct)).ShouldBeTrue();
+
+        sent.GetMeasurementSnapshot().Select(m => m.Tags["field"]).ShouldBe(["description", "breed", "size"], ignoreOrder: true);
+        empty.GetMeasurementSnapshot().Single().Tags["field"].ShouldBe("colour");
+        removed.GetMeasurementSnapshot().ToDictionary(m => (string)m.Tags["category"]!, m => m.Value)
+            .ShouldBe(new Dictionary<string, long> { ["email"] = 1, ["phone"] = 1, ["link"] = 1 });
+        var records = _logger.Collector.GetSnapshot();
+        records.ShouldContain(record => record.Id.Id == 8760);
+        foreach (var record in records)
+        {
+            record.Message.ShouldNotContain("entinel", Case.Insensitive);
+            record.Message.ShouldNotContain("4567");
+            (record.Exception?.Message ?? string.Empty).ShouldNotContain("entinel", Case.Insensitive);
+        }
+
+        _written.Single().AuthorText!.Description.ShouldBe("Sentinelword call or mail");
     }
 }

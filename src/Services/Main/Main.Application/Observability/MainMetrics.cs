@@ -33,6 +33,14 @@ public sealed class MainMetrics
     private int _photoFoldersPending;
     private int _emailsPending;
     private long _emailOldestAgeSeconds;
+    private readonly Counter<long> _aiTextSent;
+    private readonly Counter<long> _aiTextEmpty;
+    private readonly Counter<long> _aiTextRemoved;
+    private readonly Counter<long> _chipLookups;
+    private readonly Counter<long> _chipFanOutListings;
+    private readonly Counter<long> _chipHoldsPublished;
+    private readonly Counter<long> _matchesRequests;
+    private readonly Counter<long> _matchDismissals;
 
     public MainMetrics(IMeterFactory meterFactory)
     {
@@ -73,6 +81,14 @@ public sealed class MainMetrics
             () => Volatile.Read(ref _photoFoldersPending),
             unit: "{folder}",
             description: "Photo folders of erased listings still waiting for deletion.");
+        _aiTextSent = meter.CreateCounter<long>("main.ai_text.sent", unit: "{field}", description: "Author text fields written into a listing state document, by field code.");
+        _aiTextEmpty = meter.CreateCounter<long>("main.ai_text.empty_after_cleaning", unit: "{field}", description: "Author text fields with nothing left after contact removal, by field code.");
+        _aiTextRemoved = meter.CreateCounter<long>("main.ai_text.removed", unit: "{item}", description: "E-mails, phones, links and handles cut out of the author text, by category.");
+        _chipLookups = meter.CreateCounter<long>("main.chip.lookups", unit: "{lookup}", description: "Chip lookups after a save, by outcome (match, none, failed).");
+        _chipFanOutListings = meter.CreateCounter<long>("main.chip.fanout_listings", unit: "{listing}", description: "Listings refreshed because a chip match was lost.");
+        _chipHoldsPublished = meter.CreateCounter<long>("main.chip.holds_published", unit: "{document}", description: "State documents published with the analysis hold.");
+        _matchesRequests = meter.CreateCounter<long>("main.matches.requests", unit: "{request}", description: "Match list requests, by kind (chip, matches).");
+        _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo).");
     }
 
     public void ListingCreated(string type) => _listingsCreated.Add(1, new KeyValuePair<string, object?>("type", type));
@@ -125,4 +141,31 @@ public sealed class MainMetrics
         Volatile.Write(ref _emailsPending, pending);
         Interlocked.Exchange(ref _emailOldestAgeSeconds, (long)oldestAge.TotalSeconds);
     }
+    public void AuthorTextSent(string field) => _aiTextSent.Add(1, new KeyValuePair<string, object?>("field", field));
+
+    public void AuthorTextEmptyAfterCleaning(string field) => _aiTextEmpty.Add(1, new KeyValuePair<string, object?>("field", field));
+
+    public void AuthorTextRemoved(string category, int count)
+    {
+        if (count > 0)
+        {
+            _aiTextRemoved.Add(count, new KeyValuePair<string, object?>("category", category));
+        }
+    }
+
+    public void ChipLookup(string outcome) => _chipLookups.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+
+    public void ChipFanOut(int count)
+    {
+        if (count > 0)
+        {
+            _chipFanOutListings.Add(count);
+        }
+    }
+
+    public void ChipHoldPublished() => _chipHoldsPublished.Add(1);
+
+    public void MatchesRequest(string kind) => _matchesRequests.Add(1, new KeyValuePair<string, object?>("kind", kind));
+
+    public void MatchDismissal(string kind) => _matchDismissals.Add(1, new KeyValuePair<string, object?>("kind", kind));
 }

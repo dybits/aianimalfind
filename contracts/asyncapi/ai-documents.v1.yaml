@@ -22,8 +22,10 @@ info:
       from there, so a change is not lost when Blob Storage is unavailable.
     - Both sides reach storage with managed identities; there is no key and no connection string.
 
-    Personal data: the documents carry ids, codes and the public (about 300 m grid) point only. They never carry the
-    exact location, the title, the description, the chip number, an e-mail address or the author id.
+    Personal data: the documents carry ids, codes, the public (about 300 m grid) point and, for an Active listing with a
+    photo, the author's text (`authorText`) after cleaning (ADR-0026): an e-mail address, a phone number, a link or a handle
+    that the author typed into the text is removed before the document is written. They never carry the exact location,
+    the title, the chip number, an e-mail address or the author id.
   license:
     name: Proprietary
 defaultContentType: application/json
@@ -131,7 +133,34 @@ components:
               - photoId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
                 position: 0
                 blobName: listings/0d34057f697f48f8e49d08df3ae06a82/7c9e6679742540de944be07fc1f90ae7/full.jpg
+            authorText:
+              description: Grey tabby with a white chest, answers to Mishka.
+              breed: Domestic shorthair
+              colour: Grey
+              size: Medium
+              collar: 'No'
             traceParent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+        - name: activeListingOnHoldBecauseOfAChipMatch
+          summary: A live chip match: AiAnalysis makes no model or embedding call and the author text is left out.
+          payload:
+            schemaVersion: 1
+            listingId: 0d34057f-697f-48f8-e49d-08df3ae06a82
+            version: 48215
+            changedAt: '2026-11-05T09:20:02.0000000+00:00'
+            status: Active
+            statusSince: '2026-11-05T09:14:21.9000000+00:00'
+            listingType: Lost
+            species: Dog
+            occurredOn: '2026-11-05'
+            publicLocation:
+              latitude: 55.7335
+              longitude: 24.3581
+            authorRef: 5f0c1f6e2b1f4c0e9a3d7b6c8e1a2f3d4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e
+            photos:
+              - photoId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                position: 0
+                blobName: listings/0d34057f697f48f8e49d08df3ae06a82/7c9e6679742540de944be07fc1f90ae7/full.jpg
+            analysisHold: true
     ListingTombstone:
       name: ListingStateV1 (tombstone)
       title: A deleted listing
@@ -217,6 +246,15 @@ components:
           description: The photos in gallery order.
           items:
             $ref: '#/components/schemas/ListingStatePhotoV1'
+        authorText:
+          $ref: '#/components/schemas/ListingStateAuthorTextV1'
+        analysisHold:
+          type: boolean
+          const: true
+          description: >-
+            Present (and `true`) only while the listing has a live chip match (FEAT-017, ADR-0027). AiAnalysis then makes no new
+            model or embedding call and writes the analysis state `Held`; `authorText` is left out. Never carries the chip, a reason
+            or the counterpart.
         traceParent:
           type: string
           description: The W3C trace parent of the request that caused this document, so one trace spans the change and its analysis.
@@ -255,6 +293,28 @@ components:
           type: number
           minimum: -180
           maximum: 180
+    ListingStateAuthorTextV1:
+      type: object
+      additionalProperties: false
+      description: >-
+        The author's own words after cleaning (ADR-0026): e-mail addresses, phone numbers, links and handles are removed. Present only
+        for an Active listing with a photo and without a live chip match; every member is absent when nothing is left of it.
+      properties:
+        description:
+          type: string
+          maxLength: 2000
+        breed:
+          type: string
+          maxLength: 60
+        colour:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          enum: [Small, Medium, Large]
+        collar:
+          type: string
+          enum: [Yes, 'No']
     ListingStatePhotoV1:
       type: object
       additionalProperties: false
@@ -293,7 +353,9 @@ components:
           description: The embedding model the result is based on; absent while nothing is embedded.
         analysisState:
           type: string
-          enum: [Pending, Analysing, Analysed, Unusable, Failed, Disabled]
+          enum: [Pending, Analysing, Analysed, Unusable, Failed, Disabled, Held]
+          description: >-
+            `Held` means analysis is on hold because the listing has a live chip match (`analysisHold` in the state document).
         notice:
           type: string
           enum: [DifferentAnimalPhoto]
@@ -325,3 +387,4 @@ components:
           description: Reason codes the user interface turns into text.
           items:
             type: string
+            enum: [SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime]

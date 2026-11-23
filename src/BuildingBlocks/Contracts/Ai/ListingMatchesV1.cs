@@ -25,7 +25,7 @@ public sealed record ListingMatchesV1
     /// <summary>The embedding model id the result is based on; absent while nothing is embedded.</summary>
     public string? ModelId { get; init; }
 
-    /// <summary><c>Pending</c>, <c>Analysing</c>, <c>Analysed</c>, <c>Unusable</c>, <c>Failed</c> or <c>Disabled</c>.</summary>
+    /// <summary><c>Pending</c>, <c>Analysing</c>, <c>Analysed</c>, <c>Unusable</c>, <c>Failed</c>, <c>Disabled</c> or <c>Held</c> (FEAT-017: analysis is on hold because of a chip match).</summary>
     public required string AnalysisState { get; init; }
 
     /// <summary><c>null</c> or <c>DifferentAnimalPhoto</c>.</summary>

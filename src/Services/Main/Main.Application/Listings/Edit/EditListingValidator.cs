@@ -70,14 +70,7 @@ public sealed class EditListingValidator : AbstractValidator<EditListingCommand>
             .OverridePropertyName("colour")
             .WithMessage(DomainErrorCodes.ColourTooLong);
 
-        RuleFor(command => command.ChipNumber)
-            .Must(chip =>
-            {
-                var trimmed = chip?.Trim();
-                return string.IsNullOrEmpty(trimmed) || (trimmed.Length <= ChipNumber.MaxLength && trimmed.All(char.IsAsciiLetterOrDigit));
-            })
-            .OverridePropertyName("chipNumber")
-            .WithMessage(DomainErrorCodes.ChipNumberInvalid);
+        RuleFor(command => command.ChipNumber).Custom((chip, context) => ChipRules.Check(chip, context.AddFailure));
 
         // The type of the listing is not in the command: only "a sighting carries none" is checked here. Kind and name rules belong to the
         // aggregate, which refuses a Lost listing (whereNow.not-allowed) before it looks at the name.

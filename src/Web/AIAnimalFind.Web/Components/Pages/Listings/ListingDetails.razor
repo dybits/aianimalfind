@@ -188,6 +188,11 @@
                     </section>
                 }
 
+                @if (_listing.Viewer?.IsAuthor == true && _listing.Status is "Active")
+                {
+                    <PossibleMatches ListingId="_listing.Id" Dismissed="@DismissedFromQuery" />
+                }
+
                 @if (_listing.Viewer?.IsStaff == true)
                 {
                     <section aria-label="Staff only">
@@ -280,6 +285,10 @@ else
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private bool _signedIn;
+
+    /// <summary>The counterpart the author just dismissed (set by the redirect of the dismissal form).</summary>
+    [SupplyParameterFromQuery(Name = "dismissed")]
+    private string? DismissedFromQuery { get; set; }
     private bool _throttled;
 
     /// <summary>The photo shown large, 1-based. Anything that is not a number in range means the first photo; each tap on a thumbnail is a normal page load.</summary>

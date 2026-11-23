@@ -18,12 +18,14 @@ internal static class ModerationEndpoints
 
     public const string QueueRoute = "/reports";
     public const string StaffListingRoute = "/listings/{id:guid}";
+    public const string StaffMatchesRoute = "/listings/{id:guid}/matches";
     public const string RemoveRoute = "/listings/{id:guid}/remove";
     public const string RestoreRoute = "/listings/{id:guid}/restore";
     public const string DismissRoute = "/listings/{id:guid}/dismiss-reports";
 
     public const string QueueName = "GetModerationQueue";
     public const string StaffListingName = "GetStaffListing";
+    public const string StaffMatchesName = "GetStaffMatches";
     public const string RemoveName = "RemoveListing";
     public const string RestoreName = "RestoreListing";
     public const string DismissName = "DismissListingReports";
@@ -65,6 +67,24 @@ internal static class ModerationEndpoints
                 "exact location, chip number, removal reason and the author's account email, every report with its reporter and the audit " +
                 "trail. Unknown and deleted listings answer 404. The role is checked against Auth on every call.")
             .Produces<StaffListingResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Moderator)
+            .RequireRateLimiting(RateLimitPolicies.Moderation)
+            .WithNoStore();
+
+        group.MapGet(StaffMatchesRoute, StaffMatchesAsync)
+            .WithName(StaffMatchesName)
+            .WithSummary("Get the matches of a listing as staff")
+            .WithDescription(
+                "Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, " +
+                "reason SameMicrochip) and the AI suggestions with the analysis state, in the same shape as the author's view but without the " +
+                "author's dismissals and without marking anything as seen. The chip number is never part of the response. Unknown and deleted " +
+                "listings answer 404 listing-not-found. The role is checked against Auth on every call.")
+            .Produces<Main.Api.Features.Matches.ListingMatchesResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -156,6 +176,16 @@ internal static class ModerationEndpoints
         var result = await handler.HandleAsync(id, cancellationToken);
 
         return result.IsSuccess ? TypedResults.Ok(StaffListingResponse.From(result.Value)) : MainProblems.FromFailure(result);
+    }
+
+    internal static async Task<IResult> StaffMatchesAsync(
+        Guid id,
+        [FromServices] Main.Application.Listings.Matches.GetStaffMatchesHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(id, cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(Main.Api.Features.Matches.ListingMatchesResponse.From(result.Value)) : MainProblems.FromFailure(result);
     }
 
     internal static Task<IResult> RemoveAsync(

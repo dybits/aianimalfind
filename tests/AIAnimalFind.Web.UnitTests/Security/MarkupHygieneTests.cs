@@ -195,6 +195,7 @@ public sealed class MarkupHygieneTests : WebTestContext
     public async Task ListingPages_InTheirStatesWithHostileText_AreClean()
     {
         var main = new Mock<AIAnimalFind.Web.Main.IMainApiClient>();
+        MainClientDefaults.NoMatches(main);
         var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
         var photo = Guid.Parse("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47");
         const string hostile = "<script>alert(1)</script><img src=x onerror=alert(1)>";
@@ -246,6 +247,7 @@ public sealed class MarkupHygieneTests : WebTestContext
     public async Task ManagePages_WithHostileText_AreClean()
     {
         var main = new Mock<AIAnimalFind.Web.Main.IMainApiClient>();
+        MainClientDefaults.NoMatches(main);
         var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
         var photo = Guid.Parse("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47");
         const string hostile = "<script>alert(1)</script><img src=x onerror=alert(1)>";

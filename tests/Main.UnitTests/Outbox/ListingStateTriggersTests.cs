@@ -32,7 +32,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing());
         var handler = new CloseListingHandler(
-            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.Time, new FakeLogger<CloseListingHandler>());
+            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<CloseListingHandler>());
 
         var result = await handler.HandleAsync(new CloseListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId, CloseReason.Reunited), Ct);
 
@@ -47,7 +47,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing(authorId: Guid.NewGuid()));
         var handler = new CloseListingHandler(
-            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.Time, new FakeLogger<CloseListingHandler>());
+            new CloseListingValidator(), _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<CloseListingHandler>());
 
         var result = await handler.HandleAsync(new CloseListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId, CloseReason.Reunited), Ct);
 
@@ -81,7 +81,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing(photos: 1)).WithDeletes();
         var handler = new DeleteListingHandler(
-            _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Store.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.Time, new FakeLogger<DeleteListingHandler>());
+            _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Store.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<DeleteListingHandler>());
 
         var result = await handler.HandleAsync(new DeleteListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId), Ct);
 
@@ -145,8 +145,12 @@ public sealed class ListingStateTriggersTests : IDisposable
             .ReturnsAsync([]);
         services.AddSingleton(store.Object);
         services.AddSingleton(writer.Object);
+        services.AddSingleton(new Mock<Main.Application.Listings.ChipMatching.IChipMatchQueries>().Object);
+        services.AddOptions<Main.Application.Listings.ChipMatching.ChipMatchingOptions>();
         services.AddSingleton(TimeProvider.System);
         services.AddLogging();
+        services.AddSingleton<System.Diagnostics.Metrics.IMeterFactory>(new TestMeterFactory());
+        services.AddSingleton<Main.Application.Observability.MainMetrics>();
         services.AddScoped<ListingStatePublisher>();
         using var provider = services.BuildServiceProvider();
         var dispatcher = new ListingStateDispatcher(provider.GetRequiredService<IServiceScopeFactory>(), new FakeLogger<ListingStateDispatcher>());

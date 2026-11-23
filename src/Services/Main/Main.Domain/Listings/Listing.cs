@@ -68,6 +68,9 @@ public sealed class Listing
     /// <summary>The microchip number. Author and staff only (Gate 2 Q4); the public sees only that a chip exists.</summary>
     public string? ChipNumber { get; private set; }
 
+    /// <summary>When the current chip number was set (create, or an edit that changed it); <see langword="null"/> without a chip. Feeds the "new match" badge.</summary>
+    public DateTimeOffset? ChipMatchSince { get; private set; }
+
     public bool SightingOnly { get; private set; }
 
     /// <summary>Where the animal is now: set for a Found listing that is not a sighting, otherwise <see langword="null"/> (US-4).</summary>
@@ -142,6 +145,7 @@ public sealed class Listing
             Size = data.Size,
             Collar = data.Collar,
             ChipNumber = chip,
+            ChipMatchSince = chip is null ? null : now,
             SightingOnly = data.SightingOnly,
             WhereNow = whereNow.Kind,
             WhereNowName = whereNow.Name,
@@ -210,6 +214,11 @@ public sealed class Listing
         Colour = colour;
         Size = data.Size;
         Collar = data.Collar;
+        if (!string.Equals(ChipNumber, chip, StringComparison.Ordinal))
+        {
+            ChipMatchSince = chip is null ? null : now;
+        }
+
         ChipNumber = chip;
         SightingOnly = data.SightingOnly;
         WhereNow = whereNow.Kind;
@@ -231,6 +240,9 @@ public sealed class Listing
         UpdatedAt = now;
         return removeIds;
     }
+
+    /// <summary>The matching key of this listing's chip (<see langword="null"/> without a chip or with one shorter than <paramref name="minLength"/>).</summary>
+    public string? ChipKey(int minLength = Listings.ChipNumber.MinMatchKeyLength) => Listings.ChipNumber.MatchKeyOf(ChipNumber, minLength);
 
     /// <summary>Closes an Active listing with the author's reason.</summary>
     /// <exception cref="DomainException">The listing is not Active (<see cref="DomainErrorCodes.ListingNotActive"/>).</exception>
@@ -325,6 +337,9 @@ public sealed class Listing
             return;
         }
 
+        // A deleted listing keeps no chip number (privacy): it can neither match nor be found any more.
+        ChipNumber = null;
+        ChipMatchSince = null;
         IsDeleted = true;
         DeletedAt = now;
         UpdatedAt = now;

@@ -1,34 +1,114 @@
 using AiAnalysis.Application.Abstractions;
+using AiAnalysis.Application.Matching;
+using AiAnalysis.Application.Observability;
 using AiAnalysis.Domain;
 using AIAnimalFind.Contracts.Ai;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace AiAnalysis.Application.Projection;
 
 /// <summary>
 /// Writes the result document <c>ai-results/matches/{listingId:N}.json</c> of a listing (<see cref="ListingMatchesV1"/>): the analysis state,
-/// the notice and - once matching exists - the best counterparts. Main reads it for the author. Only codes and ids ever reach the document.
+/// the notice and the best counterparts (at most <see cref="MatchingOptions.MaxStored"/>, best first). Main reads it for the author. Only codes,
+/// ids, a score and a band ever reach the document: no title, no point, no chip, no text.
 /// </summary>
-public sealed class ResultProjector(IAiResultsWriter writer, TimeProvider time)
+public sealed class ResultProjector(
+    IAiResultsWriter writer,
+    IMatchRepository pairs,
+    IOptions<MatchingOptions> options,
+    TimeProvider time,
+    AiMetrics metrics,
+    ILogger<ResultProjector> logger)
 {
-    /// <summary>Builds the document of a listing (pure apart from the clock).</summary>
-    public ListingMatchesV1 Build(AiListing listing)
+    /// <summary>Builds the document of a listing without matches (pure apart from the clock).</summary>
+    public ListingMatchesV1 Build(AiListing listing) => Build(listing, []);
+
+    /// <summary>Builds the document of a listing with its pairs (pure apart from the clock).</summary>
+    public ListingMatchesV1 Build(AiListing listing, IReadOnlyList<MatchCandidate> listingPairs)
     {
         ArgumentNullException.ThrowIfNull(listing);
+
+        return Document(
+            listing.ListingId,
+            listing.SourceVersion,
+            listing.Embedding?.ModelId,
+            listing.AnalysisState,
+            listing.Notice,
+            listingPairs);
+    }
+
+    /// <summary>Writes the document of the listing, with the best pairs it has now.</summary>
+    public async Task WriteAsync(AiListing listing, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(listing);
+
+        var top = await pairs.GetTopPairsAsync([listing.ListingId], options.Value.MaxStored, cancellationToken);
+        await writer.WriteMatchesAsync(Build(listing, top.TryGetValue(listing.ListingId, out var own) ? own : []), cancellationToken);
+    }
+
+    /// <summary>
+    /// Rewrites the documents of the counterparts whose pairs changed. At most <see cref="MatchingOptions.MaxCounterpartRewrites"/> per call (the
+    /// rest heal at their next cycle, logged with the count). Counterparts that are not Active or have no row are skipped: their documents were
+    /// deleted when they were hidden.
+    /// </summary>
+    public async Task WriteCounterpartsAsync(IReadOnlyList<Guid> counterparts, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(counterparts);
+
+        if (counterparts.Count == 0)
+        {
+            return;
+        }
+
+        var settings = options.Value;
+        var ids = counterparts.Distinct().ToList();
+        if (ids.Count > settings.MaxCounterpartRewrites)
+        {
+            AiLog.CounterpartRewriteCapped(logger, ids.Count, settings.MaxCounterpartRewrites);
+            ids = [.. ids.Take(settings.MaxCounterpartRewrites)];
+        }
+
+        var rows = (await pairs.GetProjectionRowsAsync(ids, cancellationToken)).Where(row => row.Status == AiListingStatus.Active).ToList();
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var top = await pairs.GetTopPairsAsync([.. rows.Select(row => row.ListingId)], settings.MaxStored, cancellationToken);
+        foreach (var row in rows)
+        {
+            var document = Document(row.ListingId, row.SourceVersion, row.EmbeddingModelId, row.AnalysisState, row.Notice, top.TryGetValue(row.ListingId, out var own) ? own : []);
+            await writer.WriteMatchesAsync(document, cancellationToken);
+        }
+
+        metrics.DocumentsRewritten(rows.Count);
+    }
+
+    private ListingMatchesV1 Document(Guid listingId, long sourceVersion, string? modelId, AnalysisState state, ListingNotice notice, IReadOnlyList<MatchCandidate> listingPairs)
+    {
+        var items = listingPairs
+            .OrderByDescending(pair => pair.Score)
+            .ThenBy(pair => pair.CounterpartOf(listingId))
+            .Take(options.Value.MaxStored)
+            .Select(pair => new ListingMatchItemV1(
+                pair.CounterpartOf(listingId),
+                (double)pair.Score,
+                DistanceBand.Of(pair.DistanceMetres),
+                Math.Abs((int)pair.DaysApart),
+                ReasonCodes.FromMask(pair.ReasonMask)))
+            .ToList();
 
         return new ListingMatchesV1
         {
             SchemaVersion = ListingMatchesV1.CurrentSchemaVersion,
-            ListingId = listing.ListingId,
-            SourceVersion = listing.SourceVersion,
+            ListingId = listingId,
+            SourceVersion = sourceVersion,
             ComputedAt = time.GetUtcNow(),
-            ModelId = listing.Embedding?.ModelId,
-            AnalysisState = listing.AnalysisState.ToString(),
-            Notice = listing.Notice == ListingNotice.None ? null : listing.Notice.ToString(),
-            Matches = [],
+            ModelId = modelId,
+            AnalysisState = state.ToString(),
+            Notice = notice == ListingNotice.None ? null : notice.ToString(),
+            Matches = items,
         };
     }
-
-    /// <summary>Writes the document of the listing.</summary>
-    public Task WriteAsync(AiListing listing, CancellationToken cancellationToken) =>
-        writer.WriteMatchesAsync(Build(listing), cancellationToken);
 }

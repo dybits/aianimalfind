@@ -1,5 +1,6 @@
 using FluentValidation;
 using Main.Application.Abstractions;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Details;
 using Main.Application.Observability;
 using Main.Application.Photos;
@@ -32,10 +33,15 @@ public sealed class CreateListingHandler(
     ISequentialIdGenerator ids,
     TimeProvider time,
     IOptions<ListingsOptions> options,
+    ChipMatchStep chipStep,
     MainMetrics metrics,
     ILogger<CreateListingHandler> logger)
 {
     private static readonly TimeSpan _dailyWindow = TimeSpan.FromHours(24);
+
+    /// <summary>A slow chip lookup must not delay the 201 for long: after this it counts as "no match".</summary>
+    private static readonly TimeSpan _lookupBudget = TimeSpan.FromSeconds(3);
+
     private readonly PhotoIntake _intake = new(images, store, metrics, logger);
 
     public async Task<OperationResult<ListingDetailsView>> HandleAsync(CreateListingCommand command, CancellationToken cancellationToken)
@@ -167,7 +173,7 @@ public sealed class CreateListingHandler(
                 signal.Notify();
                 metrics.ListingCreated(lastBuilt.Type.ToString());
                 MainLog.ListingCreated(logger, lastBuilt.Id, command.UserId, lastBuilt.Photos.Count);
-                return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(lastBuilt));
+                return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(lastBuilt) with { ChipMatchFound = false });
             }
 
             if (saved is false)
@@ -187,7 +193,22 @@ public sealed class CreateListingHandler(
         signal.Notify();
         metrics.ListingCreated(created.Type.ToString());
         MainLog.ListingCreated(logger, created.Id, command.UserId, created.Photos.Count);
-        return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(created));
+        var chipMatchFound = await LookupChipAsync(created);
+        return OperationResult<ListingDetailsView>.Created(ListingViews.ForAuthor(created) with { ChipMatchFound = chipMatchFound });
+    }
+
+    /// <summary>The redirect decision after the commit (FEAT-017 US-2): never throws, never delays long, never fails the request (BR-3).</summary>
+    private async Task<bool> LookupChipAsync(Listing created)
+    {
+        using var budget = new CancellationTokenSource(_lookupBudget, time);
+        try
+        {
+            return await chipStep.LookupAsync(created, budget.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     private async Task<OperationResult<ListingDetailsView>?> CheckCapsAsync(Guid userId, ListingsOptions limits, CancellationToken cancellationToken)

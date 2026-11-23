@@ -30,11 +30,40 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ListingId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AnalysisHeld")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<byte>("AnalysisState")
                         .HasColumnType("tinyint");
 
+                    b.Property<string>("AuthorBreed")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<byte?>("AuthorCollar")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("AuthorColour")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AuthorDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<byte[]>("AuthorRef")
                         .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<byte?>("AuthorSize")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("ContextDueAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("ContextInvalidKey")
                         .HasColumnType("binary(32)");
 
                     b.Property<byte>("ListingType")
@@ -69,6 +98,9 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "AuthorRef" }, "IX_Listings_AuthorRef");
 
+                    b.HasIndex(new[] { "ContextDueAt" }, "IX_Listings_ContextDueAt")
+                        .HasFilter("[ContextDueAt] IS NOT NULL");
+
                     b.HasIndex(new[] { "Species", "ListingType", "OccurredOn" }, "IX_Listings_Match")
                         .HasFilter("[Status] = 1");
 
@@ -79,7 +111,11 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Listings", "ai", t =>
                         {
-                            t.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 5");
+                            t.HasCheckConstraint("CK_Listings_AnalysisState", "[AnalysisState] BETWEEN 0 AND 6");
+
+                            t.HasCheckConstraint("CK_Listings_AuthorCollar", "[AuthorCollar] IS NULL OR [AuthorCollar] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Listings_AuthorSize", "[AuthorSize] IS NULL OR [AuthorSize] IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_Listings_ListingType", "[ListingType] IN (1, 2)");
 
@@ -177,6 +213,62 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.HasKey("Day");
 
                     b.ToTable("DailyUsage", "ai");
+                });
+
+            modelBuilder.Entity("AiAnalysis.Domain.ListingContext", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorFacts")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("CacheReadTokens")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CacheWriteTokens")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("ContextKey")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<long>("CostMicroUsd")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<byte>("Outcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.HasKey("ListingId");
+
+                    b.ToTable("ListingContexts", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_ListingContexts_Facts", "([Outcome] = 1 AND [AuthorFacts] IS NOT NULL) OR ([Outcome] <> 1 AND [AuthorFacts] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ListingContexts_Outcome", "[Outcome] IN (1, 2, 3, 4)");
+                        });
                 });
 
             modelBuilder.Entity("AiAnalysis.Domain.ListingEmbedding", b =>
@@ -322,6 +414,53 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                     b.ToTable("ListingWork", "ai");
                 });
 
+            modelBuilder.Entity("AiAnalysis.Domain.MatchCandidate", b =>
+                {
+                    b.Property<Guid>("LostListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("FoundListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<short>("DaysApart")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("DistanceMetres")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("ReasonMask")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("decimal(4,3)");
+
+                    b.Property<decimal>("Similarity")
+                        .HasColumnType("decimal(4,3)");
+
+                    b.HasKey("LostListingId", "FoundListingId");
+
+                    b.HasIndex(new[] { "FoundListingId" }, "IX_MatchCandidates_FoundListingId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "FoundListingId" }, "IX_MatchCandidates_FoundListingId"), new[] { "Score" });
+
+                    b.HasIndex(new[] { "LostListingId", "Score" }, "IX_MatchCandidates_Lost_Score")
+                        .IsDescending(false, true);
+
+                    b.ToTable("MatchCandidates", "ai", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchCandidates_Score", "[Score] BETWEEN 0 AND 1");
+                        });
+                });
+
             modelBuilder.Entity("AiAnalysis.Domain.PhotoStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -406,6 +545,15 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AiAnalysis.Domain.ListingContext", b =>
+                {
+                    b.HasOne("AiAnalysis.Domain.AiListing", null)
+                        .WithOne("Context")
+                        .HasForeignKey("AiAnalysis.Domain.ListingContext", "ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AiAnalysis.Domain.ListingEmbedding", b =>
                 {
                     b.HasOne("AiAnalysis.Domain.AiListing", null)
@@ -442,6 +590,21 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AiAnalysis.Domain.MatchCandidate", b =>
+                {
+                    b.HasOne("AiAnalysis.Domain.AiListing", null)
+                        .WithMany()
+                        .HasForeignKey("FoundListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AiAnalysis.Domain.AiListing", null)
+                        .WithMany()
+                        .HasForeignKey("LostListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AiAnalysis.Domain.PhotoStep", b =>
                 {
                     b.HasOne("AiAnalysis.Domain.AiPhoto", null)
@@ -453,6 +616,8 @@ namespace AiAnalysis.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AiAnalysis.Domain.AiListing", b =>
                 {
+                    b.Navigation("Context");
+
                     b.Navigation("Embedding");
 
                     b.Navigation("Photos");

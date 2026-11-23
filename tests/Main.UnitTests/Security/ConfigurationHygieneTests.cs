@@ -33,6 +33,7 @@ public sealed partial class ConfigurationHygieneTests
         "Listings:",
         "Erasure:",
         "Email:",
+        "ChipMatching:",
         "RateLimiting:",
         "ForwardedHeaders:",
     ];

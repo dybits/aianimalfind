@@ -3656,3 +3656,26 @@ body > .site-footer {
 .page-admin section[aria-label="Actions"] form {
   margin-bottom: var(--s6);
 }
+
+/* FEAT-017: possible matches. The score and the reasons are text; colour never carries the meaning alone. */
+.badge-matches {
+  font-weight: 600;
+}
+
+.match-score {
+  margin: 0.25rem 0;
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0.25rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.reasons li::before {
+  content: "‚2  ";
+}

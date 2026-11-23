@@ -25,6 +25,7 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        MainClientDefaults.NoMatches(_main);
         _main.Setup(m => m.GetContactEligibilityAsync(_listingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
     }

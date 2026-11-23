@@ -52,6 +52,18 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9116, Level = LogLevel.Warning, Message = "Listing {ListingId}, photo {PhotoId}: the photo blob does not exist; skipped.")]
     public static partial void PhotoMissing(ILogger logger, Guid listingId, Guid photoId);
 
+    [LoggerMessage(EventId = 9150, Level = LogLevel.Information, Message = "Listing {ListingId}: context step {Outcome}; {InputTokens} in, {OutputTokens} out tokens; estimated cost {CostMicroUsd} micro-USD.")]
+    public static partial void ContextDone(ILogger logger, Guid listingId, ContextOutcome outcome, int inputTokens, int outputTokens, long costMicroUsd);
+
+    [LoggerMessage(EventId = 9151, Level = LogLevel.Information, Message = "Listing {ListingId}: context step reused, no model call.")]
+    public static partial void ContextReused(ILogger logger, Guid listingId);
+
+    [LoggerMessage(EventId = 9152, Level = LogLevel.Information, Message = "Listing {ListingId}: context step deferred until {Until:O} ({Reason}).")]
+    public static partial void ContextDeferred(ILogger logger, Guid listingId, DateTimeOffset until, string reason);
+
+    [LoggerMessage(EventId = 9153, Level = LogLevel.Warning, Message = "Listing {ListingId}: the context step ended with {Status}.")]
+    public static partial void ContextFailed(ILogger logger, Guid listingId, ExtractionStatus status);
+
     [LoggerMessage(EventId = 9120, Level = LogLevel.Information, Message = "Daily run: nothing is due ({Reason}); the database was not opened.")]
     public static partial void MaintenanceIdle(ILogger logger, string reason);
 
@@ -72,4 +84,13 @@ public static partial class AiLog
 
     [LoggerMessage(EventId = 9140, Level = LogLevel.Information, Message = "Usage today ({Day}): {ClaudeCalls} model calls, estimated {CostMicroUsd} micro-USD.")]
     public static partial void DailyUsageLogged(ILogger logger, DateOnly day, int claudeCalls, long costMicroUsd);
+
+    [LoggerMessage(EventId = 9201, Level = LogLevel.Debug, Message = "Listing {ListingId}: analysis is on hold (live chip match); no call was made.")]
+    public static partial void AnalysisHeld(ILogger logger, Guid listingId);
+
+    [LoggerMessage(EventId = 9202, Level = LogLevel.Information, Message = "Listing {ListingId}: matching found {Candidates} candidates, stored {Stored}, deleted {Deleted} pairs in {DurationMs} ms.")]
+    public static partial void MatchingDone(ILogger logger, Guid listingId, int candidates, int stored, int deleted, long durationMs);
+
+    [LoggerMessage(EventId = 9203, Level = LogLevel.Warning, Message = "{Affected} counterpart documents are affected; only {Cap} are rewritten now, the rest heal at their next cycle.")]
+    public static partial void CounterpartRewriteCapped(ILogger logger, int affected, int cap);
 }

@@ -51,6 +51,11 @@ internal sealed partial class MainApiClient(
 
     /// <summary>The largest JSON answer read from the contact request endpoints (they return a few small cards).</summary>
     internal const long MaxContactResponseBytes = 64 * 1024;
+    internal const string ChipMatchesOperation = "chip-matches";
+    internal const string MatchesOperation = "listing-matches";
+    internal const string DismissMatchOperation = "dismiss-match";
+    internal const string UndoDismissalOperation = "undo-dismissal";
+    internal const string StaffMatchesOperation = "staff-matches";
 
     /// <summary>The prefix of the problem types of Main; the rest is the stable code.</summary>
     internal const string ProblemTypePrefix = ProblemCodes.Prefix;
@@ -227,6 +232,36 @@ internal sealed partial class MainApiClient(
         // The body is an empty JSON object: the answer is the route, the person is the token.
         var message = new HttpRequestMessage(HttpMethod.Post, $"api/my/contact-requests/{id:D}/{action}") { Content = JsonContent.Create(new { }, options: _json) };
         return await SendAsync<ContactAnswerWire>(message, operation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<ChipMatchesWire>> GetChipMatchesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}/chip-matches");
+        return await SendAsync<ChipMatchesWire>(message, ChipMatchesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}/matches");
+        return await SendAsync<ListingMatchesWire>(message, MatchesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<bool>> DismissMatchAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{id:D}/matches/{counterpartId:D}/dismissal");
+        return await SendAsync<bool>(message, DismissMatchOperation, options.Value.Timeout, HttpStatusCode.NoContent, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<bool>> UndoDismissalAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Delete, $"api/listings/{id:D}/matches/{counterpartId:D}/dismissal");
+        return await SendAsync<bool>(message, UndoDismissalOperation, options.Value.Timeout, HttpStatusCode.NoContent, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<ListingMatchesWire>> GetStaffMatchesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"api/moderation/listings/{id:D}/matches");
+        return await SendAsync<ListingMatchesWire>(message, StaffMatchesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
     public async Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken)

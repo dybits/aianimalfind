@@ -9,22 +9,42 @@ namespace Main.Infrastructure.Outbox;
 
 /// <summary>
 /// Builds the listing state document (<see cref="ListingStateV1"/>, ADR-0016) from the current row of a listing. Pure: the same
-/// listing and clock give the same document. Carries the public (about 300 m) point only and never the title, description, area,
-/// breed or colour text, chip number, contact data or author id; a deleted listing becomes a tombstone without point, photos and author.
+/// listing and clock give the same document. Carries the public (about 300 m) point only and never the title, area, chip number,
+/// contact data or author id. The description, breed, colour, size and collar travel only for an Active listing with a photo, and only after
+/// <see cref="AuthorTextScrubber"/> removed e-mails, phone numbers, links and handles (ADR-0026); a deleted listing becomes a tombstone
+/// without point, photos, author and text.
 /// </summary>
 internal static class ListingStateDocumentBuilder
 {
     internal const string AuthorRefPrefix = "aianimalfind/ai-author/v1:";
 
-    public static ListingStateV1 Build(Listing listing, DateTimeOffset now, string? traceParent)
+    public static ListingStateV1 Build(Listing listing, DateTimeOffset now, string? traceParent) =>
+        BuildWithReport(listing, now, traceParent).Document;
+
+    /// <summary>Builds the document and reports, as counts and field codes only, what happened to the author text.</summary>
+    internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(Listing listing, DateTimeOffset now, string? traceParent) =>
+        BuildWithReport(listing, signalVersion: null, analysisHold: false, now, traceParent);
+
+    /// <summary>
+    /// The full form (FEAT-017, ADR-0027). <paramref name="signalVersion"/> is the version of the listing's signal row, if any: the document
+    /// version is the larger of the two, so a signal makes the next document newer without touching the listing row. With
+    /// <paramref name="analysisHold"/> (a live chip match) an Active listing carries <c>analysisHold: true</c> and no author text; any
+    /// other status ignores the flag. The chip number, the key and the counterpart never appear.
+    /// </summary>
+    internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(
+        Listing listing,
+        long? signalVersion,
+        bool analysisHold,
+        DateTimeOffset now,
+        string? traceParent)
     {
         ArgumentNullException.ThrowIfNull(listing);
 
-        var version = VersionOf(listing.Version);
+        var version = Math.Max(VersionOf(listing.Version), signalVersion ?? 0);
 
         if (listing.IsDeleted)
         {
-            return new ListingStateV1
+            var tombstone = new ListingStateV1
             {
                 SchemaVersion = ListingStateV1.CurrentSchemaVersion,
                 ListingId = listing.Id,
@@ -32,9 +52,15 @@ internal static class ListingStateDocumentBuilder
                 ChangedAt = now,
                 Status = ListingStateV1.DeletedStatus,
             };
+            return (tombstone, AuthorTextReport.None);
         }
 
-        return new ListingStateV1
+        var held = analysisHold && listing.Status == ListingStatus.Active;
+        var (authorText, report) = !held && listing.Status == ListingStatus.Active && listing.Photos.Count >= 1
+            ? AuthorTextOf(listing)
+            : (null, AuthorTextReport.None);
+
+        var document = new ListingStateV1
         {
             SchemaVersion = ListingStateV1.CurrentSchemaVersion,
             ListingId = listing.Id,
@@ -50,8 +76,60 @@ internal static class ListingStateDocumentBuilder
             Photos = [.. listing.Photos
                 .OrderBy(photo => photo.Position)
                 .Select(photo => new ListingStatePhotoV1(photo.Id, photo.Position, BlobNames.Full(listing.Id, photo.Id)))],
+            AuthorText = authorText,
+            AnalysisHold = held ? true : null,
             TraceParent = traceParent,
         };
+        return (document, report);
+    }
+
+    private static (ListingStateAuthorTextV1? Text, AuthorTextReport Report) AuthorTextOf(Listing listing)
+    {
+        var sent = new List<string>();
+        var empty = new List<string>();
+        var removed = default(ScrubCounts);
+
+        string? Clean(string field, string? value, int maxLength, bool keepLineBreaks)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            var result = AuthorTextScrubber.Scrub(value, maxLength, keepLineBreaks);
+            removed += result.Counts;
+            if (result.Text is null)
+            {
+                empty.Add(field);
+                return null;
+            }
+
+            sent.Add(field);
+            return result.Text;
+        }
+
+        var description = Clean(AuthorTextReport.Description, listing.Description, ListingStateAuthorTextV1.MaxDescriptionLength, keepLineBreaks: true);
+        var breed = Clean(AuthorTextReport.Breed, listing.Breed, ListingStateAuthorTextV1.MaxBreedLength, keepLineBreaks: false);
+        var colour = Clean(AuthorTextReport.Colour, listing.Colour, ListingStateAuthorTextV1.MaxColourLength, keepLineBreaks: false);
+        var size = listing.Size?.ToString();
+        if (size is not null)
+        {
+            sent.Add(AuthorTextReport.Size);
+        }
+
+        var collar = listing.Collar is CollarInfo.Yes or CollarInfo.No ? listing.Collar.ToString() : null;
+        if (collar is not null)
+        {
+            sent.Add(AuthorTextReport.Collar);
+        }
+
+        var report = new AuthorTextReport(sent.Count, sent, empty, removed);
+        if (sent.Count == 0)
+        {
+            return (null, report);
+        }
+
+        return (new ListingStateAuthorTextV1 { Description = description, Breed = breed, Colour = colour, Size = size, Collar = collar }, report);
     }
 
     /// <summary>The rowversion (eight bytes, big-endian, grows with every write to the database) as a number.</summary>

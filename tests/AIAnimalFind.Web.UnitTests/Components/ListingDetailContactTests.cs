@@ -23,6 +23,7 @@ public sealed class ListingDetailContactTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        MainClientDefaults.NoMatches(_main);
     }
 
     private static CancellationToken Any => It.IsAny<CancellationToken>();

@@ -15,6 +15,9 @@ internal interface IListingStateOutboxStore
     /// <summary>The current row of a listing with its photos, also when soft-deleted; <see langword="null"/> when unknown. No tracking.</summary>
     Task<Listing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken);
 
+    /// <summary>The version (<c>rowversion</c> as a number) of the listing's signal row, <see langword="null"/> when it has none (FEAT-017).</summary>
+    Task<long?> GetSignalVersionAsync(Guid listingId, CancellationToken cancellationToken);
+
     /// <summary>Marks the rows as delivered.</summary>
     Task MarkDispatchedAsync(IReadOnlyCollection<Guid> outboxIds, DateTimeOffset now, CancellationToken cancellationToken);
 }

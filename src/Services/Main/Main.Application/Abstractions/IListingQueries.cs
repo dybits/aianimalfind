@@ -88,7 +88,8 @@ public sealed record MyListingRow(
     DateTimeOffset CreatedAt,
     string? RemovalReason = null,
     bool SightingOnly = false,
-    WhereNowKind? WhereNowKind = null);
+    WhereNowKind? WhereNowKind = null,
+    int NewMatchCount = 0);
 
 /// <summary>A page of <see cref="MyListingRow"/> and the total number of the author's listings.</summary>
 public sealed record MyListingsPage(IReadOnlyList<MyListingRow> Items, int Total);

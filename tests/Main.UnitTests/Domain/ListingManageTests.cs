@@ -224,7 +224,7 @@ public sealed class ListingManageTests
         Should.Throw<DomainException>(() => listing.Edit(Edit(listing, sightingOnly: false) with { RadiusMetres = 10 }, _later)).Code.ShouldBe(DomainErrorCodes.RadiusOutOfRange);
         Should.Throw<DomainException>(() => listing.Edit(Edit(listing, sightingOnly: false) with { Breed = new string('b', 61) }, _later)).Code.ShouldBe(DomainErrorCodes.BreedTooLong);
         Should.Throw<DomainException>(() => listing.Edit(Edit(listing, sightingOnly: false) with { Colour = new string('c', 101) }, _later)).Code.ShouldBe(DomainErrorCodes.ColourTooLong);
-        Should.Throw<DomainException>(() => listing.Edit(Edit(listing, sightingOnly: false) with { ChipNumber = "98 51" }, _later)).Code.ShouldBe(DomainErrorCodes.ChipNumberInvalid);
+        Should.Throw<DomainException>(() => listing.Edit(Edit(listing, sightingOnly: false) with { ChipNumber = "98_51" }, _later)).Code.ShouldBe(DomainErrorCodes.ChipNumberCharacters);
         listing.Description.ShouldBe("Friendly grey cat");
     }
 

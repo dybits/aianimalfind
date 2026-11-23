@@ -28,6 +28,7 @@ public sealed class ManagePagesTests : WebTestContext
 
     public ManagePagesTests()
     {
+        MainClientDefaults.NoMatches(_main);
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 10, 14, 12, 0, 0, TimeSpan.Zero));
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
@@ -203,6 +204,23 @@ public sealed class ManagePagesTests : WebTestContext
     }
 
     private static void Change(IRenderedComponent<EditListing> cut, Action<ListingFormInput> change) => change(InputOf(cut));
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-3/S1")]
+    [Trait("AC", "FEAT-017/US-3/S2")]
+    [InlineData(true, "/possible-match")]
+    [InlineData(false, "")]
+    public async Task EditListing_ChipMatchFound_DecidesTheRedirect(bool found, string suffix)
+    {
+        ListingReturns(Author());
+        _main.Setup(m => m.EditListingAsync(It.IsAny<EditListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Success(new ListingDetailsWire { Id = _listingId, Title = "t", Type = "Found", Species = "Cat", Status = "Active", ChipMatchFound = found }));
+        var cut = RenderEdit();
+
+        await cut.Find("form").SubmitAsync();
+
+        Uri.ShouldEndWith($"/listings/{_listingId:D}{suffix}");
+    }
 
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
@@ -690,5 +708,20 @@ public sealed class ManagePagesTests : WebTestContext
         cut.FindAll(".listing-row")[1].QuerySelector("a[href$='/edit']").ShouldBeNull();
         cut.FindAll(".listing-row")[1].TextContent.ShouldContain("Reunited with my pet");
         cut.FindAll(".listing-row")[2].QuerySelector("[data-removal-reason]")!.TextContent.ShouldBe("Removed by a moderator - Spam");
+    }
+
+    // ---- FEAT-016: the AI notice on the edit form ----
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S1")]
+    public void EditListing_Renders_TheSameNotice()
+    {
+        ListingReturns(Author());
+
+        var cut = RenderEdit();
+
+        cut.Find("#description-ai-notice").TextContent.ShouldBe(UiText.AuthorTextAiNotice);
+        cut.Find("#description").GetAttribute("aria-describedby").ShouldBe("description-ai-notice");
+        cut.Find("#description-ai-notice").HasAttribute("role").ShouldBeFalse();
     }
 }

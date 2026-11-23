@@ -36,6 +36,7 @@ namespace Main.Api.Features.Listings;
 /// <param name="Version">Author only: the row version (base64) that an edit sends back.</param>
 /// <param name="AuthorEmail">Staff only: the author's account email. Personal data.</param>
 /// <param name="Contactable">False when nobody can ask the author for contact (the author's account is erased); the page then shows no contact button. True does not promise the listing accepts requests: <c>GET /api/listings/{id}/contact-eligibility</c> says that.</param>
+/// <param name="ChipMatchFound">Create and edit only (always present there): true when the saved chip number matches a live listing of the opposite type by another author. One shape for every outcome: false for no chip, a short chip, no match or a failed lookup. Absent in every other response.</param>
 internal sealed record ListingDetailsResponse(
     Guid Id,
     string Title,
@@ -64,7 +65,8 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RemovalResponse? Removal = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null,
-    bool Contactable = true);
+    bool Contactable = true,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ChipMatchFound = null);
 
 /// <summary>Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).</summary>
 /// <param name="Kind">WithFinder, Shelter or VetClinic.</param>

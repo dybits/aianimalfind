@@ -180,4 +180,19 @@ public static partial class MainLog
     /// <summary>A contact call was refused because the caller's e-mail address is not verified (user id and action only; FEAT-013).</summary>
     [LoggerMessage(EventId = 8824, Level = LogLevel.Information, Message = "Contact {Action} by {UserId} refused: the e-mail address is not verified.")]
     public static partial void ContactRefusedEmailNotVerified(ILogger logger, Guid userId, string action);
+    /// <summary>The chip lookup after a save failed (listing id and exception type only; the listing was saved and the answer is "no match").</summary>
+    [LoggerMessage(EventId = 8772, Level = LogLevel.Warning, Message = "The chip lookup for listing {ListingId} failed ({ExceptionType}).")]
+    public static partial void ChipLookupFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    /// <summary>A lost chip match refreshed its counterparts (ids and a count only).</summary>
+    [LoggerMessage(EventId = 8773, Level = LogLevel.Debug, Message = "Listing {ListingId} lost a chip match; {Count} counterparts were refreshed.")]
+    public static partial void ChipFanOutDone(ILogger logger, Guid listingId, int count);
+
+    /// <summary>More counterparts than the cap exist; the rest refresh at their next change (the cap only).</summary>
+    [LoggerMessage(EventId = 8774, Level = LogLevel.Warning, Message = "A lost chip match has more counterparts than the cap of {Cap}; the rest are not refreshed now.")]
+    public static partial void ChipFanOutCapped(ILogger logger, int cap);
+
+    /// <summary>A result document of the AI service could not be used (a cause code only: invalid-json, schema, listing-mismatch, too-large, timeout, storage).</summary>
+    [LoggerMessage(EventId = 8781, Level = LogLevel.Warning, Message = "The result document of listing {ListingId} could not be used ({Cause}).")]
+    public static partial void ResultDocumentInvalid(ILogger logger, Guid listingId, string cause);
 }

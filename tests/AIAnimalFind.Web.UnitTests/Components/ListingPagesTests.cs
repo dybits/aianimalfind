@@ -27,6 +27,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     public ListingPagesTests()
     {
+        MainClientDefaults.NoMatches(_main);
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
@@ -41,7 +42,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     private static MainFailure Failure(int status, string? code = null) => new(status, code, MainFailure.NoFieldErrors, null, null, null);
 
-    private static ListingDetailsWire Listing(bool author = false, string status = "Active") => new()
+    private static ListingDetailsWire Listing(bool author = false, string status = "Active", bool? chipMatchFound = null) => new()
     {
         Id = _listingId,
         Title = "Found cat - Antakalnis",
@@ -57,6 +58,7 @@ public sealed class ListingPagesTests : WebTestContext
         Viewer = new ViewerWire(author, false),
         ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198) : null,
         ChipNumber = author ? "985112345678901" : null,
+        ChipMatchFound = chipMatchFound,
     };
 
     private void ListingReturns(ListingDetailsWire listing) =>
@@ -431,6 +433,17 @@ public sealed class ListingPagesTests : WebTestContext
         cut.Find("button[type=submit]:not([name])").TextContent.ShouldBe("Publish listing");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S4")]
+    public void Form_ChipField_Allows64Chars_AndShowsHint()
+    {
+        var cut = RenderNew();
+
+        cut.Find("#chipNumber").GetAttribute("maxlength").ShouldBe("64");
+        cut.Find("#chipNumber-hint").TextContent.ShouldContain(UiText.ChipHint);
+        cut.Find("#chipNumber-hint").TextContent.ShouldNotContain("981");
+    }
+
     [Theory]
     [Trait("AC", "FEAT-005/US-1/S1")]
     [InlineData("/listings/new?type=lost", "I lost a pet", "Lost")]
@@ -498,6 +511,26 @@ public sealed class ListingPagesTests : WebTestContext
         sent.ShouldNotBeNull().Photos.ShouldBeEmpty();
         sent.Fields["type"].ShouldBe("Lost");
         sent.Fields["latitude"].ShouldBe("54.7234");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-2/S1")]
+    [Trait("AC", "FEAT-017/US-2/S5")]
+    [InlineData(true, "/possible-match")]
+    [InlineData(false, "")]
+    [InlineData(null, "")]
+    public async Task NewListing_ChipMatchFound_DecidesTheRedirect(bool? found, string suffix)
+    {
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Success(Listing(author: true, chipMatchFound: found)));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        var uri = Services.GetRequiredService<NavigationManager>().Uri;
+        uri.ShouldEndWith($"/listings/{_listingId:D}{suffix}");
+        uri.ShouldNotContain("985112345678901");
     }
 
     [Fact]
@@ -598,5 +631,77 @@ public sealed class ListingPagesTests : WebTestContext
         await cut.Find("form").SubmitAsync();
 
         _main.VerifyNoOtherCalls();
+    }
+
+    // ---- FEAT-016: the AI notice next to the description ----
+
+    private const string ExpectedNotice =
+        "The text of this field (and breed, colour, size and collar) is sent to the AI model (Claude) for analysis to find matches. " +
+        "Do not enter personal data: no phone number, e-mail, address or name. " +
+        "E-mails, phone numbers and links are also removed automatically as a safety net.";
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S1")]
+    public void NewListing_Renders_TheAiNoticeNextToTheDescription()
+    {
+        var cut = RenderNew();
+
+        var notice = cut.Find("#description-ai-notice");
+        notice.TextContent.ShouldBe(UiText.AuthorTextAiNotice);
+        notice.PreviousElementSibling.ShouldNotBeNull().Id.ShouldBe("description");
+        notice.Closest(".field")!.QuerySelector("#description").ShouldNotBeNull();
+        cut.FindAll("#description-ai-notice").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S2")]
+    public void Notice_IsInformationNotAnError_AndAddsNoCheckbox()
+    {
+        var cut = RenderNew();
+
+        var notice = cut.Find("#description-ai-notice");
+        notice.ClassList.ShouldContain("hint");
+        notice.ClassList.ShouldNotContain("field-error");
+        notice.HasAttribute("role").ShouldBeFalse();
+        notice.HasAttribute("aria-live").ShouldBeFalse();
+        notice.Closest(".field-error").ShouldBeNull();
+        cut.FindAll("input[type=checkbox]").Select(box => box.Id).ShouldBe(["sightingOnly"], ignoreOrder: true);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S3")]
+    public async Task DescriptionTextarea_AriaDescribedBy_ListsTheNoticeAndTheError()
+    {
+        var cut = RenderNew();
+        cut.Find("#description").GetAttribute("aria-describedby").ShouldBe("description-ai-notice");
+
+        Fill(InputOf(cut));
+        InputOf(cut).Description = new string('x', 2001);
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("#description-error").TextContent.ShouldContain("Error");
+        cut.Find("#description").GetAttribute("aria-describedby").ShouldBe("description-error description-ai-notice");
+        cut.Find("#description-ai-notice").TextContent.ShouldBe(UiText.AuthorTextAiNotice);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-6/S2")]
+    public void Notice_WordingIsPinned()
+    {
+        UiText.AuthorTextAiNotice.ShouldBe(ExpectedNotice);
+        UiText.AuthorTextAiNotice.ShouldContain("(and breed, colour, size and collar)");
+        UiText.AuthorTextAiNotice.ShouldContain("E-mails, phone numbers and links are also removed automatically");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-3/S5")]
+    public void ListingDetailsPage_DoesNotShowTheNotice()
+    {
+        ListingReturns(Listing());
+
+        RenderDetails().Markup.ShouldNotContain("description-ai-notice");
+        RenderDetails().Markup.ShouldNotContain("sent to the AI model");
+        ListingReturns(Listing(author: true));
+        RenderDetails().Markup.ShouldNotContain("sent to the AI model");
     }
 }

@@ -17,7 +17,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 
         return new MyListingsPageResponse(
             [.. view.Items.Select(item => new MyListingSummaryResponse(
-                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason, item.SightingOnly, item.WhereNowKind))],
+                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason, item.SightingOnly, item.WhereNowKind, item.NewMatchCount))],
             view.Page,
             view.PageSize,
             view.Total);
@@ -38,6 +38,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 /// <param name="RemovalReason">The moderator's reason, for a listing that was removed (Removed listings only).</param>
 /// <param name="SightingOnly">Found only: the finder saw the animal but did not take it (the UI label is "Sighting - not in custody").</param>
 /// <param name="WhereNowKind">Found listings that are not a sighting: WithFinder, Shelter or VetClinic. Absent for Lost listings and sightings.</param>
+/// <param name="NewMatchCount">How many live, not dismissed chip matches are newer than the last time the author looked at the matches of this listing (0 for a listing that is not Active or has no chip match). AI suggestions are not counted.</param>
 internal sealed record MyListingSummaryResponse(
     Guid Id,
     string Title,
@@ -51,4 +52,5 @@ internal sealed record MyListingSummaryResponse(
     DateTimeOffset CreatedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RemovalReason = null,
     bool SightingOnly = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhereNowKind? WhereNowKind = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhereNowKind? WhereNowKind = null,
+    int NewMatchCount = 0);

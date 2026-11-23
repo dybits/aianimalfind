@@ -25,6 +25,8 @@ public sealed class StaffDeletedUserTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        MainClientDefaults.NoMatches(_main);
+        MainClientDefaults.NoStaffMatches(_main);
         _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
         _http.Request.ContentType = "application/x-www-form-urlencoded";
         _http.Request.Form = new FormCollection([]);

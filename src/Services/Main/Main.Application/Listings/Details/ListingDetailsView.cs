@@ -35,7 +35,8 @@ public sealed record ListingDetailsView(
     StaffOnlyView? StaffOnly = null,
     WhereNowKind? WhereNow = null,
     string? WhereNowName = null,
-    bool Contactable = true);
+    bool Contactable = true,
+    bool? ChipMatchFound = null);
 
 /// <summary>What only the author sees of a listing.</summary>
 public sealed record AuthorOnlyView(

@@ -1,4 +1,8 @@
+using Main.Application.Listings.ChipMatching;
+using Main.Application.Observability;
+using Main.Domain.Listings;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Main.Infrastructure.Outbox;
 
@@ -11,7 +15,10 @@ namespace Main.Infrastructure.Outbox;
 internal sealed class ListingStatePublisher(
     IListingStateOutboxStore store,
     IListingStateWriter writer,
+    IChipMatchQueries chipQueries,
+    IOptions<ChipMatchingOptions> chipOptions,
     TimeProvider time,
+    MainMetrics metrics,
     ILogger<ListingStatePublisher> logger)
 {
     /// <summary>The waits before the second, third and fourth attempt of a pass.</summary>
@@ -36,6 +43,37 @@ internal sealed class ListingStatePublisher(
             await Task.Delay(RetryDelays[attempt], time, cancellationToken);
         }
     }
+
+    private void RecordAuthorText(Guid listingId, AuthorTextReport report)
+    {
+        foreach (var field in report.SentFields)
+        {
+            metrics.AuthorTextSent(field);
+        }
+
+        foreach (var field in report.FieldsEmptyAfterCleaning)
+        {
+            metrics.AuthorTextEmptyAfterCleaning(field);
+        }
+
+        metrics.AuthorTextRemoved("email", report.Removed.Email);
+        metrics.AuthorTextRemoved("phone", report.Removed.Phone);
+        metrics.AuthorTextRemoved("link", report.Removed.Link);
+        metrics.AuthorTextRemoved("handle", report.Removed.Handle);
+        if (report.FieldsSent > 0 || report.FieldsEmptyAfterCleaning.Count > 0)
+        {
+            OutboxLog.AuthorTextPrepared(logger, listingId, report.FieldsSent, report.Removed.Email, report.Removed.Phone, report.Removed.Link, report.Removed.Handle);
+        }
+    }
+
+    /// <summary>
+    /// Whether the listing has a live chip match (decision D2). Only an Active, not deleted listing with a chip key asks the database. A failing
+    /// query fails the pass (the rows stay pending and the retries run): publishing "no hold" on a timeout would start a paid analysis.
+    /// </summary>
+    private async Task<bool> HasHoldAsync(Listing listing, CancellationToken cancellationToken) =>
+        listing is { IsDeleted: false, Status: ListingStatus.Active }
+        && ChipNumber.MatchKeyOf(listing.ChipNumber, chipOptions.Value.MinKeyLength) is not null
+        && await chipQueries.HasLiveChipMatchAsync(listing.Id, cancellationToken);
 
     private async Task<bool> TryPassAsync(CancellationToken cancellationToken)
     {
@@ -82,7 +120,15 @@ internal sealed class ListingStatePublisher(
         if (listing is not null)
         {
             var traceParent = rows.OrderByDescending(row => row.OccurredAt).Select(row => row.TraceParent).FirstOrDefault(value => value is not null);
-            var document = ListingStateDocumentBuilder.Build(listing, now, traceParent);
+            var signalVersion = await store.GetSignalVersionAsync(listingId, cancellationToken);
+            var hold = await HasHoldAsync(listing, cancellationToken);
+            var (document, report) = ListingStateDocumentBuilder.BuildWithReport(listing, signalVersion, hold, now, traceParent);
+            if (document.AnalysisHold == true)
+            {
+                metrics.ChipHoldPublished();
+            }
+
+            RecordAuthorText(listingId, report);
             var result = await writer.WriteAsync(document, cancellationToken);
             OutboxLog.Written(logger, listingId, document.Version, result);
         }
@@ -102,4 +148,7 @@ internal static partial class OutboxLog
 
     [LoggerMessage(EventId = 8703, Level = LogLevel.Error, Message = "Listing state documents could not be delivered after {Attempts} attempts; the rows wait for the next change or start-up.")]
     public static partial void GaveUp(ILogger logger, int attempts);
+
+    [LoggerMessage(EventId = 8760, Level = LogLevel.Debug, Message = "Author text of {ListingId} prepared: {Fields} fields, removed {Email}/{Phone}/{Link}/{Handle} (e-mail/phone/link/handle).")]
+    public static partial void AuthorTextPrepared(ILogger logger, Guid listingId, int fields, int email, int phone, int link, int handle);
 }

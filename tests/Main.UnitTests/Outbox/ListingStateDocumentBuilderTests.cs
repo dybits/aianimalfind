@@ -13,9 +13,12 @@ public sealed class ListingStateDocumentBuilderTests
 {
     private static readonly byte[] _rowVersion = [0, 0, 0, 0, 0, 0, 0x07, 0xD1];
 
-    private static Listing Stored(int photos = 2, ListingType type = ListingType.Found)
+    private static Listing Stored(int photos = 2, ListingType type = ListingType.Found) =>
+        StoredFrom(ListingBuilder.New(type, photos, chip: "985112345678901", description: "Very secret description"));
+
+    private static Listing StoredFrom(NewListing data)
     {
-        var listing = Listing.Create(ListingBuilder.New(type, photos, chip: "985112345678901", description: "Very secret description"), ListingBuilder.Now);
+        var listing = Listing.Create(data, ListingBuilder.Now);
         typeof(Listing).GetProperty(nameof(Listing.Version))!.SetValue(listing, _rowVersion);
         return listing;
     }
@@ -52,7 +55,7 @@ public sealed class ListingStateDocumentBuilderTests
         var json = JsonSerializer.Serialize(ListingStateDocumentBuilder.Build(listing, ListingBuilder.Now, null), AiContractJson.Options);
 
         json.ShouldNotContain("985112345678901");
-        json.ShouldNotContain("secret");
+        json.ShouldContain("Very secret description"); // the description now travels (ADR-0026); the title, chip and exact point do not
         json.ShouldNotContain(listing.AuthorId.ToString());
         json.ShouldNotContain(listing.Title);
         json.ShouldNotContain(listing.AreaText);
@@ -64,6 +67,7 @@ public sealed class ListingStateDocumentBuilderTests
     [Trait("AC", "FEAT-007/US-5/S1")]
     public void Build_ContractType_HasNoPersonalOrPrivateMembers()
     {
+        // ListingStateAuthorTextV1 is the one place for the author text; its members are pinned in the AiAnalysis contract tests.
         var names = new[] { typeof(ListingStateV1), typeof(ListingStatePhotoV1), typeof(ListingStatePointV1) }
             .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             .Select(property => property.Name)
@@ -109,6 +113,137 @@ public sealed class ListingStateDocumentBuilderTests
         closedDocument.StatusSince.ShouldBe(ListingBuilder.Now.AddDays(1));
         removedDocument.Status.ShouldBe("Removed");
         removedDocument.StatusSince.ShouldBe(ListingBuilder.Now.AddDays(2));
+    }
+
+    private static ListingStateAuthorTextV1? TextOf(NewListing data) =>
+        ListingStateDocumentBuilder.Build(StoredFrom(data), ListingBuilder.Now, null).AuthorText;
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S1")]
+    public void Build_ActiveWithPhotoAndAllFiveFields_CarriesCleanedAuthorText()
+    {
+        var data = ListingBuilder.New(photos: 2, description: "Limps on the left hind leg, red harness") with
+        {
+            Breed = "Beagle",
+            Colour = "tricolour",
+            Size = AnimalSize.Medium,
+            Collar = CollarInfo.Yes,
+        };
+
+        TextOf(data).ShouldBe(new ListingStateAuthorTextV1 { Description = "Limps on the left hind leg, red harness", Breed = "Beagle", Colour = "tricolour", Size = "Medium", Collar = "Yes" });
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S2")]
+    public void Build_OnlyFilledFields_AreSent()
+    {
+        var data = ListingBuilder.New(photos: 1, description: "") with { Breed = null, Colour = "black", Size = null, Collar = CollarInfo.Unknown };
+
+        var text = TextOf(data).ShouldNotBeNull();
+
+        text.ShouldBe(new ListingStateAuthorTextV1 { Colour = "black" });
+        JsonSerializer.Serialize(text, AiContractJson.Options).ShouldBe("{\"colour\":\"black\"}");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S3")]
+    public void Build_NothingFilledIn_HasNoAuthorTextMember()
+    {
+        var data = ListingBuilder.New(photos: 1, description: null) with { Breed = null, Colour = "  ", Size = null, Collar = CollarInfo.Unknown };
+
+        var document = ListingStateDocumentBuilder.Build(StoredFrom(data), ListingBuilder.Now, null);
+
+        document.AuthorText.ShouldBeNull();
+        JsonSerializer.Serialize(document, AiContractJson.Options).ShouldNotContain("authorText");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S4")]
+    public void Build_TitleChipAreaExactLocation_NeverInTheDocument()
+    {
+        var data = ListingBuilder.New(photos: 1, area: "Sentinelstreet 5, Vilnius", chip: "985112345678901", description: "grey cat");
+        var listing = StoredFrom(data);
+
+        var json = JsonSerializer.Serialize(ListingStateDocumentBuilder.Build(listing, ListingBuilder.Now, null), AiContractJson.Options);
+
+        json.ShouldNotContain("Sentinelstreet");
+        json.ShouldNotContain(listing.Title);
+        json.ShouldNotContain("985112345678901");
+        json.ShouldNotContain(listing.Location.Latitude.ToString(CultureInfo.InvariantCulture));
+        json.ShouldContain("grey cat");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S5")]
+    public void Build_ClosedRemovedDeleted_CarryNoAuthorText()
+    {
+        var closed = Stored();
+        closed.Close(CloseReason.Reunited, ListingBuilder.Now.AddDays(1));
+        var removed = Stored();
+        removed.Remove("Spam", ListingBuilder.Now.AddDays(2));
+        var deleted = Stored();
+        deleted.Delete(ListingBuilder.Now);
+
+        foreach (var listing in new[] { closed, removed, deleted })
+        {
+            var json = JsonSerializer.Serialize(ListingStateDocumentBuilder.Build(listing, ListingBuilder.Now, null), AiContractJson.Options);
+            json.ShouldNotContain("authorText");
+            json.ShouldNotContain("secret");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-5/S1")]
+    public void Build_ActiveWithoutPhotos_CarriesNoAuthorText()
+    {
+        TextOf(ListingBuilder.New(ListingType.Lost, photos: 0, description: "A full description")).ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-2/S4")]
+    public void Build_DescriptionWithContacts_IsCleanedButListingIsNotChanged()
+    {
+        var listing = StoredFrom(ListingBuilder.New(photos: 1, description: "call 123 456 789 now"));
+
+        var document = ListingStateDocumentBuilder.Build(listing, ListingBuilder.Now, null);
+
+        document.AuthorText!.Description.ShouldBe("call now");
+        listing.Description.ShouldBe("call 123 456 789 now");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-2/S3")]
+    public void Build_TextThatIsOnlyAPhone_IsAbsent()
+    {
+        var data = ListingBuilder.New(photos: 1, description: "+48 123 456 789") with { Breed = null, Colour = null, Size = null, Collar = CollarInfo.Unknown };
+
+        TextOf(data).ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/BR-7")]
+    public void BuildWithReport_ReportsFieldsAndRemovedCountsAndNoValues()
+    {
+        var data = ListingBuilder.New(photos: 1, description: "mail a@b.com or 555 123 4567") with { Breed = "www.shop.example", Colour = "grey" };
+
+        var (_, report) = ListingStateDocumentBuilder.BuildWithReport(StoredFrom(data), ListingBuilder.Now, null);
+
+        report.FieldsSent.ShouldBe(3);
+        report.SentFields.ShouldBe(["description", "colour", "size"], ignoreOrder: true);
+        report.FieldsEmptyAfterCleaning.ShouldBe(["breed"]);
+        report.Removed.ShouldBe(new ScrubCounts(Email: 1, Phone: 1, Link: 1, Handle: 0));
+        report.ToString().ShouldNotContain("a@b.com");
+        report.ToString().ShouldNotContain("4567");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/BR-7")]
+    public void BuildWithReport_Tombstone_ReportsNothing()
+    {
+        var listing = Stored();
+        listing.Delete(ListingBuilder.Now);
+
+        ListingStateDocumentBuilder.BuildWithReport(listing, ListingBuilder.Now, null).Report.ShouldBe(AuthorTextReport.None);
     }
 
     [Fact]

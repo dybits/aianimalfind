@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
@@ -99,6 +100,23 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "404":
+                if (IsMatches(operationId))
+                {
+                    yield return (
+                        "ListingNotFound",
+                        "Unknown, deleted or someone else's listing: one answer for all three",
+                        Problem(404, "Not Found", MainProblems.TypeOf("listing-not-found")));
+                    if (operationId == MatchesEndpoints.DismissName)
+                    {
+                        yield return (
+                            "MatchNotFound",
+                            "The counterpart is not a current suggestion for this listing (also when it does not exist): one answer for both",
+                            Problem(404, "Not Found", MainProblems.TypeOf("match-not-found")));
+                    }
+
+                    break;
+                }
+
                 if (IsContact(operationId))
                 {
                     yield return (
@@ -230,9 +248,12 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         }
     }
 
+    private static bool IsMatches(string? operationId) =>
+        operationId is ModerationEndpoints.StaffMatchesName or MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.UndoName;
+
     private static bool IsModeration(string? operationId) =>
         operationId is ModerationEndpoints.QueueName or ModerationEndpoints.StaffListingName or ModerationEndpoints.RemoveName
-            or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName;
+            or ModerationEndpoints.RestoreName or ModerationEndpoints.DismissName or ModerationEndpoints.StaffMatchesName;
 
     private static bool IsContact(string? operationId) =>
         operationId is ContactRequestsEndpoints.EligibilityName or ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.ListName
@@ -327,6 +348,14 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 Problem(409, "Conflict", MainProblems.TypeOf("listing-not-editable")));
         }
 
+        if (operationId is MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName)
+        {
+            yield return (
+                "ListingNotActive",
+                "The listing is Closed or Removed: matches exist only for an Active listing",
+                Problem(409, "Conflict", MainProblems.TypeOf("listing-not-active")));
+        }
+
         if (operationId == ManageListingEndpoints.CloseName)
         {
             yield return (
@@ -366,6 +395,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 {
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
                     ["description"] = new JsonArray("description.unsafe-characters"),
+                    ["chipNumber"] = new JsonArray("chipNumber.characters"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
         ManageListingEndpoints.CloseName => (
@@ -385,6 +415,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["occurredOn"] = new JsonArray("occurredOn.in-future"),
                     ["areaText"] = new JsonArray("areaText.unsafe-characters"),
                     ["radiusMetres"] = new JsonArray("radius.out-of-range"),
+                    ["chipNumber"] = new JsonArray("chipNumber.invalid"),
                     ["photos[1]"] = new JsonArray("photo.unsupported-type"),
                 })),
         ContactRequestsEndpoints.CreateName => (

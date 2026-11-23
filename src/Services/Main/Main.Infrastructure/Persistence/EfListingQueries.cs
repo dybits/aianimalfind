@@ -1,5 +1,8 @@
 using Main.Application.Abstractions;
+using Main.Application.Listings.ChipMatching;
+using Main.Domain.Listings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Main.Infrastructure.Persistence;
 
@@ -8,7 +11,7 @@ namespace Main.Infrastructure.Persistence;
 /// can translate them to SQL text (never executed) and pin their shape: the public projection selects no exact location, no chip
 /// number and no phone number.
 /// </summary>
-internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
+internal sealed class EfListingQueries(MainDbContext db, IOptions<ChipMatchingOptions>? chipOptions = null) : IListingQueries
 {
     public Task<PublicListingRow?> GetPublicAsync(Guid id, CancellationToken cancellationToken) =>
         PublicRow(id).FirstOrDefaultAsync(cancellationToken);
@@ -31,6 +34,19 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
         }
 
         var items = await MyListingsRows(authorId, page, pageSize).ToListAsync(cancellationToken);
+
+        // The badge: one grouped query over the page's Active listings (the query itself leaves out the ones without a chip key).
+        var activeIds = items.Where(item => item.Status == ListingStatus.Active).Select(item => item.Id).ToList();
+        if (activeIds.Count > 0)
+        {
+            var counts = await NewMatchCounts(activeIds).ToListAsync(cancellationToken);
+            if (counts.Count > 0)
+            {
+                var byListing = counts.ToDictionary(row => row.ListingId, row => row.Count);
+                items = [.. items.Select(item => byListing.TryGetValue(item.Id, out var count) ? item with { NewMatchCount = count } : item)];
+            }
+        }
+
         return new MyListingsPage(items, total);
     }
 
@@ -118,4 +134,43 @@ internal sealed class EfListingQueries(MainDbContext db) : IListingQueries
                 listing.RemovalReason,
                 listing.SightingOnly,
                 listing.WhereNow));
+
+    /// <summary>
+    /// The number of live, not dismissed chip counterparts of each given Active listing that are newer than the listing's "seen" mark: the later of the
+    /// two <c>ChipMatchSince</c> values counts (a counterpart that appeared, or the listing's own chip change). Only listings whose chip has a key are
+    /// counted; only chip matches are counted (decision of Gate 2, question 4). The chip number is only compared inside the query.
+    /// </summary>
+    internal IQueryable<NewMatchCountRow> NewMatchCounts(IReadOnlyCollection<Guid> activeListingIds)
+    {
+        var minKey = (chipOptions?.Value ?? new ChipMatchingOptions()).MinKeyLength;
+        var never = DateTimeOffset.MinValue;
+        var ids = activeListingIds.ToList();
+
+        return db.Listings.AsNoTracking()
+            .Where(self => ids.Contains(self.Id)
+                && self.Status == ListingStatus.Active
+                && !self.IsDeleted
+                && self.ChipNumber != null
+                && self.ChipNumber.Length >= minKey)
+            .SelectMany(
+                self => db.Listings.Where(l => l.ChipNumber != null
+                    && l.ChipNumber == self.ChipNumber
+                    && l.Type != self.Type
+                    && l.Status == ListingStatus.Active
+                    && !l.IsDeleted
+                    && l.AuthorId != self.AuthorId
+                    && !db.MatchDismissals.Any(d => d.ListingId == self.Id && d.CounterpartListingId == l.Id)),
+                (self, counterpart) => new
+                {
+                    self.Id,
+                    Since = (counterpart.ChipMatchSince ?? never) > (self.ChipMatchSince ?? never) ? (counterpart.ChipMatchSince ?? never) : (self.ChipMatchSince ?? never),
+                    Seen = db.MatchSeen.Where(seen => seen.ListingId == self.Id).Select(seen => (DateTimeOffset?)seen.SeenAt).FirstOrDefault(),
+                })
+            .Where(pair => pair.Since > (pair.Seen ?? never))
+            .GroupBy(pair => pair.Id)
+            .Select(group => new NewMatchCountRow(group.Key, group.Count()));
+    }
 }
+
+/// <summary>The badge number of one listing.</summary>
+internal sealed record NewMatchCountRow(Guid ListingId, int Count);

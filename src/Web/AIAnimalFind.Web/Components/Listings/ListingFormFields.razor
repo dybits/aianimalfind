@@ -66,8 +66,9 @@
 
     <div class="field">
         <label for="description">Description (optional)</label>
-        <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description")"
+        <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description", "description-ai-notice")"
                   aria-invalid="@Invalid("description")" autofocus="@Focus("description")">@Input.Description</textarea>
+        <p class="hint" id="description-ai-notice">@UiText.AuthorTextAiNotice</p>
         <FieldMessage Id="description-error" Message="@Errors.First("description")" />
     </div>
 
@@ -114,9 +115,9 @@
 
             <div class="field">
                 <label for="chipNumber">Microchip number (optional)</label>
-                <input type="text" id="chipNumber" name="Input.ChipNumber" value="@Input.ChipNumber" maxlength="23" autocomplete="off" spellcheck="false"
+                <input type="text" id="chipNumber" name="Input.ChipNumber" value="@Input.ChipNumber" maxlength="64" autocomplete="off" spellcheck="false"
                        aria-describedby="@Describes("chipNumber", "chipNumber-hint")" aria-invalid="@Invalid("chipNumber")" autofocus="@Focus("chipNumber")" />
-                <p class="hint" id="chipNumber-hint">Only you and the moderators see this number. Everyone else sees "@UiText.MicrochippedPublic".</p>
+                <p class="hint" id="chipNumber-hint">Only you and the moderators see this number. Everyone else sees "@UiText.MicrochippedPublic". @UiText.ChipHint</p>
                 <FieldMessage Id="chipNumber-error" Message="@Errors.First("chipNumber")" />
             </div>
         </div>

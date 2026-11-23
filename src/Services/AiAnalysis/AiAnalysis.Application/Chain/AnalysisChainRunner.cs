@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using AiAnalysis.Application.Abstractions;
 using AiAnalysis.Application.Guards;
+using AiAnalysis.Application.Matching;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Application.Projection;
 using AiAnalysis.Application.Reconcile;
@@ -15,16 +16,22 @@ namespace AiAnalysis.Application.Chain;
 /// go to the model one by one in gallery order - the first usable photo as a full analysis, later ones as additions to the traits so far -
 /// and every step is cached by its chain key, so a rebuild after a photo was removed reuses all steps whose preceding chain is unchanged. The
 /// merged traits are embedded once at the end, and again only when they changed. The result document is written last.
+/// <para>
+/// After the photos comes the context step (ADR-0026): one text-only call that turns the cleaned author text into facts, cached by a key that
+/// does not depend on the photos. The photo steps never see the text. The facts join the traits in the one embedding text.
+/// </para>
 /// </summary>
 public sealed class AnalysisChainRunner(
     IAiRepository repository,
     IUnitOfWork unitOfWork,
     ITraitExtractor extractor,
+    IAuthorContextExtractor contextExtractor,
     ITextEmbeddingProvider embeddings,
     IPhotoReader photos,
     UsageGuard guard,
     AiAvailability availability,
     ResultProjector projector,
+    MatchingRunner matcher,
     IMaintenanceMarker marker,
     IOptions<AiOptions> options,
     TimeProvider time,
@@ -88,6 +95,19 @@ public sealed class AnalysisChainRunner(
         var now = time.GetUtcNow();
         listing.EnsureWork();
 
+        if (listing.AnalysisHeld)
+        {
+            // A live chip match (FEAT-017, ADR-0027): no photo step, no context step, no embedding and no change of the traits. An existing
+            // embedding is kept (it still takes part in matching); new photos stay pending until the hold is lifted. The guard sits before the
+            // photo loop, so the analysis and the context row are never cleared for a held listing.
+            listing.SetAnalysisState(listing.Embedding is null ? AnalysisState.Held : AnalysisState.Analysed, listing.Notice);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await FinishAsync(listing, cancellationToken);
+            metrics.AnalysisHeld();
+            AiLog.AnalysisHeld(logger, listingId);
+            return default;
+        }
+
         foreach (var photo in listing.Photos.Where(photo => photo.IsDue(now)))
         {
             photo.ResetToPending();
@@ -106,6 +126,30 @@ public sealed class AnalysisChainRunner(
         var cut = false;
         var blocked = false;
         var disabled = false;
+
+        // The availability and cycle checks run at most once per cycle, whichever step (a photo or the context step) needs a call first.
+        GuardDecision CheckAvailabilityAndCycleOnce()
+        {
+            if (cycleChecked)
+            {
+                return GuardDecision.Allow;
+            }
+
+            var availabilityDecision = guard.CheckAvailability();
+            if (availabilityDecision.Outcome == GuardOutcome.Unavailable)
+            {
+                return availabilityDecision;
+            }
+
+            var cycleDecision = guard.CheckCycle(listing);
+            if (cycleDecision.Outcome == GuardOutcome.Deferred)
+            {
+                return cycleDecision;
+            }
+
+            cycleChecked = true;
+            return GuardDecision.Allow;
+        }
 
         foreach (var photo in ordered)
         {
@@ -127,26 +171,20 @@ public sealed class AnalysisChainRunner(
             {
                 var mode = included.Count == 0 ? StepMode.Full : StepMode.Incremental;
 
-                if (!cycleChecked)
+                var cycleOrAvailability = CheckAvailabilityAndCycleOnce();
+                if (cycleOrAvailability.Outcome == GuardOutcome.Unavailable)
                 {
-                    var availabilityDecision = guard.CheckAvailability();
-                    if (availabilityDecision.Outcome == GuardOutcome.Unavailable)
-                    {
-                        blocked = true;
-                        disabled = availabilityDecision.Reason == "disabled";
-                        cut = true;
-                        break;
-                    }
+                    blocked = true;
+                    disabled = cycleOrAvailability.Reason == "disabled";
+                    cut = true;
+                    break;
+                }
 
-                    var cycleDecision = guard.CheckCycle(listing);
-                    if (cycleDecision.Outcome == GuardOutcome.Deferred)
-                    {
-                        await DeferAsync(listing, photo, cycleDecision, cancellationToken);
-                        cut = true;
-                        break;
-                    }
-
-                    cycleChecked = true;
+                if (cycleOrAvailability.Outcome == GuardOutcome.Deferred)
+                {
+                    await DeferAsync(listing, photo, cycleOrAvailability, cancellationToken);
+                    cut = true;
+                    break;
                 }
 
                 if (calls >= settings.MaxCallsPerCycle)
@@ -277,6 +315,8 @@ public sealed class AnalysisChainRunner(
             }
         }
 
+        var facts = await RunContextStepAsync();
+
         if (calls > 0)
         {
             var day = DailySchedule.DayOf(time.GetUtcNow());
@@ -284,12 +324,151 @@ public sealed class AnalysisChainRunner(
             AiLog.DailyUsageLogged(logger, day, usage.ClaudeCalls, usage.CostMicroUsd);
         }
 
-        var embedded = await UpdateAnalysisAsync(listing, included, merged, cancellationToken);
+        var embedded = await UpdateAnalysisAsync(listing, included, merged, facts, cancellationToken);
         listing.SetAnalysisState(StateOf(listing, included.Count, disabled), notice);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await projector.WriteAsync(listing, cancellationToken);
+        await FinishAsync(listing, cancellationToken);
 
         return new CycleSummary(calls, reused, embedded);
+
+        // The context step (ADR-0026, 02-architecture 5.1). Returns the facts the embedding text may use; null means "traits only".
+        async Task<string?> RunContextStepAsync()
+        {
+            if (included.Count == 0)
+            {
+                // No usable photo: the text is never sent to the model and never embedded on its own (ClearAnalysis drops the context row).
+                return null;
+            }
+
+            var text = listing.AuthorText;
+            if (text is null)
+            {
+                listing.ClearContextRow();
+                return null;
+            }
+
+            var key = ContextKey.Compute(contextExtractor.PromptVersion, contextExtractor.ModelId, listing.Species, text);
+            var row = listing.Context;
+            if (row is not null && row.Matches(key, contextExtractor.PromptVersion, contextExtractor.ModelId))
+            {
+                listing.ClearContextDue();
+                metrics.ContextReused();
+                AiLog.ContextReused(logger, listingId);
+                return row.UsableFacts;
+            }
+
+            // A deferral or a transient failure keeps the previous facts, so a text-only edit that cannot be analysed yet leaves the embedding alone.
+            var previousFacts = row?.UsableFacts;
+
+            var decision = blocked ? new GuardDecision(GuardOutcome.Unavailable, null, "unavailable") : CheckAvailabilityAndCycleOnce();
+            if (decision.Outcome == GuardOutcome.Allowed)
+            {
+                decision = await guard.CheckCallAsync(listing, cancellationToken);
+            }
+
+            if (decision.Outcome != GuardOutcome.Allowed)
+            {
+                blocked |= decision.Outcome == GuardOutcome.Unavailable;
+                await DeferContextAsync(listing, decision.Until ?? DailySchedule.NextRun(time.GetUtcNow()), decision.Reason, cancellationToken);
+                return previousFacts;
+            }
+
+            var started = Stopwatch.GetTimestamp();
+            var result = await contextExtractor.ExtractAsync(new ContextExtractionRequest(listing.Species, text), cancellationToken);
+            var duration = Stopwatch.GetElapsedTime(started);
+            var callTime = time.GetUtcNow();
+
+            if (result.Calls > 1)
+            {
+                await repository.AddExtraCallsAsync(DailySchedule.DayOf(callTime), listing.AuthorRef, callTime, result.Calls - 1, cancellationToken);
+            }
+
+            string? usableFacts = null;
+            switch (result.Status)
+            {
+                case ExtractionStatus.Succeeded or ExtractionStatus.Declined:
+                    var outcome = result.Status == ExtractionStatus.Declined ? ContextOutcome.Declined : result.Outcome ?? ContextOutcome.NoFacts;
+                    usableFacts = outcome == ContextOutcome.Facts ? result.Facts : null;
+                    listing.SetContext(key, contextExtractor.PromptVersion, contextExtractor.ModelId, outcome, usableFacts, result.Usage, callTime);
+                    calls++;
+                    await repository.AddClaudeUsageAsync(DailySchedule.DayOf(callTime), result.Usage, cancellationToken);
+                    metrics.ClaudeCall("Context", duration.TotalMilliseconds, result.Usage.InputTokens, result.Usage.OutputTokens, result.Usage.CacheReadTokens, result.Usage.CacheWriteTokens, result.Usage.CostMicroUsd);
+                    metrics.ContextCall(outcome.ToString());
+                    if (result.InstructionsDetected)
+                    {
+                        metrics.ContextInjectionSuspected();
+                    }
+
+                    metrics.ContextOutputScrubbed("email", result.OutputScrubbed.Email);
+                    metrics.ContextOutputScrubbed("phone", result.OutputScrubbed.Phone);
+                    metrics.ContextOutputScrubbed("link", result.OutputScrubbed.Link);
+                    metrics.ContextOutputScrubbed("handle", result.OutputScrubbed.Handle);
+                    AiLog.ContextDone(logger, listingId, outcome, result.Usage.InputTokens, result.Usage.OutputTokens, result.Usage.CostMicroUsd);
+                    break;
+
+                case ExtractionStatus.PermanentFailure:
+                    calls++;
+                    if (result.Usage != default)
+                    {
+                        // An invalid answer is billed too: it counts in the usage and the cost telemetry (SEC-016-06).
+                        await repository.AddClaudeUsageAsync(DailySchedule.DayOf(callTime), result.Usage, cancellationToken);
+                        metrics.ClaudeCall("Context", duration.TotalMilliseconds, result.Usage.InputTokens, result.Usage.OutputTokens, result.Usage.CacheReadTokens, result.Usage.CacheWriteTokens, result.Usage.CostMicroUsd);
+                    }
+
+                    if (result.InvalidAnswer && !listing.HasInvalidAnswerFor(key))
+                    {
+                        // The first invalid answer for this text is treated like a transient failure: previous facts stay, one more try at the next run.
+                        listing.MarkContextInvalid(key);
+                        metrics.ContextCall("InvalidAnswer");
+                        AiLog.ContextFailed(logger, listingId, result.Status);
+                        await DeferContextAsync(listing, DailySchedule.NextRun(callTime), "invalid-answer", cancellationToken);
+                        return previousFacts;
+                    }
+
+                    // Final for this text (a provider rejection, or a second invalid answer in a row): the row says Failed, a changed text changes the key.
+                    listing.SetContext(key, contextExtractor.PromptVersion, contextExtractor.ModelId, ContextOutcome.Failed, null, result.Usage, callTime);
+                    metrics.ContextCall(ContextOutcome.Failed.ToString());
+                    AiLog.ContextFailed(logger, listingId, result.Status);
+                    break;
+
+                case ExtractionStatus.KeyInvalid:
+                    availability.MarkKeyInvalid(401);
+                    blocked = true;
+                    AiLog.ContextFailed(logger, listingId, result.Status);
+                    await DeferContextAsync(listing, DailySchedule.NextRun(callTime), "key-invalid", cancellationToken);
+                    return previousFacts;
+
+                default:
+                    // A transient failure: try again at the next daily run, with the previous facts meanwhile.
+                    metrics.ContextCall("TransientFailure");
+                    AiLog.ContextFailed(logger, listingId, result.Status);
+                    await DeferContextAsync(listing, DailySchedule.NextRun(callTime), "transient-failure", cancellationToken);
+                    return previousFacts;
+            }
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await repository.RenewLeaseAsync(listingId, owner, time.GetUtcNow(), settings.LeaseDuration, cancellationToken);
+            return usableFacts;
+        }
+    }
+
+    /// <summary>
+    /// The end of a cycle (a held listing too): the vector matching (SQL only), then the listing's own result document, then the documents of the
+    /// counterparts whose pairs changed. A failure propagates, the trigger is retried and every step is idempotent.
+    /// </summary>
+    private async Task FinishAsync(AiListing listing, CancellationToken cancellationToken)
+    {
+        var run = await matcher.RunAsync(listing, cancellationToken);
+        await projector.WriteAsync(listing, cancellationToken);
+        await projector.WriteCounterpartsAsync(run.AffectedCounterparts, cancellationToken);
+    }
+
+    private async Task DeferContextAsync(AiListing listing, DateTimeOffset until, string reason, CancellationToken cancellationToken)
+    {
+        listing.DeferContext(until);
+        metrics.ContextDeferred(reason);
+        AiLog.ContextDeferred(logger, listing.ListingId, until, reason);
+        await marker.SetNextDueAsync(until, cancellationToken);
     }
 
     private async Task DeferAsync(AiListing listing, AiPhoto photo, GuardDecision decision, CancellationToken cancellationToken)
@@ -301,7 +480,7 @@ public sealed class AnalysisChainRunner(
         await marker.SetNextDueAsync(until, cancellationToken);
     }
 
-    private async Task<bool> UpdateAnalysisAsync(AiListing listing, List<Guid> included, MergedTraits merged, CancellationToken cancellationToken)
+    private async Task<bool> UpdateAnalysisAsync(AiListing listing, List<Guid> included, MergedTraits merged, string? authorFacts, CancellationToken cancellationToken)
     {
         if (included.Count == 0)
         {
@@ -311,7 +490,7 @@ public sealed class AnalysisChainRunner(
         }
 
         var now = time.GetUtcNow();
-        var text = EmbeddingText.Build(merged);
+        var text = EmbeddingText.Build(merged, authorFacts);
         var hash = EmbeddingText.Hash(text);
         listing.SetTraits(merged, hash, now);
 

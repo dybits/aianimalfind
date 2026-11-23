@@ -1,6 +1,7 @@
 using AiAnalysis.Application.Abstractions;
 using AiAnalysis.Application.Chain;
 using AiAnalysis.Application.Observability;
+using AiAnalysis.Application.Projection;
 using AiAnalysis.Domain;
 using AIAnimalFind.Contracts.Ai;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,8 @@ public sealed class ReconcileListingHandler(
     IAiResultsWriter results,
     IMaintenanceMarker marker,
     AnalysisChainRunner runner,
+    IMatchRepository matches,
+    ResultProjector projector,
     ILogger<ReconcileListingHandler> logger)
 {
     public async Task HandleAsync(string blobName, CancellationToken cancellationToken)
@@ -94,8 +97,11 @@ public sealed class ReconcileListingHandler(
 
     private async Task HideAsync(AiListing listing, CancellationToken cancellationToken)
     {
-        // Hidden at once for everyone else; the analysis data is kept for 30 days in case the listing comes back.
+        // Hidden at once for everyone else: its pairs go (the others stop suggesting it), its own result document goes, and the documents of the
+        // counterparts that listed it are rewritten. The analysis data is kept for 30 days in case the listing comes back (a new cycle matches it again).
+        var counterparts = await matches.DeletePairsOfAsync(listing.ListingId, cancellationToken);
         await results.DeleteResultsAsync(listing.ListingId, cancellationToken);
+        await projector.WriteCounterpartsAsync(counterparts, cancellationToken);
         await marker.SetNextDueAsync(listing.PurgeAfter!.Value, cancellationToken);
         AiLog.ListingHidden(logger, listing.ListingId, listing.Status, listing.PurgeAfter.Value);
     }
@@ -103,8 +109,11 @@ public sealed class ReconcileListingHandler(
     /// <summary>Deletes every AI row of the listing and its result documents.</summary>
     public async Task PurgeAsync(Guid listingId, string reason, CancellationToken cancellationToken)
     {
+        // The pairs first (they point at the listing), then the rows, then the documents; the counterparts of the deleted pairs are rewritten last.
+        var counterparts = await matches.DeletePairsOfAsync(listingId, cancellationToken);
         await repository.DeleteListingAsync(listingId, cancellationToken);
         await results.DeleteResultsAsync(listingId, cancellationToken);
+        await projector.WriteCounterpartsAsync(counterparts, cancellationToken);
         AiLog.ListingPurged(logger, listingId, reason);
     }
 
@@ -128,6 +137,11 @@ public sealed class ReconcileListingHandler(
             document.OccurredOn!.Value,
             new GeoPoint(document.PublicLocation!.Latitude, document.PublicLocation.Longitude),
             authorRef);
+
+        // The cleaned author text (ADR-0026): replaced by every document, so a Closed or Removed document, or one without text, clears it at once.
+        // The context row stays until the purge, so a reopen with the same text costs no model call.
+        listing.ApplyAuthorText(StateDocumentRules.AuthorTextOf(document));
+        listing.SetAnalysisHold(StateDocumentRules.AnalysisHoldOf(document));
         var sync = listing.SyncPhotos([.. document.Photos!.Select(photo => (photo.PhotoId, photo.Position))]);
         if (sync.Changed)
         {

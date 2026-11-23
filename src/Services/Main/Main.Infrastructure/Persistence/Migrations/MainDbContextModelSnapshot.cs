@@ -231,6 +231,9 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<DateTimeOffset?>("ChipMatchSince")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("ChipNumber")
                         .HasMaxLength(23)
                         .HasColumnType("nvarchar(23)");
@@ -328,6 +331,11 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "AuthorId", "CreatedAt" }, "IX_Listings_AuthorId_CreatedAt"), new[] { "Status", "IsDeleted" });
 
+                    b.HasIndex(new[] { "ChipNumber", "Type" }, "IX_Listings_ChipMatch")
+                        .HasFilter("[ChipNumber] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "ChipNumber", "Type" }, "IX_Listings_ChipMatch"), new[] { "Status", "IsDeleted", "AuthorId", "ChipMatchSince", "CreatedAt" });
+
                     b.HasIndex(new[] { "CreatedAt", "Id" }, "IX_Listings_Public_CreatedAt")
                         .IsDescending(true, false)
                         .HasFilter("[Status] = 1 AND [IsDeleted] = 0");
@@ -339,6 +347,8 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Listings", "main", t =>
                         {
+                            t.HasCheckConstraint("CK_Listings_ChipMatchSince", "[ChipMatchSince] IS NULL OR [ChipNumber] IS NOT NULL");
+
                             t.HasCheckConstraint("CK_Listings_CloseReason", "[CloseReason] IS NULL OR [CloseReason] IN (1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Listings_Collar", "[Collar] IN (1, 2, 3)");
@@ -398,6 +408,56 @@ namespace Main.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ListingPhotos_Position", "[Position] BETWEEN 0 AND 4");
                         });
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.ListingAiSignal", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SignalledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("ListingId");
+
+                    b.ToTable("ListingAiSignals", "main");
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.MatchDismissal", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CounterpartListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("DismissedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ListingId", "CounterpartListingId");
+
+                    b.HasIndex(new[] { "CounterpartListingId" }, "IX_MatchDismissals_CounterpartListingId");
+
+                    b.ToTable("MatchDismissals", "main");
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.MatchSeen", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ListingId");
+
+                    b.ToTable("MatchSeen", "main");
                 });
 
             modelBuilder.Entity("Main.Domain.Moderation.ListingReport", b =>
@@ -672,6 +732,33 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .WithMany("Photos")
                         .HasForeignKey("ListingId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.ListingAiSignal", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.MatchDismissal", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.MatchSeen", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 

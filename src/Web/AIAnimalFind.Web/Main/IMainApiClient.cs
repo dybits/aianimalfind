@@ -95,6 +95,20 @@ internal interface IMainApiClient
 
     /// <summary><c>POST /api/my/contact-requests/{id}/withdraw</c> (FEAT-011, requester only); success is 200.</summary>
     Task<MainResult<ContactAnswerWire>> WithdrawContactRequestAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary><c>GET /api/listings/{id}/chip-matches</c>: the chip matches of the caller's own listing (the redirect page); needs a signed-in person.</summary>
+    Task<MainResult<ChipMatchesWire>> GetChipMatchesAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/listings/{id}/matches</c>: chip matches first, then the analysis state and the AI suggestions; needs a signed-in person.</summary>
+    Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary><c>POST /api/listings/{id}/matches/{counterpartId}/dismissal</c>: "not the same animal"; success is 204.</summary>
+    Task<MainResult<bool>> DismissMatchAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
+
+    /// <summary><c>DELETE /api/listings/{id}/matches/{counterpartId}/dismissal</c>: puts the counterpart back; success is 204.</summary>
+    Task<MainResult<bool>> UndoDismissalAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/moderation/listings/{id}/matches</c>: the matches of any listing as staff see them (a Moderator or Admin).</summary>
+    Task<MainResult<ListingMatchesWire>> GetStaffMatchesAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary><c>GET /api/listings/{id}/photos/{photoId}?size=</c>: the answer is streamed; dispose it when the response has been written.</summary>
     Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken);

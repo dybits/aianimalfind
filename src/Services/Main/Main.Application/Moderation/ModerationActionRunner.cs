@@ -2,6 +2,7 @@ using FluentValidation;
 using Main.Application.Abstractions;
 using Main.Application.ContactRequests;
 using Main.Application.Listings;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
 using Main.Application.Results;
 using Main.Domain;
@@ -30,6 +31,7 @@ public sealed class ModerationActionRunner(
     IContactRequestLifecycle contactRequests,
     IOutbox outbox,
     IListingStateSignal signal,
+    ChipFanOut chipFanOut,
     IOptions<ListingsOptions> options,
     TimeProvider time,
     MainMetrics metrics,
@@ -125,12 +127,19 @@ public sealed class ModerationActionRunner(
                     // The count is needed only when the listing would come back Active, and only under the author's lock.
                     var limitReached = plan.UsesAuthorQuota && listing.RestoresAsActive
                         && (await quota.GetAsync(listing.AuthorId, now - _dailyWindow, token)).ActiveCount >= options.Value.ActiveLimit;
+                    var wasActive = listing.Status == ListingStatus.Active;
                     outcome = plan.Apply?.Invoke(listing, reason, now, limitReached);
 
                     // A removed listing leaves Active: its open contact requests are cancelled, silently for its author (A9). Restoring never revives them.
                     if (plan.Kind == ModerationActionKind.Removed)
                     {
                         contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: false, token);
+
+                        // A removed Active listing is no chip counterpart any more (a Closed one already was none; a restore is a gain, no push).
+                        if (wasActive)
+                        {
+                            await chipFanOut.OnLossAsync(listing.Id, listing.Type, listing.AuthorId, listing.ChipNumber, now, token);
+                        }
                     }
 
                     foreach (var report in open)

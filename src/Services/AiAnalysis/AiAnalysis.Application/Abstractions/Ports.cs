@@ -55,6 +55,64 @@ public sealed record ExtractionResult(ExtractionStatus Status, StepOutput? Outpu
     public static ExtractionResult Failed(ExtractionStatus status, int calls = 1) => new(status, null, default, calls);
 }
 
+/// <summary>
+/// Asks the language model for the facts about the animal in the cleaned author text (ADR-0026): a text-only call, no photo. The photo steps
+/// never see the text; this is the only port that receives it.
+/// </summary>
+public interface IAuthorContextExtractor
+{
+    /// <summary>The version of the frozen context prompt and schema (<c>context-v1</c>); part of the context key.</summary>
+    string PromptVersion { get; }
+
+    /// <summary>The model id; part of the context key.</summary>
+    string ModelId { get; }
+
+    /// <summary>Extracts the facts. Never throws for provider problems: they come back as an <see cref="ExtractionStatus"/>.</summary>
+    Task<ContextExtractionResult> ExtractAsync(ContextExtractionRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>What to ask the context step: the species the author chose and the cleaned text.</summary>
+/// <param name="Species">The species of the listing.</param>
+/// <param name="Text">The cleaned author text (never empty).</param>
+public sealed record ContextExtractionRequest(SpeciesKind Species, AuthorText Text);
+
+/// <summary>The result of <see cref="IAuthorContextExtractor.ExtractAsync"/>.</summary>
+/// <param name="Status">How the call ended.</param>
+/// <param name="Outcome">Facts or NoFacts for a succeeded call; <see langword="null"/> otherwise.</param>
+/// <param name="Facts">The cleaned facts (one line, at most 400 characters), for the Facts outcome only.</param>
+/// <param name="InstructionsDetected">The model said the text tried to give it instructions. Counted, never used for a decision.</param>
+/// <param name="OutputScrubbed">What the output scrubber removed from the facts, per category (counts only).</param>
+/// <param name="Usage">Tokens and estimated cost; zero when nothing was billed.</param>
+/// <param name="Calls">How many requests were sent to the provider (retries included); the caps count them all.</param>
+/// <param name="InvalidAnswer">The model answered but the answer was not valid; billed, and retried once by the runner.</param>
+public sealed record ContextExtractionResult(
+    ExtractionStatus Status,
+    ContextOutcome? Outcome,
+    string? Facts,
+    bool InstructionsDetected,
+    ScrubCounts OutputScrubbed,
+    StepUsage Usage,
+    int Calls = 1,
+    bool InvalidAnswer = false)
+{
+    public static ContextExtractionResult WithFacts(string facts, StepUsage usage, bool instructionsDetected = false, ScrubCounts scrubbed = default, int calls = 1) =>
+        new(ExtractionStatus.Succeeded, ContextOutcome.Facts, facts, instructionsDetected, scrubbed, usage, calls);
+
+    public static ContextExtractionResult NoFacts(StepUsage usage, bool instructionsDetected = false, ScrubCounts scrubbed = default, int calls = 1) =>
+        new(ExtractionStatus.Succeeded, ContextOutcome.NoFacts, null, instructionsDetected, scrubbed, usage, calls);
+
+    public static ContextExtractionResult Declined(StepUsage usage, int calls = 1) =>
+        new(ExtractionStatus.Declined, null, null, false, default, usage, calls);
+
+    /// <summary>A failure. <paramref name="usage"/> is what the provider billed for answers that could not be used.</summary>
+    public static ContextExtractionResult Failed(ExtractionStatus status, int calls = 1, StepUsage usage = default) =>
+        new(status, null, null, false, default, usage, calls);
+
+    /// <summary>The model answered but the answer broke the schema (or was cut off twice). Billed; the runner decides whether it is retried (ADR-0026).</summary>
+    public static ContextExtractionResult Invalid(StepUsage usage, int calls = 1) =>
+        new(ExtractionStatus.PermanentFailure, null, null, false, default, usage, calls, InvalidAnswer: true);
+}
+
 /// <summary>Turns text into a vector. The only place that talks to the embedding provider.</summary>
 public interface ITextEmbeddingProvider
 {
@@ -242,4 +300,29 @@ public interface IAiRepository
 
     /// <summary>The earliest time anything is due (a deferred photo or a purge); <see langword="null"/> when nothing waits.</summary>
     Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>What the document of a counterpart needs of its listing (FEAT-017).</summary>
+public sealed record CounterpartDocRow(Guid ListingId, long SourceVersion, AnalysisState AnalysisState, ListingNotice Notice, string? EmbeddingModelId, AiListingStatus Status);
+
+/// <summary>The stored pairs (<c>ai.MatchCandidates</c>). Derived data; every method is a bounded, batched statement (no round trip per row).</summary>
+public interface IMatchRepository
+{
+    /// <summary>The pairs a listing is in, on either side.</summary>
+    Task<IReadOnlyList<MatchCandidate>> GetPairsOfAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>Inserts new pairs and updates the result of existing ones, in one save.</summary>
+    Task UpsertAsync(IReadOnlyList<MatchCandidate> pairs, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the given pairs (Lost id, Found id) in one save.</summary>
+    Task DeleteAsync(IReadOnlyCollection<(Guid Lost, Guid Found)> pairs, CancellationToken cancellationToken);
+
+    /// <summary>Deletes every pair of a listing and returns the other side of each.</summary>
+    Task<IReadOnlyList<Guid>> DeletePairsOfAsync(Guid listingId, CancellationToken cancellationToken);
+
+    /// <summary>The best <paramref name="take"/> pairs of each listing by score (best first, ties by counterpart id).</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<MatchCandidate>>> GetTopPairsAsync(IReadOnlyCollection<Guid> listingIds, int take, CancellationToken cancellationToken);
+
+    /// <summary>The facts the result document of the given listings needs (listings that do not exist are missing from the answer).</summary>
+    Task<IReadOnlyList<CounterpartDocRow>> GetProjectionRowsAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
 }

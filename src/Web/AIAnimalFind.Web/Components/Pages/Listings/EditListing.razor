@@ -249,7 +249,8 @@ else if (_listing is not null)
         var result = await MainApi.EditListingAsync(request, HttpContext.RequestAborted);
         if (result.IsSuccess)
         {
-            Redirect.RedirectTo($"/listings/{Id:D}");
+            // Main says true only when the chip number changed and now matches; an unchanged chip is never a match here.
+            Redirect.RedirectTo(result.Value.ChipMatchFound == true ? $"/listings/{Id:D}/possible-match" : $"/listings/{Id:D}");
             return;
         }
 

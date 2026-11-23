@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
@@ -24,6 +25,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     internal const string StaffExampleName = "StaffView";
     internal const string ReportedExampleName = "Reported";
     internal const string RestoredAsClosedExampleName = "RestoredAsClosed";
+    internal const string ChipMatchExampleName = "ChipMatch";
 
     private const string ListingId = "5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
     private const string PhotoId = "a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47";
@@ -35,11 +37,19 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         switch (operation.OperationId)
         {
             case CreateListingEndpoint.Name:
-                AddExamples(operation, "201", (AuthorExampleName, "The listing as its author sees it", AuthorListing()));
+                AddExamples(
+                    operation,
+                    "201",
+                    (AuthorExampleName, "The listing as its author sees it; chipMatchFound is false (no chip, a short chip or no match)", WithChipMatch(AuthorListing(), found: false)),
+                    (ChipMatchExampleName, "The chip number matches a live listing of the opposite type: the client shows the possible-match page", WithChipMatch(AuthorListing(), found: true)));
                 break;
 
             case EditListingEndpoint.Name:
-                AddExamples(operation, "200", (AuthorExampleName, "The listing as its author sees it, with the new version", AuthorListing()));
+                AddExamples(
+                    operation,
+                    "200",
+                    (AuthorExampleName, "The listing as its author sees it, with the new version; chipMatchFound is false when the chip did not change", WithChipMatch(AuthorListing(), found: false)),
+                    (ChipMatchExampleName, "The edit set a chip number that matches a live listing of the opposite type", WithChipMatch(AuthorListing(), found: true)));
                 break;
 
             case ManageListingEndpoints.CloseName:
@@ -57,6 +67,23 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     (PublicExampleName, "What a visitor or another user gets", PublicListing()),
                     (AuthorExampleName, "What the author gets", AuthorListing()),
                     (StaffExampleName, "What a Moderator or Admin (confirmed by Auth) gets", StaffListing()));
+                break;
+
+            case MatchesEndpoints.ChipMatchesName:
+                AddExamples(operation, "200", (ChipMatchExampleName, "One chip match: the other listing carries the same microchip number", ChipMatches()));
+                break;
+
+            case MatchesEndpoints.MatchesName:
+                AddExamples(
+                    operation,
+                    "200",
+                    (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
+                    ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)),
+                    ("AiSuggestions", "The AI analysis found a look-alike nearby", AiSuggestions()));
+                break;
+
+            case ModerationEndpoints.StaffMatchesName:
+                AddExamples(operation, "200", ("StaffMatches", "The matches of a listing as staff see them (no dismissal filter)", AiSuggestions()));
                 break;
 
             case ReportListingEndpoint.Name:
@@ -286,6 +313,51 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         listing["exactLocation"] = new JsonObject { ["latitude"] = 54.723412, ["longitude"] = 25.332187, ["radiusMetres"] = 500 };
         listing["chipNumber"] = "<microchip number>";
         listing["version"] = "AAAAAAAAB9E=";
+        return listing;
+    }
+
+    private static JsonObject ChipCard() => new()
+    {
+        ["listingId"] = "c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37",
+        ["kind"] = "Chip",
+        ["title"] = "Found cat - Antakalnis",
+        ["type"] = "Found",
+        ["species"] = "Cat",
+        ["occurredOn"] = "2026-10-14",
+        ["areaText"] = "Vilnius, Antakalnis",
+        ["thumbnailPhotoId"] = PhotoId,
+        ["scorePercent"] = 100,
+        ["distanceBand"] = "Under1Km",
+        ["daysApart"] = 2,
+        ["reasons"] = new JsonArray("SameMicrochip"),
+    };
+
+    private static JsonObject ChipMatches() => new() { ["items"] = new JsonArray(ChipCard()), ["moreCount"] = 0 };
+
+    private static JsonObject ListingMatches(string state, bool withChip = true) => new()
+    {
+        ["analysisState"] = state,
+        ["chipItems"] = withChip ? new JsonArray(ChipCard()) : new JsonArray(),
+        ["moreChipMatches"] = 0,
+        ["items"] = new JsonArray(),
+    };
+
+    private static JsonObject AiSuggestions()
+    {
+        var card = ChipCard();
+        card["kind"] = "Vector";
+        card["scorePercent"] = 82;
+        card["daysApart"] = 3;
+        card["distanceBand"] = "From1To5Km";
+        card["reasons"] = new JsonArray("SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime");
+        var response = ListingMatches("Analysed", withChip: false);
+        response["items"] = new JsonArray(card);
+        return response;
+    }
+
+    private static JsonObject WithChipMatch(JsonObject listing, bool found)
+    {
+        listing["chipMatchFound"] = found;
         return listing;
     }
 

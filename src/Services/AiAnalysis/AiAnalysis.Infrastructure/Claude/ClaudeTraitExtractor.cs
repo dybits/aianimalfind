@@ -88,7 +88,17 @@ public sealed class ClaudeOptionsValidator : IValidateOptions<ClaudeOptions>
 /// <param name="Schema">The JSON schema of the answer.</param>
 /// <param name="Jpeg">The photo.</param>
 /// <param name="KnownTraitsJson">For an incremental step: the known traits as JSON.</param>
-internal sealed record ClaudeRequest(string Model, int MaxTokens, string SystemPrompt, JsonElement Schema, ReadOnlyMemory<byte> Jpeg, string? KnownTraitsJson);
+/// <param name="UserText">The whole user message, for the context step (ADR-0026). When set, the request has no image and no known-traits block.</param>
+/// <param name="CacheSystemPrompt">Whether the system block carries <c>cache_control</c>. True for the photo steps, false for the one-off context call.</param>
+internal sealed record ClaudeRequest(
+    string Model,
+    int MaxTokens,
+    string SystemPrompt,
+    JsonElement Schema,
+    ReadOnlyMemory<byte> Jpeg,
+    string? KnownTraitsJson,
+    string? UserText = null,
+    bool CacheSystemPrompt = true);
 
 /// <summary>The single call to the provider. The SDK lives behind this seam, so the retry policy and the mapping are unit-tested without it.</summary>
 internal interface IClaudeCaller
@@ -191,9 +201,7 @@ internal sealed class ClaudeTraitExtractor(
     ILogger<ClaudeTraitExtractor> logger,
     Func<double>? jitter = null) : ITraitExtractor
 {
-    internal static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(30)];
-
-    private static readonly TimeSpan _maxRetryAfter = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan[] RetryDelays = ClaudeRetry.RetryDelays;
 
     private readonly Func<double> _jitter = jitter ?? (() => Random.Shared.NextDouble());
 
@@ -226,8 +234,8 @@ internal sealed class ClaudeTraitExtractor(
             {
                 attempts++;
                 var response = await caller.CallAsync(raw, cancellationToken);
-                var usage = UsageOf(response, settings.Pricing);
-                billed = Add(billed, usage);
+                var usage = ClaudeRetry.UsageOf(response, settings.Pricing);
+                billed = ClaudeRetry.Add(billed, usage);
                 var mapped = ClaudeResponseMapper.Map(request.Mode, response);
 
                 switch (mapped.Kind)
@@ -251,7 +259,7 @@ internal sealed class ClaudeTraitExtractor(
                     return ExtractionResult.Failed(ExtractionStatus.KeyInvalid, attempts);
                 }
 
-                if (!IsRetryable(exception.StatusCode))
+                if (!ClaudeRetry.IsRetryable(exception.StatusCode))
                 {
                     if (exception.StatusCode is { } rejected)
                     {
@@ -274,33 +282,7 @@ internal sealed class ClaudeTraitExtractor(
         }
     }
 
-    internal TimeSpan DelayFor(int retryIndex, TimeSpan? retryAfter)
-    {
-        var baseDelay = RetryDelays[retryIndex];
-        var jittered = TimeSpan.FromMilliseconds(baseDelay.TotalMilliseconds * (1 + (0.25 * ((2 * _jitter()) - 1))));
-        if (retryAfter is { } asked && asked > jittered)
-        {
-            return asked > _maxRetryAfter ? _maxRetryAfter : asked;
-        }
-
-        return jittered;
-    }
-
-    private static bool IsRetryable(int? statusCode) => statusCode is null or 408 or 409 or 429 or >= 500;
-
-    private static StepUsage UsageOf(ClaudeRawResponse response, ClaudePricing pricing) => new(
-        response.InputTokens,
-        response.OutputTokens,
-        response.CacheReadTokens,
-        response.CacheWriteTokens,
-        pricing.CostMicroUsd(response.InputTokens, response.OutputTokens, response.CacheReadTokens, response.CacheWriteTokens));
-
-    private static StepUsage Add(StepUsage left, StepUsage right) => new(
-        left.InputTokens + right.InputTokens,
-        left.OutputTokens + right.OutputTokens,
-        left.CacheReadTokens + right.CacheReadTokens,
-        left.CacheWriteTokens + right.CacheWriteTokens,
-        left.CostMicroUsd + right.CostMicroUsd);
+    internal TimeSpan DelayFor(int retryIndex, TimeSpan? retryAfter) => ClaudeRetry.DelayFor(retryIndex, retryAfter, _jitter);
 }
 
 /// <summary>Renders the merged traits as the compact JSON the model gets as "known traits so far" (data, not instructions).</summary>

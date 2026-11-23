@@ -1,6 +1,7 @@
 using FluentValidation;
 using Main.Application.Abstractions;
 using Main.Application.ContactRequests;
+using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Details;
 using Main.Application.Observability;
 using Main.Application.Results;
@@ -36,6 +37,7 @@ public sealed class CloseListingHandler(
     IContactRequestLifecycle contactRequests,
     IOutbox outbox,
     IListingStateSignal signal,
+    ChipFanOut chipFanOut,
     TimeProvider time,
     ILogger<CloseListingHandler> logger)
 {
@@ -82,6 +84,9 @@ public sealed class CloseListingHandler(
                     listing.Close(command.Reason, now);
                     contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: false, token);
                     outbox.AddListingStateChanged(listing.Id, now);
+
+                    // The listing is no counterpart any more: the other side of a chip match publishes a newer state (same transaction).
+                    await chipFanOut.OnLossAsync(listing.Id, listing.Type, listing.AuthorId, listing.ChipNumber, now, token);
                     await unitOfWork.SaveChangesAsync(token);
                     closed = listing;
                     return true;

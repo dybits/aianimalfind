@@ -21,7 +21,8 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
         "/api/listings/{id}/close", "/api/listings/{id}/reopen",
-        "/api/listings/{id}/reports", "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/remove",
+        "/api/listings/{id}/reports", "/api/listings/{id}/chip-matches", "/api/listings/{id}/matches", "/api/listings/{id}/matches/{counterpartId}/dismissal",
+        "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/matches", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
         "/api/listings/{id}/contact-eligibility", "/api/contact-requests", "/api/my/contact-requests", "/api/my/contact-requests/summary",
         "/api/my/contact-requests/{id}", "/api/my/contact-requests/{id}/withdraw", "/api/my/contact-requests/{id}/accept", "/api/my/contact-requests/{id}/decline",
@@ -65,8 +66,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/listings/{id}/close", "post" },
         { "/api/listings/{id}/reopen", "post" },
         { "/api/listings/{id}/reports", "post" },
+        { "/api/listings/{id}/chip-matches", "get" },
+        { "/api/listings/{id}/matches", "get" },
+        { "/api/listings/{id}/matches/{counterpartId}/dismissal", "post" },
+        { "/api/listings/{id}/matches/{counterpartId}/dismissal", "delete" },
         { "/api/moderation/reports", "get" },
         { "/api/moderation/listings/{id}", "get" },
+        { "/api/moderation/listings/{id}/matches", "get" },
         { "/api/moderation/listings/{id}/remove", "post" },
         { "/api/moderation/listings/{id}/restore", "post" },
         { "/api/moderation/listings/{id}/dismiss-reports", "post" },
@@ -283,6 +289,69 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
             .Select(pair => pair.Key).ShouldContain("DailyListingLimit");
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-017/US-9/S1")]
+    [InlineData("/api/listings/{id}/chip-matches", "get", "GetChipMatches", "200", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches", "get", "GetListingMatches", "200", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/dismissal", "post", "DismissMatch", "204", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/dismissal", "delete", "UndoMatchDismissal", "204", "401,404,429,503")]
+    public void MatchesOperations_AreDocumentedWithEveryStatusAndTheMatchesTag(string path, string verb, string operationId, string success, string problems)
+    {
+        var operation = Operation(path, verb);
+
+        operation["operationId"]!.GetValue<string>().ShouldBe(operationId);
+        operation["tags"]!.AsArray().Select(t => t!.GetValue<string>()).ShouldBe(["Matches"]);
+        operation["responses"]!.AsObject().Select(p => p.Key).ShouldBe([success, .. problems.Split(',')], ignoreOrder: true);
+        foreach (var status in problems.Split(','))
+        {
+            operation["responses"]![status]!["content"]!["application/problem+json"]!["examples"]!.AsObject().ShouldNotBeEmpty();
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S4")]
+    public void StaffMatches_IsDocumentedWithTheModeratorStatusesAndAnExample()
+    {
+        var operation = Operation("/api/moderation/listings/{id}/matches", "get");
+
+        operation["operationId"]!.GetValue<string>().ShouldBe("GetStaffMatches");
+        operation["responses"]!.AsObject().Select(p => p.Key).ShouldBe(["200", "401", "403", "404", "429", "503"], ignoreOrder: true);
+        operation["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["StaffMatches"]!["value"]!["items"]![0]!["kind"]!.GetValue<string>().ShouldBe("Vector");
+        operation["responses"]!["503"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldContain("RoleCheckUnavailable");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-9/S3")]
+    public void Dismiss_404HasBothTheListingAndTheMatchExample()
+    {
+        Operation("/api/listings/{id}/matches/{counterpartId}/dismissal", "post")["responses"]!["404"]!["content"]!["application/problem+json"]!["examples"]!.AsObject()
+            .Select(p => p.Key).ShouldBe(["ListingNotFound", "MatchNotFound"], ignoreOrder: true);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-6/S1")]
+    public void Matches_200HasANotStartedChipMatchExample()
+    {
+        var examples = Operation("/api/listings/{id}/matches", "get")["responses"]!["200"]!["content"]!["application/json"]!["examples"]!;
+
+        examples["ChipMatch"]!["value"]!["analysisState"]!.GetValue<string>().ShouldBe("NotStartedChipMatch");
+        examples["ChipMatch"]!["value"]!["chipItems"]![0]!["reasons"]![0]!.GetValue<string>().ShouldBe("SameMicrochip");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-017/US-7/S1")]
+    [InlineData("post", "201")]
+    [InlineData("put", "200")]
+    public void CreateAndEdit_DescribeChipMatchFoundAndGiveAMatchExample(string verb, string status)
+    {
+        var path = verb == "post" ? "/api/listings" : "/api/listings/{id}";
+        var operation = Operation(path, verb);
+
+        operation["description"]!.GetValue<string>().ShouldContain("chipMatchFound");
+        operation["responses"]![status]!["content"]!["application/json"]!["examples"]!["ChipMatch"]!["value"]!["chipMatchFound"]!.GetValue<bool>().ShouldBeTrue();
+        operation["responses"]![status]!["content"]!["application/json"]!["examples"]!["AuthorView"]!["value"]!["chipMatchFound"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
     public void Edit_RequestIsMultipartWithTheVersionAndWithoutTypeAndSpecies()
@@ -460,13 +529,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Document_HasTwentyThreeOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
+    public void Document_HasTwentyEightOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
     {
         var operations = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
             .ToList();
 
-        operations.Count.ShouldBe(23);
+        operations.Count.ShouldBe(28);
         operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
         operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
     }

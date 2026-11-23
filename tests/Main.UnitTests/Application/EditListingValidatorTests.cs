@@ -29,6 +29,27 @@ public sealed class EditListingValidatorTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-017/US-1/S3")]
+    public void EditValidator_ChipWithSymbol_GivesCharactersCode()
+    {
+        Errors(ManageListingFixture.Edit() with { ChipNumber = "98102000012345!" })["chipNumber"].ShouldBe([DomainErrorCodes.ChipNumberCharacters]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S4")]
+    public void EditValidator_24Letters_GivesInvalidCode()
+    {
+        Errors(ManageListingFixture.Edit() with { ChipNumber = new string('A', 24) })["chipNumber"].ShouldBe([DomainErrorCodes.ChipNumberInvalid]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-1/S2")]
+    public void EditValidator_SpacesAndDashes_Pass()
+    {
+        Errors(ManageListingFixture.Edit() with { ChipNumber = "981 020-000 123 456" }).ContainsKey("chipNumber").ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-006/US-2/S3")]
     public void Validate_CleanText_HasNoTextErrors()
     {

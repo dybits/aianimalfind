@@ -12,7 +12,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// </summary>
 public sealed class PersistenceModelTests : IDisposable
 {
-    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "PhotoSteps", "Photos"];
+    private static readonly string[] _expectedTables = ["AuthorCalls", "DailyUsage", "ListingContexts", "ListingEmbeddings", "ListingTraitColours", "ListingTraits", "ListingWork", "Listings", "MatchCandidates", "PhotoSteps", "Photos"];
 
     private readonly AiDbContext _db = new DesignTimeAiDbContextFactory().CreateDbContext([]);
 
@@ -72,9 +72,48 @@ public sealed class PersistenceModelTests : IDisposable
         Entity<PhotoStep>().FindProperty(nameof(PhotoStep.Outcome))!.GetProviderClrType().ShouldBe(typeof(byte));
         var design = _db.GetService<IDesignTimeModel>().Model;
         design.FindEntityType(typeof(AiListing))!.GetCheckConstraints().Select(constraint => constraint.Name).ShouldBe(
-            ["CK_Listings_AnalysisState", "CK_Listings_ListingType", "CK_Listings_Notice", "CK_Listings_Species", "CK_Listings_Status"], ignoreOrder: true);
+            ["CK_Listings_AnalysisState", "CK_Listings_AuthorCollar", "CK_Listings_AuthorSize", "CK_Listings_ListingType", "CK_Listings_Notice", "CK_Listings_Species", "CK_Listings_Status"], ignoreOrder: true);
         design.FindEntityType(typeof(AiPhoto))!.GetCheckConstraints().ShouldNotBeEmpty();
         design.FindEntityType(typeof(PhotoStep))!.GetCheckConstraints().ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-1/S1")]
+    public void Model_AuthorTextColumns_AreNullableTypedAndTheCombinedValueIsNotMapped()
+    {
+        var listing = Entity<AiListing>();
+        listing.FindProperty(nameof(AiListing.AuthorText)).ShouldBeNull();
+        listing.FindNavigation(nameof(AiListing.AuthorText)).ShouldBeNull();
+        listing.FindProperty(nameof(AiListing.AuthorDescription))!.GetMaxLength().ShouldBe(2000);
+        listing.FindProperty(nameof(AiListing.AuthorBreed))!.GetMaxLength().ShouldBe(60);
+        listing.FindProperty(nameof(AiListing.AuthorColour))!.GetMaxLength().ShouldBe(100);
+        foreach (var name in new[] { nameof(AiListing.AuthorDescription), nameof(AiListing.AuthorBreed), nameof(AiListing.AuthorColour), nameof(AiListing.AuthorSize), nameof(AiListing.AuthorCollar), nameof(AiListing.ContextDueAt) })
+        {
+            listing.FindProperty(name)!.IsNullable.ShouldBeTrue(name);
+        }
+
+        listing.FindProperty(nameof(AiListing.AuthorSize))!.GetProviderClrType().ShouldBe(typeof(byte?));
+        listing.FindProperty(nameof(AiListing.AuthorCollar))!.GetProviderClrType().ShouldBe(typeof(byte?));
+        listing.GetIndexes().Single(index => index.GetDatabaseName() == "IX_Listings_ContextDueAt").GetFilter().ShouldBe("[ContextDueAt] IS NOT NULL");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-4/S1")]
+    public void Model_ListingContexts_HasTheDesignedColumnsAndChecks()
+    {
+        var context = Entity<ListingContext>();
+        context.FindProperty(nameof(ListingContext.ContextKey))!.GetColumnType().ShouldBe("binary(32)");
+        context.FindProperty(nameof(ListingContext.PromptVersion))!.GetMaxLength().ShouldBe(32);
+        context.FindProperty(nameof(ListingContext.PromptVersion))!.IsUnicode().ShouldBe(false);
+        context.FindProperty(nameof(ListingContext.ModelId))!.GetMaxLength().ShouldBe(64);
+        context.FindProperty(nameof(ListingContext.AuthorFacts))!.GetMaxLength().ShouldBe(400);
+        context.FindProperty(nameof(ListingContext.AuthorFacts))!.IsNullable.ShouldBeTrue();
+        context.FindProperty(nameof(ListingContext.UsableFacts)).ShouldBeNull();
+        context.GetTableName().ShouldBe("ListingContexts");
+        context.GetSchema().ShouldBe(AiDbContext.Schema);
+        _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(ListingContext))!.GetCheckConstraints().Select(constraint => constraint.Name)
+            .ShouldBe(["CK_ListingContexts_Facts", "CK_ListingContexts_Outcome"], ignoreOrder: true);
+        context.FindPrimaryKey()!.Properties.Single().Name.ShouldBe(nameof(ListingContext.ListingId));
     }
 
     [Fact]
@@ -93,7 +132,7 @@ public sealed class PersistenceModelTests : IDisposable
     [Trait("AC", "FEAT-007/US-5/S2")]
     public void Model_DeletingAListingCascadesToEverythingInsideAi()
     {
-        foreach (var type in new[] { typeof(AiPhoto), typeof(ListingTraits), typeof(ListingEmbedding), typeof(ListingWork), typeof(PhotoStep), typeof(ListingTraitColour) })
+        foreach (var type in new[] { typeof(AiPhoto), typeof(ListingTraits), typeof(ListingEmbedding), typeof(ListingWork), typeof(PhotoStep), typeof(ListingTraitColour), typeof(ListingContext) })
         {
             Entity<AiListing>().ShouldNotBeNull();
             _db.Model.FindEntityType(type)!.GetForeignKeys().ShouldAllBe(key => key.DeleteBehavior == DeleteBehavior.Cascade, type.Name);
@@ -132,13 +171,77 @@ public sealed class PersistenceModelTests : IDisposable
     {
         var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>().Migrations;
 
-        migrations.Count.ShouldBe(2);
+        migrations.Count.ShouldBe(5);
         migrations.Keys.First().ShouldEndWith("_InitialAiSchema");
-        migrations.Keys.Last().ShouldEndWith("_AddAuthorCalls");
+        migrations.Keys.ElementAt(1).ShouldEndWith("_AddAuthorCalls");
+        migrations.Keys.ElementAt(2).ShouldEndWith("_AddAuthorContext");
+        migrations.Keys.ElementAt(3).ShouldEndWith("_AddAnalysisHold");
+        migrations.Keys.Last().ShouldEndWith("_AddMatchCandidates");
         foreach (var type in migrations.Values)
         {
             type.GetMethod("Down", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).ShouldNotBeNull();
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-4/S5")]
+    public void Migration_AddAuthorContext_MatchesTheModel()
+    {
+        // The offline equivalent of "dotnet ef migrations has-pending-model-changes": the snapshot and the current model have no differences.
+        var migrations = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsAssembly>();
+        var snapshotModel = migrations.ModelSnapshot.ShouldNotBeNull().Model;
+        var designModel = _db.GetService<IDesignTimeModel>().Model;
+        var differ = _db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrationsModelDiffer>();
+        var snapshot = _db.GetService<Microsoft.EntityFrameworkCore.Infrastructure.IModelRuntimeInitializer>().Initialize(snapshotModel);
+
+        differ.HasDifferences(snapshot.GetRelationalModel(), designModel.GetRelationalModel()).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-6/S1")]
+    public void Model_AnalysisHeld_IsBitNotNullDefaultFalse()
+    {
+        var property = Entity<AiListing>().FindProperty(nameof(AiListing.AnalysisHeld)).ShouldNotBeNull();
+
+        property.GetColumnType().ShouldBe("bit");
+        property.IsNullable.ShouldBeFalse();
+        property.GetDefaultValue().ShouldBe(false);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-6/S1")]
+    public void Model_AnalysisStateCheck_AllowsHeld()
+    {
+        var design = _db.GetService<IDesignTimeModel>().Model;
+
+        design.FindEntityType(typeof(AiListing))!.GetCheckConstraints().Single(c => c.Name == "CK_Listings_AnalysisState").Sql.ShouldBe("[AnalysisState] BETWEEN 0 AND 6");
+        ((byte)AnalysisState.Held).ShouldBe((byte)6);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-8/S1")]
+    public void Model_MatchCandidates_KeyIndexesAndNoActionForeignKeys()
+    {
+        var pair = _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(MatchCandidate))!;
+
+        pair.FindPrimaryKey()!.Properties.Select(p => p.Name).ShouldBe(["LostListingId", "FoundListingId"]);
+        pair.GetIndexes().Select(i => i.GetDatabaseName()).ShouldBe(["IX_MatchCandidates_FoundListingId", "IX_MatchCandidates_Lost_Score"], ignoreOrder: true);
+        pair.GetIndexes().Single(i => i.GetDatabaseName() == "IX_MatchCandidates_FoundListingId").GetIncludeProperties().ShouldBe(["Score"]);
+        pair.GetIndexes().Single(i => i.GetDatabaseName() == "IX_MatchCandidates_Lost_Score").IsDescending.ShouldBe([false, true]);
+        pair.GetForeignKeys().Count().ShouldBe(2);
+        pair.GetForeignKeys().ShouldAllBe(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-8/S1")]
+    public void Model_MatchCandidates_ScoreIsDecimal43AndChecked()
+    {
+        var design = _db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(MatchCandidate))!;
+
+        design.FindProperty(nameof(MatchCandidate.Score))!.GetColumnType().ShouldBe("decimal(4,3)");
+        design.FindProperty(nameof(MatchCandidate.Similarity))!.GetColumnType().ShouldBe("decimal(4,3)");
+        design.GetCheckConstraints().Single().Sql.ShouldBe("[Score] BETWEEN 0 AND 1");
+        design.FindProperty(nameof(MatchCandidate.ModelId))!.GetColumnType().ShouldBe("varchar(64)");
     }
 
     [Fact]

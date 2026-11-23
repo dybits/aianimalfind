@@ -88,13 +88,11 @@ public sealed class ValueObjectTests
     }
 
     [Theory]
-    [InlineData("98-51")]
-    [InlineData("98 51")]
     [InlineData("98_51")]
     [InlineData("98é51")]
-    public void ChipNumber_OnlyAsciiLettersAndDigits(string input)
+    public void ChipNumber_OnlyLettersDigitsSpacesAndDashes(string input)
     {
-        Should.Throw<DomainException>(() => ChipNumber.Normalize(input)).Code.ShouldBe(DomainErrorCodes.ChipNumberInvalid);
+        Should.Throw<DomainException>(() => ChipNumber.Normalize(input)).Code.ShouldBe(DomainErrorCodes.ChipNumberCharacters);
     }
 
     [Theory]

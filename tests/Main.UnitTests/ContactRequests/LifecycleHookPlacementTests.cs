@@ -55,6 +55,7 @@ public sealed class LifecycleHookPlacementTests : IDisposable
         _manage.Lifecycle.Object,
         _manage.Outbox.Object,
         _manage.Signal.Object,
+        _manage.FanOut(),
         _manage.Time,
         new FakeLogger<CloseListingHandler>());
 
@@ -65,6 +66,7 @@ public sealed class LifecycleHookPlacementTests : IDisposable
         _manage.Store.Object,
         _manage.Outbox.Object,
         _manage.Signal.Object,
+        _manage.FanOut(),
         _manage.Time,
         new FakeLogger<DeleteListingHandler>());
 

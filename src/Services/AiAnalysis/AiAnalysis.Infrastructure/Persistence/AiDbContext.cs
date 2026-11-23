@@ -26,11 +26,15 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options) : DbConte
 
     public DbSet<ListingEmbedding> ListingEmbeddings => Set<ListingEmbedding>();
 
+    public DbSet<ListingContext> ListingContexts => Set<ListingContext>();
+
     public DbSet<ListingWork> ListingWork => Set<ListingWork>();
 
     public DbSet<DailyUsage> DailyUsage => Set<DailyUsage>();
 
     public DbSet<AuthorCall> AuthorCalls => Set<AuthorCall>();
+
+    public DbSet<MatchCandidate> MatchCandidates => Set<MatchCandidate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,8 +49,10 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options) : DbConte
         modelBuilder.ApplyConfiguration(new ListingTraitsConfiguration());
         modelBuilder.ApplyConfiguration(new ListingTraitColourConfiguration());
         modelBuilder.ApplyConfiguration(new ListingEmbeddingConfiguration());
+        modelBuilder.ApplyConfiguration(new ListingContextConfiguration());
         modelBuilder.ApplyConfiguration(new ListingWorkConfiguration());
         modelBuilder.ApplyConfiguration(new DailyUsageConfiguration());
         modelBuilder.ApplyConfiguration(new AuthorCallConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchCandidateConfiguration());
     }
 }

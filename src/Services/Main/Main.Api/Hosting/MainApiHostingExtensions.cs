@@ -3,6 +3,7 @@ using FluentValidation;
 using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Internal;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
@@ -110,6 +111,7 @@ internal static class MainApiHostingExtensions
         ArgumentNullException.ThrowIfNull(endpoints);
 
         endpoints.MapListings();
+        endpoints.MapMatches();
         endpoints.MapMyListings();
         endpoints.MapReports();
         endpoints.MapContactRequests();
@@ -138,6 +140,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<EmailOptions>>().Value;
         _ = services.GetRequiredService<IOptions<EmailSendBudgetOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ContactRequestsOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<Main.Application.Listings.ChipMatching.ChipMatchingOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 
@@ -145,6 +148,13 @@ internal static class MainApiHostingExtensions
     {
         services.AddValidatorsFromAssemblyContaining<CreateListingValidator>(includeInternalTypes: true);
 
+        services.AddScoped<Main.Application.Listings.ChipMatching.ChipMatchStep>();
+        services.AddScoped<Main.Application.Listings.ChipMatching.ChipFanOut>();
+        services.AddScoped<Main.Application.Listings.Matches.GetChipMatchesHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.GetListingMatchesHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.DismissMatchHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.GetStaffMatchesHandler>();
+        services.AddScoped<Main.Application.Listings.Matches.UndoDismissalHandler>();
         services.AddScoped<CreateListingHandler>();
         services.AddScoped<GetListingHandler>();
         services.AddScoped<GetPhotoHandler>();

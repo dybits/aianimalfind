@@ -161,8 +161,8 @@ public sealed class ListingCreateTests
     {
         Listing.Create(ListingBuilder.New(chip: " 985112345678901 "), ListingBuilder.Now).ChipNumber.ShouldBe("985112345678901");
         Listing.Create(ListingBuilder.New(chip: "  "), ListingBuilder.Now).ChipNumber.ShouldBeNull();
-        Should.Throw<DomainException>(() => Listing.Create(ListingBuilder.New(chip: "98 5112"), ListingBuilder.Now))
-            .Code.ShouldBe(DomainErrorCodes.ChipNumberInvalid);
+        Should.Throw<DomainException>(() => Listing.Create(ListingBuilder.New(chip: "98_5112"), ListingBuilder.Now))
+            .Code.ShouldBe(DomainErrorCodes.ChipNumberCharacters);
     }
 
     [Fact]

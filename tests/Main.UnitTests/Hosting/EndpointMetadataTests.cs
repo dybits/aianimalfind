@@ -32,8 +32,13 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/listings/{id:guid}/reopen", "POST", false, "write", true },
         { "/api/listings/{id:guid}", "DELETE", false, "write", true },
         { "/api/listings/{id:guid}/reports", "POST", false, "write", true },
+        { "/api/listings/{id:guid}/chip-matches", "GET", false, "read", true },
+        { "/api/listings/{id:guid}/matches", "GET", false, "read", true },
+        { "/api/listings/{id:guid}/matches/{counterpartId:guid}/dismissal", "POST", false, "write", true },
+        { "/api/listings/{id:guid}/matches/{counterpartId:guid}/dismissal", "DELETE", false, "write", true },
         { "/api/moderation/reports", "GET", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}", "GET", false, "moderation", true },
+        { "/api/moderation/listings/{id:guid}/matches", "GET", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/remove", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/restore", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/dismiss-reports", "POST", false, "moderation", true },
@@ -73,6 +78,20 @@ public sealed class EndpointMetadataTests : IDisposable
             Route(endpoint) == route
             && endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method));
 
+    [Theory]
+    [Trait("AC", "FEAT-016/US-3/S1")]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    public void CreateAndEditEndpoints_DescribeThatTheTextGoesToTheAiAnalysis(string method)
+    {
+        var route = method == "POST" ? "/api/listings" : "/api/listings/{id:guid}";
+
+        var description = Find(route, method).Metadata.GetMetadata<IEndpointDescriptionMetadata>()!.Description;
+
+        description.ShouldContain("AI analysis");
+        description.ShouldContain("phone numbers, links and @handles are removed");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-8/S4")]
     [Trait("AC", "FEAT-008/US-5/S4")]
@@ -92,8 +111,13 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/listings/{id:guid}/reopen", "POST"),
                 ("/api/listings/{id:guid}", "DELETE"),
                 ("/api/listings/{id:guid}/reports", "POST"),
+                ("/api/listings/{id:guid}/chip-matches", "GET"),
+                ("/api/listings/{id:guid}/matches", "GET"),
+                ("/api/listings/{id:guid}/matches/{counterpartId:guid}/dismissal", "POST"),
+                ("/api/listings/{id:guid}/matches/{counterpartId:guid}/dismissal", "DELETE"),
                 ("/api/moderation/reports", "GET"),
                 ("/api/moderation/listings/{id:guid}", "GET"),
+                ("/api/moderation/listings/{id:guid}/matches", "GET"),
                 ("/api/moderation/listings/{id:guid}/remove", "POST"),
                 ("/api/moderation/listings/{id:guid}/restore", "POST"),
                 ("/api/moderation/listings/{id:guid}/dismiss-reports", "POST"),
@@ -167,7 +191,7 @@ public sealed class EndpointMetadataTests : IDisposable
     {
         var moderation = ApiEndpoints().Where(endpoint => Route(endpoint).StartsWith("/api/moderation", StringComparison.Ordinal)).ToList();
 
-        moderation.Count.ShouldBe(5);
+        moderation.Count.ShouldBe(6);
         foreach (var endpoint in moderation)
         {
             TestApp.AllowsAnonymous(endpoint).ShouldBeFalse();

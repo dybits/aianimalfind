@@ -32,4 +32,7 @@ public static class ResultCodes
 
     /// <summary>The account behind the token was deleted: every write is refused with 401.</summary>
     public const string AccountDeleted = "account-deleted";
+    // Matches (FEAT-017).
+    public const string ListingNotFound = "listing-not-found";
+    public const string MatchNotFound = "match-not-found";
 }

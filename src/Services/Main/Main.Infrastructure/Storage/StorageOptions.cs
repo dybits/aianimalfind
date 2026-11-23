@@ -13,6 +13,7 @@ public sealed class StorageOptions
     public const string BlobEndpointKey = SectionName + ":BlobEndpoint";
     public const string PhotosContainerKey = SectionName + ":PhotosContainer";
     public const string ListingStateContainerKey = SectionName + ":ListingStateContainer";
+    public const string AiResultsContainerKey = SectionName + ":AiResultsContainer";
 
     /// <summary>The blob service endpoint of the storage account: an https URL, host <c>*.blob.core.windows.net</c>, path <c>/</c>, no query.</summary>
     public string? BlobEndpoint { get; set; }
@@ -22,6 +23,9 @@ public sealed class StorageOptions
 
     /// <summary>The name of the private container Main writes the listing state documents to (ADR-0016); the AI service reads it.</summary>
     public string ListingStateContainer { get; set; } = "listing-state";
+
+    /// <summary>The name of the private container the AI service writes its result documents to (ADR-0016); Main reads it for the author's matches.</summary>
+    public string AiResultsContainer { get; set; } = "ai-results";
 }
 
 /// <summary>Validates <see cref="StorageOptions"/>. Messages name only the configuration key, never its value.</summary>
@@ -56,6 +60,11 @@ public sealed partial class StorageOptionsValidator : IValidateOptions<StorageOp
         if (string.IsNullOrWhiteSpace(options.ListingStateContainer) || !ContainerName().IsMatch(options.ListingStateContainer))
         {
             failures.Add($"{StorageOptions.ListingStateContainerKey} must be a valid container name (3 to 63 lowercase letters, digits and hyphens).");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.AiResultsContainer) || !ContainerName().IsMatch(options.AiResultsContainer))
+        {
+            failures.Add($"{StorageOptions.AiResultsContainerKey} must be a valid container name (3 to 63 lowercase letters, digits and hyphens).");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

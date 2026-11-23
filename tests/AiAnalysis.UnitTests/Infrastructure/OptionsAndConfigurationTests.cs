@@ -195,6 +195,10 @@ public sealed class OptionsAndConfigurationTests
         scope.ServiceProvider.GetRequiredService<AiAnalysis.Application.Maintenance.DailyMaintenanceHandler>().ShouldNotBeNull();
         provider.GetRequiredService<IOptions<AiOptions>>().Value.Enabled.ShouldBeTrue();
         provider.GetRequiredService<IOptions<AnthropicKeyOptions>>().Value.IsMissing.ShouldBeTrue();
+        var contextExtractor = provider.GetRequiredService<AiAnalysis.Application.Abstractions.IAuthorContextExtractor>();
+        contextExtractor.PromptVersion.ShouldBe("context-v1");
+        provider.GetRequiredService<AiAnalysis.Application.Abstractions.ITraitExtractor>().PromptVersion.ShouldBe("traits-v1");
+        scope.ServiceProvider.GetRequiredService<AiAnalysis.Application.Chain.AnalysisChainRunner>().ShouldNotBeNull();
         provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.BlobServiceUri.ShouldNotBeNull();
         provider.GetRequiredService<IOptions<AiDatabaseOptions>>().Value.ConnectionString.ShouldBe(GoodConnection);
     }

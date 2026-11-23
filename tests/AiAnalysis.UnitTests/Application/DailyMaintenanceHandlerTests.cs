@@ -42,7 +42,7 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private ReconcileListingHandler Reconcile(IAiRepository repository, IUnitOfWork unitOfWork) =>
-        new(_reader.Object, repository, unitOfWork, _results.Object, _marker.Object, _h.Runner, new FakeLogger<ReconcileListingHandler>());
+        new(_reader.Object, repository, unitOfWork, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, new FakeLogger<ReconcileListingHandler>());
 
     private DailyMaintenanceHandler Handler(IAiRepository? repository = null, ChainHarness? configured = null)
     {
@@ -238,5 +238,26 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
         first.Embedding.ShouldBeNull();
         second.Embedding.ShouldNotBeNull();
         _logger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9122);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-016/US-4/S5")]
+    public async Task Repository_ListingWithADueContextStep_IsResumable_AndTheNextDueDateIsItsDueTime()
+    {
+        var listing = AiListing.Create(ChainHarness.ListingId);
+        listing.ApplyState(5, AiListingStatus.Active, ChainHarness.Now, ListingKind.Lost, SpeciesKind.Dog, new DateOnly(2026, 10, 19), new GeoPoint(54.7, 25.3), new byte[32]);
+        _h.Repo.AddListing(listing);
+        _h.Repo.Processed[listing.ListingId] = 5;
+        var due = ChainHarness.Now.AddHours(6);
+        listing.DeferContext(due);
+
+        (await _h.Repo.GetResumableAsync(due.AddMinutes(-1), Ct)).ShouldBeEmpty();
+        (await _h.Repo.GetResumableAsync(due, Ct)).ShouldBe([listing.ListingId]);
+        (await _h.Repo.GetNextDueAsync(Ct)).ShouldBe(due);
+
+        listing.ClearContextDue();
+
+        (await _h.Repo.GetResumableAsync(due, Ct)).ShouldBeEmpty();
+        (await _h.Repo.GetNextDueAsync(Ct)).ShouldBeNull();
     }
 }

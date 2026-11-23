@@ -14,8 +14,8 @@ public static class EmbeddingText
 {
     private const string Unknown = "unknown";
 
-    /// <summary>Builds the text.</summary>
-    public static string Build(MergedTraits traits)
+    /// <summary>Builds the text. When <paramref name="authorFacts"/> holds facts they follow as <c> Reporter notes: {facts}</c> (ADR-0026); without them the text is exactly the pre-FEAT-016 text.</summary>
+    public static string Build(MergedTraits traits, string? authorFacts = null)
     {
         ArgumentNullException.ThrowIfNull(traits);
 
@@ -32,6 +32,11 @@ public static class EmbeddingText
             CultureInfo.InvariantCulture,
             $"{species}. Breed guess: {breed}. Colours: {colourText}. Size: {size}. Collar: {collar}{collarDescription}. Markings: {markings}. {traits.Description}");
 
+        if (!string.IsNullOrWhiteSpace(authorFacts))
+        {
+            text += " Reporter notes: " + authorFacts;
+        }
+
         return Normalize(text);
     }
 
@@ -43,8 +48,8 @@ public static class EmbeddingText
         return SHA256.HashData(Encoding.UTF8.GetBytes(text));
     }
 
-    // One space between words, no line breaks: the model output cannot change the layout of the text.
-    private static string Normalize(string text)
+    /// <summary>One space between words, no line breaks and no control characters: model output cannot change the layout of the text.</summary>
+    public static string Normalize(string text)
     {
         var builder = new StringBuilder(text.Length);
         var space = false;

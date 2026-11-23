@@ -68,6 +68,7 @@ public sealed class MainProblemMapperTests
     [InlineData("latitude", "latitude.out-of-range", UiText.LatitudeInvalid)]
     [InlineData("longitude", "longitude.precision", UiText.LongitudeInvalid)]
     [InlineData("chipNumber", "chipNumber.invalid", UiText.ChipInvalid)]
+    [InlineData("chipNumber", "chipNumber.characters", UiText.ChipCharacters)]
     [InlineData("type", "type.required", UiText.TypeRequired)]
     [InlineData("species", "species.invalid", UiText.SpeciesRequired)]
     public void MapCreate_FieldCodes_AreWebsOwnTexts(string field, string code, string text)

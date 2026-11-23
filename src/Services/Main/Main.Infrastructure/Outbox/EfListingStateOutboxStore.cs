@@ -29,6 +29,15 @@ internal sealed class EfListingStateOutboxStore(MainDbContext db) : IListingStat
         return result;
     }
 
+    public async Task<long?> GetSignalVersionAsync(Guid listingId, CancellationToken cancellationToken)
+    {
+        var version = await db.ListingAiSignals.AsNoTracking()
+            .Where(signal => signal.ListingId == listingId)
+            .Select(signal => signal.Version)
+            .FirstOrDefaultAsync(cancellationToken);
+        return version is null ? null : ListingStateDocumentBuilder.VersionOf(version);
+    }
+
     public Task<Listing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken) =>
         db.Listings.AsNoTracking().Include(listing => listing.Photos).FirstOrDefaultAsync(listing => listing.Id == listingId, cancellationToken);
 

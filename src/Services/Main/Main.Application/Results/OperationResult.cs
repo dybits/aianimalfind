@@ -93,7 +93,7 @@ public sealed class OperationResult<T>
 
     public static OperationResult<T> NotFound() => new(ResultStatus.NotFound);
 
-    /// <summary>A 404 with a stable problem code (<c>contact-request-not-found</c>); still one answer for unknown, foreign and hidden.</summary>
+    /// <summary>A 404 with a stable problem code (<c>contact-request-not-found</c>, <c>listing-not-found</c>, <c>match-not-found</c>); still one answer for unknown, foreign and hidden.</summary>
     public static OperationResult<T> NotFound(string code) => new(ResultStatus.NotFound, code: code);
 
     public static OperationResult<T> Gone() => new(ResultStatus.Gone);

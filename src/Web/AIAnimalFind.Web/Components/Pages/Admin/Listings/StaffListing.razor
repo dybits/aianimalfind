@@ -1,6 +1,7 @@
 @page "/admin/listings/{id:guid}"
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
 @layout AdminLayout
@@ -91,6 +92,46 @@ else if (_view?.Listing is { } listing)
                     <p class="description">@listing.Description</p>
                 </section>
             }
+
+            <section aria-label="@UiText.StaffMatchesHeading" data-staff-matches>
+                <h2>@UiText.StaffMatchesHeading</h2>
+                @if (_matches is null)
+                {
+                    <p class="notice" role="status" data-staff-matches-unavailable>@UiText.StaffMatchesUnavailable</p>
+                }
+                else
+                {
+                    @if (_matches.ChipItems is { Count: > 0 } chipItems)
+                    {
+                        <ul class="listing-list" data-chip-matches>
+                            @foreach (var card in chipItems)
+                            {
+                                <MatchCard Card="card" />
+                            }
+                        </ul>
+                        @if (_matches.MoreChipMatches > 0)
+                        {
+                            <p data-more>@UiText.AndMore(_matches.MoreChipMatches)</p>
+                        }
+                    }
+
+                    @if (UiText.AnalysisStateText(_matches.AnalysisState) is { } stateText)
+                    {
+                        <p class="hint" data-analysis-state="@_matches.AnalysisState">@stateText</p>
+                    }
+
+                    @if (_matches.Items is { Count: > 0 } aiItems)
+                    {
+                        <h3>@UiText.AiSuggestionsHeading</h3>
+                        <ul class="listing-list" data-ai-matches>
+                            @foreach (var card in aiItems)
+                            {
+                                <MatchCard Card="card" />
+                            }
+                        </ul>
+                    }
+                }
+            </section>
 
             <section aria-label="Reports">
                 <h2>Reports</h2>
@@ -220,6 +261,7 @@ else if (_state == PageState.Unavailable)
     private const string RestoredAsClosedNotice = "restored-as-closed-active-limit";
 
     private StaffListingWire? _view;
+    private ListingMatchesWire? _matches;
     private IReadOnlyList<StaffReportWire> _reports = [];
     private IReadOnlyList<AuditEntryWire> _audit = [];
     private ModerationReasonInput _removeInput = new();
@@ -267,6 +309,7 @@ else if (_state == PageState.Unavailable)
         if (result.IsSuccess)
         {
             Show(result.Value);
+            await LoadMatchesAsync();
             return;
         }
 
@@ -284,6 +327,24 @@ else if (_state == PageState.Unavailable)
 
         _state = PageState.Unavailable;
         SetStatus(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    /// <summary>The matches section never blocks the page: a failure only shows a short notice (a 401 or 403 still ends the session or denies access).</summary>
+    private async Task LoadMatchesAsync()
+    {
+        var matches = await MainApi.GetStaffMatchesAsync(Id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (matches.IsSuccess)
+        {
+            _matches = matches.Value;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, matches.Failure, $"/admin/listings/{Id:D}"))
+        {
+            return;
+        }
+
+        _matches = null;
     }
 
     private void Show(StaffListingWire view)

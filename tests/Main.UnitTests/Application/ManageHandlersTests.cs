@@ -35,6 +35,7 @@ public sealed class ManageHandlersTests : IDisposable
         _fixture.Lifecycle.Object,
         _fixture.Outbox.Object,
         _fixture.Signal.Object,
+        _fixture.FanOut(),
         _fixture.Time,
         logger ?? new FakeLogger<CloseListingHandler>());
 
@@ -55,6 +56,7 @@ public sealed class ManageHandlersTests : IDisposable
         _fixture.Store.Object,
         _fixture.Outbox.Object,
         _fixture.Signal.Object,
+        _fixture.FanOut(),
         _fixture.Time,
         logger ?? new FakeLogger<DeleteListingHandler>());
 
