@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -35,7 +36,9 @@ public sealed class ChipHygieneTests : IDisposable
 {
     private const string Sentinel = "SENTINEL981020000123";
 
-    private readonly List<(string Instrument, string Tag, string Value)> _tags = [];
+    // The listener sees every MainMetrics meter in the process, including those of tests running in parallel, so the sink must be
+    // thread-safe and is read through a snapshot (a plain List failed now and then with "collection was modified").
+    private readonly ConcurrentQueue<(string Instrument, string Tag, string Value)> _tags = new();
     private readonly MeterListener _listener = new();
     private readonly List<FakeLogRecord> _logs = [];
 
@@ -52,14 +55,14 @@ public sealed class ChipHygieneTests : IDisposable
         {
             foreach (var tag in tags)
             {
-                _tags.Add((instrument.Name, tag.Key, tag.Value?.ToString() ?? string.Empty));
+                _tags.Enqueue((instrument.Name, tag.Key, tag.Value?.ToString() ?? string.Empty));
             }
         });
         _listener.SetMeasurementEventCallback<double>((instrument, _, tags, _) =>
         {
             foreach (var tag in tags)
             {
-                _tags.Add((instrument.Name, tag.Key, tag.Value?.ToString() ?? string.Empty));
+                _tags.Enqueue((instrument.Name, tag.Key, tag.Value?.ToString() ?? string.Empty));
             }
         });
         _listener.Start();
@@ -227,13 +230,14 @@ public sealed class ChipHygieneTests : IDisposable
     {
         await RunFlowsAsync();
 
-        _tags.ShouldNotBeEmpty();
-        foreach (var (instrument, tag, value) in _tags)
+        var tags = _tags.ToArray();
+        tags.ShouldNotBeEmpty();
+        foreach (var (instrument, tag, value) in tags)
         {
             AssertNoChip(value, $"tag {tag} of {instrument}");
         }
 
-        _tags.Where(t => t.Instrument == "main.chip.lookups").Select(t => t.Value).Distinct().ShouldBeSubsetOf(["match", "none", "failed"]);
+        tags.Where(t => t.Instrument == "main.chip.lookups").Select(t => t.Value).Distinct().ShouldBeSubsetOf(["match", "none", "failed"]);
     }
 
     [Fact]
