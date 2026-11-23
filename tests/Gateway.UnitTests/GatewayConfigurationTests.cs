@@ -27,7 +27,7 @@ public sealed class GatewayConfigurationTests
         config.Routes.Select(route => route.RouteId).Order(StringComparer.Ordinal).ShouldBe(
         [
             "auth-me", "auth-public", "auth-users",
-            "main-contact-requests", "main-listings-read", "main-listings-write", "main-moderation", "main-my",
+            "main-contact-requests", "main-listing-chip-matches", "main-listing-matches", "main-listings-read", "main-listings-write", "main-moderation", "main-my",
         ]);
 
         foreach (var route in config.Routes)
