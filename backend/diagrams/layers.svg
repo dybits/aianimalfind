@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 690" width="1120" height="690" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>AIAnimalFind back end - layers per service</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3d3a35"/></marker></defs>
+<rect width="1120" height="690" fill="#fbf9f4"/>
+<text x="24" y="34" font-size="18" font-weight="700" fill="#1f1d1a">AIAnimalFind back end - layers per service</text>
+<text x="24" y="54" font-size="12" fill="#6a6458">Solid arrows: presentation -> business logic -> domain. Dashed: data access references business logic and implements its interfaces (ports); the host wires them by DI.</text>
+<rect x="24" y="78" width="352" height="592" rx="10" fill="#fff" stroke="#c9bfa9"/>
+<text x="38" y="102" font-size="15" font-weight="700" fill="#1f1d1a">Main (core API)</text>
+<rect x="36" y="116" width="328" height="112" rx="8" fill="#e6eef6" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="48" y="138" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">PRESENTATION</text>
+<text x="48" y="160" font-size="14" font-weight="700" fill="#1f1d1a">Main.Api</text>
+<text x="48" y="182" font-size="12" fill="#3d3a35">Minimal API endpoints per feature, OpenAPI,</text>
+<text x="48" y="200" font-size="12" fill="#3d3a35">ProblemDetails, auth policies, rate limits</text>
+<path d="M200.0,228 L200.0,250" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="36" y="252" width="328" height="112" rx="8" fill="#e8f0e4" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="48" y="274" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">BUSINESS LOGIC</text>
+<text x="48" y="296" font-size="14" font-weight="700" fill="#1f1d1a">Main.Application</text>
+<text x="48" y="318" font-size="12" fill="#3d3a35">Use-case handlers, FluentValidation,</text>
+<text x="48" y="336" font-size="12" fill="#3d3a35">ports: IListingRepository, IPhotoStore, IOutbox...</text>
+<path d="M200.0,364 L200.0,386" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="36" y="388" width="328" height="112" rx="8" fill="#fdf1d6" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="48" y="410" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">DOMAIN</text>
+<text x="48" y="432" font-size="14" font-weight="700" fill="#1f1d1a">Main.Domain</text>
+<text x="48" y="454" font-size="12" fill="#3d3a35">Listing aggregate, value objects (GeoPoint,</text>
+<text x="48" y="472" font-size="12" fill="#3d3a35">ChipNumber, Radius), invariants; no framework</text>
+<rect x="36" y="524" width="328" height="112" rx="8" fill="#f3e6ea" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="48" y="546" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">DATA ACCESS</text>
+<text x="48" y="568" font-size="14" font-weight="700" fill="#1f1d1a">Main.Infrastructure</text>
+<text x="48" y="590" font-size="12" fill="#3d3a35">EF Core 10 DbContext + migrations, repositories,</text>
+<text x="48" y="608" font-size="12" fill="#3d3a35">Blob Storage, SkiaSharp, outbox, Auth client</text>
+<path d="M356,544 C380,524 380,354 362,344" fill="none" stroke="#8a3b2e" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<rect x="392" y="78" width="352" height="592" rx="10" fill="#fff" stroke="#c9bfa9"/>
+<text x="406" y="102" font-size="15" font-weight="700" fill="#1f1d1a">Auth (identity)</text>
+<rect x="404" y="116" width="328" height="112" rx="8" fill="#e6eef6" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="416" y="138" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">PRESENTATION</text>
+<text x="416" y="160" font-size="14" font-weight="700" fill="#1f1d1a">Auth.Api / Features/*/...Endpoint</text>
+<text x="416" y="182" font-size="12" fill="#3d3a35">Minimal API endpoints, OpenAPI,</text>
+<text x="416" y="200" font-size="12" fill="#3d3a35">ProblemDetails, rate limits</text>
+<path d="M568.0,228 L568.0,250" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="404" y="252" width="328" height="112" rx="8" fill="#e8f0e4" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="416" y="274" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">BUSINESS LOGIC</text>
+<text x="416" y="296" font-size="14" font-weight="700" fill="#1f1d1a">Auth.Api / Features/*/...Handler</text>
+<text x="416" y="318" font-size="12" fill="#3d3a35">Register, Login, Refresh, Deletion handlers and</text>
+<text x="416" y="336" font-size="12" fill="#3d3a35">validators; use interfaces of Auth.Infrastructure</text>
+<path d="M568.0,364 L568.0,386" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="404" y="388" width="328" height="112" rx="8" fill="#fdf1d6" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="416" y="410" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">DOMAIN MODEL</text>
+<text x="416" y="432" font-size="14" font-weight="700" fill="#1f1d1a">AppUser + entities (Auth.Infrastructure)</text>
+<text x="416" y="454" font-size="12" fill="#3d3a35">ASP.NET Core Identity user and roles, refresh</text>
+<text x="416" y="472" font-size="12" fill="#3d3a35">sessions, erasures; no separate Domain project</text>
+<path d="M568.0,500 L568.0,522" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="404" y="524" width="328" height="112" rx="8" fill="#f3e6ea" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="416" y="546" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">DATA ACCESS</text>
+<text x="416" y="568" font-size="14" font-weight="700" fill="#1f1d1a">Auth.Infrastructure</text>
+<text x="416" y="590" font-size="12" fill="#3d3a35">EF Core Identity store + migrations, token</text>
+<text x="416" y="608" font-size="12" fill="#3d3a35">issuing (RS256, JWKS), Google, e-mail</text>
+<text x="416" y="660" font-size="11.5" fill="#6a6458">Classic 3 tiers: Api -> Infrastructure (interfaces + EF)</text>
+<rect x="760" y="78" width="352" height="592" rx="10" fill="#fff" stroke="#c9bfa9"/>
+<text x="774" y="102" font-size="15" font-weight="700" fill="#1f1d1a">AiAnalysis (Azure Functions)</text>
+<rect x="772" y="116" width="328" height="112" rx="8" fill="#e6eef6" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="784" y="138" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">PRESENTATION</text>
+<text x="784" y="160" font-size="14" font-weight="700" fill="#1f1d1a">AiAnalysis.Functions</text>
+<text x="784" y="182" font-size="12" fill="#3d3a35">Blob / timer triggers (isolated worker):</text>
+<text x="784" y="200" font-size="12" fill="#3d3a35">the entry points, no business rules</text>
+<path d="M936.0,228 L936.0,250" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="772" y="252" width="328" height="112" rx="8" fill="#e8f0e4" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="784" y="274" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">BUSINESS LOGIC</text>
+<text x="784" y="296" font-size="14" font-weight="700" fill="#1f1d1a">AiAnalysis.Application</text>
+<text x="784" y="318" font-size="12" fill="#3d3a35">Analysis chain, reconcile, matching runner,</text>
+<text x="784" y="336" font-size="12" fill="#3d3a35">usage guard; ports for AI models and store</text>
+<path d="M936.0,364 L936.0,386" stroke="#3d3a35" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="772" y="388" width="328" height="112" rx="8" fill="#fdf1d6" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="784" y="410" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">DOMAIN</text>
+<text x="784" y="432" font-size="14" font-weight="700" fill="#1f1d1a">AiAnalysis.Domain</text>
+<text x="784" y="454" font-size="12" fill="#3d3a35">AiListing, traits, embeddings, match</text>
+<text x="784" y="472" font-size="12" fill="#3d3a35">candidates; no framework</text>
+<rect x="772" y="524" width="328" height="112" rx="8" fill="#f3e6ea" stroke="#3d3a35" stroke-width="1.1"/>
+<text x="784" y="546" font-size="11.5" font-weight="700" fill="#6a6458" letter-spacing="0.5">DATA ACCESS</text>
+<text x="784" y="568" font-size="14" font-weight="700" fill="#1f1d1a">AiAnalysis.Infrastructure</text>
+<text x="784" y="590" font-size="12" fill="#3d3a35">EF Core + VECTOR columns, Blob, Claude and</text>
+<text x="784" y="608" font-size="12" fill="#3d3a35">embedding clients behind interfaces</text>
+<path d="M1092,544 C1116,524 1116,354 1098,344" fill="none" stroke="#8a3b2e" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="24" y="684" font-size="11.5" fill="#8a3b2e">dashed: data access references the business layer and implements its interfaces</text>
+</svg>

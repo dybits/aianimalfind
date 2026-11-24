@@ -13,7 +13,8 @@ AI-powered platform for lost and found pets. Users publish lost and found listin
 The architecture, the reasons for the split into services and the deployment are in [architecture/](architecture/README.md),
 with two diagrams. The API documentation is in [contracts/](contracts/README.md): a
 [Getting Started guide](contracts/getting-started.md), a [step-by-step tutorial](contracts/tutorial-first-listing.md), the
-validated OpenAPI 3.0 and AsyncAPI 3.0 files and an offline API reference (Redoc). The database package is in [db/](db/README.md).
+validated OpenAPI 3.0 and AsyncAPI 3.0 files and an offline API reference (Redoc). The database package is in [db/](db/README.md). The back end (framework, layers and SOLID, error handling, logging, deployment status, code coverage) is described in
+[backend/](backend/README.md); `pwsh tools/coverage.ps1` produces the coverage report.
 
 ## Prerequisites
 

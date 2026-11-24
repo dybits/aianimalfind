@@ -1,0 +1,156 @@
+# AIAnimalFind - the back end
+
+The back end of AIAnimalFind is three services and an API gateway, all on **.NET 10**:
+
+| Part | Project(s) | Hosting model | Database |
+|---|---|---|---|
+| **Auth** - accounts, sign-in (password, Google), tokens, roles | `src/Services/Auth/Auth.Api`, `Auth.Infrastructure` | ASP.NET Core minimal API | `auth` |
+| **Main** - listings, photos, search, matches, reports, contact requests, moderation | `src/Services/Main/Main.Api`, `Main.Application`, `Main.Domain`, `Main.Infrastructure` | ASP.NET Core minimal API | `main` |
+| **AiAnalysis** - photo analysis, embeddings, matching | `src/Services/AiAnalysis/AiAnalysis.Functions`, `.Application`, `.Domain`, `.Infrastructure` | Azure Functions, isolated worker | `ai` |
+| **API gateway** - one entry point, token check, rate limits, resilience | `src/Gateway/Gateway.Api` | ASP.NET Core + YARP | - |
+
+| Document | What it is |
+|---|---|
+| [diagrams/layers.svg](diagrams/layers.svg) | The layers of each service and the direction of the dependencies |
+| [../architecture/](../architecture/README.md) | The microservice architecture, why the services are split, the deployment diagram |
+| [../contracts/](../contracts/README.md) | The API description: OpenAPI 3.0 (validated), Getting Started, a tutorial, the Redoc reference |
+| [../db/](../db/README.md) | The database package: schema, data dictionary, test data, roles, views |
+| [coverage-summary.md](coverage-summary.md) | The code coverage report summary (ReportGenerator) |
+
+## 1. Framework, database and ORM
+
+| Concern | Choice |
+|---|---|
+| Server framework | **ASP.NET Core 10** minimal APIs (Auth, Main, gateway); **Azure Functions** isolated worker on .NET 10 (AiAnalysis) |
+| Database | **Azure SQL Database** (SQL Server engine), one database per service (`auth`, `main`, `ai`) on one server; locally SQL Server LocalDB. Native `geography` (location) and `VECTOR(1536)` (embeddings) types |
+| ORM | **Entity Framework Core 10** with the SQL Server provider (+ NetTopologySuite for `geography`), code-first **migrations** per service (`Persistence/Migrations`), a design-time factory so migrations never read secrets |
+| Identity | **ASP.NET Core Identity** on EF Core (Auth), RS256 JWT access tokens with a published key set (JWKS), single-use rotating refresh tokens |
+| Validation | **FluentValidation** (request validators per feature) |
+| Other | Azure Blob Storage (photos), Azure Key Vault (secrets, Managed Identity / `az login`), OpenTelemetry, Polly resilience in the gateway |
+
+## 2. Layered architecture
+
+![Layers per service](diagrams/layers.svg)
+
+Each service separates **presentation**, **business logic** and **data access**:
+
+| Layer | Main | AiAnalysis | Auth |
+|---|---|---|---|
+| Presentation | `Main.Api`: endpoints grouped by feature (`Features/Listings`, `Matches`, `Moderation`, ...), OpenAPI, authorization, rate limits, ProblemDetails | `AiAnalysis.Functions`: the triggers only | `Auth.Api/Features/*/…Endpoint.cs` |
+| Business logic | `Main.Application`: one handler per use case (`Listings/Create/CreateListingHandler`, `Close`, `Edit`, `Search`, `Matches`, ...), validators, **ports** in `Abstractions/` (`IListingRepository`, `IPhotoStore`, `IOutbox`, `IUnitOfWork`, ...) | `AiAnalysis.Application`: the analysis chain, reconcile, matching, usage guard, ports for the AI models and the store | `Auth.Api/Features/*/…Handler.cs` + validators |
+| Domain | `Main.Domain`: the `Listing` aggregate and value objects (`GeoPoint`, `ChipNumber`, `Radius`, `AreaText`, ...) with their invariants, no framework | `AiAnalysis.Domain`: `AiListing`, traits, embeddings, match candidates, no framework | the Identity user (`AppUser`) and entities in `Auth.Infrastructure` |
+| Data access | `Main.Infrastructure`: `MainDbContext`, EF repositories (`EfListingRepository`, `EfListingSearch`, ...), Blob store, image processing, outbox | `AiAnalysis.Infrastructure`: EF with `VECTOR` columns, Blob, the model clients | `Auth.Infrastructure`: EF Identity store, token issuing, Google, e-mail |
+
+**Dependencies point inwards** in Main and AiAnalysis (Clean Architecture): `Api -> Application -> Domain`, and
+`Infrastructure -> Application` (it implements the ports). The Domain projects reference nothing; the Application projects
+reference no EF Core, no ASP.NET Core and no Azure SDK. This is **enforced by unit tests**:
+`tests/Main.UnitTests/Architecture/LayeringTests.cs` and `tests/AiAnalysis.UnitTests/Architecture/LayeringTests.cs` fail when a
+layer references a wrong one, and check that every port in `Main.Application.Abstractions` has an implementation in
+`Main.Infrastructure`.
+
+**Auth** is a smaller service built on ASP.NET Core Identity, whose user model is an EF entity. It uses **three classic tiers
+in two projects**: the endpoints and the handlers (vertical slices, one folder per feature in `Auth.Api/Features`), and
+`Auth.Infrastructure` with the Identity store, the token services and 36 interfaces the handlers depend on. A separate Domain
+project would only wrap the framework's `IdentityUser`; the handlers still depend on interfaces, not on EF Core, and are unit
+tested with mocks.
+
+A request through the layers (publishing a listing):
+
+1. `Main.Api` maps `POST /api/listings`, binds the multipart form, requires a signed-in user and the upload rate limit.
+2. `CreateListingHandler` (Application) validates the command, checks the quotas, re-encodes the photos, builds the
+   `Listing` through `Listing.Create` (Domain, which enforces the rules), stores it through `IListingRepository` and `IPhotoStore`,
+   writes the outbox message and commits through `IUnitOfWork` - all interfaces.
+3. `Main.Infrastructure` implements those interfaces with EF Core, Blob Storage and SkiaSharp.
+4. The handler returns an `OperationResult<T>`; the endpoint turns it into `201 Created` or a ProblemDetails answer.
+
+## 3. SOLID in the code
+
+| Principle | Where you can see it |
+|---|---|
+| **Single responsibility** | One handler per use case (`CreateListingHandler`, `CloseListingHandler`, `LoginHandler`, `RegisterHandler`, ...), one endpoint class per feature, one validator per request; cross-cutting work in its own class (`PhotoIntake`, `ChipMatchStep`, `DataAccessExceptionHandler`, `ProblemDetailsSetup`) |
+| **Open/closed** | New behaviour is added as a new handler, endpoint group, validator or `IExceptionHandler` registered in DI, not by editing a central switch. The ASP.NET Core pipeline is extended through `IExceptionHandler`s (`BadRequestExceptionHandler`, `DataAccessExceptionHandler`) and OpenAPI transformers (`IOpenApiDocumentTransformer`, `IOpenApiOperationTransformer`) |
+| **Liskov substitution** | Every port has interchangeable implementations: the EF repositories in production and the mocks/in-memory fakes in the 10,000+ unit tests; `ITraitExtractor`, `IAuthorContextExtractor` and `ITextEmbeddingProvider` in AiAnalysis (the AI model clients) can be replaced without changing the analysis chain |
+| **Interface segregation** | Small, role-specific interfaces instead of one big repository: in Main `IListingRepository` (writes) vs `IListingQueries` (reads) vs `IModerationQueries`, `IQuotaCounter`, `IOutbox`, `IUnitOfWork`, `ISequentialIdGenerator`; in Auth `ILoginAttemptGate`, `IAccessTokenIssuer`, `IRefreshTokenService`, `IUserEntryDetacher` |
+| **Dependency inversion** | The Application layer defines the ports and depends only on them; Infrastructure implements them; the host wires them in `AddMainApi` / `AddMainInfrastructure`. Time is injected as `TimeProvider` and configuration as `IOptions<T>`, so the business rules have no hidden dependency (and are tested with a fake clock) |
+
+## 4. API description
+
+Every HTTP API publishes an **OpenAPI 3.0** document generated from the code (`/openapi/v1.json`) and an interactive
+**Scalar** UI (`/scalar`, Development). Each operation has a summary, a description, request and response examples, every
+error status with a ProblemDetails example, and its authorization. The documents pass the Redocly `recommended` lint rules
+(unit tests keep them that way). Stored copies, a Getting Started guide, an integration tutorial and an offline Redoc
+reference are in [../contracts/](../contracts/README.md). The asynchronous contract Main <-> AiAnalysis is AsyncAPI 3.0.
+
+## 5. Global error handling
+
+All services answer every error in one format, **RFC 9457 ProblemDetails** (`application/problem+json`) with a `traceId`:
+
+| Mechanism | Where | What it does |
+|---|---|---|
+| `AddProblemDetails` + `UseExceptionHandler` + `UseStatusCodePages` | `Main.Api/Hosting/ProblemDetailsSetup.cs`, `MainApiHostingExtensions.cs`; the same in Auth and the gateway | Any unhandled exception becomes a `500` ProblemDetails without exception text or stack trace; bare status codes (404, 405, 415, ...) get a ProblemDetails body; each body carries the W3C `traceId` |
+| `BadRequestExceptionHandler` (`IExceptionHandler`) | Main, Auth | Unreadable JSON or form, wrong content type, too-large body -> `400`/`413`/`415` ProblemDetails that never echo what the caller sent |
+| `DataAccessExceptionHandler` (`IExceptionHandler`) | Main | A database outage or timeout -> `503` with `Retry-After`; logs the exception **type** only (a SQL error message names the server) |
+| Validation | FluentValidation in every handler | `400` `HttpValidationProblemDetails` with an error code per field (`"latitude": ["latitude.required"]`) |
+| Business failures | `OperationResult<T>` / typed results (`Results<Ok<T>, ProblemHttpResult>`) | Expected failures (not found, conflict, limit reached) are values, not exceptions: `404`, `409` with a problem `type` such as `https://aianimalfind.dev/problems/active-listing-limit` |
+| Rate limits | ASP.NET Core rate limiter, gateway + services | `429` ProblemDetails with `Retry-After` |
+| Gateway | `Gateway.Api` | A service that is down or slow -> `502`/`503`/`504` ProblemDetails (Polly retry for safe requests, timeout, circuit breaker) |
+| Start-up | `StartupFailureReporter` | A missing or unsafe setting stops the start with one line naming the key (never its value) and exit code 1 |
+
+## 6. Structured logging
+
+- **JSON logs**: every host uses the JSON console formatter with scopes and UTC timestamps (`Program.cs`), so each entry is a
+  JSON object with named properties, ready for Log Analytics / Application Insights.
+- **Message templates with named properties, compiled**: every log message is a `[LoggerMessage]` definition with its own
+  **event id**, level and template (178 definitions, for example `MainLog.cs`:
+  `EventId = 8101, "Listing {ListingId} created by {UserId} with {PhotoCount} photos."`). No string concatenation, no
+  allocation when the level is off, and each event can be searched by its id.
+- **Correlation**: OpenTelemetry (building block `AIAnimalFind.Observability`) adds traces and metrics; the W3C trace id
+  travels Web -> gateway -> Auth/Main -> database and appears in the log scopes and in every ProblemDetails `traceId`, so one
+  failed request can be followed through all services. Exported with OTLP (or to the console locally).
+- **No personal data or secrets in logs**: logs carry ids, counts, codes and exception types, never e-mail addresses,
+  tokens, passwords, microchip numbers or SQL messages. Unit tests check it (`Main.UnitTests/Security/LogHygieneTests.cs`,
+  `ChipHygieneTests.cs`, and tests over captured logs with `FakeLogCollector` in 97 test files).
+
+## 7. Deployment
+
+**Status: the services are not running in production at the moment.** This requirement is **not met** today.
+
+- The project ran on an **Azure for Students** subscription ($100 credit). In October 2026 the following was deployed with
+  Bicep (`infra/`, change requests INFRA-001..006): the Azure SQL server with the `auth`, `main` and `ai` databases, Key Vault,
+  Blob Storage for photos and AI documents, Log Analytics and Application Insights, Azure OpenAI, Event Grid, and the
+  **AiAnalysis Function App with its code** (Flex Consumption).
+- **Auth, Main, the gateway and Web were never hosted**: their hosting (Azure Container Apps) was an open decision, and they
+  ran with `dotnet run` against the Azure databases.
+- On **28 October 2026** the subscription's credit period ended and it was disabled; since then the resources are stopped
+  (kept until 31 January 2027) and the work is done locally on SQL Server LocalDB, where the whole system runs (see the
+  repository `README.md` and the end-to-end tests of Web).
+
+What is needed to meet it: an active subscription, then one INFRA change request for Azure Container Apps (consumption
+plan) for Auth, Main, the gateway and Web with Managed Identities (no secrets: Key Vault and SQL through Entra ID), and a
+deployment stage in `azure-pipelines.yml` after the existing build, test and vulnerability checks.
+
+## 8. Unit tests and code coverage
+
+**Unit tests only** (xUnit v3, Shouldly, Moq; no database, no Docker, no Azure): **10,715 tests**, all green. Business logic is
+tested through its interfaces with mocks and in-memory fakes and a fake clock.
+
+Coverage is measured by **coverlet** (`coverage.runsettings`) and reported by **ReportGenerator**
+(`.config/dotnet-tools.json`). One command produces the HTML report and checks the threshold:
+
+```powershell
+pwsh tools/coverage.ps1
+```
+
+EF Core migrations and source-generated code (under `obj/`) are excluded: nobody writes or tests them by hand.
+
+| Business logic | Line coverage |
+|---|---|
+| `Main.Domain` | 95.2 % |
+| `Main.Application` | 98.2 % |
+| `AiAnalysis.Domain` | 87.9 % |
+| `AiAnalysis.Application` | 98.3 % |
+| `Auth.Api` (Auth's handlers and endpoints) | 95.2 % |
+| **Whole solution** (16 assemblies) | **93 % lines, 90.3 % branches** |
+
+The full table per assembly and class: [coverage-summary.md](coverage-summary.md). The script fails when a business-logic
+assembly drops below 70 %.
