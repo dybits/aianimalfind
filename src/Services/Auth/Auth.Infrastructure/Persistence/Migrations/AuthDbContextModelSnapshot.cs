@@ -81,6 +81,23 @@ namespace Auth.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Auth.Infrastructure.Email.EmailSendLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt")
+                        .HasDatabaseName("IX_EmailSendLog_SentAt");
+
+                    b.ToTable("EmailSendLog", "auth");
+                });
+
             modelBuilder.Entity("Auth.Infrastructure.EmailVerification.EmailVerificationToken", b =>
                 {
                     b.Property<Guid>("Id")

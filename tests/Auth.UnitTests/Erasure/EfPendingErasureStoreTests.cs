@@ -14,10 +14,11 @@ public sealed class EfPendingErasureStoreTests : IDisposable
 
     private readonly Mock<ITransactionRunner> _transactions = new(MockBehavior.Strict);
     private readonly DeletionConfirmationOptions _options = new();
+    private readonly DeletionConfirmationBacklog _backlog = new();
 
     public void Dispose() => _db.Dispose();
 
-    private EfPendingErasureStore NewStore() => new(_db, _transactions.Object, Options.Create(_options));
+    private EfPendingErasureStore NewStore() => new(_db, _transactions.Object, Options.Create(_options), _backlog);
 
     [Fact]
     [Trait("AC", "FEAT-010/NFR-Retry")]

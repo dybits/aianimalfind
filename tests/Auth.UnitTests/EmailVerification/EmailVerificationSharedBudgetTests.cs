@@ -25,6 +25,8 @@ public sealed class EmailVerificationSharedBudgetTests : IDisposable
     private readonly Mock<IEmailVerificationTokenGenerator> _tokens = new(MockBehavior.Strict);
     private readonly Mock<IEmailSender> _sender = new(MockBehavior.Strict);
     private readonly DeletionConfirmationBacklog _backlog = new();
+    private readonly FakeSendBudget _sendBudget = new();
+    private readonly FakeEmailSendLog _sendLog = new();
     private readonly EmailVerificationOptions _options = new() { MaxPerHour = 2 };
     private readonly EmailSenderOptions _emailOptions = new() { WebBaseUrl = "https://app.example.test" };
     private readonly EmailSendThrottle _throttle = new(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 5, MaxPerHour = 2 }));
@@ -53,7 +55,7 @@ public sealed class EmailVerificationSharedBudgetTests : IDisposable
     private DateTimeOffset Now => _time.GetUtcNow();
 
     private EmailVerificationService Service() => new(
-        _store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _backlog, Options.Create(_options),
+        _store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _sendBudget, _sendLog, _backlog, Options.Create(_options),
         Options.Create(_emailOptions), _identity.UserManager, _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
     private void History(int inDay, DateTimeOffset? oldestInDay = null, int inHour = 0) =>

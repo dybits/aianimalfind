@@ -75,6 +75,29 @@ public sealed class EmailSendThrottle(IOptions<EmailSendBudgetOptions> options)
         }
     }
 
+    /// <summary>
+    /// Adds sends that happened before this process started (FEAT-018, SEC-013-04: Auth restores them from its persisted send log so a restart
+    /// cannot hand out the budget twice). Sends that are an hour or more older than the newest passed value are ignored; the list stays sorted
+    /// and duplicates are kept. It never changes a pause. Thread-safe. Main does not call it.
+    /// </summary>
+    public void Seed(IEnumerable<DateTimeOffset> sends)
+    {
+        ArgumentNullException.ThrowIfNull(sends);
+
+        var incoming = sends.ToList();
+        if (incoming.Count == 0)
+        {
+            return;
+        }
+
+        var newest = incoming.Max();
+        lock (_gate)
+        {
+            _sends.AddRange(incoming.Where(sent => sent > newest - _hour));
+            _sends.Sort();
+        }
+    }
+
     /// <summary>Pauses all sending until <paramref name="until"/> (the provider's <c>Retry-After</c>). A shorter pause never shortens a longer one.</summary>
     public void PauseUntil(DateTimeOffset until)
     {

@@ -21,6 +21,8 @@ public sealed class DeletionConfirmationPassSharedBudgetTests : IDisposable
     private readonly Mock<IDeletionConfirmationStore> _store = new(MockBehavior.Strict);
     private readonly Mock<IEmailSender> _sender = new(MockBehavior.Strict);
     private readonly AuditHarness _audit = new();
+    private readonly FakeSendBudget _sendBudget = new();
+    private readonly FakeEmailSendLog _sendLog = new();
     private readonly DeletionConfirmationBacklog _backlog = new();
     private readonly EmailSendThrottle _throttle = new(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 1, MaxPerHour = 2 }));
 
@@ -34,6 +36,8 @@ public sealed class DeletionConfirmationPassSharedBudgetTests : IDisposable
         _store.Object,
         _sender.Object,
         _throttle,
+        _sendBudget,
+        _sendLog,
         Options.Create(new DeletionConfirmationOptions()),
         _time,
         _audit.Audit,

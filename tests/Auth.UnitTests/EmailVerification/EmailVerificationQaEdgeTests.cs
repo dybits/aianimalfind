@@ -46,6 +46,8 @@ public sealed class EmailVerificationQaEdgeTests : IDisposable
         Mock.Of<IEmailVerificationTokenGenerator>(MockBehavior.Strict),
         Mock.Of<IEmailSender>(MockBehavior.Strict),
         new EmailSendThrottle(Options.Create(new EmailSendBudgetOptions())),
+        new FakeSendBudget(),
+        new FakeEmailSendLog(),
         new DeletionConfirmationBacklog(),
         Options.Create(new EmailVerificationOptions()),
         Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),

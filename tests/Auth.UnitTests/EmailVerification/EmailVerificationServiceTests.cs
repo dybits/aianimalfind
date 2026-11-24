@@ -25,6 +25,8 @@ public sealed class EmailVerificationServiceTests : IDisposable
     private readonly Mock<IEmailVerificationTokenGenerator> _tokens = new(MockBehavior.Strict);
     private readonly Mock<IEmailSender> _sender = new(MockBehavior.Strict);
     private readonly DeletionConfirmationBacklog _backlog = new();
+    private readonly FakeSendBudget _sendBudget = new();
+    private readonly FakeEmailSendLog _sendLog = new();
     private readonly EmailVerificationOptions _options = new();
     private readonly EmailSenderOptions _emailOptions = new() { WebBaseUrl = "https://app.example.test" };
     private readonly EmailSendThrottle _throttle = new(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 5, MaxPerHour = 2 }));
@@ -67,6 +69,8 @@ public sealed class EmailVerificationServiceTests : IDisposable
         _tokens.Object,
         _sender.Object,
         _throttle,
+        new FakeSendBudget(),
+        new FakeEmailSendLog(),
         _backlog,
         Options.Create(_options),
         Options.Create(_emailOptions),
@@ -169,7 +173,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
         store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new VerificationHistory(Now - TimeSpan.FromMinutes(5), 3, oldest));
         var service = new EmailVerificationService(
-            store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _backlog, Options.Create(_options),
+            store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _sendBudget, _sendLog, _backlog, Options.Create(_options),
             Options.Create(_emailOptions), _identity.UserManager, _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
         var result = await service.IssueAsync(_user, EmailVerificationOrigin.Resend, Ct);

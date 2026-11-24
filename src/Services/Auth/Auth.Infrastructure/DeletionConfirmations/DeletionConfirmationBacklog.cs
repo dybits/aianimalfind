@@ -1,6 +1,6 @@
 namespace Auth.Infrastructure.DeletionConfirmations;
 
-/// <summary>The singleton flag behind <see cref="IDeletionConfirmationBacklog"/>. Not persisted: after a restart the reserve is missing for at most one pass.</summary>
+/// <summary>The singleton flag behind <see cref="IDeletionConfirmationBacklog"/>. Not persisted itself: after a restart it is restored from the store before the first send (<c>AuthSendBudget</c>, FEAT-018, SEC-013-04) and set again when an erasure completes.</summary>
 public sealed class DeletionConfirmationBacklog : IDeletionConfirmationBacklog
 {
     private volatile bool _waiting;

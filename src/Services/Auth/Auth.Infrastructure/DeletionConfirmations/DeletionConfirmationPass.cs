@@ -1,5 +1,6 @@
 using AIAnimalFind.Email;
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.Email;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -30,6 +31,8 @@ internal sealed class DeletionConfirmationPass(
     IDeletionConfirmationStore store,
     IEmailSender sender,
     EmailSendThrottle throttle,
+    IAuthSendBudget sendBudget,
+    IEmailSendLog sendLog,
     IOptions<DeletionConfirmationOptions> options,
     TimeProvider time,
     AuthAudit audit,
@@ -117,13 +120,29 @@ internal sealed class DeletionConfirmationPass(
 
         // The budget is shared with the verification mail (FEAT-013, ADR-0025): check and record in one atomic step before sending. A refusal
         // postpones this row and the rest of the claimed rows until the budget allows another send; nothing is sent and no attempt is counted.
+        // FEAT-018 (SEC-013-04): until the persisted budget is restored nothing is sent (fail closed): postpone one minute.
         var acquiredAt = time.GetUtcNow();
+        if (!await sendBudget.EnsureRestoredAsync(cancellationToken))
+        {
+            return await PostponeAsync(row, acquiredAt + TimeSpan.FromMinutes(1), cancellationToken);
+        }
+
         if (!throttle.TryAcquire(acquiredAt, hourlyReserve: 0))
         {
             var available = throttle.NextAvailableAt(acquiredAt);
             var postponeUntil = available > acquiredAt ? available : acquiredAt + TimeSpan.FromMinutes(1);
-            await store.PostponeAsync(row.UserId, row.LeaseUntil, postponeUntil, cancellationToken);
-            return postponeUntil;
+            return await PostponeAsync(row, postponeUntil, cancellationToken);
+        }
+
+        // Record, then send: if the durable copy cannot be written nothing is sent and the row waits (the memory budget keeps the slot, fail closed).
+        try
+        {
+            await sendLog.RecordAsync(acquiredAt, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            DeletionConfirmationLog.DataAccessFailed(logger, exception.GetType().Name);
+            return await PostponeAsync(row, acquiredAt + TimeSpan.FromMinutes(1), cancellationToken);
         }
 
         var result = await SendAsync(message, cancellationToken);
@@ -166,6 +185,12 @@ internal sealed class DeletionConfirmationPass(
                 DeletionConfirmationLog.SendFailedTransiently(logger, row.UserId, attempt, code, retrySeconds);
                 return null;
         }
+    }
+
+    private async Task<DateTimeOffset?> PostponeAsync(DueConfirmation row, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        await store.PostponeAsync(row.UserId, row.LeaseUntil, until, cancellationToken);
+        return until;
     }
 
     /// <summary>The sender does not throw for a provider outcome; anything unexpected counts as a temporary failure (the cancellation of the host still stops the pass).</summary>

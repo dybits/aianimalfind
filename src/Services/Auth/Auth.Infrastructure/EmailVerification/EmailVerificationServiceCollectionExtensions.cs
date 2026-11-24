@@ -1,4 +1,5 @@
 using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.Email;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,6 +27,7 @@ public static class EmailVerificationServiceCollectionExtensions
             ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
         services.AddSingleton<IValidateOptions<EmailVerificationOptions>>(new EmailVerificationBudgetValidator(configuration));
 
+        services.AddAuthSendBudget();
         services.TryAddSingleton<IDeletionConfirmationBacklog, DeletionConfirmationBacklog>();
         services.TryAddSingleton<IEmailVerificationTokenGenerator, EmailVerificationTokenGenerator>();
         services.TryAddScoped<IEmailVerificationStore, EfEmailVerificationStore>();
