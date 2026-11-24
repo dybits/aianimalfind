@@ -8,8 +8,7 @@ targetScope = 'subscription'
 @allowed(['dev', 'prod'])
 param env string
 
-@description('Azure region. Subscription policy sys.regionrestriction allows only swedencentral, switzerlandnorth, spaincentral, polandcentral, italynorth.')
-@allowed(['swedencentral', 'switzerlandnorth', 'spaincentral', 'polandcentral', 'italynorth'])
+@description('Azure region. The Free Trial subscription has no region policy; swedencentral stays the choice (embeddings, free-offer SQL).')
 param location string = 'swedencentral'
 
 @description('Short region code used in names (CAF): sdc = swedencentral.')

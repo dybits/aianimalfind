@@ -24,9 +24,9 @@ param storageDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OI
 param aiDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-004)
 param deployOpenAi = true // false only if the Azure OpenAI quota check fails (Voyage fallback, FEAT-007)
 param anthropicSecretName = 'Anthropic--ApiKey' // placeholder created by CLI, value set by the human only
-param deployAiEventSubscription = true // INFRA-005: function code published 2026-10-19 (webhook validation needs it)
+param deployAiEventSubscription = false // INFRA-008: new subscription, no function code published yet (webhook validation needs it); later request
 
 param alertEmail = readEnvironmentVariable('AAF_ALERT_EMAIL')
 param deployBudget = true
 param budgetAmount = 8
-param budgetStartDate = '2026-10-01T00:00:00Z'
+param budgetStartDate = '2026-11-01T00:00:00Z'
