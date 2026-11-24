@@ -25,7 +25,7 @@ public sealed class AppsettingsKeyVaultTests
     {
         var value = Load("appsettings.Development.json")["KeyVault:Uri"];
 
-        KeyVaultUriValidator.Validate(value).Host.ShouldBe("kv-aianimalfind-dev-sdc.vault.azure.net");
+        KeyVaultUriValidator.Validate(value).Host.ShouldBe("kv-aianimalfind-dev-sdc2.vault.azure.net");
     }
 
     [Theory]

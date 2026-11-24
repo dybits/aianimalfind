@@ -15,6 +15,10 @@ param location string = 'swedencentral'
 @description('Short region code used in names (CAF): sdc = swedencentral.')
 param regionShort string = 'sdc'
 
+@description('Instance number of this deployment, appended to every name (empty for the first one, then 2, 3 and so on). Key Vault, storage, SQL and Function App names are unique in all of Azure, and a disabled or deleted subscription keeps them reserved for months: a move to a new subscription only changes this value.')
+@maxLength(2)
+param instance string = ''
+
 @description('Owner tag value.')
 param owner string
 
@@ -106,29 +110,30 @@ var sqlDatabases = [
   }
 ]
 
-// Shared names
-var sqlServerName = 'sql-aianimalfind-${env}-${regionShort}'
-var keyVaultName = 'kv-aianimalfind-${env}-${regionShort}'
-var photosStorageName = 'staianimalfind${env}${regionShort}'
+// Shared names. suffix = region code + instance number (sdc, sdc2, ...).
+var suffix = '${regionShort}${instance}'
+var sqlServerName = 'sql-aianimalfind-${env}-${suffix}'
+var keyVaultName = 'kv-aianimalfind-${env}-${suffix}'
+var photosStorageName = 'staianimalfind${env}${suffix}'
 
 // AiAnalysis names (CAF abbreviations; storage without dashes)
-var aiFunctionName = 'func-aianimalfind-${env}-${regionShort}'
-var aiPlanName = 'asp-aianimalfind-ai-${env}-${regionShort}'
-var aiHostStorageName = 'stfnaianimalfind${env}${regionShort}'
-var aiDeadLetterStorageName = 'stdlaianimalfind${env}${regionShort}' // INFRA-005 rev 2: dead-letter-only account
-var aiAppInsightsName = 'appi-aianimalfind-${env}-${regionShort}'
-var aiOpenAiName = 'oai-aianimalfind-${env}-${regionShort}'
-var aiSystemTopicName = 'evgt-aianimalfind-st-${env}-${regionShort}'
+var aiFunctionName = 'func-aianimalfind-${env}-${suffix}'
+var aiPlanName = 'asp-aianimalfind-ai-${env}-${suffix}'
+var aiHostStorageName = 'stfnaianimalfind${env}${suffix}'
+var aiDeadLetterStorageName = 'stdlaianimalfind${env}${suffix}' // INFRA-005 rev 2: dead-letter-only account
+var aiAppInsightsName = 'appi-aianimalfind-${env}-${suffix}'
+var aiOpenAiName = 'oai-aianimalfind-${env}-${suffix}'
+var aiSystemTopicName = 'evgt-aianimalfind-st-${env}-${suffix}'
 var aiFunctionResourceId = '${rg.id}/providers/Microsoft.Web/sites/${aiFunctionName}' // known before deployment
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
-  name: 'rg-aianimalfind-${env}-${regionShort}'
+  name: 'rg-aianimalfind-${env}-${suffix}'
   location: location
   tags: union(tagsInfra001, { component: 'platform' })
 }
 
 module sql 'modules/sqlServer.bicep' = {
-  name: 'sql-${env}-${regionShort}'
+  name: 'sql-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -145,16 +150,16 @@ module sql 'modules/sqlServer.bicep' = {
 }
 
 module freeAmountAlert 'modules/sqlFreeAmountAlert.bicep' = {
-  name: 'alert-sqlfree-${env}-${regionShort}'
+  name: 'alert-sqlfree-${env}-${suffix}'
   scope: rg
   params: {
-    actionGroupName: 'ag-aianimalfind-${env}-${regionShort}'
+    actionGroupName: 'ag-aianimalfind-${env}-${suffix}'
     actionGroupShortName: 'aaf-${env}'
     alertEmail: alertEmail
     databaseIds: sql.outputs.databaseIds
     databaseNames: sql.outputs.databaseNames
     namePrefix: 'alert-aianimalfind'
-    nameSuffix: '${env}-${regionShort}'
+    nameSuffix: '${env}-${suffix}'
     thresholdVCoreSeconds: 10000
     tags: union(tagsInfra001, { component: 'monitoring' })
     alertTags: [for d in sqlDatabases: d.alertTags]
@@ -162,11 +167,11 @@ module freeAmountAlert 'modules/sqlFreeAmountAlert.bicep' = {
 }
 
 module logAnalytics 'modules/logAnalytics.bicep' = {
-  name: 'log-${env}-${regionShort}'
+  name: 'log-${env}-${suffix}'
   scope: rg
   params: {
     location: location
-    workspaceName: 'log-aianimalfind-${env}-${regionShort}'
+    workspaceName: 'log-aianimalfind-${env}-${suffix}'
     dailyQuotaGb: '0.1'
     retentionInDays: 30
     tags: union(tagsInfra002, { component: 'monitoring' })
@@ -174,7 +179,7 @@ module logAnalytics 'modules/logAnalytics.bicep' = {
 }
 
 module keyVault 'modules/keyVault.bicep' = {
-  name: 'kv-${env}-${regionShort}'
+  name: 'kv-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -188,7 +193,7 @@ module keyVault 'modules/keyVault.bicep' = {
 }
 
 module storage 'modules/storage.bicep' = {
-  name: 'st-${env}-${regionShort}'
+  name: 'st-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -203,7 +208,7 @@ module storage 'modules/storage.bicep' = {
 // Phase 2 (separate change request, after the first `func publish`): Event Grid subscription -> blobs_extension webhook.
 
 module aiHostStorage 'modules/functionStorage.bicep' = {
-  name: 'stfn-${env}-${regionShort}'
+  name: 'stfn-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -214,7 +219,7 @@ module aiHostStorage 'modules/functionStorage.bicep' = {
 }
 
 module aiAppInsights 'modules/appInsights.bicep' = {
-  name: 'appi-${env}-${regionShort}'
+  name: 'appi-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -225,7 +230,7 @@ module aiAppInsights 'modules/appInsights.bicep' = {
 }
 
 module aiFunction 'modules/functionApp.bicep' = {
-  name: 'func-${env}-${regionShort}'
+  name: 'func-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -252,7 +257,7 @@ module aiFunction 'modules/functionApp.bicep' = {
 }
 
 module aiDocuments 'modules/aiDocumentStorage.bicep' = {
-  name: 'st-aidocs-${env}-${regionShort}'
+  name: 'st-aidocs-${env}-${suffix}'
   scope: rg
   params: {
     accountName: storage.outputs.accountName
@@ -264,7 +269,7 @@ module aiDocuments 'modules/aiDocumentStorage.bicep' = {
 }
 
 module aiOpenAi 'modules/openAi.bicep' = if (deployOpenAi) {
-  name: 'oai-${env}-${regionShort}'
+  name: 'oai-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -279,7 +284,7 @@ module aiOpenAi 'modules/openAi.bicep' = if (deployOpenAi) {
 }
 
 module aiSystemTopic 'modules/eventGridSystemTopic.bicep' = {
-  name: 'evgt-${env}-${regionShort}'
+  name: 'evgt-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -290,7 +295,7 @@ module aiSystemTopic 'modules/eventGridSystemTopic.bicep' = {
 }
 
 module aiAnthropicSecretReader 'modules/keyVaultSecretReader.bicep' = {
-  name: 'kv-secret-anthropic-${env}-${regionShort}'
+  name: 'kv-secret-anthropic-${env}-${suffix}'
   scope: rg
   params: {
     vaultName: keyVault.outputs.vaultName
@@ -305,7 +310,7 @@ module aiAnthropicSecretReader 'modules/keyVaultSecretReader.bicep' = {
 // listing-state/*.json BlobCreated -> ListingStateTrigger (Blob trigger, Event Grid source). Only Main's identity
 // (today the developer, Main runs locally) can write to listing-state; the Function MI has Reader there.
 module aiDeadLetterStorage 'modules/deadLetterStorage.bicep' = {
-  name: 'stdl-${env}-${regionShort}'
+  name: 'stdl-${env}-${suffix}'
   scope: rg
   params: {
     location: location
@@ -319,11 +324,11 @@ module aiDeadLetterStorage 'modules/deadLetterStorage.bicep' = {
 }
 
 module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if (deployAiEventSubscription) {
-  name: 'evgs-listingstate-${env}-${regionShort}'
+  name: 'evgs-listingstate-${env}-${suffix}'
   scope: rg
   params: {
     systemTopicName: aiSystemTopic.outputs.topicName
-    subscriptionName: 'evgs-aianimalfind-listingstate-${env}-${regionShort}'
+    subscriptionName: 'evgs-aianimalfind-listingstate-${env}-${suffix}'
     functionAppName: aiFunction.outputs.siteName
     functionName: 'ListingStateTrigger'
     containerName: aiDocuments.outputs.listingStateContainerName

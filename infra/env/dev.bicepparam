@@ -8,6 +8,7 @@ using '../main.bicep'
 param env = 'dev'
 param location = 'swedencentral'
 param regionShort = 'sdc'
+param instance = '2' // 2026-11-24: second subscription (Free Trial); the first (Azure for Students, names ...-sdc) is disabled
 param owner = readEnvironmentVariable('AAF_OWNER')
 
 param sqlEntraAdminLogin = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_LOGIN')
