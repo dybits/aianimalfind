@@ -18,6 +18,9 @@ variables:
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_UI_LANGUAGE: en
   NUGET_PACKAGES: $(Pipeline.Workspace)/.nuget/packages
+  # Compile-time switch: Azure DevOps validates every service connection a pipeline references before the run starts, so the
+  # PublishImages job is only part of the pipeline once INFRA-010 created sc-aianimalfind-dev and set this to 'true' (reviewed change).
+  PublishImages: 'false'
 
 # Microsoft-hosted agent (the organisation has the free parallel-job grant).
 pool:
@@ -83,50 +86,57 @@ stages:
     # Never on a pull request, never on another branch.
     condition: and(succeeded('CI'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
     jobs:
-      - job: ImagesNotConfigured
-        displayName: Images not configured
-        condition: eq(variables['AcrName'], '')
-        steps:
-          - script: echo "##vso[task.logissue type=warning]AcrName is not set - no image is published (INFRA-010 not applied)."
-            displayName: Warn that publishing is not configured
-      - job: PublishImages
-        displayName: Push the four images
-        condition: ne(variables['AcrName'], '')
-        steps:
-          - task: UseDotNet@2
-            displayName: Install .NET SDK from global.json
-            inputs:
-              packageType: sdk
-              useGlobalJson: true
-          - script: dotnet restore AIAnimalFind.slnx --locked-mode
-            displayName: Restore (locked mode)
-          # Workload identity federation: no secret is stored. The registry token is short-lived, masked and never echoed.
-          - task: AzureCLI@2
-            displayName: Publish images to ACR (tag = build id)
-            # The value goes through the environment, never pasted into the script text (no script injection), and is checked before use.
-            # AcrName must not be settable at queue time (leave "Settable at queue time" off).
-            env:
-              ACR_NAME: $(AcrName)
-            inputs:
-              azureSubscription: sc-aianimalfind-dev
-              scriptType: bash
-              scriptLocation: inlineScript
-              inlineScript: |
-                set -eu
-                ACR="$ACR_NAME"
-                if ! [[ "$ACR" =~ ^[a-z0-9]{5,50}$ ]]; then
-                  echo "##vso[task.logissue type=error]AcrName is not a valid registry name."
-                  exit 1
-                fi
-                TOKEN=$(az acr login --name "$ACR" --expose-token --output tsv --query accessToken)
-                echo "##vso[task.setsecret]$TOKEN"
-                export DOTNET_CONTAINER_REGISTRY_UNAME=00000000-0000-0000-0000-000000000000
-                export DOTNET_CONTAINER_REGISTRY_PWORD="$TOKEN"
-                dotnet publish src/Services/Auth/Auth.Api/Auth.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
-                echo "image: $ACR.azurecr.io/aianimalfind/auth:$(Build.BuildId)"
-                dotnet publish src/Services/Main/Main.Api/Main.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
-                echo "image: $ACR.azurecr.io/aianimalfind/main:$(Build.BuildId)"
-                dotnet publish src/Gateway/Gateway.Api/Gateway.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
-                echo "image: $ACR.azurecr.io/aianimalfind/gateway:$(Build.BuildId)"
-                dotnet publish src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
-                echo "image: $ACR.azurecr.io/aianimalfind/web:$(Build.BuildId)"
+      - ${{ if ne(variables.PublishImages, 'true') }}:
+        - job: ImagesNotConfigured
+          displayName: Images not configured
+          steps:
+            - script: echo "##vso[task.logissue type=warning]PublishImages is off - no image is published (INFRA-010 not applied)."
+              displayName: Warn that publishing is not configured
+      - ${{ if eq(variables.PublishImages, 'true') }}:
+        - job: ImagesNotConfigured
+          displayName: Images not configured
+          condition: eq(variables['AcrName'], '')
+          steps:
+            - script: echo "##vso[task.logissue type=warning]AcrName is not set - no image is published."
+              displayName: Warn that publishing is not configured
+        - job: PublishImages
+          displayName: Push the four images
+          condition: ne(variables['AcrName'], '')
+          steps:
+            - task: UseDotNet@2
+              displayName: Install .NET SDK from global.json
+              inputs:
+                packageType: sdk
+                useGlobalJson: true
+            - script: dotnet restore AIAnimalFind.slnx --locked-mode
+              displayName: Restore (locked mode)
+            # Workload identity federation: no secret is stored. The registry token is short-lived, masked and never echoed.
+            - task: AzureCLI@2
+              displayName: Publish images to ACR (tag = build id)
+              # The value goes through the environment, never pasted into the script text (no script injection), and is checked before use.
+              # AcrName must not be settable at queue time (leave "Settable at queue time" off).
+              env:
+                ACR_NAME: $(AcrName)
+              inputs:
+                azureSubscription: sc-aianimalfind-dev
+                scriptType: bash
+                scriptLocation: inlineScript
+                inlineScript: |
+                  set -eu
+                  ACR="$ACR_NAME"
+                  if ! [[ "$ACR" =~ ^[a-z0-9]{5,50}$ ]]; then
+                    echo "##vso[task.logissue type=error]AcrName is not a valid registry name."
+                    exit 1
+                  fi
+                  TOKEN=$(az acr login --name "$ACR" --expose-token --output tsv --query accessToken)
+                  echo "##vso[task.setsecret]$TOKEN"
+                  export DOTNET_CONTAINER_REGISTRY_UNAME=00000000-0000-0000-0000-000000000000
+                  export DOTNET_CONTAINER_REGISTRY_PWORD="$TOKEN"
+                  dotnet publish src/Services/Auth/Auth.Api/Auth.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                  echo "image: $ACR.azurecr.io/aianimalfind/auth:$(Build.BuildId)"
+                  dotnet publish src/Services/Main/Main.Api/Main.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                  echo "image: $ACR.azurecr.io/aianimalfind/main:$(Build.BuildId)"
+                  dotnet publish src/Gateway/Gateway.Api/Gateway.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                  echo "image: $ACR.azurecr.io/aianimalfind/gateway:$(Build.BuildId)"
+                  dotnet publish src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                  echo "image: $ACR.azurecr.io/aianimalfind/web:$(Build.BuildId)"

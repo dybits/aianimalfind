@@ -54,6 +54,11 @@ public sealed class ContainerConfigurationTests
         yaml.ShouldContain("eq(variables['Build.SourceBranch'], 'refs/heads/main')");
         yaml.ShouldContain("ne(variables['Build.Reason'], 'PullRequest')");
         yaml.ShouldContain("condition: eq(variables['AcrName'], '')");
+        // Azure DevOps validates service connections before the run: the publish job is compiled in only when switched on.
+        yaml.ShouldContain("PublishImages: 'false'");
+        yaml.ShouldContain("${{ if eq(variables.PublishImages, 'true') }}:");
+        yaml.IndexOf("${{ if eq(variables.PublishImages, 'true') }}:", StringComparison.Ordinal)
+            .ShouldBeLessThan(yaml.IndexOf("azureSubscription: sc-aianimalfind-dev", StringComparison.Ordinal));
         yaml.ShouldContain("azureSubscription: sc-aianimalfind-dev");
         yaml.ShouldContain("ContainerImageTag=\"$(Build.BuildId)\"");
         yaml.ShouldContain("task.setsecret");
