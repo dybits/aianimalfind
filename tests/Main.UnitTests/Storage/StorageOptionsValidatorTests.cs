@@ -12,7 +12,7 @@ public sealed class StorageOptionsValidatorTests
 
     [Theory]
     [Trait("AC", "FEAT-005/NFR-Security")]
-    [InlineData("https://staianimalfinddevsdc.blob.core.windows.net/")]
+    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/")]
     [InlineData("https://STAIANIMALFINDDEVSDC.blob.core.windows.net/")]
     [InlineData("https://a.blob.core.windows.net")]
     public void Validate_PlainStorageAccountEndpoints_AreAccepted(string endpoint)
@@ -35,16 +35,16 @@ public sealed class StorageOptionsValidatorTests
 
     [Theory]
     [Trait("AC", "FEAT-005/NFR-Security")]
-    [InlineData("https://staianimalfinddevsdc.blob.core.windows.net/?sv=2024-01-01&sig=abc")]
-    [InlineData("https://staianimalfinddevsdc.blob.core.windows.net/?x")]
-    [InlineData("http://staianimalfinddevsdc.blob.core.windows.net/")]
+    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/?sv=2024-01-01&sig=abc")]
+    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/?x")]
+    [InlineData("http://staianimalfinddevsdc2.blob.core.windows.net/")]
     [InlineData("https://evil.example.com/")]
     [InlineData("https://blob.core.windows.net/")]
-    [InlineData("https://staianimalfinddevsdc.blob.core.windows.net.evil.example/")]
-    [InlineData("https://user:pass@staianimalfinddevsdc.blob.core.windows.net/")]
-    [InlineData("https://staianimalfinddevsdc.blob.core.windows.net/photos")]
-    [InlineData("https://staianimalfinddevsdc.blob.core.windows.net/#fragment")]
-    [InlineData("staianimalfinddevsdc.blob.core.windows.net")]
+    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net.evil.example/")]
+    [InlineData("https://user:pass@staianimalfinddevsdc2.blob.core.windows.net/")]
+    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/photos")]
+    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/#fragment")]
+    [InlineData("staianimalfinddevsdc2.blob.core.windows.net")]
     [InlineData("not a url")]
     public void Validate_SasQueryOtherHostHttpCredentialsOrPath_AreRejected(string endpoint)
     {
