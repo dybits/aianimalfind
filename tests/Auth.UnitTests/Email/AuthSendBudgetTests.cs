@@ -50,7 +50,7 @@ public sealed class AuthSendBudgetTests : IDisposable
         new(_provider.GetRequiredService<IServiceScopeFactory>(), _throttle, _backlog, _time, NullLogger<AuthSendBudget>.Instance);
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public async Task Restore_SeedsTheThrottleFromRowsInTheLastHour_AndIgnoresOlderOnes()
     {
         _log.Recorded.AddRange([Now.AddMinutes(-90), Now.AddMinutes(-10)]);
@@ -64,7 +64,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public async Task Restore_WithTwoRecentSends_BlocksUntilTheOldestIsAnHourOld()
     {
         var oldest = Now.AddMinutes(-10);
@@ -79,7 +79,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     [Theory]
     [InlineData(1, true)]
     [InlineData(0, false)]
-    [Trait("AC", "US-6/S1")]
+    [Trait("AC", "FEAT-018/US-6/S1")]
     public async Task Restore_SetsTheReserveFlag_FromTheDueCount(int due, bool expected)
     {
         _store.Setup(s => s.GetSummaryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Summary(due));
@@ -91,7 +91,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S5")]
+    [Trait("AC", "FEAT-018/US-6/S5")]
     public async Task Restore_StoreFailure_ReturnsFalse_NeverThrows_AndNothingIsSeeded()
     {
         _store.Setup(s => s.GetSummaryAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("server=secret.example;password=hunter2"));
@@ -103,7 +103,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S5")]
+    [Trait("AC", "FEAT-018/US-6/S5")]
     public async Task Restore_Failure_IsNotRetriedWithin30Seconds_ButIsAfterwards()
     {
         var failing = true;
@@ -129,7 +129,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S5")]
+    [Trait("AC", "FEAT-018/US-6/S5")]
     public async Task Restore_Failure_LogsOnlyTheExceptionType_NoValues()
     {
         _store.Setup(s => s.GetSummaryAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("password=hunter2"));
@@ -142,7 +142,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S5")]
+    [Trait("AC", "FEAT-018/US-6/S5")]
     public async Task Restore_ConcurrentCallers_ReadTheStoreOnce()
     {
         var budget = Budget();
@@ -154,7 +154,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S5")]
+    [Trait("AC", "FEAT-018/US-6/S5")]
     public void Construction_DoesNotTouchTheStore_SoHostStartDoesNotWakeTheDatabase()
     {
         _ = Budget();
@@ -165,7 +165,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S4")]
+    [Trait("AC", "FEAT-018/US-6/S4")]
     public async Task Restore_Cancellation_Propagates()
     {
         using var cts = new CancellationTokenSource();
@@ -175,7 +175,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public void Entry_HoldsOnlyAnIdAndATimestamp_NoUserNoAddress()
     {
         typeof(EmailSendLogEntry).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name)
@@ -183,7 +183,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public void Model_IsATableInTheAuthSchema_WithASequentialKeyAndASentAtIndex()
     {
         using var context = new AuthDbContext(
@@ -199,7 +199,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public void Migration_IsAdditive_AndDownDropsTheTable()
     {
         var migration = typeof(AuthDbContext).Assembly.GetTypes().Single(t => t.Name == "AddEmailSendLog");
@@ -211,7 +211,7 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S6")]
+    [Trait("AC", "FEAT-018/US-6/S6")]
     public void NoAuthEndpoint_CanTouchTheBudgetOrTheSendLog()
     {
         // The Auth.Api assembly (endpoints, handlers, hosting) has no constructor, field or method parameter of the budget types: no route can write them.

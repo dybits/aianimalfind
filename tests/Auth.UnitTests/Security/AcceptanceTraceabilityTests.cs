@@ -225,6 +225,10 @@ public sealed partial class AcceptanceTraceabilityTests
         {
             ValidateFeatureTag(tag, Feature003ScenarioTag(), @"^FEAT-003/BR-\d+$", _feature003ScenarioCounts);
         }
+        else if (tag.StartsWith("FEAT-018/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(@"^FEAT-018/(US-[1-7]/S\d+|BR-\d+|NFR-[A-Za-z]+)$");
+        }
         else if (tag.StartsWith("FEAT-010/", StringComparison.Ordinal))
         {
             ValidateFeatureTag(tag, Feature010ScenarioTag(), @"^FEAT-010/(BR-\d+|NFR-[A-Za-z]+)$", _feature010ScenarioCounts);

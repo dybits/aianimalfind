@@ -132,7 +132,7 @@ public sealed class SendLogWiringTests : IDisposable
     // ---- verification mail ----
 
     [Fact]
-    [Trait("AC", "US-6/S4")]
+    [Trait("AC", "FEAT-018/US-6/S4")]
     public async Task Verification_NotRestored_ReturnsBudgetExhausted_WritesNothing_SendsNothing()
     {
         var closed = new FakeSendBudget(restored: false);
@@ -152,7 +152,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public async Task Verification_Sent_RecordsExactlyOneSendInTheTransaction_AtTheAcquireTime()
     {
         var result = await Verification(new FakeSendBudget()).IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
@@ -163,7 +163,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S3")]
+    [Trait("AC", "FEAT-018/US-6/S3")]
     public async Task Verification_TransactionRetry_RecordsOnEveryAttempt_ButTakesTheBudgetOnce()
     {
         _attempts = 2;
@@ -176,7 +176,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S2")]
+    [Trait("AC", "FEAT-018/US-6/S2")]
     public async Task Verification_AfterARestart_KeepsTheLastHourlySendBack()
     {
         // Two sends 10 minutes ago filled the hour before the "restart"; a new process starts with an empty throttle.
@@ -192,7 +192,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S2")]
+    [Trait("AC", "FEAT-018/US-6/S2")]
     public async Task Verification_AfterARestart_SendsAgainOnceTheSendsAreAnHourOld()
     {
         _log.Recorded.AddRange([Now.AddMinutes(-62), Now.AddMinutes(-61)]);
@@ -206,7 +206,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S1")]
+    [Trait("AC", "FEAT-018/US-6/S1")]
     public async Task Verification_AfterARestart_WithADueDeletionMail_ReservesTheLastSendForIt()
     {
         _log.Recorded.Add(Now.AddMinutes(-10));
@@ -223,7 +223,7 @@ public sealed class SendLogWiringTests : IDisposable
     // ---- deletion confirmation pass ----
 
     [Fact]
-    [Trait("AC", "US-6/S4")]
+    [Trait("AC", "FEAT-018/US-6/S4")]
     public async Task Pass_RecordsTheSendBeforeSendingIt()
     {
         PassBasics(Row(_a));
@@ -237,7 +237,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S4")]
+    [Trait("AC", "FEAT-018/US-6/S4")]
     public async Task Pass_RecordFailure_SendsNothing_AndPostponesTheRowForOneMinute_WithoutLoggingTheMessage()
     {
         var row = Row(_a);
@@ -255,7 +255,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S5")]
+    [Trait("AC", "FEAT-018/US-6/S5")]
     public async Task Pass_StoreUnreadable_PostponesTheRowOneMinute_AndSendsNothing()
     {
         var row = Row(_a);
@@ -289,7 +289,7 @@ public sealed class SendLogWiringTests : IDisposable
     [Theory]
     [InlineData(1, true)]
     [InlineData(0, false)]
-    [Trait("AC", "US-6/S1")]
+    [Trait("AC", "FEAT-018/US-6/S1")]
     public async Task ErasureCompletion_SetsTheReserve_OnlyWhenTheConditionalUpdateChangedARow(int rows, bool expected)
     {
         var store = Erasures((_, _, _) => Task.FromResult(rows));
@@ -300,7 +300,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S1")]
+    [Trait("AC", "FEAT-018/US-6/S1")]
     public async Task ErasureCompletion_DoesNotSetTheReserve_WhenTheTransactionFails()
     {
         _transactions.Setup(t => t.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
@@ -317,7 +317,7 @@ public sealed class SendLogWiringTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "US-6/S1")]
+    [Trait("AC", "FEAT-018/US-6/S1")]
     public async Task ErasureCompletion_RetriedAttempt_StillSetsTheReserveOnceCommitted()
     {
         _attempts = 2;

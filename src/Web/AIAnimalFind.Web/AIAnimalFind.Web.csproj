@@ -5,6 +5,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- FEAT-018, ADR-0028: the Data Protection key ring in Blob Storage, wrapped by a Key Vault key, with the ADR-0008 credential chain. -->
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="AIAnimalFind.Web.UnitTests" />
     <!-- Moq (Castle DynamicProxy) must be able to mock internal interfaces. -->
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />

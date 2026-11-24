@@ -15,6 +15,9 @@ try
         options.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
     });
 
+    // Hosted only (FEAT-018): host filtering, managed-identity SQL and https addresses are required before anything else is built.
+    HostedConfigurationGuard.Ensure(builder.Configuration, builder.Environment);
+
     builder.WebHost.ConfigureKestrel(GatewayHostingExtensions.ConfigureKestrel);
     builder.Services.AddGateway(builder.Configuration);
     builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-gateway");

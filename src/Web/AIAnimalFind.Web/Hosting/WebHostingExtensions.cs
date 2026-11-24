@@ -39,12 +39,14 @@ internal static class WebHostingExtensions
         options.Limits.MaxRequestBodySize = MaxRequestBodyBytes;
     }
 
-    public static IServiceCollection AddWeb(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddWeb(this IServiceCollection services, IConfiguration configuration, IHostEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddSingleton(TimeProvider.System);
+        services.AddWebForwardedHeaders(configuration);
+        services.AddWebHealthChecks();
         services.AddRazorComponents();
 
         services.AddOptions<AuthApiOptions>()
@@ -72,7 +74,7 @@ internal static class WebHostingExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<GeocodingOptions>, GeocodingOptionsValidator>();
 
-        services.AddDataProtection().SetApplicationName("AIAnimalFind.Web");
+        services.AddWebDataProtection(configuration, environment);
 
         services.AddOptions<MainApiOptions>()
             .Bind(configuration.GetSection(MainApiOptions.SectionName))
@@ -208,11 +210,24 @@ internal static class WebHostingExtensions
         _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
         _ = services.GetRequiredService<IOptions<MapOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GeocodingOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<WebDataProtectionOptions>>().Value;
     }
 
     public static WebApplication UseWeb(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        ForwardedHeadersSetup.WarnIfNoTrustedProxy(
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AIAnimalFind.Web.ForwardedHeaders"),
+            app.Environment,
+            app.Configuration);
+        ForwardedHeadersSetup.LogTrustedSummary(
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AIAnimalFind.Web.ForwardedHeaders"),
+            app.Configuration);
+
+        // First of all (FEAT-018, ADR-0028): behind the Container Apps ingress the scheme, the secure cookies, the https redirect, HSTS and the
+        // client address that is forwarded to the gateway all depend on the corrected request.
+        app.UseForwardedHeaders();
 
         // Order of design section 2.2. HSTS (outside Development) is part of the security headers.
         app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -233,6 +248,7 @@ internal static class WebHostingExtensions
         app.UseAntiforgery();
         app.UseMiddleware<AntiforgeryFailureMiddleware>();
 
+        app.MapWebHealthChecks();
         app.MapStaticAssets();
         app.MapRazorComponents<App>();
         app.MapSignOut();

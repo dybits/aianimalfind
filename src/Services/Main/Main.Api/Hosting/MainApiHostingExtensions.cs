@@ -84,6 +84,9 @@ internal static class MainApiHostingExtensions
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Main.Api.ForwardedHeaders"),
             app.Environment,
             app.Configuration);
+        ForwardedHeadersSetup.LogTrustedSummary(
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Main.Api.ForwardedHeaders"),
+            app.Configuration);
 
         app.UseForwardedHeaders();
         app.UseMiddleware<SecurityHeadersMiddleware>();

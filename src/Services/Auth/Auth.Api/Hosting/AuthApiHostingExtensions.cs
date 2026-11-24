@@ -85,6 +85,9 @@ internal static class AuthApiHostingExtensions
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Auth.Api.ForwardedHeaders"),
             app.Environment,
             app.Configuration);
+        ForwardedHeadersSetup.LogTrustedSummary(
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Auth.Api.ForwardedHeaders"),
+            app.Configuration);
 
         app.UseForwardedHeaders();
         app.UseMiddleware<SecurityHeadersMiddleware>();

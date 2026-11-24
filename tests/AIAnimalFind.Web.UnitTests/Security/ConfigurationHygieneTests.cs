@@ -109,8 +109,9 @@ public sealed partial class ConfigurationHygieneTests
         var referenced = typeof(Program).Assembly.GetReferencedAssemblies().Select(name => name.Name!).ToList();
 
         referenced.ShouldNotContain(name => name.StartsWith("Auth.", StringComparison.Ordinal));
-        referenced.ShouldNotContain(name => name.StartsWith("Azure", StringComparison.OrdinalIgnoreCase));
-        referenced.ShouldNotContain(name => name.Contains("KeyVault", StringComparison.OrdinalIgnoreCase));
+        // FEAT-018 (ADR-0028): Web may use Azure.Identity and the Data Protection packages (Blob ring wrapped by a Key Vault key); no other Azure SDK.
+        referenced.Where(name => name.StartsWith("Azure", StringComparison.OrdinalIgnoreCase)).ShouldBeSubsetOf(["Azure.Core", "Azure.Identity", "Azure.Storage.Blobs", "Azure.Storage.Common", "Azure.Extensions.AspNetCore.DataProtection.Blobs", "Azure.Extensions.AspNetCore.DataProtection.Keys", "Azure.Security.KeyVault.Keys"]);
+        referenced.ShouldNotContain(name => name.Contains("KeyVault.Secrets", StringComparison.OrdinalIgnoreCase));
         referenced.ShouldNotContain(name => name.StartsWith("Microsoft.IdentityModel", StringComparison.Ordinal));
         typeof(Program).Assembly.GetTypes().Select(t => t.Namespace).ShouldNotContain(ns => ns != null && ns.Contains("KeyVault", StringComparison.Ordinal));
     }
@@ -121,7 +122,9 @@ public sealed partial class ConfigurationHygieneTests
     {
         var project = File.ReadAllText(Path.Combine(SourceTree.WebProject, "AIAnimalFind.Web.csproj"));
 
-        project.ShouldNotContain("PackageReference");
+        // FEAT-018 (ADR-0028): exactly the three packages of the Data Protection ring, versions in Directory.Packages.props.
+        System.Text.RegularExpressions.Regex.Matches(project, "<PackageReference Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value)
+            .ShouldBe(["Azure.Identity", "Azure.Extensions.AspNetCore.DataProtection.Blobs", "Azure.Extensions.AspNetCore.DataProtection.Keys"]);
 
         // The one project Web may reference is the tracing set-up shared by every process: no service code, no Azure SDK, no secret.
         var references = System.Text.RegularExpressions.Regex.Matches(project, "<ProjectReference Include=\"([^\"]+)\"")
@@ -140,7 +143,7 @@ public sealed partial class ConfigurationHygieneTests
     [InlineData("ImportMap")]
     [InlineData("@rendermode")]
     [InlineData("blazor\\.web\\.js")]
-    [InlineData("KeyVault")]
+    [InlineData(@"SecretClient|Azure.Security.KeyVault.Secrets|AddAzureKeyVault")]
     [InlineData("ClientSecret")]
     public void ShippedFiles_DoNotContain(string pattern)
     {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -14,12 +15,21 @@ internal static partial class ForwardedHeadersSetup
     internal const string KnownProxiesKey = SectionName + ":KnownProxies";
     internal const string KnownNetworksKey = SectionName + ":KnownIPNetworks";
 
+    /// <summary>How many <c>X-Forwarded-For</c> entries are read from the right (FEAT-018, ADR-0028). Default 1; 1 to 3.</summary>
+    internal const string ForwardLimitKey = SectionName + ":ForwardLimit";
+    internal const int DefaultForwardLimit = 1;
+    internal const int MaxForwardLimit = 3;
+
     public static IServiceCollection AddMainForwardedHeaders(this IServiceCollection services, IConfiguration configuration)
     {
         var proxies = configuration.GetSection(KnownProxiesKey).Get<string[]>() ?? [];
         var networks = configuration.GetSection(KnownNetworksKey).Get<string[]>() ?? [];
 
-        services.Configure<ForwardedHeadersOptions>(options => Configure(options, proxies, networks));
+        var limit = ReadForwardLimit(configuration);
+
+        // An unsafe setting ends the start (one value-free line) instead of surfacing when the first request reads the options.
+        Configure(new ForwardedHeadersOptions(), proxies, networks, limit);
+        services.Configure<ForwardedHeadersOptions>(options => Configure(options, proxies, networks, limit));
 
         return services;
     }
@@ -39,6 +49,31 @@ internal static partial class ForwardedHeadersSetup
         return true;
     }
 
+    /// <summary>
+    /// Logs one start-up information line with how many proxies and networks are trusted and the forward limit (counts only, no address), so a
+    /// hosted start shows at a glance whether the trust list reached the app (FEAT-018).
+    /// </summary>
+    public static void LogTrustedSummary(ILogger logger, IConfiguration configuration)
+    {
+        var count = (configuration.GetSection(KnownProxiesKey).Get<string[]>() ?? []).Length
+            + (configuration.GetSection(KnownNetworksKey).Get<string[]>() ?? []).Length;
+        var limit = int.TryParse(configuration[ForwardLimitKey], NumberStyles.None, CultureInfo.InvariantCulture, out var configured) ? configured : DefaultForwardLimit;
+        LogTrustedProxySummary(logger, count, limit);
+    }
+
+    internal static int ReadForwardLimit(IConfiguration configuration)
+    {
+        var raw = configuration[ForwardLimitKey];
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return DefaultForwardLimit;
+        }
+
+        return int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var limit)
+            ? limit
+            : throw new StartupConfigurationException($"{ForwardLimitKey} must be a whole number from 1 to {MaxForwardLimit}.");
+    }
+
     internal static bool HasTrustedProxies(IConfiguration configuration) =>
         (configuration.GetSection(KnownProxiesKey).Get<string[]>() ?? []).Length > 0
         || (configuration.GetSection(KnownNetworksKey).Get<string[]>() ?? []).Length > 0;
@@ -46,12 +81,17 @@ internal static partial class ForwardedHeadersSetup
     [LoggerMessage(EventId = 8004, Level = LogLevel.Warning, Message = "No trusted proxy is configured ({ProxiesKey}, {NetworksKey}). Behind a proxy or ingress all clients share its address and one rate-limit partition; only loopback proxies are trusted.")]
     private static partial void LogNoTrustedProxy(ILogger logger, string proxiesKey, string networksKey);
 
-    internal static void Configure(ForwardedHeadersOptions options, IReadOnlyCollection<string> knownProxies, IReadOnlyCollection<string> knownNetworks)
+    internal static void Configure(ForwardedHeadersOptions options, IReadOnlyCollection<string> knownProxies, IReadOnlyCollection<string> knownNetworks, int forwardLimit = DefaultForwardLimit)
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        if (forwardLimit is < 1 or > MaxForwardLimit)
+        {
+            throw new StartupConfigurationException($"{ForwardLimitKey} must be a whole number from 1 to {MaxForwardLimit}.");
+        }
+
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        options.ForwardLimit = 1;
+        options.ForwardLimit = forwardLimit;
 
         if (knownProxies.Count == 0 && knownNetworks.Count == 0)
         {
@@ -70,9 +110,17 @@ internal static partial class ForwardedHeadersSetup
 
         foreach (var network in knownNetworks)
         {
-            options.KnownIPNetworks.Add(System.Net.IPNetwork.TryParse(network, out var parsed)
-                ? parsed
-                : throw new InvalidOperationException($"Configuration '{KnownNetworksKey}' contains an invalid network in CIDR notation."));
+            var parsed = System.Net.IPNetwork.TryParse(network, out var value)
+                ? value
+                : throw new InvalidOperationException($"{KnownNetworksKey} contains an invalid network in CIDR notation.");
+
+            // Trusting every address would let any client choose the address the rate limits and the audit see (ADR-0028).
+            options.KnownIPNetworks.Add(parsed.PrefixLength == 0
+                ? throw new StartupConfigurationException($"{KnownNetworksKey} must not contain a network with prefix length 0.")
+                : parsed);
         }
     }
+
+    [LoggerMessage(EventId = 8830, Level = LogLevel.Information, Message = "Forwarded headers: trusted proxy networks: {NetworkCount}, forward limit: {ForwardLimit}.")]
+    private static partial void LogTrustedProxySummary(ILogger logger, int networkCount, int forwardLimit);
 }
