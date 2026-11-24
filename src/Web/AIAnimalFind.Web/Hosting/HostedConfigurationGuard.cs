@@ -26,14 +26,14 @@ internal static class HostedConfigurationGuard
         EnsureAllowedHosts(configuration);
     }
 
-    /// <summary><c>AllowedHosts</c> must name the host(s) of this app: not empty and no entry that is a wildcard-only.</summary>
+    /// <summary><c>AllowedHosts</c> must name the host(s) of this app: not empty and no entry with a wildcard (the apps have fixed host names).</summary>
     internal static void EnsureAllowedHosts(IConfiguration configuration)
     {
         var raw = configuration[AllowedHostsKey];
         var entries = (raw ?? string.Empty).Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (entries.Length == 0 || entries.Any(entry => entry is "*" or "*:*" or "*.*"))
+        if (entries.Length == 0 || entries.Any(entry => entry.Contains('*', StringComparison.Ordinal)))
         {
-            throw new StartupConfigurationException($"{AllowedHostsKey} must list the host name of this app (not empty, not '*') outside Development.");
+            throw new StartupConfigurationException($"{AllowedHostsKey} must list the host name of this app (not empty, no wildcard) outside Development.");
         }
     }
 }

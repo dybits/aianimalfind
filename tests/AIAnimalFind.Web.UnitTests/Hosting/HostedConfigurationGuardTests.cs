@@ -44,6 +44,10 @@ public sealed class HostedConfigurationGuardTests
     [InlineData(" ")]
     [InlineData(null)]
     [InlineData("web.example;*")]
+    [InlineData("*:8080")]
+    [InlineData("*.io")]
+    [InlineData("*.azurecontainerapps.io")]
+    [InlineData("app*.example")]
     [Trait("AC", "FEAT-018/US-4/S2")]
     public void AllowedHosts_WildcardOrEmpty_IsRefusedHosted_NamingTheKey(string? value)
     {

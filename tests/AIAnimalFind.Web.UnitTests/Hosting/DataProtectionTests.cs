@@ -504,9 +504,17 @@ public sealed class DataProtectionTests
     {
         var failing = new Mock<IXmlEncryptor>();
         failing.Setup(e => e.Encrypt(It.IsAny<XElement>())).Throws<InvalidOperationException>();
-        var encryptor = new FallbackXmlEncryptor(failing.Object, new FallbackXmlRepository(new MemoryStore(), NullLogger.Instance));
+        var store = new MemoryStore();
+        var repository = new FallbackXmlRepository(store, NullLogger.Instance);
+        var encryptor = new FallbackXmlEncryptor(failing.Object, repository);
 
-        encryptor.Encrypt(new XElement("a")).DecryptorType.ShouldBe(typeof(NullXmlDecryptor));
+        var info = encryptor.Encrypt(new XElement("a"));
+        repository.StoreElement(info.EncryptedElement, "key");
+
+        info.DecryptorType.ShouldBe(typeof(NullXmlDecryptor));
+        repository.FailedOver.ShouldBeTrue("the ring moves to memory before the unwrapped key is stored");
+        store.Items.ShouldBeEmpty("SEC-018-01: a plaintext key never reaches the working store");
+        repository.GetAllElements().Count.ShouldBe(1);
     }
 
     // ---- a cookie from another ring ----

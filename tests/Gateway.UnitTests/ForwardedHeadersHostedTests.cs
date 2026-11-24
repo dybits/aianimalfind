@@ -152,6 +152,44 @@ public sealed class ForwardedHeadersHostedTests
         options.KnownIPNetworks.Count.ShouldBe(_privateRanges.Length);
     }
 
+    [Theory]
+    [InlineData("0.0.0.0/1")]
+    [InlineData("128.0.0.0/1")]
+    [InlineData("::/1")]
+    [InlineData("8000::/1")]
+    [InlineData("8.8.8.0/24")]
+    [InlineData("10.0.0.0/7")]
+    [InlineData("172.0.0.0/8")]
+    [InlineData("100.0.0.0/8")]
+    [Trait("AC", "FEAT-018/US-3/S6")]
+    public void NetworkOutsideThePrivateSpace_OrTooWide_IsRefused_NamingTheKey_NotTheValue(string network)
+    {
+        var exception = Should.Throw<GatewayConfigurationException>(() => ForwardedHeadersSetup.Configure(new ForwardedHeadersOptions(), [], [network], 1));
+
+        exception.Message.ShouldContain("ForwardedHeaders:KnownIPNetworks");
+        exception.Message.ShouldNotContain(network);
+    }
+
+    [Theory]
+    [InlineData("10.0.0.0/8")]
+    [InlineData("10.1.2.0/24")]
+    [InlineData("172.16.0.0/12")]
+    [InlineData("192.168.0.0/16")]
+    [InlineData("100.64.0.0/10")]
+    [InlineData("fc00::/7")]
+    [InlineData("fd12:3456::/32")]
+    [InlineData("127.0.0.0/8")]
+    [InlineData("::1/128")]
+    [Trait("AC", "FEAT-018/US-3/S6")]
+    public void NetworkInsideThePrivateSpace_IsAccepted(string network)
+    {
+        var options = new ForwardedHeadersOptions();
+
+        ForwardedHeadersSetup.Configure(options, [], [network], 1);
+
+        options.KnownIPNetworks.Count.ShouldBe(1);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-018/US-3/S6")]
     public void Configuration_ReadsTheLimit_DefaultsToOne_AndRefusesJunkNamingTheKey()

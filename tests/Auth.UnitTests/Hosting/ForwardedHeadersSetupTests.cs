@@ -55,7 +55,7 @@ public sealed class ForwardedHeadersSetupTests
     [Trait("AC", "US-6/S4")]
     public async Task Forward_RequestFromAKnownNetwork_UsesTheForwardedAddress()
     {
-        var context = await ForwardAsync("203.0.113.9", [], ["203.0.113.0/24"]);
+        var context = await ForwardAsync("192.168.9.9", [], ["192.168.9.0/24"]);
 
         context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("198.51.100.7"));
     }

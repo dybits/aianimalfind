@@ -57,6 +57,10 @@ public sealed class ContainerConfigurationTests
         yaml.ShouldContain("azureSubscription: sc-aianimalfind-dev");
         yaml.ShouldContain("ContainerImageTag=\"$(Build.BuildId)\"");
         yaml.ShouldContain("task.setsecret");
+        yaml.ShouldContain("ACR_NAME: $(AcrName)");
+        yaml.ShouldContain("ACR=\"$ACR_NAME\"");
+        yaml.ShouldContain("^[a-z0-9]{5,50}$");
+        yaml.ShouldNotContain("ACR=\"$(AcrName)\"");
         Regex.Count(yaml, "PublishContainer").ShouldBe(4);
         yaml.ShouldNotContain(":latest");
         yaml.ShouldNotContain("latest\"");

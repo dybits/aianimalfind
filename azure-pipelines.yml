@@ -103,13 +103,21 @@ stages:
           # Workload identity federation: no secret is stored. The registry token is short-lived, masked and never echoed.
           - task: AzureCLI@2
             displayName: Publish images to ACR (tag = build id)
+            # The value goes through the environment, never pasted into the script text (no script injection), and is checked before use.
+            # AcrName must not be settable at queue time (leave "Settable at queue time" off).
+            env:
+              ACR_NAME: $(AcrName)
             inputs:
               azureSubscription: sc-aianimalfind-dev
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
                 set -eu
-                ACR="$(AcrName)"
+                ACR="$ACR_NAME"
+                if ! [[ "$ACR" =~ ^[a-z0-9]{5,50}$ ]]; then
+                  echo "##vso[task.logissue type=error]AcrName is not a valid registry name."
+                  exit 1
+                fi
                 TOKEN=$(az acr login --name "$ACR" --expose-token --output tsv --query accessToken)
                 echo "##vso[task.setsecret]$TOKEN"
                 export DOTNET_CONTAINER_REGISTRY_UNAME=00000000-0000-0000-0000-000000000000

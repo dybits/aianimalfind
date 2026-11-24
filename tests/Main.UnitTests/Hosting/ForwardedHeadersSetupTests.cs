@@ -64,7 +64,7 @@ public sealed class ForwardedHeadersSetupTests
     public async Task Forward_RequestFromAKnownProxyOrNetwork_UsesTheForwardedAddressAndScheme()
     {
         var byProxy = await ForwardAsync("203.0.113.9", ["203.0.113.9"], []);
-        var byNetwork = await ForwardAsync("203.0.113.9", [], ["203.0.113.0/24"]);
+        var byNetwork = await ForwardAsync("192.168.9.9", [], ["192.168.9.0/24"]);
 
         byProxy.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("198.51.100.7"));
         byProxy.Request.Scheme.ShouldBe("https");

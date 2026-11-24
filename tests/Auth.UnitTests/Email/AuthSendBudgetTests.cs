@@ -77,13 +77,14 @@ public sealed class AuthSendBudgetTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1, true)]
-    [InlineData(0, false)]
+    [InlineData(1, false, true)]
+    [InlineData(0, false, false)]
+    [InlineData(0, true, true)]
     [Trait("AC", "FEAT-018/US-6/S1")]
-    public async Task Restore_SetsTheReserveFlag_FromTheDueCount(int due, bool expected)
+    public async Task Restore_SetsTheReserveFlagOnlyWhenDue_NeverClearsIt(int due, bool before, bool expected)
     {
         _store.Setup(s => s.GetSummaryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Summary(due));
-        _backlog.SetWaitingForBudget(!expected);
+        _backlog.SetWaitingForBudget(before);
 
         await Budget().EnsureRestoredAsync(Ct);
 

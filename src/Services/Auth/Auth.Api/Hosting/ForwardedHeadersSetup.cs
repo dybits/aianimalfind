@@ -62,6 +62,22 @@ internal static partial class ForwardedHeadersSetup
         LogTrustedProxySummary(logger, count, limit);
     }
 
+    /// <summary>The only address space a trusted proxy network may lie in (ADR-0028): RFC 1918, carrier-grade NAT, IPv6 unique local and loopback.</summary>
+    private static readonly System.Net.IPNetwork[] _allowedSpace =
+    [
+        System.Net.IPNetwork.Parse("10.0.0.0/8"),
+        System.Net.IPNetwork.Parse("172.16.0.0/12"),
+        System.Net.IPNetwork.Parse("192.168.0.0/16"),
+        System.Net.IPNetwork.Parse("100.64.0.0/10"),
+        System.Net.IPNetwork.Parse("fc00::/7"),
+        System.Net.IPNetwork.Parse("127.0.0.0/8"),
+        System.Net.IPNetwork.Parse("::1/128"),
+    ];
+
+    /// <summary>True when the whole network lies inside one allowed range, so two wide halves (0.0.0.0/1 and 128.0.0.0/1) cannot add up to trust-all.</summary>
+    internal static bool IsInsideAllowedSpace(System.Net.IPNetwork network) =>
+        _allowedSpace.Any(range => range.Contains(network.BaseAddress) && network.PrefixLength >= range.PrefixLength);
+
     internal static int ReadForwardLimit(IConfiguration configuration)
     {
         var raw = configuration[ForwardLimitKey];
@@ -115,10 +131,10 @@ internal static partial class ForwardedHeadersSetup
                 ? value
                 : throw new InvalidOperationException($"{KnownNetworksKey} contains an invalid network in CIDR notation.");
 
-            // Trusting every address would let any client choose the address the rate limits and the audit see (ADR-0028).
-            options.KnownIPNetworks.Add(parsed.PrefixLength == 0
-                ? throw new StartupConfigurationException($"{KnownNetworksKey} must not contain a network with prefix length 0.")
-                : parsed);
+            // Only private space may be trusted (SEC-018-05): a /0, or two /1 halves, would let any client choose the address the rate limits and the audit see.
+            options.KnownIPNetworks.Add(IsInsideAllowedSpace(parsed)
+                ? parsed
+                : throw new StartupConfigurationException($"{KnownNetworksKey} may only contain private, carrier-grade NAT, unique local or loopback networks."));
         }
     }
 

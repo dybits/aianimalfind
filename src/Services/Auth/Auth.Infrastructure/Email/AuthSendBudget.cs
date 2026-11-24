@@ -58,7 +58,12 @@ internal sealed class AuthSendBudget(
                 var summary = await scope.ServiceProvider.GetRequiredService<IDeletionConfirmationStore>().GetSummaryAsync(cancellationToken);
 
                 throttle.Seed(sends.Where(sent => sent > now - _hour));
-                backlog.SetWaitingForBudget(summary.Due > 0);
+                // Set only when true: clearing is the job of the pass, so a restore never hides a reserve that was just set.
+                if (summary.Due > 0)
+                {
+                    backlog.SetWaitingForBudget(true);
+                }
+
                 _restored = true;
                 AuthSendBudgetLog.Restored(logger, sends.Count, summary.Due > 0);
                 return true;

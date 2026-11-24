@@ -58,7 +58,7 @@ internal sealed class FallbackXmlRepository(IXmlRepository primary, ILogger logg
         }
     }
 
-    private void FailOver()
+    internal void FailOver()
     {
         if (!_failedOver)
         {
@@ -81,7 +81,8 @@ internal sealed class FallbackXmlEncryptor(IXmlEncryptor primary, FallbackXmlRep
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                // The vault key cannot be used: the ring is not stored in Azure either, so nothing leaves the process unwrapped.
+                // The vault key cannot be used: move the whole ring to memory FIRST, so the unwrapped key is never written to the real store.
+                repository.FailOver();
             }
         }
 
