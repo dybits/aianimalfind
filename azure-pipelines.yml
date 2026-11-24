@@ -1,5 +1,6 @@
 # CI for AIAnimalFind: build (warnings as errors), format check, unit tests, vulnerable-package check.
-# No service connection, variable group, secret or Azure resource is used (and none is needed).
+# Stage CI uses no service connection, variable group, secret or Azure resource. Stage Images (FEAT-018, ADR-0028) pushes the four images to ACR on main only,
+# with a workload identity federation service connection (no secret); it does nothing until the variable AcrName is set (after INFRA-010).
 trigger:
   branches:
     include:
@@ -22,51 +23,102 @@ variables:
 pool:
   vmImage: ubuntu-latest
 
-steps:
-  - task: UseDotNet@2
-    displayName: Install .NET SDK from global.json
-    inputs:
-      packageType: sdk
-      useGlobalJson: true
+stages:
+  - stage: CI
+    displayName: Build and test
+    jobs:
+      - job: Build
+        steps:
+        - task: UseDotNet@2
+          displayName: Install .NET SDK from global.json
+          inputs:
+            packageType: sdk
+            useGlobalJson: true
 
-  - task: Cache@2
-    displayName: Cache NuGet packages
-    inputs:
-      key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/packages.lock.json | **/*.csproj'
-      restoreKeys: |
-        nuget | "$(Agent.OS)"
-      path: $(NUGET_PACKAGES)
+        - task: Cache@2
+          displayName: Cache NuGet packages
+          inputs:
+            key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/packages.lock.json | **/*.csproj'
+            restoreKeys: |
+              nuget | "$(Agent.OS)"
+            path: $(NUGET_PACKAGES)
 
-  - script: dotnet restore AIAnimalFind.slnx --locked-mode
-    displayName: Restore (locked mode, packages.lock.json must be up to date)
+        - script: dotnet restore AIAnimalFind.slnx --locked-mode
+          displayName: Restore (locked mode, packages.lock.json must be up to date)
 
-  - script: dotnet build AIAnimalFind.slnx -c $(BuildConfiguration) --no-restore -warnaserror
-    displayName: Build (warnings as errors)
+        - script: dotnet build AIAnimalFind.slnx -c $(BuildConfiguration) --no-restore -warnaserror
+          displayName: Build (warnings as errors)
 
-  - script: dotnet format AIAnimalFind.slnx --verify-no-changes --no-restore
-    displayName: Verify formatting
+        - script: dotnet format AIAnimalFind.slnx --verify-no-changes --no-restore
+          displayName: Verify formatting
 
-  - script: >
-      dotnet test AIAnimalFind.slnx -c $(BuildConfiguration) --no-build
-      --logger trx --collect "XPlat Code Coverage"
-      --results-directory $(Agent.TempDirectory)/tr
-    displayName: Unit tests
+        - script: >
+            dotnet test AIAnimalFind.slnx -c $(BuildConfiguration) --no-build
+            --logger trx --collect "XPlat Code Coverage"
+            --results-directory $(Agent.TempDirectory)/tr
+          displayName: Unit tests
 
-  - task: PublishTestResults@2
-    displayName: Publish test results
-    condition: succeededOrFailed()
-    inputs:
-      testResultsFormat: VSTest
-      testResultsFiles: '**/*.trx'
-      searchFolder: $(Agent.TempDirectory)/tr
-      failTaskOnFailedTests: true
+        - task: PublishTestResults@2
+          displayName: Publish test results
+          condition: succeededOrFailed()
+          inputs:
+            testResultsFormat: VSTest
+            testResultsFiles: '**/*.trx'
+            searchFolder: $(Agent.TempDirectory)/tr
+            failTaskOnFailedTests: true
 
-  - task: PublishCodeCoverageResults@2
-    displayName: Publish code coverage
-    condition: succeededOrFailed()
-    inputs:
-      summaryFileLocation: $(Agent.TempDirectory)/tr/**/coverage.cobertura.xml
+        - task: PublishCodeCoverageResults@2
+          displayName: Publish code coverage
+          condition: succeededOrFailed()
+          inputs:
+            summaryFileLocation: $(Agent.TempDirectory)/tr/**/coverage.cobertura.xml
 
-  # Fails on any vulnerable package, on a failed run of the tool, on invalid output and on any reported problem.
-  - pwsh: ./tools/ci/check-vulnerable-packages.ps1 -Solution AIAnimalFind.slnx
-    displayName: Check for vulnerable packages
+        # Fails on any vulnerable package, on a failed run of the tool, on invalid output and on any reported problem.
+        - pwsh: ./tools/ci/check-vulnerable-packages.ps1 -Solution AIAnimalFind.slnx
+          displayName: Check for vulnerable packages
+
+  - stage: Images
+    displayName: Publish container images
+    dependsOn: CI
+    # Never on a pull request, never on another branch.
+    condition: and(succeeded('CI'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: ImagesNotConfigured
+        displayName: Images not configured
+        condition: eq(variables['AcrName'], '')
+        steps:
+          - script: echo "##vso[task.logissue type=warning]AcrName is not set - no image is published (INFRA-010 not applied)."
+            displayName: Warn that publishing is not configured
+      - job: PublishImages
+        displayName: Push the four images
+        condition: ne(variables['AcrName'], '')
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK from global.json
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+          - script: dotnet restore AIAnimalFind.slnx --locked-mode
+            displayName: Restore (locked mode)
+          # Workload identity federation: no secret is stored. The registry token is short-lived, masked and never echoed.
+          - task: AzureCLI@2
+            displayName: Publish images to ACR (tag = build id)
+            inputs:
+              azureSubscription: sc-aianimalfind-dev
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -eu
+                ACR="$(AcrName)"
+                TOKEN=$(az acr login --name "$ACR" --expose-token --output tsv --query accessToken)
+                echo "##vso[task.setsecret]$TOKEN"
+                export DOTNET_CONTAINER_REGISTRY_UNAME=00000000-0000-0000-0000-000000000000
+                export DOTNET_CONTAINER_REGISTRY_PWORD="$TOKEN"
+                dotnet publish src/Services/Auth/Auth.Api/Auth.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                echo "image: $ACR.azurecr.io/aianimalfind/auth:$(Build.BuildId)"
+                dotnet publish src/Services/Main/Main.Api/Main.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                echo "image: $ACR.azurecr.io/aianimalfind/main:$(Build.BuildId)"
+                dotnet publish src/Gateway/Gateway.Api/Gateway.Api.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                echo "image: $ACR.azurecr.io/aianimalfind/gateway:$(Build.BuildId)"
+                dotnet publish src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
+                echo "image: $ACR.azurecr.io/aianimalfind/web:$(Build.BuildId)"
