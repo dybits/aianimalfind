@@ -26,7 +26,9 @@ param deployOpenAi = true // false only if the Azure OpenAI quota check fails (V
 param anthropicSecretName = 'Anthropic--ApiKey' // placeholder created by CLI, value set by the human only
 param deployAiEventSubscription = true // INFRA-009: func code published 2026-11-24 (ListingStateTrigger + DailyMaintenance), blobs_extension key present
 
-param alertEmail = readEnvironmentVariable('AAF_ALERT_EMAIL')
+param emailDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-007, ACS sender role)
+
+param alertEmail =readEnvironmentVariable('AAF_ALERT_EMAIL')
 param deployBudget = true
 param budgetAmount = 8
 param budgetStartDate = '2026-11-01T00:00:00Z'

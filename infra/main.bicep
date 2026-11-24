@@ -60,6 +60,10 @@ param anthropicSecretName string = 'Anthropic--ApiKey'
 @description('Deploy the Event Grid subscription to the Blob trigger webhook (INFRA-005). Needs published function code (webhook validation) — false for a fresh environment until the first publish.')
 param deployAiEventSubscription bool = false
 
+// ---- ACS Email (INFRA-007, FEAT-011/012/013) ----
+@description('Object id of the developer Entra user who sends real mail from local Main/Auth (same user as the SQL Entra admin).')
+param emailDeveloperObjectId string
+
 // ---- Monitoring / cost ----
 @description('Email address that receives alert and budget notifications.')
 param alertEmail string
@@ -88,6 +92,7 @@ var tagsInfra002 = union(baseTags, { changeRequest: 'INFRA-002' })
 var tagsInfra003 = union(baseTags, { changeRequest: 'INFRA-003' })
 var tagsInfra004 = union(baseTags, { changeRequest: 'INFRA-004' })
 var tagsInfra005 = union(baseTags, { changeRequest: 'INFRA-005' })
+var tagsInfra007 = union(baseTags, { changeRequest: 'INFRA-007' })
 
 // One free-offer serverless database per service (max 10 free DBs per subscription). Each gets its own
 // free-amount alert; tags of a DB and its alert are pinned to the change request that created them.
@@ -124,6 +129,10 @@ var aiAppInsightsName = 'appi-aianimalfind-${env}-${suffix}'
 var aiOpenAiName = 'oai-aianimalfind-${env}-${suffix}'
 var aiSystemTopicName = 'evgt-aianimalfind-st-${env}-${suffix}'
 var aiFunctionResourceId = '${rg.id}/providers/Microsoft.Web/sites/${aiFunctionName}' // known before deployment
+
+// ACS Email names (INFRA-007): resources are 'global' with data location Europe
+var emailServiceName = 'ecs-aianimalfind-${env}-${suffix}'
+var communicationServiceName = 'acs-aianimalfind-${env}-${suffix}'
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: 'rg-aianimalfind-${env}-${suffix}'
@@ -336,6 +345,35 @@ module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if
   }
 }
 
+// ================= ACS Email — INFRA-007 (FEAT-011/012/013, ADR-0023/0024) =================
+// Entra-only sending (disableLocalAuth). Senders today: the developer user (local Main/Auth).
+// INFRA-010 appends the system-assigned identities of Auth and Main (principalType ServicePrincipal) to senderPrincipals.
+module acsEmailSenderRole 'modules/acsEmailSenderRole.bicep' = {
+  name: 'role-acs-email-sender-${env}-${suffix}'
+  params: {
+    resourceGroupName: rg.name
+  }
+}
+
+module acsEmail 'modules/communicationEmail.bicep' = {
+  name: 'acs-email-${env}-${suffix}'
+  scope: rg
+  params: {
+    emailServiceName: emailServiceName
+    communicationServiceName: communicationServiceName
+    dataLocation: 'Europe'
+    senderRoleDefinitionId: acsEmailSenderRole.outputs.roleDefinitionId
+    senderPrincipals: [
+      {
+        principalId: emailDeveloperObjectId
+        principalType: 'User'
+        purpose: 'Developer sends real mail from local Main/Auth (INFRA-007).'
+      }
+    ]
+    tags: union(tagsInfra007, { component: 'email' })
+  }
+}
+
 module budget 'modules/budget.bicep' = if (deployBudget) {
   name: 'budget-${env}'
   params: {
@@ -364,3 +402,5 @@ output aiOpenAiEndpoint string = deployOpenAi ? aiOpenAi!.outputs.endpoint : ''
 output aiSystemTopicName string = aiSystemTopic.outputs.topicName
 output listingStateContainerName string = aiDocuments.outputs.listingStateContainerName
 output aiResultsContainerName string = aiDocuments.outputs.aiResultsContainerName
+output emailAcsEndpoint string = acsEmail.outputs.acsEndpoint // -> Email:AcsEndpoint (Main, Auth; non-secret)
+output emailSenderAddress string = acsEmail.outputs.senderAddress // -> Email:SenderAddress (Main, Auth; non-secret)
