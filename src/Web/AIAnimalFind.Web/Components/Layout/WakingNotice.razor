@@ -19,5 +19,9 @@
     private int MaxWaitSeconds => (int)ColdStart.Value.MaxWait.TotalSeconds + 10;
 
     /// <summary>The current path and query, so the link comes back to the same page (a local path only).</summary>
-    private string TryAgainUrl => HttpContext is { } context ? context.Request.Path.ToString() + context.Request.QueryString : "/";
+    private string TryAgainUrl => LocalUrl(HttpContext is { } context ? context.Request.Path.ToString() + context.Request.QueryString : null);
+
+    /// <summary>Only a local path (one leading slash, not "//" or "/\") is used; anything else becomes the home page.</summary>
+    internal static string LocalUrl(string? value) =>
+        value is { Length: > 0 } && value[0] == '/' && (value.Length == 1 || (value[1] != '/' && value[1] != '\\')) ? value : "/";
 }

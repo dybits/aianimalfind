@@ -56,6 +56,19 @@ public sealed class WakingPagesTests : WebTestContext
         cut.FindAll("meta[http-equiv]").ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("/listings?x=1", "/listings?x=1")]
+    [InlineData("/", "/")]
+    [InlineData("//evil.example/x", "/")]
+    [InlineData("/\\evil.example", "/")]
+    [InlineData("https://evil.example", "/")]
+    [InlineData("listings", "/")]
+    [InlineData("", "/")]
+    [InlineData(null, "/")]
+    [Trait("AC", "FEAT-019/NFR-Security")]
+    public void WakingNotice_TryAgainUrl_IsALocalPathOnly(string? value, string expected) =>
+        WakingNotice.LocalUrl(value).ShouldBe(expected);
+
     [Fact]
     [Trait("AC", "FEAT-019/US-1/S1")]
     public void WakingNotice_WithoutAnHttpContext_LinksToTheHomePage()
