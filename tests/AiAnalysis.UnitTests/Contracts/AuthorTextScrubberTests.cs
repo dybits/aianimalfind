@@ -8,7 +8,9 @@ public sealed class AuthorTextScrubberTests
 {
     // Budget from the architecture (50 ms for a 2,000 character adversarial string, warm). The story asks for 5 ms on the Function host (manual M9);
     // CI machines are shared, so the automated bound is looser. If it flakes, raise this constant with a comment, do not delete the test.
-    private const int TimeBudgetMilliseconds = 50;
+    // Raised from 50 to 200 ms on 2026-11-26: main CI run 20261125.17 measured 54 ms for "+(+(+(" on a shared agent (the same code passed
+    // in every other run). Catastrophic backtracking would take seconds, so 200 ms still catches it.
+    private const int TimeBudgetMilliseconds = 200;
 
     [Theory]
     [Trait("AC", "FEAT-016/US-2/S1")]
