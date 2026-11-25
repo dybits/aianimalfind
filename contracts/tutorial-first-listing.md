@@ -4,7 +4,10 @@ This tutorial walks through a complete integration with the AIAnimalFind API: cr
 listing with a photo, find it in the search, read its possible matches, keep the session alive and close the listing when the
 pet is home. Every request below was run against a local system through the API gateway; the answers are the real ones,
 shortened where marked with `…`. Two exceptions: tokens are shortened, and the matches in step 5 are the documented example,
-because the AI analysis runs only in Azure (locally the list is empty).
+because the AI analysis needs the Claude API key, which is not set yet (the list is empty locally and in Azure).
+
+On 25 November 2026 every step (1-7 and the failure example) was run again through the gateway in Azure (getting-started,
+section 2) with the same status codes and fields. There, use `GATEWAY=` the Azure address and drop `-k`.
 
 Read [getting-started.md](getting-started.md) first for the base URL, tokens and error format.
 

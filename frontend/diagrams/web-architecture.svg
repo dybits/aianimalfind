@@ -103,7 +103,7 @@
   <!-- Downstream -->
   <rect x="300" y="574" width="250" height="92" rx="8" class="ext"/>
   <text x="314" y="598" class="h">API gateway (YARP)</text>
-  <text x="314" y="620" class="t">https://localhost:7401</text>
+  <text x="314" y="620" class="t">localhost:7401 / Azure Container App</text>
   <text x="314" y="640" class="s">routing, token check, rate limits</text>
   <text x="314" y="656" class="s">retries / timeouts (resilience)</text>
 

@@ -49,6 +49,23 @@ the same `ListingFormFields`, and every page that lists listings uses `ListingCa
    already belongs to a Found listing). Main answers with a problem: the mapper turns it into field errors or a message,
    and the page renders it.
 
+### Running in Azure
+
+Since 25 November 2026 Web runs in Azure Container Apps behind HTTPS:
+https://ca-aianimalfind-web-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io (the address changes when
+the project moves to another subscription). It scales to zero when idle, so the first page after a pause takes about 1-2
+minutes. What the hosted Web adds (FEAT-018, ADR-0028):
+
+- **Sign-in keys survive restarts**: the Data Protection key ring that protects the session and antiforgery cookies is kept
+  in a private Blob container and wrapped with a Key Vault key, so users stay signed in when the app sleeps or a new version
+  starts. A key ring that cannot be read stops the start-up instead of silently creating a new one.
+- **`/alive`**: an anonymous liveness endpoint for the platform's probes; it touches no database.
+- **Real client address**: forwarded headers are trusted only from private network ranges with a hop limit, so the
+  platform proxy is accepted and a header sent by a visitor is not.
+- **Start-up checks**: outside Development the app refuses to start with a wildcard `AllowedHosts`, a non-HTTPS service
+  address or a missing Data Protection setting.
+- It signs in to Blob and Key Vault with its own managed identity (no secret).
+
 ## 2. User flows
 
 ![User flows](diagrams/user-flows.svg)
@@ -160,10 +177,14 @@ accessibility attributes. Key components:
    value kept), and no page wider than the screen.
 
 How to run them: [tests/AIAnimalFind.Web.E2ETests/README.md](../tests/AIAnimalFind.Web.E2ETests/README.md). Both passed on
-the local system on 24 November 2026; the screenshots in this folder come from that run.
+the local system on 24 November 2026 (the screenshots in this folder come from that run) and against the live site in
+Azure on 25 November 2026 (`E2E_BASE_URL` set to the address in section 1; open the site once first, because the first
+request after a pause can take longer than the tests' 15-second page timeout).
 
 ## 7. Limits
 
-- The AI suggestions need the AI analysis, which runs only in Azure; on a local system the possible matches say the
-  analysis is not available (the microchip matches work).
+- The AI suggestions need the AI analysis (Azure Functions + the Claude API). The Function App is deployed, but the
+  Claude API key is not set yet, so on the live site and locally the possible matches say the analysis is not available
+  (the microchip matches work).
 - The end-to-end tests need the running system, so they are not part of the CI pipeline: there they are skipped.
+- On the live site the first page after a pause is slow (apps and databases wake up); later pages are fast.
