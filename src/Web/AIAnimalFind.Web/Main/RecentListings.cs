@@ -29,6 +29,12 @@ internal sealed class RecentListingsCache(TimeProvider time)
 
     private static readonly IReadOnlyList<ListingSummaryWire> _none = [];
 
+    /// <summary>
+    /// Returned by a load that ended in "the backend is waking up" (FEAT-019): the caller gets an empty list and nothing is stored, so the page that
+    /// reloads when the backend is ready does not meet a stored failure.
+    /// </summary>
+    internal static readonly IReadOnlyList<ListingSummaryWire> DoNotStore = new List<ListingSummaryWire>().AsReadOnly();
+
     // Not disposed on purpose: a singleton for the whole process, the semaphore never creates a wait handle, and a Dispose could race an in-flight Release.
     private readonly SemaphoreSlim _refill = new(1, 1);
     private Entry? _entry;
@@ -84,6 +90,11 @@ internal sealed class RecentListingsCache(TimeProvider time)
                 loaded = null;
             }
 
+            if (ReferenceEquals(loaded, DoNotStore))
+            {
+                return _none;
+            }
+
             var items = loaded ?? _none;
             Volatile.Write(ref _entry, new Entry(items, time.GetUtcNow() + (loaded is null ? FailureLifetime : SuccessLifetime)));
             return items;
@@ -128,7 +139,7 @@ internal sealed class RecentListings(IMainApiClient main, RecentListingsCache ca
         var result = await main.SearchListingsAnonymousAsync(new SearchListingsRequest(Sort: "newest", Page: 1, PageSize: Count), cancellationToken);
         if (!result.IsSuccess)
         {
-            return null;
+            return result.Failure.Reason == MainUnavailableReason.Waking ? RecentListingsCache.DoNotStore : null;
         }
 
         return [.. (result.Value.Items ?? []).Take(Count).Select(PublicCard)];

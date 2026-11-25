@@ -1,0 +1,23 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting.ColdStart
+@using Microsoft.Extensions.Options
+@inject IOptions<ColdStartOptions> ColdStart
+@* Shown instead of a list or a listing while the backend wakes up after an idle period (FEAT-019, ADR-0031). A script (wake.js) polls /wake/status and
+   reloads the page when the backend is ready; without script the "Try again" link does the same. Text and a link, no colour-only meaning, no meta refresh. *@
+
+<div class="notice" role="status" aria-live="polite" data-wake-status data-max-wait-seconds="@MaxWaitSeconds">
+    <p data-wake-text>@UiText.WakingText</p>
+    <p><a href="@TryAgainUrl" data-wake-retry>@UiText.WakingTryAgain</a></p>
+    <p data-wake-failed hidden>@UiText.WakingFailed</p>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    /// <summary>The longest the script polls: the overall wait plus ten seconds.</summary>
+    private int MaxWaitSeconds => (int)ColdStart.Value.MaxWait.TotalSeconds + 10;
+
+    /// <summary>The current path and query, so the link comes back to the same page (a local path only).</summary>
+    private string TryAgainUrl => HttpContext is { } context ? context.Request.Path.ToString() + context.Request.QueryString : "/";
+}

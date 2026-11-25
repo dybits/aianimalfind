@@ -261,7 +261,14 @@ else
 
     <div class="bleed-sheet">
         <h1>Listing</h1>
-        <p class="notice @(_throttled ? "notice-warn" : "notice-error")" role="status">@_message</p>
+        @if (_waking)
+        {
+            <WakingNotice />
+        }
+        else
+        {
+            <p class="notice @(_throttled ? "notice-warn" : "notice-error")" role="status">@_message</p>
+        }
     </div>
 }
 
@@ -271,6 +278,7 @@ else
     private string? _closeReason;
     private string _message = UiText.ListingsUnavailable;
     private bool _gone;
+    private bool _waking;
     private bool _notFound;
     private string? _actionMessage;
     private ConfirmInput _reopen = new();
@@ -315,6 +323,15 @@ else
             _listing = result.Value;
             _photos = [.. (_listing.Photos ?? []).OrderBy(photo => photo.Position)];
             _closeReason = UiText.CloseReasonText(_listing.CloseReason);
+            return;
+        }
+
+        if (result.Failure.Reason == MainUnavailableReason.Waking)
+        {
+            // The backend is waking up (FEAT-019): a notice that reloads the page when it is ready, not an error.
+            _waking = true;
+            SetStatus(StatusCodes.Status503ServiceUnavailable);
+            HttpContext?.Response.Headers.RetryAfter = "5";
             return;
         }
 

@@ -279,6 +279,7 @@ internal static class WebHostingExtensions
         app.MapListingPhotoProxy();
         app.MapContactAnswers();
         app.MapPlaceSearch();
+        app.MapWakeStatus();
 
         // The Google sign-in endpoint exists only when Google sign-in is switched on (it is also off in every environment without the setting).
         if (app.Services.GetRequiredService<IOptions<GoogleOptions>>().Value.Enabled)

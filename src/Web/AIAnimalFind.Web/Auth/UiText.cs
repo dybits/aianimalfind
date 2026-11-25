@@ -135,6 +135,11 @@ internal static class UiText
     public const string TryAgainInAMoment = "Your previous request is still being processed. Please try again in a moment.";
     public const string PublishingUnavailable = "Publishing is temporarily unavailable. Please try again in a moment.";
     public const string ListingsUnavailable = "Listings are temporarily unavailable. Please try again in a moment.";
+
+    // Cold start (FEAT-019, ADR-0031): shown while the backend wakes up after an idle period.
+    public const string WakingText = "The service is waking up, this can take up to a minute.";
+    public const string WakingTryAgain = "Try again";
+    public const string WakingFailed = "Something went wrong, please try again.";
     public const string UploadTooLarge = "The photos together are larger than 30 MB. Choose fewer or smaller photos.";
     public const string TooManyRequestsWithoutWait = "Too many requests. Please wait a moment and try again.";
 
