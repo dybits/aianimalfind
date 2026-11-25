@@ -179,7 +179,7 @@ public sealed class AuthApiClientColdStartTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "Q2")]
+    [Trait("AC", "FEAT-019/Q2")]
     public async Task Me_KeepsThePerCallTimeout_AndIsNeverRepeated()
     {
         var calls = 0;
@@ -197,7 +197,7 @@ public sealed class AuthApiClientColdStartTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "Q2")]
+    [Trait("AC", "FEAT-019/Q2")]
     public async Task Refresh_NotForwarded_IsNeverRepeated()
     {
         var handler = Sequence(() => Gateway503(), () => StubHttpMessageHandler.Reply(HttpStatusCode.OK, TokenJson));
@@ -209,7 +209,7 @@ public sealed class AuthApiClientColdStartTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "Q2")]
+    [Trait("AC", "FEAT-019/Q2")]
     public async Task Me_Ok_StillWorks()
     {
         var handler = Sequence(() => StubHttpMessageHandler.Reply(HttpStatusCode.OK, MeJson));

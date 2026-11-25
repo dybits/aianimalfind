@@ -11,6 +11,7 @@
                    Error="@FieldError(AuthFailure.PasswordField)" Autofocus="@(FocusField == AuthFailure.PasswordField)" />
 
     <SubmitButton Label="Sign in" RetryAfter="_failure?.RetryAfter" />
+    <WaitNotice />
 </EditForm>
 
 @code {

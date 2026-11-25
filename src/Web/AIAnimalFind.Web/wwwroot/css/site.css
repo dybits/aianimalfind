@@ -942,6 +942,7 @@ details[open] > summary .chev {
 }
 
 .notice,
+.wake-notice,
 .error-summary {
   display: flex;
   gap: var(--s3);

@@ -30,6 +30,7 @@
     <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" TypeFromLink="@TypeFromLink" />
 
     <SubmitButton Label="Publish listing" WaitLabel="@UiText.Publishing" RetryAfter="_errors.RetryAfter" />
+    <WaitNotice />
 </EditForm>
 
 @code {
