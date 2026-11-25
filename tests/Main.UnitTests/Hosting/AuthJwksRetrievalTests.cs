@@ -179,7 +179,7 @@ public sealed class AuthJwksRetrievalTests : IDisposable
 
         client.Timeout.ShouldBe(Timeout.InfiniteTimeSpan);
         client.MaxResponseContentBufferSize.ShouldBe(64 * 1024);
-        AuthJwksDocumentRetriever.FetchTimeout.ShouldBe(TimeSpan.FromSeconds(5));
+        AuthJwksDocumentRetriever.FetchTimeout.ShouldBe(TimeSpan.FromSeconds(30));
         Should.Throw<ArgumentNullException>(() => AuthJwksDocumentRetriever.Configure(null!));
     }
 
