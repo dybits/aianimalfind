@@ -120,6 +120,58 @@ public sealed class ForwardedHeadersHostedTests
         context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.5"));
     }
 
+    // M4 (FEAT-019 post-merge): hosted limit is 3 in every app. A request that wakes an app from zero gets one more private platform hop
+    // (100.100.0.x) to the right of the browser address; with the old limits the walk ended inside private space and the audit showed 100.100.0.103.
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-2")]
+    public async Task HostedLimit3_ColdStartWithAnExtraPlatformHop_StillYieldsTheBrowserAddress()
+    {
+        var context = await ForwardAsync("100.100.0.7", "203.0.113.5, 100.100.0.9, 100.100.0.103", _privateRanges, 3);
+
+        context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.5"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-2")]
+    public async Task HostedLimit3_WarmRequest_StillYieldsTheBrowserAddress()
+    {
+        var context = await ForwardAsync("100.100.0.7", "203.0.113.5, 100.100.0.103", _privateRanges, 3);
+
+        context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.5"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-2")]
+    public async Task OldLimit2_ColdStartWithAnExtraPlatformHop_EndsInsidePrivateSpace_TheDefectThatWasSeen()
+    {
+        var context = await ForwardAsync("100.100.0.7", "203.0.113.5, 100.100.0.9, 100.100.0.103", _privateRanges, 2);
+
+        context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("100.100.0.9"), "two entries are read and both are platform addresses");
+    }
+
+    [Theory]
+    [InlineData("198.51.100.200, 10.1.1.1, 203.0.113.77")]
+    [InlineData("10.0.0.66, 172.16.0.5, 203.0.113.77")]
+    [InlineData("198.51.100.200, 203.0.113.77, 100.100.0.103")]
+    [InlineData("10.0.0.66, 10.0.0.67, 203.0.113.77, 100.100.0.9, 100.100.0.103")]
+    [Trait("AC", "FEAT-019/US-2")]
+    public async Task HostedLimit3_SpoofedEntriesToTheLeftOfTheFirstPublicAddress_AreNeverRead(string forwardedFor)
+    {
+        var context = await ForwardAsync("100.100.0.7", forwardedFor, _privateRanges, 3);
+
+        context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.77"), "the first public address from the right is the one the platform wrote");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-2")]
+    public async Task HostedLimit3_DirectRequestFromAPublicPeer_WithASpoofedHeader_KeepsTheConnectingAddress()
+    {
+        var context = await ForwardAsync("203.0.113.50", "198.51.100.1, 100.100.0.9, 100.100.0.103", _privateRanges, 3);
+
+        context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.50"));
+    }
+
     [Theory]
     [InlineData("0.0.0.0/0")]
     [InlineData("::/0")]
