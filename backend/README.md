@@ -113,21 +113,30 @@ All services answer every error in one format, **RFC 9457 ProblemDetails** (`app
 
 ## 7. Deployment
 
-**Status: the services are not running in production at the moment.** This requirement is **not met** today.
+**Status: met.** Since 25 November 2026 the whole system runs in Azure and is reachable by external users:
 
-- The project ran on an **Azure for Students** subscription ($100 credit). In October 2026 the following was deployed with
-  Bicep (`infra/`, change requests INFRA-001..006): the Azure SQL server with the `auth`, `main` and `ai` databases, Key Vault,
-  Blob Storage for photos and AI documents, Log Analytics and Application Insights, Azure OpenAI, Event Grid, and the
-  **AiAnalysis Function App with its code** (Flex Consumption).
-- **Auth, Main, the gateway and Web were never hosted**: their hosting (Azure Container Apps) was an open decision, and they
-  ran with `dotnet run` against the Azure databases.
-- On **28 October 2026** the subscription's credit period ended and it was disabled; since then the resources are stopped
-  (kept until 31 January 2027) and the work is done locally on SQL Server LocalDB, where the whole system runs (see the
-  repository `README.md` and the end-to-end tests of Web).
+- **Web site:** https://ca-aianimalfind-web-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io
+  (the address belongs to the current subscription and changes when the project moves to a new one).
+- **Hosting:** Azure Container Apps (consumption plan, ADR-0028): the **gateway** and **Web** have public HTTPS ingress;
+  **Auth** and **Main** have internal ingress only and are not reachable from the internet. Every app runs one replica at
+  most and scales to zero when idle (the first request after a pause takes about 1-2 minutes while the apps and the
+  serverless databases wake up).
+- **AiAnalysis:** Azure Functions (Flex Consumption), triggered by Event Grid when Main writes a listing document.
+- **Data:** Azure SQL Database (free offer), one database per service (`auth`, `main`, `ai`); Blob Storage for photos and
+  documents; Key Vault for the few secrets; Azure Communication Services for e-mail.
+- **No passwords between services and resources:** every app has its own managed identity with the smallest roles it
+  needs (SQL contained users from Entra ID, Key Vault, Blob, ACS, image pull from the registry).
+- **Delivery:** `azure-pipelines.yml` builds with warnings as errors, checks formatting, runs the unit tests and the
+  vulnerable-package check; on `main` it then publishes the four container images to Azure Container Registry (workload
+  identity federation, no secret). The infrastructure is Bicep (`infra/`), changed only through approved change
+  requests (what-if first): INFRA-007 (e-mail), INFRA-008 (rebuild), INFRA-009 (Event Grid), INFRA-010 (hosting).
+- **Checked on the live site:** the two Playwright browser tests (`tests/AIAnimalFind.Web.E2ETests`, run with
+  `E2E_BASE_URL` set to the address above) pass: registration, sign-in, publishing a lost listing with a photo, finding
+  it in the public search, and the phone layout of the publish form.
 
-What is needed to meet it: an active subscription, then one INFRA change request for Azure Container Apps (consumption
-plan) for Auth, Main, the gateway and Web with Managed Identities (no secrets: Key Vault and SQL through Entra ID), and a
-deployment stage in `azure-pipelines.yml` after the existing build, test and vulnerability checks.
+History: the first Azure for Students subscription was disabled on 28 October 2026 when its credit period ended; the
+resources were rebuilt from the same Bicep in a new subscription (runbook `docs/infra/subscription-migration-runbook.md`,
+kept outside the repository).
 
 ## 8. Unit tests and code coverage
 
