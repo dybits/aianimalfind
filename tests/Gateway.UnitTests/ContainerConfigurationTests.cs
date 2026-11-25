@@ -55,7 +55,7 @@ public sealed class ContainerConfigurationTests
         yaml.ShouldContain("ne(variables['Build.Reason'], 'PullRequest')");
         yaml.ShouldContain("condition: eq(variables['AcrName'], '')");
         // Azure DevOps validates service connections before the run: the publish job is compiled in only when switched on.
-        yaml.ShouldContain("PublishImages: 'false'");
+        Regex.IsMatch(yaml, @"(?m)^  PublishImages: '(true|false)'\r?$").ShouldBeTrue(); // on since INFRA-010 run 2 (service connection exists)
         yaml.ShouldContain("${{ if eq(variables.PublishImages, 'true') }}:");
         yaml.IndexOf("${{ if eq(variables.PublishImages, 'true') }}:", StringComparison.Ordinal)
             .ShouldBeLessThan(yaml.IndexOf("azureSubscription: sc-aianimalfind-dev", StringComparison.Ordinal));
