@@ -28,6 +28,15 @@ param deployAiEventSubscription = true // INFRA-009: func code published 2026-11
 
 param emailDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-007, ACS sender role)
 
+// ---- Hosting (INFRA-010) ----
+// '' = placeholder image (bootstrap run). After the pipeline pushed the images: the build id, e.g. AAF_IMAGE_TAG=1234.
+param appImageTag = readEnvironmentVariable('AAF_IMAGE_TAG', '')
+param googleClientId = '729125883378-vd577nc3pg89euvahc5hglee0gk50bpp.apps.googleusercontent.com' // public OAuth client id, not a secret
+param authBootstrapAdminEmail = readEnvironmentVariable('AAF_BOOTSTRAP_ADMIN_EMAIL', '') // personal: first hosted start only, then unset
+// Shown by Azure DevOps when the human creates sc-aianimalfind-dev (manual workload identity federation); empty until then.
+param pipelineFederatedIssuer = readEnvironmentVariable('AAF_ADO_WIF_ISSUER', '')
+param pipelineFederatedSubject = readEnvironmentVariable('AAF_ADO_WIF_SUBJECT', '')
+
 param alertEmail =readEnvironmentVariable('AAF_ALERT_EMAIL')
 param deployBudget = true
 param budgetAmount = 8

@@ -64,6 +64,22 @@ param deployAiEventSubscription bool = false
 @description('Object id of the developer Entra user who sends real mail from local Main/Auth (same user as the SQL Entra admin).')
 param emailDeveloperObjectId string
 
+// ---- Hosting: Container Apps + ACR (INFRA-010, FEAT-018, ADR-0028) ----
+@description('Image tag (= Azure DevOps build id) of the four app images in ACR. Empty = public placeholder image (bootstrap, before the pipeline pushed images).')
+param appImageTag string = ''
+
+@description('Public OAuth client id of Google sign-in (not a secret). Empty = Google sign-in off in Auth and Web.')
+param googleClientId string = ''
+
+@description('E-mail of the first admin (RoleManagement:BootstrapAdminEmail, Auth). Set only for the first hosted start, then empty again.')
+param authBootstrapAdminEmail string = ''
+
+@description('Issuer of the Azure DevOps service connection sc-aianimalfind-dev (workload identity federation). Empty = no federated credential yet.')
+param pipelineFederatedIssuer string = ''
+
+@description('Subject identifier of the Azure DevOps service connection sc-aianimalfind-dev. Empty = no federated credential yet.')
+param pipelineFederatedSubject string = ''
+
 // ---- Monitoring / cost ----
 @description('Email address that receives alert and budget notifications.')
 param alertEmail string
@@ -93,6 +109,7 @@ var tagsInfra003 = union(baseTags, { changeRequest: 'INFRA-003' })
 var tagsInfra004 = union(baseTags, { changeRequest: 'INFRA-004' })
 var tagsInfra005 = union(baseTags, { changeRequest: 'INFRA-005' })
 var tagsInfra007 = union(baseTags, { changeRequest: 'INFRA-007' })
+var tagsInfra010 = union(baseTags, { changeRequest: 'INFRA-010' })
 
 // One free-offer serverless database per service (max 10 free DBs per subscription). Each gets its own
 // free-amount alert; tags of a DB and its alert are pinned to the change request that created them.
@@ -133,6 +150,20 @@ var aiFunctionResourceId = '${rg.id}/providers/Microsoft.Web/sites/${aiFunctionN
 // ACS Email names (INFRA-007): resources are 'global' with data location Europe
 var emailServiceName = 'ecs-aianimalfind-${env}-${suffix}'
 var communicationServiceName = 'acs-aianimalfind-${env}-${suffix}'
+
+// Hosting names (INFRA-010). Resource ids are known before deployment (deterministic role assignment names).
+var registryName = 'craianimalfind${env}${suffix}'
+var containerEnvName = 'cae-aianimalfind-${env}-${suffix}'
+var pipelineIdentityName = 'id-aianimalfind-pipeline-${env}-${suffix}'
+var authAppName = 'ca-aianimalfind-auth-${env}-${suffix}'
+var mainAppName = 'ca-aianimalfind-main-${env}-${suffix}'
+var gatewayAppName = 'ca-aianimalfind-gw-${env}-${suffix}'
+var webAppName = 'ca-aianimalfind-web-${env}-${suffix}'
+var authAppId = '${rg.id}/providers/Microsoft.App/containerApps/${authAppName}'
+var mainAppId = '${rg.id}/providers/Microsoft.App/containerApps/${mainAppName}'
+var gatewayAppId = '${rg.id}/providers/Microsoft.App/containerApps/${gatewayAppName}'
+var webAppId = '${rg.id}/providers/Microsoft.App/containerApps/${webAppName}'
+var pipelineIdentityId = '${rg.id}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/${pipelineIdentityName}'
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: 'rg-aianimalfind-${env}-${suffix}'
@@ -345,9 +376,305 @@ module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if
   }
 }
 
+// ================= Hosting — INFRA-010 (FEAT-018, ADR-0028) =================
+// Bootstrap order (R4): run 1 with appImageTag = '' creates ACR, the environment, the four apps on a public placeholder
+// image, every identity and role (AcrPull included). The pipeline then pushes the images (tag = build id), and run 2 with
+// appImageTag = <build id> switches all four apps to ACR (identity pull) with port 8080 and the /alive probes.
+// Bicep owns the app definition; the pipeline only pushes (ADR-0028 decision 2b).
+
+module pipelineIdentity 'modules/pipelineIdentity.bicep' = {
+  name: 'id-pipeline-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    identityName: pipelineIdentityName
+    federatedIssuer: pipelineFederatedIssuer
+    federatedSubject: pipelineFederatedSubject
+    tags: union(tagsInfra010, { component: 'pipeline-identity' })
+  }
+}
+
+module registry 'modules/containerRegistry.bicep' = {
+  name: 'cr-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    registryName: registryName
+    pushPrincipalId: pipelineIdentity.outputs.principalId
+    pushPrincipalResourceId: pipelineIdentityId
+    tags: union(tagsInfra010, { component: 'registry' })
+  }
+}
+
+module containerEnv 'modules/containerAppsEnvironment.bicep' = {
+  name: 'cae-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    environmentName: containerEnvName
+    logAnalyticsWorkspaceId: logAnalytics.outputs.workspaceId
+    tags: union(tagsInfra010, { component: 'hosting' })
+  }
+}
+
+// Host names: external apps <app>.<defaultDomain>, internal apps <app>.internal.<defaultDomain> (https, platform certificates).
+var envDomain = containerEnv.outputs.defaultDomain
+var authHost = '${authAppName}.internal.${envDomain}'
+var mainHost = '${mainAppName}.internal.${envDomain}'
+var gatewayHost = '${gatewayAppName}.${envDomain}'
+var webHost = '${webAppName}.${envDomain}'
+var registryServer = registry.outputs.loginServer
+
+// FEAT-018 section 3.3 - all values are non-secret. Secrets stay in Key Vault (only Auth reads it, in code).
+var forwardedNetworks = [
+  { name: 'ForwardedHeaders__KnownIPNetworks__0', value: '10.0.0.0/8' }
+  { name: 'ForwardedHeaders__KnownIPNetworks__1', value: '172.16.0.0/12' }
+  { name: 'ForwardedHeaders__KnownIPNetworks__2', value: '192.168.0.0/16' }
+  { name: 'ForwardedHeaders__KnownIPNetworks__3', value: '100.64.0.0/10' }
+  { name: 'ForwardedHeaders__KnownIPNetworks__4', value: 'fc00::/7' }
+]
+var commonEnv = concat(
+  [
+    { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+  ],
+  forwardedNetworks
+)
+var googleEnabled = !empty(googleClientId)
+var googleEnv = googleEnabled
+  ? [
+      { name: 'Authentication__Google__Enabled', value: 'true' }
+      { name: 'Authentication__Google__ClientId', value: googleClientId }
+    ]
+  : [
+      { name: 'Authentication__Google__Enabled', value: 'false' }
+    ]
+var emailEnv = [
+  { name: 'Email__Provider', value: 'Acs' }
+  { name: 'Email__AcsEndpoint', value: acsEmail.outputs.acsEndpoint }
+  { name: 'Email__SenderAddress', value: acsEmail.outputs.senderAddress }
+  { name: 'Email__SenderDisplayName', value: 'AIAnimalFind' }
+  { name: 'Email__WebBaseUrl', value: 'https://${webHost}' }
+]
+var sqlConnection = 'Server=tcp:${sql.outputs.serverFqdn},1433;Database={0};Authentication=Active Directory Managed Identity;Encrypt=Strict;Connect Timeout=60'
+var mainInternalAudience = 'aianimalfind-main-internal'
+
+var authEnv = concat(
+  commonEnv,
+  [
+    { name: 'AllowedHosts', value: authHost }
+    { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
+    { name: 'KeyVault__Uri', value: keyVault.outputs.vaultUri }
+    { name: 'Jwt__Issuer', value: 'https://${authHost}' }
+    { name: 'Erasure__MainBaseUrl', value: 'https://${mainHost}' }
+    { name: 'Erasure__ServiceTokenAudience', value: mainInternalAudience }
+    { name: 'Database__ApplyMigrationsOnStartup', value: 'false' }
+  ],
+  emailEnv,
+  googleEnv,
+  empty(authBootstrapAdminEmail) ? [] : [{ name: 'RoleManagement__BootstrapAdminEmail', value: authBootstrapAdminEmail }]
+)
+
+var mainEnv = concat(
+  commonEnv,
+  [
+    { name: 'AllowedHosts', value: mainHost }
+    { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
+    { name: 'ConnectionStrings__MainDb', value: format(sqlConnection, 'main') }
+    { name: 'Storage__BlobEndpoint', value: storage.outputs.blobEndpoint }
+    { name: 'Storage__PhotosContainer', value: storage.outputs.photosContainerName }
+    { name: 'Jwt__Issuer', value: 'https://${authHost}' }
+    { name: 'Jwt__Audience', value: 'aianimalfind-api' }
+    { name: 'Jwt__InternalAudience', value: mainInternalAudience }
+    { name: 'Jwt__InternalCaller', value: 'service:auth' }
+    { name: 'AuthApi__BaseUrl', value: 'https://${authHost}/' }
+    { name: 'Database__ApplyMigrationsOnStartup', value: 'false' }
+  ],
+  emailEnv
+)
+
+var gatewayEnv = concat(
+  commonEnv,
+  [
+    { name: 'AllowedHosts', value: gatewayHost }
+    { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
+    { name: 'Jwt__Issuer', value: 'https://${authHost}' }
+    { name: 'Jwt__Audience', value: 'aianimalfind-api' }
+    { name: 'Jwt__JwksUrl', value: 'https://${authHost}/.well-known/jwks.json' }
+    { name: 'ReverseProxy__Clusters__auth__Destinations__auth-1__Address', value: 'https://${authHost}/' }
+    { name: 'ReverseProxy__Clusters__main__Destinations__main-1__Address', value: 'https://${mainHost}/' }
+  ]
+)
+
+var webEnv = concat(
+  commonEnv,
+  [
+    { name: 'AllowedHosts', value: webHost }
+    { name: 'ForwardedHeaders__ForwardLimit', value: '1' }
+    { name: 'AuthApi__BaseUrl', value: 'https://${gatewayHost}/' }
+    { name: 'MainApi__BaseUrl', value: 'https://${gatewayHost}/' }
+    { name: 'DataProtection__BlobUri', value: 'https://${photosStorageName}.blob.${environment().suffixes.storage}/dataprotection/web/keys.xml' }
+    { name: 'DataProtection__KeyUri', value: '${keyVault.outputs.vaultUri}keys/web-dataprotection' }
+  ],
+  googleEnv
+)
+
+module authApp 'modules/containerApp.bicep' = {
+  name: 'ca-auth-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    appName: authAppName
+    environmentId: containerEnv.outputs.environmentId
+    external: false
+    hostName: authHost
+    registryServer: registryServer
+    repository: 'aianimalfind/auth'
+    imageTag: appImageTag
+    cpu: '0.25'
+    memory: '0.5Gi'
+    envVars: authEnv
+    tags: union(tagsInfra010, { component: 'auth-api' })
+  }
+}
+
+module mainApp 'modules/containerApp.bicep' = {
+  name: 'ca-main-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    appName: mainAppName
+    environmentId: containerEnv.outputs.environmentId
+    external: false
+    hostName: mainHost
+    registryServer: registryServer
+    repository: 'aianimalfind/main'
+    imageTag: appImageTag
+    cpu: '0.5'
+    memory: '1Gi' // SkiaSharp image processing
+    envVars: mainEnv
+    tags: union(tagsInfra010, { component: 'main-api' })
+  }
+}
+
+module gatewayApp 'modules/containerApp.bicep' = {
+  name: 'ca-gw-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    appName: gatewayAppName
+    environmentId: containerEnv.outputs.environmentId
+    external: true
+    hostName: gatewayHost
+    registryServer: registryServer
+    repository: 'aianimalfind/gateway'
+    imageTag: appImageTag
+    cpu: '0.25'
+    memory: '0.5Gi'
+    envVars: gatewayEnv
+    tags: union(tagsInfra010, { component: 'gateway' })
+  }
+}
+
+module webApp 'modules/containerApp.bicep' = {
+  name: 'ca-web-${env}-${suffix}'
+  scope: rg
+  params: {
+    location: location
+    appName: webAppName
+    environmentId: containerEnv.outputs.environmentId
+    external: true
+    hostName: webHost
+    registryServer: registryServer
+    repository: 'aianimalfind/web'
+    imageTag: appImageTag
+    cpu: '0.25'
+    memory: '0.5Gi'
+    envVars: webEnv
+    stickySessions: true // Blazor Server circuits
+    maxReplicas: 1 // BR-2: in-memory circuits and key cache
+    tags: union(tagsInfra010, { component: 'web' })
+  }
+}
+
+module acrPull 'modules/acrPullAssignments.bicep' = {
+  name: 'role-acrpull-${env}-${suffix}'
+  scope: rg
+  params: {
+    registryName: registry.outputs.registryName
+    pullers: [
+      { principalId: authApp.outputs.principalId, principalResourceId: authAppId, purpose: 'Auth pulls its image (INFRA-010).' }
+      { principalId: mainApp.outputs.principalId, principalResourceId: mainAppId, purpose: 'Main pulls its image (INFRA-010).' }
+      { principalId: gatewayApp.outputs.principalId, principalResourceId: gatewayAppId, purpose: 'Gateway pulls its image (INFRA-010).' }
+      { principalId: webApp.outputs.principalId, principalResourceId: webAppId, purpose: 'Web pulls its image (INFRA-010).' }
+    ]
+  }
+}
+
+module webDataProtection 'modules/webDataProtection.bicep' = {
+  name: 'web-dataprotection-${env}-${suffix}'
+  scope: rg
+  params: {
+    storageAccountName: storage.outputs.accountName
+    vaultName: keyVault.outputs.vaultName
+    webPrincipalId: webApp.outputs.principalId
+    webResourceId: webAppId
+    tags: union(tagsInfra010, { component: 'web-dataprotection' })
+  }
+}
+
+module mainStorageRoles 'modules/mainStorageRoles.bicep' = {
+  name: 'role-main-storage-${env}-${suffix}'
+  scope: rg
+  params: {
+    storageAccountName: storage.outputs.accountName
+    photosContainerName: storage.outputs.photosContainerName
+    listingStateContainerName: aiDocuments.outputs.listingStateContainerName
+    aiResultsContainerName: aiDocuments.outputs.aiResultsContainerName
+    mainPrincipalId: mainApp.outputs.principalId
+    mainResourceId: mainAppId
+  }
+}
+
+// Auth: list secret names (metadata only) + read exactly its two secrets (AuthSecrets.ConfigurationKeys).
+module authVaultMetadata 'modules/keyVaultMetadataReader.bicep' = {
+  name: 'kv-meta-auth-${env}-${suffix}'
+  scope: rg
+  params: {
+    vaultName: keyVault.outputs.vaultName
+    principalId: authApp.outputs.principalId
+    principalResourceId: authAppId
+    purpose: 'Hosted Auth lists secret names for its allow-list provider; no values (INFRA-010).'
+  }
+}
+
+module authSecretJwt 'modules/keyVaultSecretReader.bicep' = {
+  name: 'kv-secret-auth-jwt-${env}-${suffix}'
+  scope: rg
+  params: {
+    vaultName: keyVault.outputs.vaultName
+    secretName: 'Jwt--SigningKey--PrivateKeyPem'
+    principalId: authApp.outputs.principalId
+    principalResourceId: authAppId
+    purpose: 'Hosted Auth reads its JWT signing key only (INFRA-010, secret scope).'
+  }
+}
+
+module authSecretDb 'modules/keyVaultSecretReader.bicep' = {
+  name: 'kv-secret-auth-db-${env}-${suffix}'
+  scope: rg
+  params: {
+    vaultName: keyVault.outputs.vaultName
+    secretName: 'ConnectionStrings--AuthDb'
+    principalId: authApp.outputs.principalId
+    principalResourceId: authAppId
+    purpose: 'Hosted Auth reads its (credential-free) SQL connection string only (INFRA-010, secret scope).'
+  }
+}
+
 // ================= ACS Email — INFRA-007 (FEAT-011/012/013, ADR-0023/0024) =================
 // Entra-only sending (disableLocalAuth). Senders today: the developer user (local Main/Auth).
-// INFRA-010 appends the system-assigned identities of Auth and Main (principalType ServicePrincipal) to senderPrincipals.
+// INFRA-010 assigns the same role to the Auth and Main system identities in module acsSenders (below; a separate
+// module because the apps read the ACS outputs - appending them here would be a dependency cycle).
 module acsEmailSenderRole 'modules/acsEmailSenderRole.bicep' = {
   name: 'role-acs-email-sender-${env}-${suffix}'
   params: {
@@ -371,6 +698,19 @@ module acsEmail 'modules/communicationEmail.bicep' = {
       }
     ]
     tags: union(tagsInfra007, { component: 'email' })
+  }
+}
+
+module acsSenders 'modules/acsEmailSenders.bicep' = {
+  name: 'role-acs-senders-apps-${env}-${suffix}'
+  scope: rg
+  params: {
+    communicationServiceName: acsEmail.outputs.communicationServiceName
+    senderRoleDefinitionId: acsEmailSenderRole.outputs.roleDefinitionId
+    senders: [
+      { principalId: authApp.outputs.principalId, principalResourceId: authAppId, purpose: 'Hosted Auth sends verification/deletion mail (INFRA-010).' }
+      { principalId: mainApp.outputs.principalId, principalResourceId: mainAppId, purpose: 'Hosted Main sends notification mail (INFRA-010).' }
+    ]
   }
 }
 
@@ -404,3 +744,17 @@ output listingStateContainerName string = aiDocuments.outputs.listingStateContai
 output aiResultsContainerName string = aiDocuments.outputs.aiResultsContainerName
 output emailAcsEndpoint string = acsEmail.outputs.acsEndpoint // -> Email:AcsEndpoint (Main, Auth; non-secret)
 output emailSenderAddress string = acsEmail.outputs.senderAddress // -> Email:SenderAddress (Main, Auth; non-secret)
+// INFRA-010 (non-secret)
+output registryName string = registry.outputs.registryName // -> pipeline variable AcrName
+output registryLoginServer string = registryServer
+output containerEnvDefaultDomain string = envDomain
+output webUrl string = 'https://${webHost}' // -> Google OAuth authorised JavaScript origin (P8)
+output gatewayUrl string = 'https://${gatewayHost}'
+output authInternalUrl string = 'https://${authHost}'
+output mainInternalUrl string = 'https://${mainHost}'
+output appImages array = [authApp.outputs.image, mainApp.outputs.image, gatewayApp.outputs.image, webApp.outputs.image]
+output pipelineIdentityClientId string = pipelineIdentity.outputs.clientId // -> service connection (manual WIF)
+output pipelineIdentityName string = pipelineIdentity.outputs.identityName
+// Managed identity names = Container App names (used by CREATE USER ... FROM EXTERNAL PROVIDER)
+output authIdentityName string = authAppName
+output mainIdentityName string = mainAppName
