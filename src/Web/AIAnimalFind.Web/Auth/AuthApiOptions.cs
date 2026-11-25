@@ -14,7 +14,8 @@ internal sealed class AuthApiOptions
     public string? BaseUrl { get; set; }
 
     /// <summary>
-    /// Per-call timeout. Above Auth's 60 s SQL connect timeout so that a serverless database resume does not turn a refresh
+    /// Per-call timeout of refresh, "me", confirm-email and resend. Register, login and Google sign-in do <b>not</b> use it: they wait within
+    /// <c>ColdStart:MaxWait</c> (120 s) for a cold start (ADR-0031). Above Auth's 60 s SQL connect timeout so that a serverless database resume does not turn a refresh
     /// into an indeterminate result.
     /// </summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(65);

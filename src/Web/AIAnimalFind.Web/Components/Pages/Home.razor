@@ -122,6 +122,8 @@ else if (_recent.Count > 0)
         // Never fails and never throws: any problem is an empty list.
         _recent = await Recent.GetAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
 
+        // Only when the strip would be empty: with listings from a fresh answer there is nothing to wait for. With none, the hero and the links
+        // stay and the strip says "waking up" (the page is a normal 200, not an error).
         // The backend is waking up after an idle period (FEAT-019): the page stays a normal 200, the strip says so and reloads when ready.
         _waking = _recent.Count == 0 && ColdStart.Current == ColdStartState.Waking;
     }

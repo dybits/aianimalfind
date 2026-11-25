@@ -64,6 +64,9 @@ internal sealed class ColdStartGate(TimeProvider time, IOptions<ColdStartOptions
         }
     }
 
+    // Invariant: Waking has no expiry of its own. It always ends, because the single probe is bounded by MaxWait (and by ApplicationStopping)
+    // and calls CompleteWake in every case, success or not.
+
     /// <summary>True for exactly one caller while the state is <see cref="ColdStartState.Unknown"/>: that caller starts the probe.</summary>
     public bool TryBeginWake()
     {
