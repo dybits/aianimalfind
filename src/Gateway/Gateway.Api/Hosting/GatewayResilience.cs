@@ -29,8 +29,8 @@ internal sealed class GatewayResilienceOptions
     /// <summary>The wait before the first repeat; it doubles for the next one and is jittered.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>How long one attempt of a repeatable request may wait for the answer to begin (above the 60 s the serverless database may need to wake).</summary>
-    public TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromSeconds(70);
+    /// <summary>How long one attempt of a repeatable request may wait for the answer to begin (110 s: a cold start of the service plus the serverless database can take about 100 s, ADR-0031; it stays below the 115 s activity timeout of the cluster and the 120 s of Web).</summary>
+    public TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromSeconds(110);
 
     /// <summary>The share of failed calls, within <see cref="BreakerSamplingDuration"/>, that opens the circuit.</summary>
     public double BreakerFailureRatio { get; set; } = 0.5;

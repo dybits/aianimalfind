@@ -301,7 +301,7 @@ public sealed class GatewayResilienceTests
         {
             RetryAttempts = retryAttempts,
             RetryDelay = TimeSpan.Zero,
-            AttemptTimeout = attemptTimeout ?? TimeSpan.FromSeconds(70),
+            AttemptTimeout = attemptTimeout ?? TimeSpan.FromSeconds(110),
             BreakerFailureRatio = 0.5,
             BreakerMinimumThroughput = minimumThroughput,
             BreakerSamplingDuration = TimeSpan.FromSeconds(30),

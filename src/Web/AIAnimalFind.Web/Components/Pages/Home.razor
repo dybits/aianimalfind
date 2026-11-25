@@ -1,12 +1,14 @@
 @page "/"
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Components.Listings
+@using AIAnimalFind.Web.Hosting.ColdStart
 @using AIAnimalFind.Web.Main
 @layout BleedLayout
 @attribute [AllowAnonymous]
 @* Public on purpose: the landing page. It shows links for the current state and nothing personal. The recent listings are the same for everyone
    (a shared list, 60 seconds, filled by an anonymous call); when there are none, or Main fails, that part is simply not drawn. *@
 @inject IRecentListings Recent
+@inject ColdStartGate ColdStart
 
 <PageTitle>AIAnimalFind</PageTitle>
 
@@ -56,7 +58,14 @@
     </div>
 </div>
 
-@if (_recent.Count > 0)
+@if (_waking)
+{
+    <section class="wrap-wide block" aria-labelledby="recent-heading">
+        <h2 class="section-title" id="recent-heading">@UiText.HomeRecentHeading</h2>
+        <WakingNotice />
+    </section>
+}
+else if (_recent.Count > 0)
 {
     <section class="wrap-wide block" aria-labelledby="recent-heading">
         <div class="section-head">
@@ -94,6 +103,7 @@
 
 @code {
     private bool _signedIn;
+    private bool _waking;
     private IReadOnlyList<ListingSummaryWire> _recent = [];
 
     [CascadingParameter]
@@ -111,5 +121,10 @@
 
         // Never fails and never throws: any problem is an empty list.
         _recent = await Recent.GetAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+
+        // Only when the strip would be empty: with listings from a fresh answer there is nothing to wait for. With none, the hero and the links
+        // stay and the strip says "waking up" (the page is a normal 200, not an error).
+        // The backend is waking up after an idle period (FEAT-019): the page stays a normal 200, the strip says so and reloads when ready.
+        _waking = _recent.Count == 0 && ColdStart.Current == ColdStartState.Waking;
     }
 }

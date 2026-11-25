@@ -30,6 +30,7 @@ internal static class AuthApiHostingExtensions
         ArgumentNullException.ThrowIfNull(environment);
 
         services.AddAuthInfrastructure(configuration);
+        services.AddDevelopmentDatabaseOverride(configuration, environment);
         services.AddHttpContextAccessor();
         services.AddSingleton<IClientIpAccessor, HttpContextClientIpAccessor>();
         services.AddAuthJson();

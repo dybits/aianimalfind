@@ -1,3 +1,5 @@
+using AIAnimalFind.Web.Hosting.ColdStart;
+
 namespace AIAnimalFind.Web.Main;
 
 /// <summary>One uploaded photo, not yet read. The content is opened only when the request is sent and is streamed, never buffered.</summary>
@@ -109,6 +111,12 @@ internal interface IMainApiClient
 
     /// <summary><c>GET /api/moderation/listings/{id}/matches</c>: the matches of any listing as staff see them (a Moderator or Admin).</summary>
     Task<MainResult<ListingMatchesWire>> GetStaffMatchesAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The background probe of a cold start (FEAT-019): one anonymous call for the newest listing, bounded by the token of the caller only. Never
+    /// consults the cold-start gate. Used by <see cref="ColdStartWaker"/> and nothing else.
+    /// </summary>
+    Task<WakeOutcome> WakeAsync(CancellationToken cancellationToken);
 
     /// <summary><c>GET /api/listings/{id}/photos/{photoId}?size=</c>: the answer is streamed; dispose it when the response has been written.</summary>
     Task<MainPhotoResult> GetPhotoAsync(Guid listingId, Guid photoId, string size, CancellationToken cancellationToken);

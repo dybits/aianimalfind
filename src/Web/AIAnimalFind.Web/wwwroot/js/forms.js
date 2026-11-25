@@ -1,6 +1,7 @@
 // Progressive enhancement for the static server-rendered forms. Every page works without this file; it only adds
 // (1) the show/hide password button, (2) a guard against sending a form twice, (3) the countdown after a 429, (4) the limit on
-// the listings chosen in the contact form and (5) moving the focus to the error summary after a refused form.
+// the listings chosen in the contact form, (5) moving the focus to the error summary after a refused form and (6) a visible "the service is
+// waking up" line when a sent form takes longer than five seconds (FEAT-019).
 // It is a same-origin module: the content security policy allows no inline script. It reads and writes no storage and
 // no cookie, and it never reads the value of a password field.
 
@@ -56,9 +57,38 @@ function restoreWaiting(form) {
   }
 }
 
+// After a sent form has waited data-wake-after seconds (default 5) a cold backend is the likely reason: the visible status line of the form
+// (data-wake-notice) is filled from its own data-wake-text and shown. textContent only; the text comes from the page.
+function startWakeNotice(form) {
+  const notice = form.querySelector('[data-wake-notice]');
+  if (!notice) {
+    return 0;
+  }
+
+  const after = Number.parseInt(notice.dataset.wakeAfter ?? '', 10);
+  const delay = (Number.isFinite(after) && after > 0 ? after : 5) * 1000;
+  return window.setTimeout(() => {
+    notice.textContent = notice.dataset.wakeText ?? '';
+    notice.hidden = false;
+  }, delay);
+}
+
+function clearWakeNotice(form, timer) {
+  if (timer) {
+    window.clearTimeout(timer);
+  }
+
+  const notice = form.querySelector('[data-wake-notice]');
+  if (notice) {
+    notice.hidden = true;
+    notice.textContent = '';
+  }
+}
+
 function initSubmitOnce() {
   for (const form of document.querySelectorAll('form[data-submit-once]')) {
     let submitted = false;
+    let wakeTimer = 0;
 
     form.addEventListener('submit', (event) => {
       if (submitted) {
@@ -74,6 +104,7 @@ function initSubmitOnce() {
 
       if (event.submitter?.name !== 'Input.PlaceAction') {
         showWaiting(form);
+        wakeTimer = startWakeNotice(form);
       }
     });
 
@@ -87,6 +118,8 @@ function initSubmitOnce() {
         }
 
         restoreWaiting(form);
+        clearWakeNotice(form, wakeTimer);
+        wakeTimer = 0;
       }
     });
   }

@@ -195,6 +195,11 @@
         </details>
     </div>
 
+    @if (_waking)
+    {
+        <WakingNotice />
+    }
+
     @foreach (var message in _errors.Summary)
     {
         <p class="notice @MessageClass" role="alert" data-search-message>@message</p>
@@ -380,6 +385,8 @@
 
     private int _statusCode = StatusCodes.Status200OK;
 
+    private bool _waking;
+
     private string EffectiveSort => _request.Sort ?? (_request.HasOrigin ? "distance" : "newest");
 
     protected override async Task OnInitializedAsync()
@@ -404,6 +411,15 @@
         if (result.IsSuccess)
         {
             _page = result.Value;
+            return;
+        }
+
+        if (result.Failure.Reason == MainUnavailableReason.Waking)
+        {
+            // The backend is waking up (FEAT-019): no error text, a notice that reloads the page when it is ready.
+            _waking = true;
+            SetStatus(StatusCodes.Status503ServiceUnavailable);
+            HttpContext?.Response.Headers.RetryAfter = "5";
             return;
         }
 

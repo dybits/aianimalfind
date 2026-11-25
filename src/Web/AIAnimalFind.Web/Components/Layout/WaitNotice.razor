@@ -1,0 +1,4 @@
+@using AIAnimalFind.Web.Auth
+@* A visible status line for a form that takes long (FEAT-019, ADR-0031): forms.js unhides it five seconds after the form is sent and fills it from
+   data-wake-text, so a slow sign-in or publish says why it waits. Hidden without script; the text is Web's own. *@
+<p class="wake-notice" role="status" aria-live="polite" data-wake-notice data-wake-after="5" data-wake-text="@UiText.WakingText" hidden></p>

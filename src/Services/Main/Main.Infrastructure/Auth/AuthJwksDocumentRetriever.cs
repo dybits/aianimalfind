@@ -6,7 +6,7 @@ namespace Main.Infrastructure.Auth;
 
 /// <summary>
 /// Fetches Auth's JWKS document and nothing else: it refuses every address other than <c>{AuthApi:BaseUrl}.well-known/jwks.json</c>,
-/// uses https only, follows no redirect, sends no cookie, gives up after five seconds and reads at most 64 KB. Every failure is an
+/// uses https only, follows no redirect, sends no cookie, gives up after thirty seconds (Auth may be cold-starting, ADR-0031) and reads at most 64 KB. Every failure is an
 /// <see cref="AuthKeysUnavailableException"/> with a fixed message.
 /// </summary>
 public sealed class AuthJwksDocumentRetriever : IDocumentRetriever
@@ -21,7 +21,7 @@ public sealed class AuthJwksDocumentRetriever : IDocumentRetriever
     public const string JwksPath = ".well-known/jwks.json";
 
     /// <summary>The time allowed for one fetch.</summary>
-    public static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IHttpClientFactory _httpClients;
     private readonly IOptions<AuthApiOptions> _options;

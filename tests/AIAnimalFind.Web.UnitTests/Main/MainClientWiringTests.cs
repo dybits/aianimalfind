@@ -190,6 +190,6 @@ public sealed class MainClientWiringTests
         scope.ServiceProvider.GetRequiredService<MainResultNavigation>().ShouldNotBeNull();
         provider.GetRequiredService<ListingInputValidator>().ShouldNotBeNull();
         provider.GetRequiredService<IOptions<MainApiOptions>>().Value.Timeout.ShouldBe(TimeSpan.FromSeconds(10));
-        provider.GetRequiredService<IOptions<MainApiOptions>>().Value.UploadTimeout.ShouldBe(TimeSpan.FromSeconds(90));
+        provider.GetRequiredService<IOptions<MainApiOptions>>().Value.UploadTimeout.ShouldBe(TimeSpan.FromSeconds(120));
     }
 }

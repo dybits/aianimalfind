@@ -85,6 +85,15 @@ public sealed class ForwardedHeadersHostedTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-019/US-2/S3")]
+    public async Task PrivateRanges_Limit2_AttackerEntryThenPrivateHop_StopsAtTheFirstPublicAddress()
+    {
+        var context = await ForwardAsync("10.0.0.9", "1.2.3.4, 10.0.0.5, 203.0.113.77", _privateRanges, 2);
+
+        context.Connection.RemoteIpAddress.ShouldBe(IPAddress.Parse("203.0.113.77"));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-018/US-3/S5")]
     public async Task DirectRequestFromAPublicPeer_WithASpoofedHeader_KeepsTheConnectingAddress()
     {

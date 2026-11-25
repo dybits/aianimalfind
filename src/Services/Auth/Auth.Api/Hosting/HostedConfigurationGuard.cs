@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -24,9 +25,19 @@ internal static class HostedConfigurationGuard
             return;
         }
 
+        EnsureNoDevelopmentOverride(configuration);
         EnsureAllowedHosts(configuration);
         EnsureManagedIdentitySql(configuration, "AuthDb");
         EnsureHttpsUrl(configuration, "Jwt:Issuer");
+    }
+
+    /// <summary>The Development-only database override (ADR-0032) must not exist outside Development, whatever its source or value.</summary>
+    internal static void EnsureNoDevelopmentOverride(IConfiguration configuration)
+    {
+        if (configuration.GetSection(AuthDatabaseOptions.DevelopmentOverrideKey).Exists())
+        {
+            throw new StartupConfigurationException($"{AuthDatabaseOptions.DevelopmentOverrideKey} must not be set outside Development.");
+        }
     }
 
     /// <summary><c>AllowedHosts</c> must name the host(s) of this app: not empty and no entry with a wildcard (the apps have fixed host names).</summary>

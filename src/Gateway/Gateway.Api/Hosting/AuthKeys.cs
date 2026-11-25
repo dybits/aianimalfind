@@ -41,7 +41,7 @@ internal sealed class AuthKeysState
 
 /// <summary>
 /// Fetches the JWKS document of Auth and nothing else: it refuses every address other than <c>Jwt:JwksUrl</c>, uses https only, follows
-/// no redirect, sends no cookie, gives up after five seconds and reads at most 64 KB.
+/// no redirect, sends no cookie, gives up after thirty seconds (Auth may be cold-starting, ADR-0031) and reads at most 64 KB.
 /// </summary>
 internal sealed class AuthJwksDocumentRetriever(IHttpClientFactory httpClients, IOptions<GatewayJwtOptions> options) : IDocumentRetriever
 {
@@ -52,7 +52,7 @@ internal sealed class AuthJwksDocumentRetriever(IHttpClientFactory httpClients, 
     public const long MaxDocumentBytes = 64 * 1024;
 
     /// <summary>The time allowed for one fetch.</summary>
-    public static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(30);
 
     public async Task<string> GetDocumentAsync(string address, CancellationToken cancel)
     {

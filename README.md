@@ -20,7 +20,10 @@ validated OpenAPI 3.0 and AsyncAPI 3.0 files and an offline API reference (Redoc
 
 - .NET SDK `10.0.403` or a later patch of the `10.0.4xx` band (`global.json`, `rollForward: latestPatch`).
 - Azure CLI (`az`), signed in (`az login --tenant <tenant-id>`) - required for **every** local run of Auth.Api: it reads the
-  secrets from Azure Key Vault and connects to the Azure SQL development database with your identity.
+  secrets (the JWT signing key and the other secrets) from Azure Key Vault with your identity. It is **not** used for the Auth
+  database: locally Auth runs on SQL Server LocalDB (next item).
+- SQL Server **LocalDB** (installed with Visual Studio, or from the SQL Server Express LocalDB installer; check with
+  `sqllocaldb info`) - the database of a local Auth.Api. Without it Auth.Api stops at start with a SQL connection error.
 - Access to the development vault `kv-aianimalfind-dev-sdc2`: the owner has the role `Key Vault Secrets Officer`; anyone who
   only runs the service needs at least `Key Vault Secrets User`. The vault is reachable from all networks and protected by
   Microsoft Entra ID and RBAC only (no IP firewall); every read and write is audited (`AuditEvent` in Log Analytics).
@@ -93,11 +96,12 @@ If a required key is missing or invalid, start-up fails with a message that name
 
 ### Database connection string
 
-The development database is an Azure SQL database with Microsoft Entra-only authentication (no SQL passwords). The
-value has this shape (replace the placeholder with the server name you were given):
+The secret `ConnectionStrings--AuthDb` in the vault is the connection string of the **hosted** Auth database (Azure SQL with
+Microsoft Entra-only authentication, no SQL passwords; hosted in Azure it signs in with the managed identity). The value has this
+shape (replace the placeholder with the server name you were given):
 
 ```text
-Server=tcp:<server-fqdn>,1433;Database=auth;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60;
+Server=tcp:<server-fqdn>,1433;Database=auth;Authentication=Active Directory Managed Identity;Encrypt=Strict;Connect Timeout=60;
 ```
 
 The owner of the vault stores it as the secret `ConnectionStrings--AuthDb` (one line, no credential in it, so `--output none`
@@ -107,7 +111,13 @@ is not strictly needed but keeps the terminal quiet):
 az keyvault secret set --vault-name kv-aianimalfind-dev-sdc2 --name ConnectionStrings--AuthDb --value "<value>" --output none
 ```
 
-To run the service, sign in and name the tenant (SQL uses the same identity):
+**Locally the vault value is not used for the database** (ADR-0032). In Development the service takes the connection string from
+the non-secret setting `Database:DevelopmentConnectionString` in `src/Services/Auth/Auth.Api/appsettings.Development.json`: a
+SQL Server LocalDB string with integrated security and no user id or password
+(`Server=(localdb)\MSSQLLocalDB;Database=aaf_auth_local;Integrated Security=true;TrustServerCertificate=true`). When the setting is present
+in Development it wins over the vault value; outside Development the setting must not exist at all (the service refuses to
+start if it does), and a value with a user id or a password is refused everywhere. Nothing with a credential is ever stored in a
+file. The file is not part of the published image. The vault is still read for the other secrets, so you still need `az login`:
 
 ```powershell
 az login --tenant <tenant-id>
@@ -202,8 +212,9 @@ first and wait 5 minutes before the new key becomes the signing key.
 
 ## Run Auth.Api locally
 
-Make sure the two secrets exist in the vault (owner: see above), sign in with the Azure identity that has access to the
-vault and administers the database (`az login --tenant <tenant-id>`), then start the service:
+Make sure the two secrets exist in the vault (owner: see above), SQL Server LocalDB is installed, and sign in with the Azure
+identity that has access to the vault (`az login --tenant <tenant-id>`; the database is local, so no Azure database rights are
+needed), then start the service:
 
 ```powershell
 az login --tenant <tenant-id>
@@ -213,19 +224,20 @@ dotnet run --project src/Services/Auth/Auth.Api --launch-profile https
 
 On start the console shows one line (EventId 2201) such as `Loaded 2 secrets from Azure Key Vault
 kv-aianimalfind-dev-sdc2.vault.azure.net: Jwt:SigningKey:PrivateKeyPem, ConnectionStrings:AuthDb` - key names only,
-never values.
+never values - and one line (EventId 2202) that says the connection comes from `Database:DevelopmentConnectionString` instead of
+the vault value (the key name only, never the connection string).
 
 In `Development` the service applies pending EF Core migrations when it starts (`Database:ApplyMigrationsOnStartup`),
-so a first start against an empty database creates the schema and seeds the roles `User`, `Moderator` and `Admin`.
+so a first start against an empty LocalDB database (`aaf_auth_local`, created on first use) creates the schema and seeds the roles `User`, `Moderator` and `Admin`.
 The migration history table is `auth.__EFMigrationsHistory`. Rolling back to `0` (`dotnet ef database update 0`) drops all tables but leaves the empty `auth` schema, because the history table that records the rollback still lives in it. To apply migrations by hand instead, pass the connection string explicitly: the design-time factory only knows a placeholder.
-The string is the one of the development database (`Server=...;Database=auth;Authentication=Active Directory Default;...`,
-Microsoft Entra sign-in, no password); get it from the vault owner and keep it in your shell only, never in a file. Sign in
-with `az login` first so that the SQL driver can get the Entra token. Or simply start the service in Development, which applies
-the migrations itself.
+For your local database use the LocalDB string (`Server=(localdb)\MSSQLLocalDB;Database=aaf_auth_local;Integrated Security=true;TrustServerCertificate=true`);
+for the Azure SQL development database the string has `Authentication=Active Directory Default` (Microsoft Entra sign-in, no
+password; get it from the vault owner, keep it in your shell only, never in a file, and run `az login` first so that the SQL
+driver can get the Entra token). Or simply start the service in Development, which applies the migrations to LocalDB itself.
 
 ```powershell
 dotnet tool restore
-dotnet ef database update -p src/Services/Auth/Auth.Infrastructure -s src/Services/Auth/Auth.Api --connection "<dev connection string>"
+dotnet ef database update -p src/Services/Auth/Auth.Infrastructure -s src/Services/Auth/Auth.Api --connection "<connection string>"
 ```
 
 Logs are written to the console as JSON with UTC timestamps. Auth events (registration, login success/failure,
@@ -609,7 +621,7 @@ client ID.
 
 ```powershell
 # Start order: Auth and Main first, then the gateway, then Web (four shells).
-dotnet run --project src/Services/Auth/Auth.Api --launch-profile https     # needs az login, see "Run Auth.Api locally"
+dotnet run --project src/Services/Auth/Auth.Api --launch-profile https     # needs az login for the vault (not for the database: LocalDB), see "Run Auth.Api locally"
 dotnet run --project src/Services/Main/Main.Api --launch-profile https     # needs az login
 dotnet run --project src/Gateway/Gateway.Api --launch-profile https        # needs nothing from Azure
 dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https       # needs nothing from Azure
@@ -620,7 +632,7 @@ dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https       # nee
 | Web URL | `https://localhost:7201` (`http://localhost:5201` only redirects to https) |
 | Service addresses | `AuthApi:BaseUrl` and `MainApi:BaseUrl`, both `https://localhost:7401/` (the gateway) in `appsettings.Development.json`. Outside Development there is no default and the start fails with one line that names the key |
 | Google sign-in | `Authentication:Google:Enabled` (`false` in `appsettings.json`, `true` in `appsettings.Development.json`) and `Authentication:Google:ClientId` (the public client ID, **the same value as in Auth's `appsettings.Development.json`**; not a secret, no client secret exists in Web). When enabled the ID must look like `<digits>-<id>.apps.googleusercontent.com`, otherwise the start fails naming the key. When disabled there is no Google button, no `/account/google` endpoint and no Google source in the content security policy. See "Google sign-in in Web" |
-| Other settings | `AuthApi:Timeout` (65 s, above Auth's 60 s database connect timeout), `AuthApi:LogoutTimeout` (10 s), `Session:RefreshBeforeExpiry` (1 min), `Session:RefreshResultCacheDuration` (30 s), `Session:RefreshFailureBackoff` (30 s). All are validated at start |
+| Other settings | `AuthApi:Timeout` (65 s, above Auth's 60 s database connect timeout; register, login and Google sign-in do **not** use it: they wait for a cold start within `ColdStart:MaxWait`, 120 s, instead), `AuthApi:LogoutTimeout` (10 s), `ColdStart:*` (cold-start waiting, ADR-0031: `NoticeAfter` 5 s, `MaxWait` 120 s, `WarmFor` 60 s, `FailedFor` 30 s, `RetryDelay` 3 s; the page says "waking up" and polls `/wake/status`), `MainApi:UploadTimeout` (120 s), `Session:RefreshBeforeExpiry` (1 min), `Session:RefreshResultCacheDuration` (30 s), `Session:RefreshFailureBackoff` (30 s). All are validated at start |
 | Cookies | `__Host-aaf.session` (the signed-in session, HttpOnly, Secure, SameSite=Lax, encrypted, ends with Auth's 14-day limit, in chunks `C1`, `C2` when it is large) and `__Host-aaf.af` (anti-forgery, SameSite=Strict). No other cookie, no browser storage |
 | Data Protection keys | The session cookie is encrypted with ASP.NET Core Data Protection, application name `AIAnimalFind.Web`. On Windows the key ring is in `%LOCALAPPDATA%\ASP.NET\DataProtection-Keys` (encrypted with DPAPI); on Linux and macOS it is `~/.aspnet/DataProtection-Keys` and **not encrypted at rest** (developer machines only). If the keys are deleted, everybody is signed out |
 | Instances | Run **one** Web instance: the lock that stops two tabs from refreshing the same token at the same time is in process. Scale-out needs a shared key ring and a distributed lock (hosting feature) |
@@ -713,7 +725,7 @@ dotnet run --project src/Web/AIAnimalFind.Web --launch-profile https
 |---|---|
 | Main URL | `https://localhost:7301` (`http://localhost:5301` only redirects to https); readiness at `/health`, liveness at `/alive` |
 | Settings (none is a secret) | `ConnectionStrings:MainDb` (Entra auth, no password), `Storage:BlobEndpoint`, `Storage:PhotosContainer`, `Jwt:Issuer`, `Jwt:Audience`, `Jwt:InternalAudience`, `Jwt:InternalCaller`, `Erasure:*` (retry backoff and warning thresholds of the account erasure), `AuthApi:BaseUrl`, `Listings:*` (limits), `RateLimiting:*`, `ForwardedHeaders:*`, `Database:ApplyMigrationsOnStartup`. The non-secret development values are in `appsettings.Development.json`; outside Development there are no defaults and a missing or invalid value stops the start with one line that names the key |
-| Web side | `MainApi:BaseUrl` (`https://localhost:7301/` in Web's `appsettings.Development.json`); missing or not https stops Web with one line naming the key. `MainApi:Timeout` (10 s) and `MainApi:UploadTimeout` (90 s) are optional |
+| Web side | `MainApi:BaseUrl` (`https://localhost:7301/` in Web's `appsettings.Development.json`); missing or not https stops Web with one line naming the key. `MainApi:Timeout` (10 s) and `MainApi:UploadTimeout` (120 s) are optional |
 | Listing state sweep | Every start of Main reads the outbox once and delivers rows that are still pending (listing state documents for the AI service). That is one read of the Main database, so a paused serverless database wakes up once per start |
 | Credentials | A config value that carries a password, key or token is refused at start (the connection string must use `Authentication=Active Directory ...`; the storage endpoint must be a plain https address) |
 
@@ -945,7 +957,7 @@ service rejects it and stops, because the secrets come only from the vault. The 
 | M4c | Vault unreachable or wrong name | `$env:KeyVault__Uri = "https://kv-aianimalfind-nope-sdc.vault.azure.net/"`; start; remove the variable | Exit code 1 within about 30 seconds; the message says the vault is unreachable and names `KeyVault:Uri`; no fallback to another source |
 | M4d | Not signed in | `$env:AZURE_CONFIG_DIR` = a new empty temporary folder (the CLI then has no account; your real login is untouched); start Development; remove the variable | Exit code 1; the message says to run `az login`; no token in the output |
 | M4e | Secret supplied by another source | `$env:Jwt__SigningKey__PrivateKeyPem = "x"`; start; remove the variable | Exit code 1; the message names `Jwt:SigningKey:PrivateKeyPem` and "environment variables"; the value `x` is not printed |
-| M4f | `AZURE_TOKEN_CREDENTIALS` has no effect on the vault credential | `$env:AZURE_TOKEN_CREDENTIALS = "EnvironmentCredential"`; start Development (signed in with `az login`); remove the variable | The vault load is unaffected: event 2201 is logged and lists both secrets (the credential chain is fixed in code and uses the CLI login). **Known residual risk (TL-9):** the SQL driver's own `Authentication=Active Directory Default` chain is redirected by the variable, so start-up then fails later with an unhandled `SqlException` (stack trace, exit code non-zero, no request served, no secret in the output). That is expected here; it is resolved when hosting switches the database connection to a managed-identity authentication mode. Remove the variable afterwards |
+| M4f | `AZURE_TOKEN_CREDENTIALS` has no effect on the vault credential | `$env:AZURE_TOKEN_CREDENTIALS = "EnvironmentCredential"`; start Development (signed in with `az login`); remove the variable | The vault load is unaffected: event 2201 is logged and lists both secrets (the credential chain is fixed in code and uses the CLI login). **Known residual risk (TL-9):** a SQL driver chain `Authentication=Active Directory Default` is redirected by the variable. Since FEAT-019 a local Auth.Api uses LocalDB (integrated security), so this applies to Auth only when you point `Database:DevelopmentConnectionString` at an Azure SQL string, and to a local Main (whose database still uses Entra); start-up then fails later with an unhandled `SqlException` (stack trace, exit code non-zero, no request served, no secret in the output). That is expected here; hosted, the connection uses the managed identity. Remove the variable afterwards |
 | M5 | Migrations, schema, seed, restart, rollback, hash storage | Empty database; start in Development. Query with Azure Data Studio or any SQL client signed in with Entra: `SELECT name FROM sys.tables WHERE schema_id = SCHEMA_ID('auth')`, `SELECT Name FROM auth.Roles`, `SELECT name, is_unique, has_filter, filter_definition FROM sys.indexes WHERE object_id = OBJECT_ID('auth.Users')`, `SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('auth.Users') AND name LIKE 'Phone%'`, `SELECT MigrationId FROM auth.__EFMigrationsHistory`. Restart and re-run the roles query. After a login: `SELECT TOP 3 DATALENGTH(TokenHash) FROM auth.RefreshTokens`. Stop the service; `dotnet ef database update 0 --connection "<dev connection string>" ...`, then `dotnet ef database update --connection "<dev connection string>" ...` | Tables `Users, Roles, UserRoles, UserClaims, UserLogins, UserTokens, RoleClaims, RefreshSessions, RefreshTokens` plus the history table, all in schema `auth`; exactly `User`, `Moderator`, `Admin` (still 3 after the restart); unique filtered index `UX_Users_NormalizedEmail`; no phone columns; one migration row; token hashes are 32 bytes and there is no plain-token column; rollback to 0 and re-apply both succeed |
 | M6 | Rate limits over HTTP | Restart first. Register 11 times with an invalid body (for example `{"email":"x","password":"y"}`), login 21 times with a body that lacks the password, refresh 31 times with `{"refreshToken":"x"}` (logout counts toward the refresh limit); with Google sign-in enabled also `POST /api/auth/google` 21 times with the body `{"idToken":"x","nonceVerifier":"y"}` (rejected as malformed before any key is loaded: nothing is sent to Google or the database) | The 11th register, the 21st login, the 31st refresh and the 21st Google call return `429` with `Retry-After` and a problem body; the first calls return `400`, `400`, `401` and `400` (field error on `nonceVerifier`) |
 | M7 | Lockout end to end | Register `lock-1@example.com`; five logins with a wrong password; then the correct password; then `UPDATE auth.Users SET LockoutEnd = DATEADD(minute, -1, SYSDATETIMEOFFSET()) WHERE NormalizedEmail = 'LOCK-1@EXAMPLE.COM'` (or wait 15 minutes) and log in again; meanwhile log in as another user | The correct password while locked returns `401` with the same body as a wrong password; after the lockout ended `200`; the other user gets `200` |

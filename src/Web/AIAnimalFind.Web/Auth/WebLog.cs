@@ -33,16 +33,16 @@ internal static partial class WebLog
 
     public static void SessionRefreshDeferred(ILogger logger, string sessionId, string reason) => SessionRefreshDeferredCore(logger, sessionId, reason);
 
-    public static void AuthCallFailed(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId) =>
-        AuthCallFailedCore(logger, operation, statusCode, reason, exceptionType, traceId);
+    public static void AuthCallFailed(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId, long? elapsedMs = null) =>
+        AuthCallFailedCore(logger, operation, statusCode, reason, exceptionType, traceId, elapsedMs);
 
-    public static void MainCallFailed(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId) =>
-        MainCallFailedCore(logger, operation, statusCode, reason, exceptionType, traceId);
+    public static void MainCallFailed(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId, long? elapsedMs = null) =>
+        MainCallFailedCore(logger, operation, statusCode, reason, exceptionType, traceId, elapsedMs);
 
     public static void PhotoProxyRefused(ILogger logger, string reason, int? statusCode) => PhotoProxyRefusedCore(logger, reason, statusCode);
 
-    [LoggerMessage(EventId = 7402, Level = LogLevel.Warning, Message = "Main call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Main trace id {TraceId}.")]
-    private static partial void MainCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId);
+    [LoggerMessage(EventId = 7402, Level = LogLevel.Warning, Message = "Main call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Main trace id {TraceId}, elapsed {ElapsedMs} ms.")]
+    private static partial void MainCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId, long? elapsedMs);
 
     [LoggerMessage(EventId = 7403, Level = LogLevel.Warning, Message = "The photo proxy refused a Main answer: reason {Reason}, status {StatusCode}.")]
     private static partial void PhotoProxyRefusedCore(ILogger logger, string reason, int? statusCode);
@@ -92,6 +92,6 @@ internal static partial class WebLog
     [LoggerMessage(EventId = 7301, Level = LogLevel.Information, Message = "Session {SessionId} signed out, server confirmed {ServerConfirmed}.")]
     private static partial void SignedOutCore(ILogger logger, string sessionId, bool serverConfirmed);
 
-    [LoggerMessage(EventId = 7401, Level = LogLevel.Warning, Message = "Auth call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Auth trace id {TraceId}.")]
-    private static partial void AuthCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId);
+    [LoggerMessage(EventId = 7401, Level = LogLevel.Warning, Message = "Auth call failed: operation {Operation}, status {StatusCode}, reason {Reason}, exception {ExceptionType}, Auth trace id {TraceId}, elapsed {ElapsedMs} ms.")]
+    private static partial void AuthCallFailedCore(ILogger logger, string operation, int? statusCode, string reason, string? exceptionType, string? traceId, long? elapsedMs);
 }

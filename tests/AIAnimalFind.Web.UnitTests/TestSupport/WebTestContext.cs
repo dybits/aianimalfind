@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Hosting;
+using AIAnimalFind.Web.Hosting.ColdStart;
 using AIAnimalFind.Web.Main;
 using AIAnimalFind.Web.Places;
 using Bunit;
@@ -37,6 +38,11 @@ public abstract class WebTestContext : BunitContext
 
         // Home's "Recently posted": empty unless a test fills it, and never a call to Main.
         Services.AddSingleton<IRecentListings>(Recent);
+
+        // The cold-start gate (FEAT-019): "Unknown" unless a test turns it to Waking; its options are the defaults.
+        var coldStart = Options.Create(new ColdStartOptions());
+        Services.AddSingleton(coldStart);
+        Services.AddSingleton(Gate = new ColdStartGate(TimeProvider.System, coldStart));
         SetGoogle(enabled: false);
         SetMap(enabled: true);
         SetGeocoding(enabled: true);
@@ -46,6 +52,9 @@ public abstract class WebTestContext : BunitContext
         PlaceSearchMock.Setup(s => s.SearchAsync(It.IsAny<string?>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(PlaceSearchResult.Found([]));
         Services.AddSingleton(PlaceSearchMock.Object);
     }
+
+    /// <summary>The shared cold-start gate the pages read (a real one: it never calls anything).</summary>
+    internal ColdStartGate Gate { get; }
 
     /// <summary>The "Recently posted" list of Home (a fake: empty by default).</summary>
     internal FakeRecentListings Recent { get; } = new();

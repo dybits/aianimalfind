@@ -24,6 +24,8 @@
   const csrfHeader = root.dataset.csrfHeader || 'X-CSRF-TOKEN';
   const unavailableText = root.dataset.unavailableText ?? '';
   const errorText = root.dataset.errorText ?? '';
+  const wakeText = root.dataset.wakeText ?? '';
+  const wakeAfterMs = 5000;
 
   let verifier = null;
   let busy = false;
@@ -113,9 +115,13 @@
     verifier = null; // single use: this attempt's proof is spent whatever the answer is
     show('');
 
+    // After five seconds a cold backend is the likely reason: say so. The request itself is never cut short (a cold start can take up to 125 s).
+    const wakeTimer = window.setTimeout(() => show(wakeText), wakeAfterMs);
+
     let followed = false;
     try {
       const result = await post(idToken, nonceVerifier);
+      window.clearTimeout(wakeTimer);
       if (result.redirectUrl) {
         followed = true;
         window.location.assign(result.redirectUrl);
@@ -123,6 +129,7 @@
         show(result.message);
       }
     } catch {
+      window.clearTimeout(wakeTimer);
       show(errorText);
     }
 
