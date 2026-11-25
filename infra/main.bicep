@@ -110,6 +110,7 @@ var tagsInfra004 = union(baseTags, { changeRequest: 'INFRA-004' })
 var tagsInfra005 = union(baseTags, { changeRequest: 'INFRA-005' })
 var tagsInfra007 = union(baseTags, { changeRequest: 'INFRA-007' })
 var tagsInfra010 = union(baseTags, { changeRequest: 'INFRA-010' })
+var tagsInfra011 = union(baseTags, { changeRequest: 'INFRA-011' }) // FEAT-019: four container apps (env + release image)
 
 // One free-offer serverless database per service (max 10 free DBs per subscription). Each gets its own
 // free-amount alert; tags of a DB and its alert are pinned to the change request that created them.
@@ -422,6 +423,9 @@ var envDomain = containerEnv.outputs.defaultDomain
 var authHost = '${authAppName}.internal.${envDomain}'
 var mainHost = '${mainAppName}.internal.${envDomain}'
 var gatewayHost = '${gatewayAppName}.${envDomain}'
+// INFRA-011 / ADR-0028 amendment 1: Web calls the (external) gateway on its environment-internal address, so the
+// hop stays inside the environment and Envoy appends Web's private replica address (visitor IP reaches the gateway).
+var gatewayInternalHost = '${gatewayAppName}.internal.${envDomain}'
 var webHost = '${webAppName}.${envDomain}'
 var registryServer = registry.outputs.loginServer
 
@@ -495,7 +499,7 @@ var mainEnv = concat(
 var gatewayEnv = concat(
   commonEnv,
   [
-    { name: 'AllowedHosts', value: gatewayHost }
+    { name: 'AllowedHosts', value: '${gatewayHost};${gatewayInternalHost}' } // exactly these two hosts, no wildcard (SEC-019-07)
     { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
     { name: 'Jwt__Issuer', value: 'https://${authHost}' }
     { name: 'Jwt__Audience', value: 'aianimalfind-api' }
@@ -510,8 +514,8 @@ var webEnv = concat(
   [
     { name: 'AllowedHosts', value: webHost }
     { name: 'ForwardedHeaders__ForwardLimit', value: '1' }
-    { name: 'AuthApi__BaseUrl', value: 'https://${gatewayHost}/' }
-    { name: 'MainApi__BaseUrl', value: 'https://${gatewayHost}/' }
+    { name: 'AuthApi__BaseUrl', value: 'https://${gatewayInternalHost}/' }
+    { name: 'MainApi__BaseUrl', value: 'https://${gatewayInternalHost}/' }
     { name: 'DataProtection__BlobUri', value: 'https://${photosStorageName}.blob.${environment().suffixes.storage}/dataprotection/web/keys.xml' }
     { name: 'DataProtection__KeyUri', value: '${keyVault.outputs.vaultUri}keys/web-dataprotection' }
   ],
@@ -533,7 +537,7 @@ module authApp 'modules/containerApp.bicep' = {
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: authEnv
-    tags: union(tagsInfra010, { component: 'auth-api' })
+    tags: union(tagsInfra011, { component: 'auth-api' })
   }
 }
 
@@ -552,7 +556,7 @@ module mainApp 'modules/containerApp.bicep' = {
     cpu: '0.5'
     memory: '1Gi' // SkiaSharp image processing
     envVars: mainEnv
-    tags: union(tagsInfra010, { component: 'main-api' })
+    tags: union(tagsInfra011, { component: 'main-api' })
   }
 }
 
@@ -571,7 +575,7 @@ module gatewayApp 'modules/containerApp.bicep' = {
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: gatewayEnv
-    tags: union(tagsInfra010, { component: 'gateway' })
+    tags: union(tagsInfra011, { component: 'gateway' })
   }
 }
 
@@ -592,7 +596,7 @@ module webApp 'modules/containerApp.bicep' = {
     envVars: webEnv
     stickySessions: true // Blazor Server circuits
     maxReplicas: 1 // BR-2: in-memory circuits and key cache
-    tags: union(tagsInfra010, { component: 'web' })
+    tags: union(tagsInfra011, { component: 'web' })
   }
 }
 
