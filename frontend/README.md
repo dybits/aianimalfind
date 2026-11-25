@@ -54,14 +54,17 @@ the same `ListingFormFields`, and every page that lists listings uses `ListingCa
 Since 25 November 2026 Web runs in Azure Container Apps behind HTTPS:
 https://ca-aianimalfind-web-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io (the address changes when
 the project moves to another subscription). It scales to zero when idle, so the first page after a pause takes about 1-2
-minutes. What the hosted Web adds (FEAT-018, ADR-0028):
+minutes; Web shows that instead of failing (see "Waking up after a pause" in section 4). What the hosted Web adds
+(FEAT-018, FEAT-019, ADR-0028, ADR-0031):
 
 - **Sign-in keys survive restarts**: the Data Protection key ring that protects the session and antiforgery cookies is kept
   in a private Blob container and wrapped with a Key Vault key, so users stay signed in when the app sleeps or a new version
   starts. A key ring that cannot be read stops the start-up instead of silently creating a new one.
 - **`/alive`**: an anonymous liveness endpoint for the platform's probes; it touches no database.
 - **Real client address**: forwarded headers are trusted only from private network ranges with a hop limit, so the
-  platform proxy is accepted and a header sent by a visitor is not.
+  platform proxy is accepted and a header sent by a visitor is not. Web calls the gateway on its environment-internal
+  address and passes the visitor's address on, so the gateway's and Auth's per-address limits see each visitor, also on
+  the first request after a pause (checked on the live site on 25 November 2026).
 - **Start-up checks**: outside Development the app refuses to start with a wildcard `AllowedHosts`, a non-HTTPS service
   address or a missing Data Protection setting.
 - It signs in to Blob and Key Vault with its own managed identity (no secret).
@@ -131,6 +134,21 @@ exist where a person waits:
   analysis, and says when the suggestions are not available.
 - **The map and the current location**: "Finding your location..." while the browser locates the person.
 
+### Waking up after a pause (FEAT-019)
+
+In Azure the services and databases sleep when idle and need up to about 100 seconds to wake. Web handles that without
+hiding real failures (ADR-0031):
+
+- **Pages that read** (home page recent listings, search, listing details) wait at most 5 seconds. Then Web starts one
+  background wake-up of the services and shows **"The service is waking up, this can take up to a minute."** (search and details answer `503` with
+  `Retry-After`; the home page stays a normal page). A small script (`wake.js`) asks Web's `GET /wake/status` and reloads
+  the page when the services are ready; without JavaScript a **Try again** link does the same.
+- **Sign-in, registration, Google sign-in and publishing** make one attempt that may wait up to 120 seconds. After 5 seconds
+  the form shows the same "waking up" line in a status region, so the person knows why it waits. A request is repeated once only when the gateway
+  says it did not forward it, so a listing or an account is never created twice.
+- The timeouts are layered so that each layer gives up after the one inside it: database retries, then the gateway
+  (110/115 s), then Web (120 s), then the platform (240 s).
+
 ## 5. Responsive layout
 
 - **Mobile first**: the base style is the phone layout; wider screens add columns at `36em`, `44em`, `48em`, `56em`, `60em`
@@ -152,7 +170,7 @@ exist where a person waits:
 
 ### Component tests (bUnit)
 
-`tests/AIAnimalFind.Web.UnitTests`: 3,858 test cases (about 1,900 test methods, many of them theories) for Web, run by `dotnet test` and in CI. Each component test
+`tests/AIAnimalFind.Web.UnitTests`: 4,087 test cases (about 2,000 test methods, many of them theories) for Web, run by `dotnet test` and in CI. Each component test
 renders the component with bUnit, with the services replaced by Moq mocks, and checks the markup, the behaviour and the
 accessibility attributes. Key components:
 
@@ -187,4 +205,6 @@ request after a pause can take longer than the tests' 15-second page timeout).
   Claude API key is not set yet, so on the live site and locally the possible matches say the analysis is not available
   (the microchip matches work).
 - The end-to-end tests need the running system, so they are not part of the CI pipeline: there they are skipped.
-- On the live site the first page after a pause is slow (apps and databases wake up); later pages are fast.
+- On the live site the first page after a pause is slow (apps and databases wake up, up to about 2 minutes): the page says
+  so and reloads itself when ready; later pages are fast. The project keeps no always-on replica, to stay within the
+  free budget.

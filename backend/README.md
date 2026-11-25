@@ -69,7 +69,7 @@ A request through the layers (publishing a listing):
 |---|---|
 | **Single responsibility** | One handler per use case (`CreateListingHandler`, `CloseListingHandler`, `LoginHandler`, `RegisterHandler`, ...), one endpoint class per feature, one validator per request; cross-cutting work in its own class (`PhotoIntake`, `ChipMatchStep`, `DataAccessExceptionHandler`, `ProblemDetailsSetup`) |
 | **Open/closed** | New behaviour is added as a new handler, endpoint group, validator or `IExceptionHandler` registered in DI, not by editing a central switch. The ASP.NET Core pipeline is extended through `IExceptionHandler`s (`BadRequestExceptionHandler`, `DataAccessExceptionHandler`) and OpenAPI transformers (`IOpenApiDocumentTransformer`, `IOpenApiOperationTransformer`) |
-| **Liskov substitution** | Every port has interchangeable implementations: the EF repositories in production and the mocks/in-memory fakes in the 10,000+ unit tests; `ITraitExtractor`, `IAuthorContextExtractor` and `ITextEmbeddingProvider` in AiAnalysis (the AI model clients) can be replaced without changing the analysis chain |
+| **Liskov substitution** | Every port has interchangeable implementations: the EF repositories in production and the mocks/in-memory fakes in the 11,000+ unit tests; `ITraitExtractor`, `IAuthorContextExtractor` and `ITextEmbeddingProvider` in AiAnalysis (the AI model clients) can be replaced without changing the analysis chain |
 | **Interface segregation** | Small, role-specific interfaces instead of one big repository: in Main `IListingRepository` (writes) vs `IListingQueries` (reads) vs `IModerationQueries`, `IQuotaCounter`, `IOutbox`, `IUnitOfWork`, `ISequentialIdGenerator`; in Auth `ILoginAttemptGate`, `IAccessTokenIssuer`, `IRefreshTokenService`, `IUserEntryDetacher` |
 | **Dependency inversion** | The Application layer defines the ports and depends only on them; Infrastructure implements them; the host wires them in `AddMainApi` / `AddMainInfrastructure`. Time is injected as `TimeProvider` and configuration as `IOptions<T>`, so the business rules have no hidden dependency (and are tested with a fake clock) |
 
@@ -94,6 +94,7 @@ All services answer every error in one format, **RFC 9457 ProblemDetails** (`app
 | Business failures | `OperationResult<T>` / typed results (`Results<Ok<T>, ProblemHttpResult>`) | Expected failures (not found, conflict, limit reached) are values, not exceptions: `404`, `409` with a problem `type` such as `https://aianimalfind.dev/problems/active-listing-limit` |
 | Rate limits | ASP.NET Core rate limiter, gateway + services | `429` ProblemDetails with `Retry-After` |
 | Gateway | `Gateway.Api` | A service that is down or slow -> `502`/`503`/`504` ProblemDetails (Polly retry for safe requests, timeout, circuit breaker) |
+| Cold start (FEAT-019, ADR-0031) | Web, gateway, Auth, Main | Layered timeouts so each layer gives up after the one inside it: database retries (~60-90 s) < gateway attempt 110 s / proxy 115 s < Web 120 s < platform 240 s; token-key (JWKS) fetch 30 s. A write is repeated once only when the gateway did not forward it (`503` upstream-unavailable), so nothing is created twice |
 | Start-up | `StartupFailureReporter` | A missing or unsafe setting stops the start with one line naming the key (never its value) and exit code 1 |
 
 ## 6. Structured logging
@@ -120,7 +121,11 @@ All services answer every error in one format, **RFC 9457 ProblemDetails** (`app
 - **Hosting:** Azure Container Apps (consumption plan, ADR-0028): the **gateway** and **Web** have public HTTPS ingress;
   **Auth** and **Main** have internal ingress only and are not reachable from the internet. Every app runs one replica at
   most and scales to zero when idle (the first request after a pause takes about 1-2 minutes while the apps and the
-  serverless databases wake up).
+  serverless databases wake up; the services wait for it instead of failing, and the site says the service is waking
+  up and reloads the page when it is ready, FEAT-019).
+- **Visitor address:** Web calls the gateway on its environment-internal address, and every service trusts forwarded
+  headers only from private ranges (at most 3 hops), so per-address rate limits and the audit log see the visitor's
+  address, also on a request that wakes an app; a header a caller sends is never trusted (checked live on 25 November 2026).
 - **AiAnalysis:** Azure Functions (Flex Consumption), triggered by Event Grid when Main writes a listing document.
 - **Data:** Azure SQL Database (free offer), one database per service (`auth`, `main`, `ai`); Blob Storage for photos and
   documents; Key Vault for the few secrets; Azure Communication Services for e-mail.
@@ -129,7 +134,8 @@ All services answer every error in one format, **RFC 9457 ProblemDetails** (`app
 - **Delivery:** `azure-pipelines.yml` builds with warnings as errors, checks formatting, runs the unit tests and the
   vulnerable-package check; on `main` it then publishes the four container images to Azure Container Registry (workload
   identity federation, no secret). The infrastructure is Bicep (`infra/`), changed only through approved change
-  requests (what-if first): INFRA-007 (e-mail), INFRA-008 (rebuild), INFRA-009 (Event Grid), INFRA-010 (hosting).
+  requests (what-if first): INFRA-007 (e-mail), INFRA-008 (rebuild), INFRA-009 (Event Grid), INFRA-010 (hosting),
+  INFRA-011 (internal Web-to-gateway call), INFRA-012 (forwarded-header hop limit).
 - **Checked on the live site:** the two Playwright browser tests (`tests/AIAnimalFind.Web.E2ETests`, run with
   `E2E_BASE_URL` set to the address above) pass: registration, sign-in, publishing a lost listing with a photo, finding
   it in the public search, and the phone layout of the publish form.
@@ -140,7 +146,7 @@ kept outside the repository).
 
 ## 8. Unit tests and code coverage
 
-**Unit tests only** (xUnit v3, Shouldly, Moq; no database, no Docker, no Azure): **10,715 tests**, all green. Business logic is
+**Unit tests only** (xUnit v3, Shouldly, Moq; no database, no Docker, no Azure): **11,241 tests**, all green. Business logic is
 tested through its interfaces with mocks and in-memory fakes and a fake clock.
 
 Coverage is measured by **coverlet** (`coverage.runsettings`) and reported by **ReportGenerator**
@@ -158,8 +164,8 @@ EF Core migrations and source-generated code (under `obj/`) are excluded: nobody
 | `Main.Application` | 98.2 % |
 | `AiAnalysis.Domain` | 87.9 % |
 | `AiAnalysis.Application` | 98.3 % |
-| `Auth.Api` (Auth's handlers and endpoints) | 95.2 % |
-| **Whole solution** (16 assemblies) | **93 % lines, 90.3 % branches** |
+| `Auth.Api` (Auth's handlers and endpoints) | 94.9 % |
+| **Whole solution** (16 assemblies) | **92.9 % lines, 90.4 % branches** |
 
 The full table per assembly and class: [coverage-summary.md](coverage-summary.md). The script fails when a business-logic
 assembly drops below 70 %.
