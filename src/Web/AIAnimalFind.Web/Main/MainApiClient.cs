@@ -5,13 +5,17 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Hosting.ColdStart;
 using Microsoft.Extensions.Options;
 
 namespace AIAnimalFind.Web.Main;
 
 /// <summary>
-/// The typed <see cref="HttpClient"/> for Main (ADR-0014). It never retries (an upload repeated by a retry would publish twice),
-/// never follows redirects, sends no cookies, sends the Bearer token only for a signed-in person, forwards the browser address as
+/// The typed <see cref="HttpClient"/> for Main (ADR-0014). It never retries, with one exception (ADR-0031, FEAT-019): a write that the
+/// gateway answered "not forwarded" (503 <c>upstream-unavailable</c> or <c>auth-keys-unavailable</c>) or whose connection was refused is sent once
+/// more, because nothing reached Main (an upload repeated after a timeout would publish twice). Page reads on a cold path wait only a few seconds and
+/// hand over to a background probe (<see cref="ColdStartWaker"/>); a publish waits for the cold start within the overall budget of the request.
+/// It never follows redirects, sends no cookies, sends the Bearer token only for a signed-in person, forwards the browser address as
 /// <c>X-Forwarded-For</c> (through <see cref="ClientIpForwardingHandler"/>), caps JSON answers at 256 KB and answers with a
 /// <see cref="MainResult{T}"/> that holds no response text.
 /// </summary>
@@ -19,8 +23,23 @@ internal sealed partial class MainApiClient(
     HttpClient http,
     IOptions<MainApiOptions> options,
     ISessionAccessToken tokens,
-    ILogger<MainApiClient> logger) : IMainApiClient
+    ILogger<MainApiClient> logger,
+    ColdStartContext? cold = null) : IMainApiClient
 {
+    internal const string WakeOperation = "wake-probe";
+
+    private enum ColdMode
+    {
+        /// <summary>One attempt with the per-call timeout, as before.</summary>
+        None,
+
+        /// <summary>A page read: short budget on a path that may be cold, then "waking up" and the background probe.</summary>
+        Read,
+
+        /// <summary>A write: waits within the overall budget of the request and repeats once when nothing was forwarded.</summary>
+        Write,
+    }
+
     /// <summary>The largest JSON answer read.</summary>
     internal const long MaxResponseBytes = 256 * 1024;
 
@@ -88,7 +107,15 @@ internal sealed partial class MainApiClient(
         ArgumentNullException.ThrowIfNull(request);
 
         var message = new HttpRequestMessage(HttpMethod.Post, "api/listings") { Content = BuildMultipart(request) };
-        return await SendAsync<ListingDetailsWire>(message, CreateOperation, options.Value.UploadTimeout, HttpStatusCode.Created, requireToken: true, cancellationToken);
+        return await SendAsync<ListingDetailsWire>(
+            message,
+            CreateOperation,
+            options.Value.UploadTimeout,
+            HttpStatusCode.Created,
+            requireToken: true,
+            cancellationToken,
+            mode: ColdMode.Write,
+            factory: () => new HttpRequestMessage(HttpMethod.Post, "api/listings") { Content = BuildMultipart(request) });
     }
 
     public async Task<MainResult<ListingDetailsWire>> EditListingAsync(EditListingRequest request, CancellationToken cancellationToken)
@@ -159,7 +186,7 @@ internal sealed partial class MainApiClient(
     public async Task<MainResult<ListingDetailsWire>> GetListingAsync(Guid id, CancellationToken cancellationToken)
     {
         var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}");
-        return await SendAsync<ListingDetailsWire>(message, GetListingOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken);
+        return await SendAsync<ListingDetailsWire>(message, GetListingOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, mode: ColdMode.Read);
     }
 
     public async Task<MainResult<ListingPageWire>> SearchListingsAsync(SearchListingsRequest request, CancellationToken cancellationToken)
@@ -167,7 +194,7 @@ internal sealed partial class MainApiClient(
         ArgumentNullException.ThrowIfNull(request);
 
         var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
-        return await SendAsync<ListingPageWire>(message, SearchOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken);
+        return await SendAsync<ListingPageWire>(message, SearchOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, mode: ColdMode.Read);
     }
 
     public async Task<MainResult<ListingPageWire>> SearchListingsAnonymousAsync(SearchListingsRequest request, CancellationToken cancellationToken)
@@ -175,7 +202,20 @@ internal sealed partial class MainApiClient(
         ArgumentNullException.ThrowIfNull(request);
 
         var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
-        return await SendAsync<ListingPageWire>(message, RecentOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, anonymous: true);
+        return await SendAsync<ListingPageWire>(message, RecentOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, anonymous: true, mode: ColdMode.Read);
+    }
+
+    public async Task<WakeOutcome> WakeAsync(CancellationToken cancellationToken)
+    {
+        // One anonymous attempt, bounded only by the caller (the waker): never consults the gate, so it cannot call itself.
+        using var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + new SearchListingsRequest(Sort: "newest", Page: 1, PageSize: 1).ToQueryString());
+        var (result, _) = await AttemptAsync<ListingPageWire>(message, WakeOperation, HttpStatusCode.OK, requireToken: false, MaxResponseBytes, anonymous: true, cancellationToken, cancellationToken);
+        if (result.IsSuccess)
+        {
+            return WakeOutcome.Ready;
+        }
+
+        return Classify(result.Failure) == FailureClass.Real ? WakeOutcome.Failed : WakeOutcome.Transient;
     }
 
     public async Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken)
@@ -350,42 +390,185 @@ internal sealed partial class MainApiClient(
         bool requireToken,
         CancellationToken cancellationToken,
         long maxResponseBytes = MaxResponseBytes,
-        bool anonymous = false)
+        bool anonymous = false,
+        ColdMode mode = ColdMode.None,
+        Func<HttpRequestMessage>? factory = null)
+    {
+        if (cold is null || mode == ColdMode.None)
+        {
+            using (request)
+            {
+                using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutSource.CancelAfter(timeout);
+                return (await AttemptAsync<T>(request, operation, successStatus, requireToken, maxResponseBytes, anonymous, timeoutSource.Token, cancellationToken)).Result;
+            }
+        }
+
+        return mode == ColdMode.Read
+            ? await ReadAsync<T>(request, operation, timeout, successStatus, maxResponseBytes, anonymous, cancellationToken)
+            : await WriteAsync<T>(request, factory!, operation, successStatus, requireToken, maxResponseBytes, anonymous, cancellationToken);
+    }
+
+    /// <summary>A page read (ADR-0031): on a path that may be cold it waits only <c>NoticeAfter</c>, then the page says "waking up" and one background probe waits for the backend.</summary>
+    private async Task<MainResult<T>> ReadAsync<T>(
+        HttpRequestMessage request,
+        string operation,
+        TimeSpan timeout,
+        HttpStatusCode successStatus,
+        long maxResponseBytes,
+        bool anonymous,
+        CancellationToken cancellationToken)
     {
         using (request)
         {
-            // An anonymous call never reads the viewer's token: its answer is shared, so it must not depend on who asked.
-            var token = anonymous ? null : await tokens.GetAsync(cancellationToken);
-            if (token is null && requireToken)
+            var state = cold!.Gate.Current;
+            if (state == ColdStartState.Failed)
             {
-                // Nobody is signed in: there is nothing to send and Main would answer 401. The caller handles it like any other 401.
-                return MainResult<T>.Failed(new MainFailure(StatusCodes.Status401Unauthorized, null, MainFailure.NoFieldErrors, null, null, null));
+                // The probe gave up a moment ago: no call, the page says "temporarily unavailable".
+                return MainResult<T>.Failed(MainFailure.Unavailable(MainUnavailableReason.Timeout));
             }
 
-            if (token is not null)
+            if (state == ColdStartState.Waking)
             {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                return MainResult<T>.Failed(MainFailure.Unavailable(MainUnavailableReason.Waking));
             }
 
-            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutSource.CancelAfter(timeout);
+            var warm = state == ColdStartState.Ready;
+            using var budget = TimedToken.Create(cold.Time, warm ? timeout : cold.Options.NoticeAfter, cancellationToken);
+            var (result, _) = await AttemptAsync<T>(request, operation, successStatus, requireToken: false, maxResponseBytes, anonymous, budget.Token, cancellationToken);
+            if (result.IsSuccess)
+            {
+                cold.Gate.MarkReady();
+                return result;
+            }
 
-            try
+            if (Classify(result.Failure) == FailureClass.Real)
             {
-                using var response = await http.SendAsync(request, timeoutSource.Token);
-                return await HandleAsync<T>(response, operation, successStatus, maxResponseBytes, timeoutSource.Token);
+                return result;
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+
+            if (!warm)
             {
-                // Not the caller: the per-call timeout elapsed.
-                return Failed<T>(operation, MainUnavailableReason.Timeout, null, null, nameof(TimeoutException));
+                cold.Waker.EnsureStarted();
+                return MainResult<T>.Failed(MainFailure.Unavailable(MainUnavailableReason.Waking, result.Failure.StatusCode, result.Failure.TraceId));
             }
-            catch (HttpRequestException exception)
-            {
-                return Failed<T>(operation, MainUnavailableReason.ConnectionFailed, null, null, exception.GetType().Name);
-            }
+
+            cold.Gate.MarkSuspect();
+            return result;
         }
     }
+
+    /// <summary>
+    /// A write (ADR-0031): one attempt within what is left of the overall budget of the request. Only a request the gateway did not forward, or a
+    /// refused connection, is sent once more (the request is rebuilt, so the photo streams are opened again); a timeout or any other failure is not.
+    /// </summary>
+    private async Task<MainResult<T>> WriteAsync<T>(
+        HttpRequestMessage first,
+        Func<HttpRequestMessage> factory,
+        string operation,
+        HttpStatusCode successStatus,
+        bool requireToken,
+        long maxResponseBytes,
+        bool anonymous,
+        CancellationToken cancellationToken)
+    {
+        var current = first;
+        for (var attempt = 0; ; attempt++)
+        {
+            MainResult<T> result;
+            bool refused;
+            try
+            {
+                using var budget = cold!.Deadline.CreateToken(cancellationToken);
+                (result, refused) = await AttemptAsync<T>(current, operation, successStatus, requireToken, maxResponseBytes, anonymous, budget.Token, cancellationToken);
+            }
+            finally
+            {
+                current.Dispose();
+            }
+
+            if (result.IsSuccess)
+            {
+                cold.Gate.MarkReady();
+                return result;
+            }
+
+            var failure = result.Failure;
+            var failureClass = Classify(failure);
+            if (failureClass == FailureClass.Real)
+            {
+                return result;
+            }
+
+            var remaining = cold.Deadline.Remaining;
+            if (attempt == 0 && TransientFailure.IsSafeToRepeat(failureClass, refused) && remaining > TimeSpan.Zero)
+            {
+                var wait = Min(failure.RetryAfter ?? cold.Options.RetryDelay, TimeSpan.FromSeconds(5), remaining);
+                ColdStartLog.WriteRepeated(logger, operation, failureClass == FailureClass.NotForwarded ? "not-forwarded" : "connection-refused");
+                await Task.Delay(wait, cold.Time, cancellationToken);
+                current = factory();
+                continue;
+            }
+
+            // Not repeated: a gateway answer that stayed "not forwarded" is reported as an outage, like every other 5xx.
+            return failure.IsUnavailable ? result : Failed<T>(operation, MainUnavailableReason.ServerError, failure.StatusCode, failure.TraceId, null);
+        }
+    }
+
+    private static TimeSpan Min(TimeSpan a, TimeSpan b, TimeSpan c) => TimeSpan.FromTicks(Math.Min(a.Ticks, Math.Min(b.Ticks, c.Ticks)));
+
+    private static FailureClass Classify(MainFailure failure) =>
+        TransientFailure.Classify(
+            failure.StatusCode,
+            failure.Code,
+            failure.Reason == MainUnavailableReason.Timeout,
+            failure.Reason == MainUnavailableReason.ConnectionFailed);
+
+    /// <summary>One attempt. <paramref name="bounded"/> carries the time limit; only the caller token decides whether a cancellation is the caller leaving.</summary>
+    private async Task<(MainResult<T> Result, bool Refused)> AttemptAsync<T>(
+        HttpRequestMessage request,
+        string operation,
+        HttpStatusCode successStatus,
+        bool requireToken,
+        long maxResponseBytes,
+        bool anonymous,
+        CancellationToken bounded,
+        CancellationToken cancellationToken)
+    {
+        var time = cold?.Time ?? TimeProvider.System;
+        var started = time.GetTimestamp();
+
+        // An anonymous call never reads the token of the viewer: its answer is shared, so it must not depend on who asked.
+        var token = anonymous ? null : await tokens.GetAsync(cancellationToken);
+        if (token is null && requireToken)
+        {
+            // Nobody is signed in: there is nothing to send and Main would answer 401. The caller handles it like any other 401.
+            return (MainResult<T>.Failed(new MainFailure(StatusCodes.Status401Unauthorized, null, MainFailure.NoFieldErrors, null, null, null)), false);
+        }
+
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        try
+        {
+            using var response = await http.SendAsync(request, bounded);
+            return (await HandleAsync<T>(response, operation, successStatus, maxResponseBytes, bounded), false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Not the caller: the time limit elapsed.
+            return (Failed<T>(operation, MainUnavailableReason.Timeout, null, null, nameof(TimeoutException), ElapsedMs(time, started)), false);
+        }
+        catch (HttpRequestException exception)
+        {
+            var refused = exception.HttpRequestError == HttpRequestError.ConnectionError;
+            return (Failed<T>(operation, MainUnavailableReason.ConnectionFailed, null, null, exception.GetType().Name, ElapsedMs(time, started)), refused);
+        }
+    }
+
+    private static long ElapsedMs(TimeProvider time, long started) => (long)time.GetElapsedTime(started).TotalMilliseconds;
 
     private async Task<MainResult<T>> HandleAsync<T>(HttpResponseMessage response, string operation, HttpStatusCode successStatus, long maxResponseBytes, CancellationToken cancellationToken)
     {
@@ -450,9 +633,9 @@ internal sealed partial class MainApiClient(
             or StatusCodes.Status429TooManyRequests
             or StatusCodes.Status503ServiceUnavailable;
 
-    private MainResult<T> Failed<T>(string operation, MainUnavailableReason reason, int? status, string? traceId, string? exceptionType)
+    private MainResult<T> Failed<T>(string operation, MainUnavailableReason reason, int? status, string? traceId, string? exceptionType, long? elapsedMs = null)
     {
-        WebLog.MainCallFailed(logger, operation, status, ReasonName(reason), exceptionType, traceId);
+        WebLog.MainCallFailed(logger, operation, status, ReasonName(reason), exceptionType, traceId, elapsedMs);
         return MainResult<T>.Failed(MainFailure.Unavailable(reason, status, traceId));
     }
 
@@ -467,6 +650,7 @@ internal sealed partial class MainApiClient(
         MainUnavailableReason.Timeout => "timeout",
         MainUnavailableReason.ConnectionFailed => "connection-failed",
         MainUnavailableReason.ServerError => "server-error",
+        MainUnavailableReason.Waking => "waking",
         _ => "invalid-response",
     };
 

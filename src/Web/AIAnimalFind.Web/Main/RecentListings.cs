@@ -94,6 +94,9 @@ internal sealed class RecentListingsCache(TimeProvider time)
         }
     }
 
+    /// <summary>Drops the stored answer (good or failed): the next caller asks Main. Used when a cold start ends.</summary>
+    public void Clear() => Volatile.Write(ref _entry, null);
+
     private bool TryFresh(out IReadOnlyList<ListingSummaryWire> items)
     {
         var entry = Volatile.Read(ref _entry);

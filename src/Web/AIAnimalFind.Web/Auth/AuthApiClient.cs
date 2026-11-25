@@ -2,16 +2,19 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AIAnimalFind.Web.Hosting.ColdStart;
 using Microsoft.Extensions.Options;
 
 namespace AIAnimalFind.Web.Auth;
 
 /// <summary>
-/// The typed <see cref="HttpClient"/> for Auth. It never retries (a repeated refresh would trigger Auth's reuse detection, a
-/// repeated login or registration would be counted twice), never follows redirects, sends no cookies, and answers with an
+/// The typed <see cref="HttpClient"/> for Auth. It never retries (a repeated refresh would trigger the reuse detection of Auth, a
+/// repeated login or registration would be counted twice) with one exception (ADR-0031, FEAT-019): register, login and Google sign-in wait for a cold
+/// start within the overall budget of the request, and are sent once more only when the gateway answered "not forwarded" (503 <c>upstream-unavailable</c>
+/// or <c>auth-keys-unavailable</c>) or the connection was refused, so nothing reached Auth. It never follows redirects, sends no cookies, and answers with an
 /// <see cref="AuthResult{T}"/> that holds no response text.
 /// </summary>
-internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> options, ILogger<AuthApiClient> logger) : IAuthApiClient
+internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> options, ILogger<AuthApiClient> logger, ColdStartContext? cold = null) : IAuthApiClient
 {
     /// <summary>The largest response body read (a token pair is below 2 KB).</summary>
     internal const long MaxResponseBytes = 64 * 1024;
@@ -49,8 +52,9 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
 
     public Task<AuthResult<RegisterResult>> RegisterAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var request = Json(HttpMethod.Post, "api/auth/register", new CredentialsWire(email, password));
-        return SendAsync(request, RegisterOperation, options.Value.Timeout, HttpStatusCode.Created, ReadRegisterAsync, cancellationToken);
+        var wire = new CredentialsWire(email, password);
+        var request = Json(HttpMethod.Post, "api/auth/register", wire);
+        return SendAsync(request, RegisterOperation, options.Value.Timeout, HttpStatusCode.Created, ReadRegisterAsync, cancellationToken, factory: () => Json(HttpMethod.Post, "api/auth/register", wire));
     }
 
     public Task<AuthResult<VerificationConfirmed>> ConfirmEmailAsync(string token, CancellationToken cancellationToken)
@@ -69,14 +73,16 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
 
     public Task<AuthResult<AuthTokenPair>> LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var request = Json(HttpMethod.Post, "api/auth/login", new CredentialsWire(email, password));
-        return SendAsync(request, LoginOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
+        var wire = new CredentialsWire(email, password);
+        var request = Json(HttpMethod.Post, "api/auth/login", wire);
+        return SendAsync(request, LoginOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken, factory: () => Json(HttpMethod.Post, "api/auth/login", wire));
     }
 
     public Task<AuthResult<AuthTokenPair>> GoogleSignInAsync(string idToken, string nonceVerifier, CancellationToken cancellationToken)
     {
-        var request = Json(HttpMethod.Post, "api/auth/google", new GoogleSignInWire(idToken, nonceVerifier));
-        return SendAsync(request, GoogleOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
+        var wire = new GoogleSignInWire(idToken, nonceVerifier);
+        var request = Json(HttpMethod.Post, "api/auth/google", wire);
+        return SendAsync(request, GoogleOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken, factory: () => Json(HttpMethod.Post, "api/auth/google", wire));
     }
 
     public Task<AuthResult<AuthTokenPair>> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
@@ -168,6 +174,10 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         return new AuthMe(wire.Id, wire.Email, roles, wire.EmailVerified);
     }
 
+    /// <summary>
+    /// Sends one request. With a <paramref name="factory"/> (register, login, Google) and a cold-start context the call waits within the overall budget of
+    /// the request and is repeated once when nothing reached Auth; every other call uses its own timeout and is never repeated.
+    /// </summary>
     private async Task<AuthResult<T>> SendAsync<T>(
         HttpRequestMessage request,
         string operation,
@@ -175,29 +185,89 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         HttpStatusCode successStatus,
         Func<HttpResponseMessage, CancellationToken, Task<T?>> readBody,
         CancellationToken cancellationToken,
-        HttpStatusCode? alsoSuccessStatus = null)
+        HttpStatusCode? alsoSuccessStatus = null,
+        Func<HttpRequestMessage>? factory = null)
     {
-        using (request)
+        if (cold is null || factory is null)
         {
-            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutSource.CancelAfter(timeout);
-
-            try
+            using (request)
             {
-                using var response = await http.SendAsync(request, timeoutSource.Token);
-                return await HandleAsync(response, operation, successStatus, readBody, timeoutSource.Token, alsoSuccessStatus);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                // Not the caller: the per-call timeout elapsed.
-                return Unavailable<T>(operation, AuthUnavailableReason.Timeout, null, null, nameof(TimeoutException));
-            }
-            catch (HttpRequestException exception)
-            {
-                return Unavailable<T>(operation, AuthUnavailableReason.ConnectionFailed, null, null, exception.GetType().Name);
+                using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutSource.CancelAfter(timeout);
+                return (await AttemptAsync(request, operation, successStatus, readBody, alsoSuccessStatus, timeoutSource.Token, cancellationToken)).Result;
             }
         }
+
+        var current = request;
+        for (var attempt = 0; ; attempt++)
+        {
+            AuthResult<T> result;
+            bool refused;
+            try
+            {
+                using var budget = cold.Deadline.CreateToken(cancellationToken);
+                (result, refused) = await AttemptAsync(current, operation, successStatus, readBody, alsoSuccessStatus, budget.Token, cancellationToken);
+            }
+            finally
+            {
+                current.Dispose();
+            }
+
+            if (result.IsSuccess)
+            {
+                return result;
+            }
+
+            var failure = result.Failure;
+            var failureClass = TransientFailure.Classify(
+                failure.StatusCode,
+                failure.ProblemCode,
+                failure.Reason == AuthUnavailableReason.Timeout,
+                failure.Reason == AuthUnavailableReason.ConnectionFailed);
+            var remaining = cold.Deadline.Remaining;
+            if (failureClass != FailureClass.Real && attempt == 0 && TransientFailure.IsSafeToRepeat(failureClass, refused) && remaining > TimeSpan.Zero)
+            {
+                var wait = TimeSpan.FromTicks(Math.Min((failure.RetryAfter ?? cold.Options.RetryDelay).Ticks, Math.Min(TimeSpan.FromSeconds(5).Ticks, remaining.Ticks)));
+                ColdStartLog.WriteRepeated(logger, operation, failureClass == FailureClass.NotForwarded ? "not-forwarded" : "connection-refused");
+                await Task.Delay(wait, cold.Time, cancellationToken);
+                current = factory();
+                continue;
+            }
+
+            return result;
+        }
     }
+
+    private async Task<(AuthResult<T> Result, bool Refused)> AttemptAsync<T>(
+        HttpRequestMessage request,
+        string operation,
+        HttpStatusCode successStatus,
+        Func<HttpResponseMessage, CancellationToken, Task<T?>> readBody,
+        HttpStatusCode? alsoSuccessStatus,
+        CancellationToken bounded,
+        CancellationToken cancellationToken)
+    {
+        var time = cold?.Time ?? TimeProvider.System;
+        var started = time.GetTimestamp();
+
+        try
+        {
+            using var response = await http.SendAsync(request, bounded);
+            return (await HandleAsync(response, operation, successStatus, readBody, bounded, alsoSuccessStatus), false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Not the caller: the time limit elapsed.
+            return (Unavailable<T>(operation, AuthUnavailableReason.Timeout, null, null, nameof(TimeoutException), null, ElapsedMs(time, started)), false);
+        }
+        catch (HttpRequestException exception)
+        {
+            var refused = exception.HttpRequestError == HttpRequestError.ConnectionError;
+            return (Unavailable<T>(operation, AuthUnavailableReason.ConnectionFailed, null, null, exception.GetType().Name, null, ElapsedMs(time, started)), refused);
+        }
+    }
+
+    private static long ElapsedMs(TimeProvider time, long started) => (long)time.GetElapsedTime(started).TotalMilliseconds;
 
     private async Task<AuthResult<T>> HandleAsync<T>(
         HttpResponseMessage response,
@@ -237,7 +307,7 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
 
         if (status >= 500)
         {
-            return Unavailable<T>(operation, AuthUnavailableReason.ServerError, status, problem.TraceId, null);
+            return Unavailable<T>(operation, AuthUnavailableReason.ServerError, status, problem.TraceId, null, problem.Code);
         }
 
         var retryAfter = status == StatusCodes.Status429TooManyRequests ? ReadRetryAfter(response) : null;
@@ -264,10 +334,10 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
             or StatusCodes.Status415UnsupportedMediaType
             or StatusCodes.Status429TooManyRequests;
 
-    private AuthResult<T> Unavailable<T>(string operation, AuthUnavailableReason reason, int? status, string? traceId, string? exceptionType)
+    private AuthResult<T> Unavailable<T>(string operation, AuthUnavailableReason reason, int? status, string? traceId, string? exceptionType, string? problemCode = null, long? elapsedMs = null)
     {
-        WebLog.AuthCallFailed(logger, operation, status, ReasonName(reason), exceptionType, traceId);
-        return AuthResult<T>.Failed(AuthCallFailure.Unavailable(reason, status, traceId));
+        WebLog.AuthCallFailed(logger, operation, status, ReasonName(reason), exceptionType, traceId, elapsedMs);
+        return AuthResult<T>.Failed(AuthCallFailure.Unavailable(reason, status, traceId, problemCode));
     }
 
     private static string ReasonName(AuthUnavailableReason reason) => reason switch

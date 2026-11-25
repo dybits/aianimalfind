@@ -26,8 +26,8 @@ public static class TelemetryExtensions
     /// <summary>The prefix of the meters of the platform (<c>AIAnimalFind.Auth</c>, <c>AIAnimalFind.Main</c>, ...).</summary>
     public const string MeterPattern = "AIAnimalFind.*";
 
-    /// <summary>The paths that are never traced: liveness and readiness probes.</summary>
-    internal static readonly string[] UntracedPaths = ["/health", "/alive"];
+    /// <summary>The paths that are never traced: liveness and readiness probes and the three-state wake status poll of the cold-start page (FEAT-019, cost).</summary>
+    internal static readonly string[] UntracedPaths = ["/health", "/alive", "/wake/status"];
 
     /// <summary>Registers tracing and metrics for the process named <paramref name="serviceName"/> (for example <c>aianimalfind-main</c>).</summary>
     /// <param name="services">The service collection of the host.</param>

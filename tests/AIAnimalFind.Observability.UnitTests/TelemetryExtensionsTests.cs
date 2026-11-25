@@ -39,6 +39,7 @@ public sealed class TelemetryExtensionsTests
     [Theory]
     [InlineData("/health", false)]
     [InlineData("/alive", false)]
+    [InlineData("/wake/status", false)]
     [InlineData("/HEALTH", false)]
     [InlineData("/", true)]
     [InlineData("/api/listings", true)]

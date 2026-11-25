@@ -19,8 +19,8 @@ internal sealed class MainApiOptions
     /// </summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Per-call timeout of the multipart upload (five photos of five megabytes over a mobile connection).</summary>
-    public TimeSpan UploadTimeout { get; set; } = TimeSpan.FromSeconds(90);
+    /// <summary>Per-call timeout of the multipart upload (five photos of five megabytes over a mobile connection). 120 s so a publish can wait for a cold start (ADR-0031).</summary>
+    public TimeSpan UploadTimeout { get; set; } = TimeSpan.FromSeconds(120);
 }
 
 /// <summary>Validates <see cref="MainApiOptions"/>. Messages name only the configuration key, never its value.</summary>

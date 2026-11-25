@@ -2,6 +2,7 @@ using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Auth.Account;
 using AIAnimalFind.Web.Auth.Users;
 using AIAnimalFind.Web.Components;
+using AIAnimalFind.Web.Hosting.ColdStart;
 using AIAnimalFind.Web.Main;
 using AIAnimalFind.Web.Places;
 using Microsoft.AspNetCore.DataProtection;
@@ -81,12 +82,33 @@ internal static class WebHostingExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<MainApiOptions>, MainApiOptionsValidator>();
 
+        services.AddColdStart(configuration);
         services.AddAuthApiClient();
         services.AddMainApiClient();
         services.AddAuthUsersClient();
         services.AddAuthAccountClient();
         services.AddSessionAuthentication();
         services.AddPlaceSearch();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Cold-start handling (ADR-0031): the options, the shared gate and waker (singletons) and the wait budget of one request (scoped). Nothing here
+    /// connects to anything.
+    /// </summary>
+    internal static IServiceCollection AddColdStart(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<ColdStartOptions>()
+            .Bind(configuration.GetSection(ColdStartOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ColdStartOptions>, ColdStartOptionsValidator>();
+        services.TryAddSingleton<RecentListingsCache>();
+        services.AddSingleton<ColdStartGate>();
+        services.AddSingleton<ColdStartWaker>();
+        services.AddScoped<ColdStartDeadline>();
+        services.AddScoped<ColdStartContext>();
 
         return services;
     }
@@ -206,6 +228,7 @@ internal static class WebHostingExtensions
 
         _ = services.GetRequiredService<IOptions<AuthApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<MainApiOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<ColdStartOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
         _ = services.GetRequiredService<IOptions<MapOptions>>().Value;

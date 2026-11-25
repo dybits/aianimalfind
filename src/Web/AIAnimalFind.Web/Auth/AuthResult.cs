@@ -46,8 +46,8 @@ internal sealed record AuthCallFailure(
     /// <summary>The status to hand to <see cref="AuthProblemMapper"/>: <see langword="null"/> when Auth gave no usable answer.</summary>
     public int? MappableStatus => IsUnavailable ? null : StatusCode;
 
-    public static AuthCallFailure Unavailable(AuthUnavailableReason reason, int? statusCode = null, string? traceId = null) =>
-        new(statusCode, NoFieldErrors, null, traceId, reason);
+    public static AuthCallFailure Unavailable(AuthUnavailableReason reason, int? statusCode = null, string? traceId = null, string? problemCode = null) =>
+        new(statusCode, NoFieldErrors, null, traceId, reason, ProblemCode: problemCode);
 }
 
 /// <summary>The result of one Auth call: a value or an <see cref="AuthCallFailure"/>.</summary>

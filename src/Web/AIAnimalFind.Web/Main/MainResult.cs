@@ -14,6 +14,12 @@ internal enum MainUnavailableReason
 
     /// <summary>The answer could not be read (not JSON, a required member missing).</summary>
     InvalidResponse,
+
+    /// <summary>
+    /// The path to Main looks cold (FEAT-019, ADR-0031): the read waited a few seconds and a background probe is waiting for Main. The page says
+    /// "waking up" and reloads itself; it is not an outage.
+    /// </summary>
+    Waking,
 }
 
 /// <summary>
