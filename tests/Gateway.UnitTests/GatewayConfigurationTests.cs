@@ -19,6 +19,51 @@ public sealed class GatewayConfigurationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-019/US-1/S1")]
+    public async Task Shipped_configuration_binds_AttemptTimeout_110s()
+    {
+        await using var host = GatewayTestHost.Create();
+
+        host.Services.GetRequiredService<IOptions<GatewayResilienceOptions>>().Value.AttemptTimeout.ShouldBe(TimeSpan.FromSeconds(110));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-1/S1")]
+    public async Task Shipped_clusters_have_ActivityTimeout_115s()
+    {
+        await using var host = GatewayTestHost.Create();
+        var clusters = host.Services.GetRequiredService<IProxyConfigProvider>().GetConfig().Clusters;
+
+        clusters.Select(cluster => cluster.ClusterId).Order(StringComparer.Ordinal).ShouldBe(["auth", "main"]);
+        foreach (var cluster in clusters)
+        {
+            cluster.HttpRequest.ShouldNotBeNull();
+            cluster.HttpRequest!.ActivityTimeout.ShouldBe(TimeSpan.FromSeconds(115));
+            cluster.Destinations.ShouldNotBeNull();
+            cluster.Destinations!.Count.ShouldBeGreaterThan(0);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-1")]
+    public void Timeout_layers_are_ordered()
+    {
+        // Web waits 120 s (ColdStartOptions.MaxWait default, see the Web ColdStart tests): attempt < activity < Web.
+        var webMaxWait = TimeSpan.FromSeconds(120);
+        var attempt = new GatewayResilienceOptions().AttemptTimeout;
+        var activity = TimeSpan.FromSeconds(115);
+
+        attempt.ShouldBe(TimeSpan.FromSeconds(110));
+        attempt.ShouldBeLessThan(activity);
+        activity.ShouldBeLessThan(webMaxWait);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-019/US-1/S3")]
+    public void JwksFetchTimeout_is_30s() =>
+        AuthJwksDocumentRetriever.FetchTimeout.ShouldBe(TimeSpan.FromSeconds(30));
+
+    [Fact]
     public async Task Every_shipped_route_names_a_policy_a_limiter_and_an_api_path()
     {
         await using var host = GatewayTestHost.Create();
