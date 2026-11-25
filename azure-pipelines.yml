@@ -20,7 +20,7 @@ variables:
   NUGET_PACKAGES: $(Pipeline.Workspace)/.nuget/packages
   # Compile-time switch: Azure DevOps validates every service connection a pipeline references before the run starts, so the
   # PublishImages job is only part of the pipeline once INFRA-010 created sc-aianimalfind-dev and set this to 'true' (reviewed change).
-  PublishImages: 'false'
+  PublishImages: 'true'
 
 # Microsoft-hosted agent (the organisation has the free parallel-job grant).
 pool:
