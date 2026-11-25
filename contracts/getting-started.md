@@ -46,9 +46,11 @@ pass `-k` to `curl` as the tutorial does.
 
 ## 3. Run the system locally
 
-Prerequisites: the .NET SDK 10.0.403 or a later 10.0.4xx patch, and for the full system the development resources in
-Azure that the services read at start (Key Vault, Azure SQL, Blob Storage, through `az login`); see the repository
-`README.md`, sections "Run Auth.Api locally", "API gateway" and "Running Web locally". Start, each in its own terminal:
+Prerequisites: the .NET SDK 10.0.403 or a later 10.0.4xx patch; **SQL Server LocalDB** for Auth (a local Auth.Api runs on
+LocalDB and creates its database on first start); and for the full system the development resources in Azure that the
+services read at start: Key Vault for the secrets (JWT signing key and others) and, for Main, the Azure SQL database and Blob
+Storage - all through `az login`. Auth does not use `az login` for its database. See the repository `README.md`, sections
+"Run Auth.Api locally", "API gateway" and "Running Web locally". Start, each in its own terminal:
 
 ```
 dotnet run --project src/Services/Auth/Auth.Api --launch-profile https
