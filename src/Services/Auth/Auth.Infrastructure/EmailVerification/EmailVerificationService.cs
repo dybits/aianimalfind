@@ -1,6 +1,7 @@
 using AIAnimalFind.Email;
 using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.Email;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -21,6 +22,8 @@ internal sealed class EmailVerificationService(
     IEmailVerificationTokenGenerator tokens,
     IEmailSender sender,
     EmailSendThrottle throttle,
+    IAuthSendBudget sendBudget,
+    IEmailSendLog sendLog,
     IDeletionConfirmationBacklog backlog,
     IOptions<EmailVerificationOptions> options,
     IOptions<EmailSenderOptions> emailOptions,
@@ -56,6 +59,14 @@ internal sealed class EmailVerificationService(
         Guid messageId = Guid.Empty;
         var budgetTaken = false;
         var reserveRefused = false;
+
+        // SEC-013-04: nothing is sent before the persisted budget is back in memory (fail closed). Writes nothing; the resend exists.
+        if (!await sendBudget.EnsureRestoredAsync(cancellationToken))
+        {
+            refused = new EmailVerificationIssueResult(EmailVerificationIssueStatus.BudgetExhausted);
+            Report(userId, origin, refused, false);
+            return refused;
+        }
 
         await transactions.RunAsync(
             async ct =>
@@ -116,6 +127,10 @@ internal sealed class EmailVerificationService(
 
                     budgetTaken = true;
                 }
+
+                // The durable copy of that send, in the same transaction as the token. A repeated attempt (the earlier one was rolled back)
+                // writes it again; the budget above is taken only once.
+                await sendLog.RecordAsync(now, ct);
 
                 token = tokens.Generate();
                 address = account.Email;

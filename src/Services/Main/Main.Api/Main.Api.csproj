@@ -1,5 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- FEAT-018, ADR-0028: the image is built by the SDK (dotnet publish -t:PublishContainer), no Dockerfile and no Docker daemon. The tag is the
+       build id, set by the pipeline; no floating tag is ever used. Non-root user, port 8080. -->
+  <PropertyGroup>
+    <ContainerRepository>aianimalfind/main</ContainerRepository>
+    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0</ContainerBaseImage>
+    <ContainerPort>8080</ContainerPort>
+    <ContainerUser>app</ContainerUser>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Local settings (localhost addresses, a personal contact) never go into an image. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />

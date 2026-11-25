@@ -28,7 +28,7 @@ public sealed class AuthDbContextModelTests : IDisposable
 
         tables.ShouldAllBe(table => table.Schema == "auth");
         tables.Select(table => table.Name).ShouldBe(
-            ["DeletionConfirmations", "EmailVerificationTokens", "GoogleSignInRedemptions", "RefreshSessions", "RefreshTokens", "RoleClaims", "Roles", "UserClaims", "UserErasures", "UserLogins", "UserRoles", "Users", "UserTokens"],
+            ["DeletionConfirmations", "EmailSendLog", "EmailVerificationTokens", "GoogleSignInRedemptions", "RefreshSessions", "RefreshTokens", "RoleClaims", "Roles", "UserClaims", "UserErasures", "UserLogins", "UserRoles", "Users", "UserTokens"],
             ignoreOrder: true);
     }
 
@@ -222,11 +222,12 @@ public sealed class AuthDbContextModelTests : IDisposable
     public void Migrations_AllMigrations_MatchTheModel()
     {
         _context.Database.HasPendingModelChanges().ShouldBeFalse();
-        _context.Database.GetMigrations().ToList().Count.ShouldBe(7);
+        _context.Database.GetMigrations().ToList().Count.ShouldBe(8);
         _context.Database.GetMigrations().First().ShouldEndWith("_InitialAuthSchema");
         _context.Database.GetMigrations().Skip(1).First().ShouldEndWith("_GoogleSignInAndSessionStamp");
         _context.Database.GetMigrations().Skip(2).First().ShouldEndWith("_RecordGoogleEmailAuthority");
         _context.Database.GetMigrations().Skip(5).First().ShouldEndWith("_AddEmailVerificationTokens");
-        _context.Database.GetMigrations().Last().ShouldEndWith("_AddReportingViewsAndEmailMasking");
+        _context.Database.GetMigrations().Last().ShouldEndWith("_AddEmailSendLog");
+        _context.Database.GetMigrations().SkipLast(1).Last().ShouldEndWith("_AddReportingViewsAndEmailMasking");
     }
 }

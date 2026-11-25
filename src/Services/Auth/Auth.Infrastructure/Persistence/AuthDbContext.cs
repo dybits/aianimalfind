@@ -1,4 +1,5 @@
 using Auth.Infrastructure.DeletionConfirmations;
+using Auth.Infrastructure.Email;
 using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
@@ -38,6 +39,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
     /// <summary>Hashed, single-use e-mail verification links (FEAT-013, ADR-0025). Foreign key to <c>Users</c> with cascade.</summary>
     internal DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
 
+    /// <summary>The send times of the shared e-mail budget (FEAT-018, SEC-013-04). Timestamps only, no foreign key.</summary>
+    internal DbSet<EmailSendLogEntry> EmailSendLog => Set<EmailSendLogEntry>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -55,5 +59,6 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         builder.ApplyConfiguration(new UserErasureConfiguration());
         builder.ApplyConfiguration(new DeletionConfirmationConfiguration());
         builder.ApplyConfiguration(new EmailVerificationTokenConfiguration());
+        builder.ApplyConfiguration(new EmailSendLogConfiguration());
     }
 }

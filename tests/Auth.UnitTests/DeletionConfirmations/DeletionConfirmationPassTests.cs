@@ -28,6 +28,8 @@ public sealed class DeletionConfirmationPassTests : IDisposable
     private readonly Mock<IDeletionConfirmationStore> _store = new(MockBehavior.Strict);
     private readonly Mock<IEmailSender> _sender = new(MockBehavior.Strict);
     private readonly AuditHarness _audit = new();
+    private readonly FakeSendBudget _sendBudget = new();
+    private readonly FakeEmailSendLog _sendLog = new();
     private readonly DeletionConfirmationOptions _options = new();
     private readonly EmailSendBudgetOptions _budget = new() { MaxPerMinute = 1, MaxPerHour = 2 };
     private readonly EmailSendThrottle _throttle;
@@ -45,6 +47,8 @@ public sealed class DeletionConfirmationPassTests : IDisposable
         _store.Object,
         _sender.Object,
         _throttle,
+        _sendBudget,
+        _sendLog,
         Options.Create(_options),
         _time,
         _audit.Audit,

@@ -200,4 +200,88 @@ public sealed class EmailSendThrottleTests
 
         granted.ShouldBe(2);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-018/US-6/S3")]
+    public void Seed_CountsTowardMinuteAndHour()
+    {
+        var throttle = Throttle(perMinute: 2, perHour: 3);
+        var now = _t0.AddMinutes(30);
+
+        throttle.Seed([now.AddSeconds(-30), now.AddMinutes(-20)]);
+
+        throttle.Allowance(now).ShouldBe(1);
+        throttle.TryAcquire(now).ShouldBeTrue();
+        throttle.TryAcquire(now).ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-018/US-6/S3")]
+    public void Seed_DropsSendsOlderThanAnHour()
+    {
+        var throttle = Throttle(perMinute: 1, perHour: 2);
+        var now = _t0.AddHours(2);
+
+        throttle.Seed([now.AddMinutes(-90), now.AddMinutes(-61), now.AddMinutes(-10)]);
+
+        throttle.Allowance(now).ShouldBe(1);
+        throttle.NextAvailableAt(now).ShouldBe(now);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-018/US-6/S3")]
+    public void Seed_NextAvailableAt_IsTheOldestSeededSendPlusAnHour()
+    {
+        var throttle = Throttle(perMinute: 1, perHour: 2);
+        var now = _t0.AddMinutes(50);
+        var oldest = now.AddMinutes(-40);
+
+        throttle.Seed([now.AddMinutes(-10), oldest]);
+
+        throttle.NextAvailableAt(now).ShouldBe(oldest.AddHours(1));
+    }
+
+    [Fact]
+    public void Seed_KeepsListSorted_AndKeepsDuplicates()
+    {
+        var throttle = Throttle(perMinute: 10, perHour: 3);
+        var now = _t0.AddMinutes(50);
+
+        throttle.Seed([now.AddMinutes(-5), now.AddMinutes(-40), now.AddMinutes(-5)]);
+
+        throttle.Allowance(now).ShouldBe(0);
+        throttle.NextAvailableAt(now).ShouldBe(now.AddMinutes(-40).AddHours(1));
+    }
+
+    [Fact]
+    public void Seed_DoesNotChangeAPause_AndEmptyIsANoOp()
+    {
+        var throttle = Throttle();
+        var now = _t0;
+        throttle.PauseUntil(now.AddMinutes(5));
+
+        throttle.Seed([]);
+        throttle.Seed([now.AddMinutes(-30)]);
+
+        throttle.NextAvailableAt(now).ShouldBe(now.AddMinutes(5));
+    }
+
+    [Fact]
+    public async Task Seed_IsThreadSafe()
+    {
+        var throttle = Throttle(perMinute: 1000, perHour: 10000);
+        var now = _t0.AddMinutes(30);
+
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(i => Task.Run(() => throttle.Seed([now.AddSeconds(-i), now.AddSeconds(-i - 1)]), TestContext.Current.CancellationToken)));
+
+        throttle.Allowance(now).ShouldBe(1000 - 40);
+    }
+
+    [Fact]
+    public void NoSeed_BehavesAsBefore()
+    {
+        var throttle = Throttle();
+
+        throttle.Allowance(_t0).ShouldBe(5);
+    }
 }

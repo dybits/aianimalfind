@@ -149,4 +149,41 @@ public sealed class GatewayRateLimitingTests
 
         GatewayRateLimiting.RetryAfter(rule).ShouldBe(TimeSpan.FromSeconds(expectedSeconds));
     }
+
+    private static readonly Dictionary<string, string?> _hosted = new(_tight)
+    {
+        ["ForwardedHeaders:KnownIPNetworks:0"] = "10.0.0.0/8",
+        ["ForwardedHeaders:ForwardLimit"] = "2",
+    };
+
+    [Fact]
+    [Trait("AC", "FEAT-018/US-3/S1")]
+    public async Task Hosted_two_browsers_behind_the_web_app_get_two_counters()
+    {
+        await using var host = GatewayTestHost.Create(_hosted);
+
+        // Web (10.0.0.7) forwards the browser address; the platform ingress (10.0.0.9) appends the Web replica.
+        var firstBrowser = await host.SendAsync("POST", "/api/auth/login", remoteIp: "10.0.0.9", forwardedFor: "203.0.113.5, 10.0.0.7");
+        var firstAgain = await host.SendAsync("POST", "/api/auth/login", remoteIp: "10.0.0.9", forwardedFor: "203.0.113.5, 10.0.0.7");
+        var secondBrowser = await host.SendAsync("POST", "/api/auth/login", remoteIp: "10.0.0.9", forwardedFor: "203.0.113.6, 10.0.0.7");
+
+        firstBrowser.ClientIp.ShouldBe("203.0.113.5");
+        firstAgain.Status.ShouldBe(429);
+        secondBrowser.ClientIp.ShouldBe("203.0.113.6");
+        secondBrowser.Status.ShouldBe(200);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-018/US-3/S5")]
+    public async Task Hosted_a_spoofed_header_sent_straight_to_the_external_gateway_does_not_change_the_counter()
+    {
+        await using var host = GatewayTestHost.Create(_hosted);
+
+        // The ingress appends the real (public) caller; whatever the caller wrote before it is never read.
+        var first = await host.SendAsync("POST", "/api/auth/login", remoteIp: "10.0.0.9", forwardedFor: "192.0.2.1, 198.51.100.90");
+        var second = await host.SendAsync("POST", "/api/auth/login", remoteIp: "10.0.0.9", forwardedFor: "192.0.2.2, 198.51.100.90");
+
+        first.ClientIp.ShouldBe("198.51.100.90");
+        second.Status.ShouldBe(429);
+    }
 }

@@ -59,6 +59,8 @@ internal sealed class AuthFlowFixture : IDisposable
             new EmailVerificationTokenGenerator(),
             sender.Object,
             new EmailSendThrottle(Options.Create(new EmailSendBudgetOptions { MaxPerMinute = 100, MaxPerHour = 1000 })),
+            new FakeSendBudget(),
+            new FakeEmailSendLog(),
             new DeletionConfirmationBacklog(),
             Options.Create(new EmailVerificationOptions()),
             Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),

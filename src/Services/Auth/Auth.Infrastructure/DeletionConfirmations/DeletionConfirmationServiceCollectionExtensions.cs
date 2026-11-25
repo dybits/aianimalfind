@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Email;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -31,6 +32,7 @@ public static class DeletionConfirmationServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddAuthSendBudget();
         services.TryAddScoped<IDeletionConfirmationStore, EfDeletionConfirmationStore>();
         services.TryAddScoped<IDeletionConfirmationPass, DeletionConfirmationPass>();
         services.TryAddSingleton<IDeletionConfirmationBacklog, DeletionConfirmationBacklog>();

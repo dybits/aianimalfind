@@ -9,7 +9,7 @@ namespace Auth.Infrastructure.DeletionConfirmations;
 /// the manual session; the shape of the queries is pinned without a database. A row is taken with a conditional update (<c>LockedUntil</c>
 /// lease), so two dispatchers never get the same row. The address is read only by <see cref="ClaimDueAsync"/>.
 /// </summary>
-internal sealed class EfDeletionConfirmationStore(AuthDbContext db, IOptions<DeletionConfirmationOptions> options) : IDeletionConfirmationStore
+internal sealed class EfDeletionConfirmationStore(AuthDbContext db, IOptions<DeletionConfirmationOptions> options, IDeletionConfirmationBacklog backlog) : IDeletionConfirmationStore
 {
     public async Task<int> RepairCompletedAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -18,6 +18,12 @@ internal sealed class EfDeletionConfirmationStore(AuthDbContext db, IOptions<Del
         {
             repaired += await DeletionConfirmationCompletion.CompleteAsync(
                 db, completed.UserId, completed.MainErasedAt, now, options.Value.SendWindow, cancellationToken);
+        }
+
+        // FEAT-018: a repaired row is a due confirmation that waits for the send budget, so the reserve applies from the start.
+        if (repaired > 0)
+        {
+            backlog.SetWaitingForBudget(true);
         }
 
         return repaired;

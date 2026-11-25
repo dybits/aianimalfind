@@ -12,7 +12,7 @@ public sealed class EfDeletionConfirmationStoreTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private EfDeletionConfirmationStore NewStore() => new(_db, Options.Create(new DeletionConfirmationOptions()));
+    private EfDeletionConfirmationStore NewStore() => new(_db, Options.Create(new DeletionConfirmationOptions()), new DeletionConfirmationBacklog());
 
     [Fact]
     [Trait("AC", "FEAT-012/US-1/S3")]

@@ -70,6 +70,9 @@ internal static class GatewayHostingExtensions
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Gateway.Api.ForwardedHeaders"),
             app.Environment,
             app.Configuration);
+        ForwardedHeadersSetup.LogTrustedSummary(
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Gateway.Api.ForwardedHeaders"),
+            app.Configuration);
 
         app.UseGatewayMiddleware();
 
