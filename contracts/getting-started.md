@@ -29,10 +29,17 @@ Main, checks the access token and applies rate limits.
 | Environment | Base URL |
 |---|---|
 | Local development | `https://localhost:7401` |
+| Azure (dev, since 25 November 2026) | `https://ca-aianimalfind-gw-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io` |
 
 The paths in the reference are the same behind the gateway (for example `POST /api/auth/login`, `GET /api/listings`). The
 `servers` entry in each OpenAPI file is the address of the service itself (`https://localhost:7101` for Auth,
 `https://localhost:7301` for Main), which is what the interactive reference of a running service uses.
+
+In Azure, Auth and Main have no public address: only the gateway (and the Web site) can be reached from the internet, so
+the interactive reference (`/scalar`, `/openapi/v1.json`) is not published there; use the files in `reference/`. The Azure
+address changes when the project moves to another subscription. The apps and the serverless databases sleep when idle:
+the first request after a pause can take 1-2 minutes or answer `503` while they wake up; retry after a short wait. The
+certificate in Azure is a public one, so `-k` is not needed there.
 
 Locally the services use the ASP.NET Core development certificate. Trust it once with `dotnet dev-certs https --trust`, or
 pass `-k` to `curl` as the tutorial does.
