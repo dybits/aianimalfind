@@ -437,6 +437,10 @@ var forwardedNetworks = [
   { name: 'ForwardedHeaders__KnownIPNetworks__3', value: '100.64.0.0/10' }
   { name: 'ForwardedHeaders__KnownIPNetworks__4', value: 'fc00::/7' }
 ]
+// M4 (FEAT-019 post-merge): a request that wakes an app from zero reaches it through one more private platform hop (100.100.0.x), so the
+// browser address sits one entry further left. 3 = the browser address + the hop's own entry + one cold-start entry. This is safe for every
+// app: the walk still stops at the first public address (SEC-018-05, private ranges only), so entries a caller wrote to the left are never read.
+var forwardLimit = '3'
 var commonEnv = concat(
   [
     { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
@@ -466,7 +470,7 @@ var authEnv = concat(
   commonEnv,
   [
     { name: 'AllowedHosts', value: authHost }
-    { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
+    { name: 'ForwardedHeaders__ForwardLimit', value: forwardLimit }
     { name: 'KeyVault__Uri', value: keyVault.outputs.vaultUri }
     { name: 'Jwt__Issuer', value: 'https://${authHost}' }
     { name: 'Erasure__MainBaseUrl', value: 'https://${mainHost}' }
@@ -482,7 +486,7 @@ var mainEnv = concat(
   commonEnv,
   [
     { name: 'AllowedHosts', value: mainHost }
-    { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
+    { name: 'ForwardedHeaders__ForwardLimit', value: forwardLimit }
     { name: 'ConnectionStrings__MainDb', value: format(sqlConnection, 'main') }
     { name: 'Storage__BlobEndpoint', value: storage.outputs.blobEndpoint }
     { name: 'Storage__PhotosContainer', value: storage.outputs.photosContainerName }
@@ -500,7 +504,7 @@ var gatewayEnv = concat(
   commonEnv,
   [
     { name: 'AllowedHosts', value: '${gatewayHost};${gatewayInternalHost}' } // exactly these two hosts, no wildcard (SEC-019-07)
-    { name: 'ForwardedHeaders__ForwardLimit', value: '2' }
+    { name: 'ForwardedHeaders__ForwardLimit', value: forwardLimit }
     { name: 'Jwt__Issuer', value: 'https://${authHost}' }
     { name: 'Jwt__Audience', value: 'aianimalfind-api' }
     { name: 'Jwt__JwksUrl', value: 'https://${authHost}/.well-known/jwks.json' }
@@ -513,7 +517,7 @@ var webEnv = concat(
   commonEnv,
   [
     { name: 'AllowedHosts', value: webHost }
-    { name: 'ForwardedHeaders__ForwardLimit', value: '1' }
+    { name: 'ForwardedHeaders__ForwardLimit', value: forwardLimit }
     { name: 'AuthApi__BaseUrl', value: 'https://${gatewayInternalHost}/' }
     { name: 'MainApi__BaseUrl', value: 'https://${gatewayInternalHost}/' }
     { name: 'DataProtection__BlobUri', value: 'https://${photosStorageName}.blob.${environment().suffixes.storage}/dataprotection/web/keys.xml' }
