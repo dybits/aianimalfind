@@ -56,7 +56,12 @@ internal sealed class ColdStartWaker(
             return;
         }
 
-        LastRun = Task.Run(() => RunAsync());
+        // The probe belongs to no visitor: it must not inherit the request context of the one who started it (the AsyncLocal of
+        // IHttpContextAccessor would make the handler stamp that visitor's address as X-Forwarded-For on the shared probe, SEC-019-01).
+        using (ExecutionContext.SuppressFlow())
+        {
+            LastRun = Task.Run(() => RunAsync());
+        }
     }
 
     internal async Task RunAsync()

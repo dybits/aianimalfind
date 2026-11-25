@@ -193,6 +193,28 @@ public sealed class ColdStartWakerTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-019/NFR-Privacy")]
+    public async Task EnsureStarted_ProbeDoesNotInheritTheRequestContext_SoNoVisitorAddressIsForwarded()
+    {
+        using var kit = new ColdStartTestKit();
+        var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext(),
+        };
+        accessor.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+        Microsoft.AspNetCore.Http.HttpContext? seen = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        kit.Probe.Setup(m => m.WakeAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => seen = accessor.HttpContext)
+            .ReturnsAsync(WakeOutcome.Ready);
+
+        kit.Waker.EnsureStarted();
+        await kit.Waker.LastRun;
+
+        seen.ShouldBeNull("the AsyncLocal request context must not flow into the background probe");
+        accessor.HttpContext.ShouldNotBeNull("the caller keeps its own context");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-019/US-1/S1")]
     public async Task Run_Transient_WaitsRetryDelayThenAsksAgain()
     {
