@@ -50,6 +50,7 @@ Set-StageOutput 'infraChanged' ([string]$areas.InfraChanged)
 Set-StageOutput 'infraRequest' $infraRequest
 Set-StageOutput 'prId' $prId
 Set-StageOutput 'deployMode' $areas.Mode
+Set-StageOutput 'pipelineChanged' ([string]$areas.PipelineChanged)
 Write-Output "areas: app=$($areas.AppChanged) infra=$($areas.InfraChanged) mode=$($areas.Mode) reason=$reason"
 
 if (-not $areas.AppChanged -and -not $areas.InfraChanged) {

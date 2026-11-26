@@ -160,7 +160,7 @@ public sealed class CdScriptTests
             text.ShouldContain("$env:" + variable);
         }
 
-        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode" })
+        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged" })
         {
             text.ShouldContain($"Set-StageOutput '{output}'");
         }

@@ -96,6 +96,9 @@ public sealed class PipelineContinuousDeploymentTests
         stages["InfraApply"].ShouldContain("Compare-WhatIf.ps1 -Mode Compare");
         stages["InfraPlan"].ShouldContain("publish: $(Build.ArtifactStagingDirectory)");
         stages["InfraPlan"].ShouldContain("artifact: infra-whatif");
+        stages["InfraPlan"].ShouldContain("pipelineChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.pipelineChanged'] ]");
+        stages["InfraPlan"].ShouldContain("PIPELINE_CHANGED: $(pipelineChanged)");
+        stages["InfraPlan"].ShouldContain("Review those files before approving");
     }
 
     [Fact]

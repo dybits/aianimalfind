@@ -93,10 +93,11 @@ function Get-ChangedAreas {
         Assert-Tag -Tag $RedeployTag -What 'redeployTag'
     }
     if ($Reason -eq 'PullRequest') {
-        return [pscustomobject]@{ AppChanged = $false; InfraChanged = $false; Mode = 'None' }
+        return [pscustomobject]@{ AppChanged = $false; InfraChanged = $false; Mode = 'None'; PipelineChanged = $false }
     }
     $appChanged = $false
     $infraChanged = $false
+    $pipelineChanged = $false
     foreach ($raw in $Files) {
         if ([string]::IsNullOrWhiteSpace($raw)) { continue }
         $file = $raw.Trim().Replace('\', '/')
@@ -105,6 +106,10 @@ function Get-ChangedAreas {
         }
         if ($file -cmatch '^infra/') {
             $infraChanged = $true
+        }
+        # SEC-020-05: the approver's context (summary, compare step) comes from these files, so a change to them is shown to the approver.
+        if ($file -ceq 'azure-pipelines.yml' -or $file -cmatch '^tools/cd/') {
+            $pipelineChanged = $true
         }
     }
     $mode = 'None'
@@ -117,7 +122,7 @@ function Get-ChangedAreas {
         $mode = 'Rollout'
     }
     if ($ForceInfra) { $infraChanged = $true }
-    return [pscustomobject]@{ AppChanged = $appChanged; InfraChanged = $infraChanged; Mode = $mode }
+    return [pscustomobject]@{ AppChanged = $appChanged; InfraChanged = $infraChanged; Mode = $mode; PipelineChanged = $pipelineChanged }
 }
 
 function Get-InfraRequest {

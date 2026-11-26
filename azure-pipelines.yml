@@ -211,12 +211,14 @@ stages:
           timeoutInMinutes: 15
           variables:
             infraRequest: $[ stageDependencies.Changes.Detect.outputs['Areas.infraRequest'] ]
+            pipelineChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.pipelineChanged'] ]
           steps:
             - checkout: self
             - task: AzureCLI@2
               displayName: What-if of infra/main.bicep (no change is made)
               env:
                 INFRA_REQUEST: $(infraRequest)
+                PIPELINE_CHANGED: $(pipelineChanged)
                 AZURE_LOCATION: $(AzureLocation)
                 RESOURCE_GROUP: $(ResourceGroup)
                 NAME_SUFFIX: $(NameSuffix)
@@ -239,6 +241,10 @@ stages:
                   ./tools/cd/Compare-WhatIf.ps1 -Mode Summary -PlanFile "$env:STAGING/whatif.json"
                   if ($LASTEXITCODE -ne 0) { throw 'what-if summary failed' }
                   Set-Content -LiteralPath "$env:STAGING/plan-summary.md" -Value "Approve only if this what-if matches change request $env:INFRA_REQUEST. Open the artifact infra-whatif."
+                  if ($env:PIPELINE_CHANGED -eq 'True') {
+                    Write-Output '##vso[task.logissue type=warning]azure-pipelines.yml or tools/cd changed in this merge: this summary was produced by the changed code. Review those files before approving.'
+                    Add-Content -LiteralPath "$env:STAGING/plan-summary.md" -Value 'WARNING: azure-pipelines.yml or tools/cd changed in this merge. Review those files before approving.'
+                  }
                   Write-Output "##vso[task.uploadsummary]$env:STAGING/plan-summary.md"
             - publish: $(Build.ArtifactStagingDirectory)
               artifact: infra-whatif

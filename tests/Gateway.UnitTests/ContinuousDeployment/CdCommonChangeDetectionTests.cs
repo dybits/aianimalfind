@@ -184,4 +184,26 @@ public sealed class CdCommonChangeDetectionTests
             bicep.ShouldContain(template);
         }
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-020/US-5/S3")]
+    public void GetChangedAreas_FlagsAChangedPipelineOrCdScript_ForTheApprover()
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        var cases = new (string[] Files, string Reason, bool Expected)[]
+        {
+            (["azure-pipelines.yml"], "IndividualCI", true),
+            (["tools/cd/Compare-WhatIf.ps1"], "IndividualCI", true),
+            (["tools\\cd\\CdCommon.ps1"], "IndividualCI", true),
+            (["tools/ci/check-vulnerable-packages.ps1", "src/a.cs", "mytools/cd/x"], "IndividualCI", false),
+            (["azure-pipelines.yml"], "PullRequest", false),
+        };
+        var r = PwshRunner.RunCases("(Get-ChangedAreas -Files @($c.files) -Reason $c.reason).PipelineChanged", cases.Select(c => (object)new { files = c.Files, reason = c.Reason }));
+
+        for (var i = 0; i < cases.Length; i++)
+        {
+            r[i].GetProperty("value").GetBoolean().ShouldBe(cases[i].Expected, string.Join(",", cases[i].Files));
+        }
+    }
 }
