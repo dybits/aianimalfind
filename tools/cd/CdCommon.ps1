@@ -414,7 +414,8 @@ function Compare-WhatIfPlan {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Plan, [Parameter(Mandatory)][AllowEmptyString()][string]$Current)
     $toSet = {
         param($json)
-        @(Get-WhatIfChanges -Json $json | Where-Object { $_.ChangeType -in @('Create', 'Modify', 'Delete', 'Deploy') } |
+        $all = Get-WhatIfChanges -Json $json
+        @($all | Where-Object { $_.ChangeType -in @('Create', 'Modify', 'Delete', 'Deploy') } |
                 ForEach-Object { '{0} {1}' -f $_.ChangeType, $_.ResourceId.ToLowerInvariant() } | Sort-Object -Unique)
     }
     $a = @(& $toSet $Plan)
