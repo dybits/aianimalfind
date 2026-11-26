@@ -379,6 +379,7 @@ function Get-WhatIfChanges {
         $result += [pscustomobject]@{
             ResourceId = [string](Get-CdProperty -Object $c -Path @('resourceId'))
             ChangeType = [string](Get-CdProperty -Object $c -Path @('changeType'))
+            After      = [string](ConvertTo-Json -InputObject (Get-CdProperty -Object $c -Path @('after')) -Depth 30 -Compress)
         }
     }
     return , $result
@@ -400,12 +401,16 @@ function Get-WhatIfSummary {
 }
 
 function Get-WhatIfSensitiveChanges {
-    <# Every real change of a federated credential, role definition, role assignment or lock (S2): the approver must see them. #>
+    <# Changes the approver must see (S2, SEC-020-02): a change of a federated credential, role definition, role assignment or lock; any change whose
+       after-state names one of the pipeline identities (attaching it to new compute); and any Create of an identity, a federated credential or a deployment script. #>
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Json)
     $changes = Get-WhatIfChanges -Json $Json
     return , @($changes | Where-Object {
-            $_.ChangeType -notin @('NoChange', 'Ignore') -and
-            $_.ResourceId -match '(?i)/(federatedIdentityCredentials|roleDefinitions|roleAssignments|locks)/'
+            $_.ChangeType -notin @('NoChange', 'Ignore') -and (
+                $_.ResourceId -match '(?i)/(federatedIdentityCredentials|roleDefinitions|roleAssignments|locks)/' -or
+                $_.After -match '(?i)id-aianimalfind-pipeline-' -or
+                ($_.ChangeType -eq 'Create' -and $_.ResourceId -match '(?i)/(userAssignedIdentities|federatedIdentityCredentials|deploymentScripts)/')
+            )
         })
 }
 

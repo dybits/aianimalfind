@@ -80,4 +80,34 @@ public sealed class CdCommonWhatIfTests
         ids.ShouldNotContain(x => x.Contains("containerApps", StringComparison.Ordinal));
         ids.ShouldNotContain(x => x.EndsWith("/y", StringComparison.Ordinal) || x.EndsWith("/z", StringComparison.Ordinal));
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-020/US-5/S3")]
+    public void GetWhatIfSensitiveChanges_AlsoFlagsAttachedPipelineIdentities_AndCreatedIdentitiesAndDeploymentScripts()
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        const string pipelineIdentity = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-aianimalfind-pipeline-infra-dev-sdc2";
+        var json = JsonSerializer.Serialize(new
+        {
+            changes = new object[]
+            {
+                new { resourceId = Sub + "Microsoft.Web/sites/new", changeType = "Create", after = new { identity = new { userAssignedIdentities = new Dictionary<string, object> { [pipelineIdentity] = new { } } } } },
+                new { resourceId = Sub + "Microsoft.App/containerApps/a", changeType = "Modify", after = new { identity = new { userAssignedIdentities = new Dictionary<string, object> { [pipelineIdentity.ToUpperInvariant()] = new { } } } } },
+                new { resourceId = Sub + "Microsoft.ManagedIdentity/userAssignedIdentities/other", changeType = "Create", after = new { } },
+                new { resourceId = Sub + "Microsoft.Resources/deploymentScripts/s", changeType = "Create", after = new { } },
+                new { resourceId = Sub + "Microsoft.Web/sites/harmless", changeType = "Create", after = new { name = "x" } },
+                new { resourceId = Sub + "Microsoft.Web/sites/nochange", changeType = "NoChange", after = new { identity = pipelineIdentity } },
+                new { resourceId = Sub + "Microsoft.ManagedIdentity/userAssignedIdentities/x", changeType = "Modify", after = new { } },
+            },
+        });
+        var r = PwshRunner.RunCases("@{ ids = @((Get-WhatIfSensitiveChanges -Json $c) | ForEach-Object ResourceId) }", [json]);
+
+        var ids = r[0].GetProperty("value").GetProperty("ids").EnumerateArray().Select(e => e.GetString()!).ToList();
+        ids.Count.ShouldBe(4);
+        ids.ShouldContain(x => x.EndsWith("sites/new", StringComparison.Ordinal));
+        ids.ShouldContain(x => x.EndsWith("containerApps/a", StringComparison.Ordinal));
+        ids.ShouldContain(x => x.EndsWith("userAssignedIdentities/other", StringComparison.Ordinal));
+        ids.ShouldContain(x => x.EndsWith("deploymentScripts/s", StringComparison.Ordinal));
+    }
 }
