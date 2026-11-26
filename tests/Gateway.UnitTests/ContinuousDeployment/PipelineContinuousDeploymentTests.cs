@@ -131,10 +131,17 @@ public sealed class PipelineContinuousDeploymentTests
     [Trait("AC", "FEAT-020/US-1/S4")]
     public void Deploy_WaitsForTheInfraApply_AndRunsOnAppChangesOrARedeployTag()
     {
-        var condition = Regex.Match(Stages()["Deploy"], @"(?m)^\s*condition: (.*)$").Groups[1].Value;
+        var deploy = Stages()["Deploy"];
+        var conditions = Regex.Matches(deploy[..deploy.IndexOf("      jobs:", StringComparison.Ordinal)], @"(?m)^\s*condition: (.*)$").Select(m => m.Groups[1].Value).ToList();
+        conditions.Count.ShouldBe(2); // compile-time choice: with and without a redeployTag
+        var condition = conditions[1];
+
+        // redeployTag is never pasted into a runtime expression (a quote in the value could alter it)
+        conditions.ShouldAllBe(c => !c.Contains("parameters.", StringComparison.Ordinal));
+        deploy.ShouldContain("${{ if ne(parameters.redeployTag, '') }}:");
+        conditions.ShouldAllBe(c => c.Contains("in(dependencies.InfraPlan.result", StringComparison.Ordinal));
 
         condition.ShouldContain("appChanged");
-        condition.ShouldContain("redeployTag");
         condition.ShouldContain("dependencies.InfraApply.result");
         condition.ShouldContain("'Skipped'");
         // A failed infra plan (InfraApply is then skipped) must never roll the apps out.

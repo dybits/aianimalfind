@@ -303,7 +303,11 @@ stages:
         - InfraPlan
         - InfraApply
       # Runs when application files changed (or a redeployTag was given) and the infra apply, if any, succeeded or was not needed.
-      condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), or(eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'), ne('${{ parameters.redeployTag }}', '')))
+      # redeployTag is never pasted into a runtime expression: the choice is made at compile time.
+      ${{ if ne(parameters.redeployTag, '') }}:
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), true)
+      ${{ else }}:
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'))
       variables:
         - group: vg-aianimalfind-dev
       jobs:
