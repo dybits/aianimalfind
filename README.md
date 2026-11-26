@@ -1010,7 +1010,44 @@ to `main`: restore in locked mode (`packages.lock.json` must be current), build 
 `dotnet format --verify-no-changes`, unit tests (results and coverage published) and a vulnerable-package check
 (`tools/ci/check-vulnerable-packages.ps1`, which reads the JSON output of `dotnet list package` and fails on any
 vulnerability, any reported problem or unreadable output). It runs on the Microsoft-hosted `ubuntu-latest` pool. The
-pipeline needs no service connection, secret or Azure resource.
+pipeline needs no service connection, secret or Azure resource. Its CI stage also compiles every Bicep template and
+parameter file offline (`az bicep build`, dummy values, no sign-in).
+
+## Continuous deployment
+
+After the images are published, four more stages can deploy them (`azure-pipelines.yml`, `tools/cd/`, ADR-0033). They
+are compiled in only when the variable `ContinuousDeployment` is `'true'`. **It is `'false'` in this repository today**:
+the pipeline still runs CI and the image publishing only, and the four stages stay off until INFRA-013 has created the
+two extra identities, the service connections, the environment `aianimalfind-dev` and the variable groups. Turning it on
+is a separate, reviewed change.
+
+What runs on `main` once it is on (never on a pull request):
+
+- **Changes** reads the merge: a change under `src/`, `Directory.Packages.props`, `Directory.Build.props`, `global.json`
+  or `NuGet.config` means "deploy the apps"; a change under `infra/` means "plan the infrastructure"; a docs-only merge
+  ends with "Deploy skipped: no application change".
+- **InfraPlan** (read-only identity) runs `az deployment sub what-if` and publishes it as the artifact `infra-whatif`.
+  Every delete and every change to a role, role assignment, federated credential or lock is shown as a warning.
+- **InfraApply** waits for a human approval on the service connection, runs what-if again, stops if the change set
+  differs from the plan, applies `infra/main.bicep`, then checks the four apps. Every pull request that touches `infra/`
+  also changes `infra/change-request.txt` (one line, `INFRA-nnn`): the approval text names that request.
+- **Deploy** updates the image of the four apps in two tiers (Auth and Main, then the gateway and Web) and checks each
+  revision (and `/alive` of the gateway and Web) for up to 10 minutes. If anything fails or the run is cancelled, the
+  **Rollback** job puts every app back on its previous image. Only the image is changed; everything else stays in Bicep.
+- **Redeploy by hand:** run the pipeline manually with `redeployTag` set to a build id (digits only) to put all four
+  apps on that tag, for example to go back to an earlier release. `forceInfra` plans and applies the infrastructure
+  without an `infra/` change.
+
+Rules that stay manual: a database migration is **expand-only** (add, never drop or rename in the same release) and the
+human applies it **before** merging the code that needs it; the pipeline never touches a database.
+
+Running Bicep by hand needs the tag the apps run now, otherwise the apps would be reset:
+
+```powershell
+$env:AAF_IMAGE_TAG = (pwsh tools/cd/Get-LiveImageTag.ps1 -ResourceGroup <resource group> -AcrName <registry> -NameSuffix dev-sdc2)
+```
+
+`AAF_IMAGE_TAG=placeholder` is only for the first bootstrap run and for compiling.
 
 ## Branch policy on `main`
 

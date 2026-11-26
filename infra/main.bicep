@@ -65,8 +65,9 @@ param deployAiEventSubscription bool = false
 param emailDeveloperObjectId string
 
 // ---- Hosting: Container Apps + ACR (INFRA-010, FEAT-018, ADR-0028) ----
-@description('Image tag (= Azure DevOps build id) of the four app images in ACR. Empty = public placeholder image (bootstrap, before the pipeline pushed images).')
-param appImageTag string = ''
+@description('Image tag (= Azure DevOps build id) of the four app images in ACR. Required (ADR-0033): the sentinel "placeholder" = public placeholder image (bootstrap, CI compile); otherwise the live tag, read with tools/cd/Get-LiveImageTag.ps1. No default, so a forgotten value is a compile error and never silently resets the apps.')
+@minLength(1)
+param appImageTag string
 
 @description('Public OAuth client id of Google sign-in (not a secret). Empty = Google sign-in off in Auth and Web.')
 param googleClientId string = ''
@@ -134,6 +135,7 @@ var sqlDatabases = [
 
 // Shared names. suffix = region code + instance number (sdc, sdc2, ...).
 var suffix = '${regionShort}${instance}'
+var effectiveImageTag = appImageTag == 'placeholder' ? '' : appImageTag // '' = placeholder image in containerApp.bicep
 var sqlServerName = 'sql-aianimalfind-${env}-${suffix}'
 var keyVaultName = 'kv-aianimalfind-${env}-${suffix}'
 var photosStorageName = 'staianimalfind${env}${suffix}'
@@ -166,10 +168,22 @@ var gatewayAppId = '${rg.id}/providers/Microsoft.App/containerApps/${gatewayAppN
 var webAppId = '${rg.id}/providers/Microsoft.App/containerApps/${webAppName}'
 var pipelineIdentityId = '${rg.id}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/${pipelineIdentityName}'
 
+var resourceGroupName = 'rg-aianimalfind-${env}-${suffix}'
+
+// Declared here, not through modules/environmentResourceGroup.bicep: every module below uses it as `scope`, and Bicep needs a start-of-deployment value for that (BCP120).
+// pipeline-access.bicep declares the same group through the shared module with identical name, location and tags, so what-if shows no change.
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
-  name: 'rg-aianimalfind-${env}-${suffix}'
+  name: resourceGroupName
   location: location
   tags: union(tagsInfra001, { component: 'platform' })
+}
+
+// Ids of the custom roles; the definitions live only in pipeline-access.bicep (applied by a human first, ADR-0033).
+module customRoles 'modules/customRoleIds.bicep' = {
+  name: 'role-ids-${env}-${suffix}'
+  params: {
+    resourceGroupName: resourceGroupName
+  }
 }
 
 module sql 'modules/sqlServer.bicep' = {
@@ -378,7 +392,7 @@ module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if
 }
 
 // ================= Hosting — INFRA-010 (FEAT-018, ADR-0028) =================
-// Bootstrap order (R4): run 1 with appImageTag = '' creates ACR, the environment, the four apps on a public placeholder
+// Bootstrap order (R4, ADR-0033): run 1 with appImageTag = 'placeholder' creates ACR, the environment, the four apps on a public placeholder
 // image, every identity and role (AcrPull included). The pipeline then pushes the images (tag = build id), and run 2 with
 // appImageTag = <build id> switches all four apps to ACR (identity pull) with port 8080 and the /alive probes.
 // Bicep owns the app definition; the pipeline only pushes (ADR-0028 decision 2b).
@@ -537,7 +551,7 @@ module authApp 'modules/containerApp.bicep' = {
     hostName: authHost
     registryServer: registryServer
     repository: 'aianimalfind/auth'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: authEnv
@@ -556,7 +570,7 @@ module mainApp 'modules/containerApp.bicep' = {
     hostName: mainHost
     registryServer: registryServer
     repository: 'aianimalfind/main'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.5'
     memory: '1Gi' // SkiaSharp image processing
     envVars: mainEnv
@@ -575,7 +589,7 @@ module gatewayApp 'modules/containerApp.bicep' = {
     hostName: gatewayHost
     registryServer: registryServer
     repository: 'aianimalfind/gateway'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: gatewayEnv
@@ -594,7 +608,7 @@ module webApp 'modules/containerApp.bicep' = {
     hostName: webHost
     registryServer: registryServer
     repository: 'aianimalfind/web'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: webEnv
@@ -615,6 +629,26 @@ module acrPull 'modules/acrPullAssignments.bicep' = {
       { principalId: gatewayApp.outputs.principalId, principalResourceId: gatewayAppId, purpose: 'Gateway pulls its image (INFRA-010).' }
       { principalId: webApp.outputs.principalId, principalResourceId: webAppId, purpose: 'Web pulls its image (INFRA-010).' }
     ]
+  }
+}
+
+// FEAT-020 (ADR-0033): the rollout identity may update the image of exactly these four apps (custom role, defined in pipeline-access.bicep).
+module imageDeployer 'modules/containerAppImageDeployerAssignments.bicep' = {
+  name: 'role-imagedeployer-${env}-${suffix}'
+  scope: rg
+  dependsOn: [
+    authApp
+    mainApp
+    gatewayApp
+    webApp
+    containerEnv
+  ]
+  params: {
+    appNames: [authAppName, mainAppName, gatewayAppName, webAppName]
+    environmentName: containerEnvName
+    principalId: pipelineIdentity.outputs.principalId
+    principalResourceId: pipelineIdentityId
+    roleDefinitionId: customRoles.outputs.imageDeployerRoleId
   }
 }
 
@@ -683,13 +717,6 @@ module authSecretDb 'modules/keyVaultSecretReader.bicep' = {
 // Entra-only sending (disableLocalAuth). Senders today: the developer user (local Main/Auth).
 // INFRA-010 assigns the same role to the Auth and Main system identities in module acsSenders (below; a separate
 // module because the apps read the ACS outputs - appending them here would be a dependency cycle).
-module acsEmailSenderRole 'modules/acsEmailSenderRole.bicep' = {
-  name: 'role-acs-email-sender-${env}-${suffix}'
-  params: {
-    resourceGroupName: rg.name
-  }
-}
-
 module acsEmail 'modules/communicationEmail.bicep' = {
   name: 'acs-email-${env}-${suffix}'
   scope: rg
@@ -697,7 +724,7 @@ module acsEmail 'modules/communicationEmail.bicep' = {
     emailServiceName: emailServiceName
     communicationServiceName: communicationServiceName
     dataLocation: 'Europe'
-    senderRoleDefinitionId: acsEmailSenderRole.outputs.roleDefinitionId
+    senderRoleDefinitionId: customRoles.outputs.acsEmailSenderRoleId
     senderPrincipals: [
       {
         principalId: emailDeveloperObjectId
@@ -714,7 +741,7 @@ module acsSenders 'modules/acsEmailSenders.bicep' = {
   scope: rg
   params: {
     communicationServiceName: acsEmail.outputs.communicationServiceName
-    senderRoleDefinitionId: acsEmailSenderRole.outputs.roleDefinitionId
+    senderRoleDefinitionId: customRoles.outputs.acsEmailSenderRoleId
     senders: [
       { principalId: authApp.outputs.principalId, principalResourceId: authAppId, purpose: 'Hosted Auth sends verification/deletion mail (INFRA-010).' }
       { principalId: mainApp.outputs.principalId, principalResourceId: mainAppId, purpose: 'Hosted Main sends notification mail (INFRA-010).' }

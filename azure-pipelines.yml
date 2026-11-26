@@ -1,6 +1,8 @@
 # CI for AIAnimalFind: build (warnings as errors), format check, unit tests, vulnerable-package check.
 # Stage CI uses no service connection, variable group, secret or Azure resource. Stage Images (FEAT-018, ADR-0028) pushes the four images to ACR on main only,
 # with a workload identity federation service connection (no secret); it does nothing until the variable AcrName is set (after INFRA-010).
+# FEAT-020 (ADR-0033) adds continuous deployment: Changes and InfraPlan after CI, InfraApply (approval), and Deploy (+ Rollback) after Images. Those four stages exist only
+# while ContinuousDeployment is 'true'; this repository ships it as 'false', so today the pipeline is CI + Images + an offline Bicep compile in CI.
 trigger:
   branches:
     include:
@@ -12,6 +14,16 @@ pr:
     include:
       - main
 
+parameters:
+  # Manual run only: redeploy this tag of all four apps (rollback by hand, or a re-run). Digits only; checked by the scripts.
+  - name: redeployTag
+    type: string
+    default: ''
+  # Manual run only: plan and apply the infrastructure even when infra/ did not change.
+  - name: forceInfra
+    type: boolean
+    default: false
+
 variables:
   BuildConfiguration: Release
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -21,6 +33,12 @@ variables:
   # Compile-time switch: Azure DevOps validates every service connection a pipeline references before the run starts, so the
   # PublishImages job is only part of the pipeline once INFRA-010 created sc-aianimalfind-dev and set this to 'true' (reviewed change).
   PublishImages: 'true'
+  # Compile-time switch for the four CD stages (same reason: the three service connections are validated before the run). Flipped to 'true' by a
+  # separate reviewed change after INFRA-013 created the identities, service connections, environment and variable groups.
+  ContinuousDeployment: 'false'
+
+# A newer run waits for the exclusive lock on the environment and replaces older queued runs: only the latest merge is deployed.
+lockBehavior: runLatest
 
 # Microsoft-hosted agent (the organisation has the free parallel-job grant).
 pool:
@@ -79,6 +97,24 @@ stages:
         # Fails on any vulnerable package, on a failed run of the tool, on invalid output and on any reported problem.
         - pwsh: ./tools/ci/check-vulnerable-packages.ps1 -Solution AIAnimalFind.slnx
           displayName: Check for vulnerable packages
+
+        # Offline: compiles both templates and both parameter files with dummy, non-secret values. No sign-in, no service connection.
+        # Warnings do not fail the step, errors do. pipeline-access.bicep is only compiled here, never deployed by the pipeline.
+        - bash: |
+            set -eu
+            az bicep build --file infra/main.bicep --stdout > /dev/null
+            az bicep build --file infra/pipeline-access.bicep --stdout > /dev/null
+            az bicep build-params --file infra/env/dev.bicepparam --stdout > /dev/null
+            az bicep build-params --file infra/env/dev.pipeline-access.bicepparam --stdout > /dev/null
+          displayName: Compile Bicep (offline)
+          env:
+            AAF_OWNER: ci-compile
+            AAF_ROLLOUT_PRINCIPAL_ID: 00000000-0000-0000-0000-000000000000
+            AAF_SQL_ENTRA_ADMIN_LOGIN: ci-compile
+            AAF_SQL_ENTRA_ADMIN_OID: 00000000-0000-0000-0000-000000000000
+            AAF_DEV_IP: 0.0.0.0
+            AAF_ALERT_EMAIL: ci-compile@example.invalid
+            AAF_IMAGE_TAG: placeholder
 
   - stage: Images
     displayName: Publish container images
@@ -140,3 +176,214 @@ stages:
                   echo "image: $ACR.azurecr.io/aianimalfind/gateway:$(Build.BuildId)"
                   dotnet publish src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
                   echo "image: $ACR.azurecr.io/aianimalfind/web:$(Build.BuildId)"
+
+  # ============ FEAT-020 continuous deployment (ADR-0033). Compiled in only when ContinuousDeployment is 'true'. ============
+  - ${{ if eq(variables.ContinuousDeployment, 'true') }}:
+    - stage: Changes
+      displayName: Detect changes
+      dependsOn: CI
+      condition: and(succeeded('CI'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+      jobs:
+        - job: Detect
+          displayName: Decide what changed
+          steps:
+            - checkout: self
+              fetchDepth: 2
+            # Parameter values reach the script through env only, never inside script text.
+            - pwsh: ./tools/cd/Get-ChangedAreas.ps1
+              name: Areas
+              displayName: Decide what changed
+              env:
+                BUILD_REASON: $(Build.Reason)
+                REDEPLOY_TAG: ${{ parameters.redeployTag }}
+                FORCE_INFRA: ${{ parameters.forceInfra }}
+
+    - stage: InfraPlan
+      displayName: Infrastructure plan (read only)
+      dependsOn: Changes
+      condition: and(succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), or(eq(dependencies.Changes.outputs['Detect.Areas.infraChanged'], 'True'), eq('${{ parameters.forceInfra }}', 'True')))
+      variables:
+        - group: vg-aianimalfind-dev
+        - group: vg-aianimalfind-dev-infra
+      jobs:
+        - job: Plan
+          displayName: What-if with the read-only identity
+          timeoutInMinutes: 15
+          variables:
+            infraRequest: $[ stageDependencies.Changes.Detect.outputs['Areas.infraRequest'] ]
+            pipelineChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.pipelineChanged'] ]
+          steps:
+            - checkout: self
+            - task: AzureCLI@2
+              displayName: What-if of infra/main.bicep (no change is made)
+              env:
+                INFRA_REQUEST: $(infraRequest)
+                PIPELINE_CHANGED: $(pipelineChanged)
+                AZURE_LOCATION: $(AzureLocation)
+                RESOURCE_GROUP: $(ResourceGroup)
+                NAME_SUFFIX: $(NameSuffix)
+                ACR_NAME: $(AcrName)
+                STAGING: $(Build.ArtifactStagingDirectory)
+              inputs:
+                azureSubscription: sc-aianimalfind-dev-plan
+                scriptType: pscore
+                scriptLocation: inlineScript
+                workingDirectory: $(Build.SourcesDirectory)
+                inlineScript: |
+                  $ErrorActionPreference = 'Stop'
+                  $env:AAF_IMAGE_TAG = ./tools/cd/Get-LiveImageTag.ps1 -ResourceGroup $env:RESOURCE_GROUP -AcrName $env:ACR_NAME -NameSuffix $env:NAME_SUFFIX
+                  New-Item -ItemType Directory -Force -Path $env:STAGING | Out-Null
+                  az deployment sub what-if --location "$env:AZURE_LOCATION" --template-file infra/main.bicep --parameters infra/env/dev.bicepparam --validation-level ProviderNoRbac --no-pretty-print --output json > "$env:STAGING/whatif.json"
+                  if ($LASTEXITCODE -ne 0) { throw 'what-if failed' }
+                  az deployment sub what-if --location "$env:AZURE_LOCATION" --template-file infra/main.bicep --parameters infra/env/dev.bicepparam --validation-level ProviderNoRbac > "$env:STAGING/whatif.txt"
+                  if ($LASTEXITCODE -ne 0) { throw 'what-if (text) failed' }
+                  Set-Content -LiteralPath "$env:STAGING/request.txt" -Value $env:INFRA_REQUEST
+                  ./tools/cd/Compare-WhatIf.ps1 -Mode Summary -PlanFile "$env:STAGING/whatif.json"
+                  if ($LASTEXITCODE -ne 0) { throw 'what-if summary failed' }
+                  Set-Content -LiteralPath "$env:STAGING/plan-summary.md" -Value "Approve only if this what-if matches change request $env:INFRA_REQUEST. Open the artifact infra-whatif."
+                  if ($env:PIPELINE_CHANGED -eq 'True') {
+                    Write-Output '##vso[task.logissue type=warning]azure-pipelines.yml or tools/cd changed in this merge: this summary was produced by the changed code. Review those files before approving.'
+                    Add-Content -LiteralPath "$env:STAGING/plan-summary.md" -Value 'WARNING: azure-pipelines.yml or tools/cd changed in this merge. Review those files before approving.'
+                  }
+                  Write-Output "##vso[task.uploadsummary]$env:STAGING/plan-summary.md"
+            - publish: $(Build.ArtifactStagingDirectory)
+              artifact: infra-whatif
+              displayName: Publish the what-if (text and JSON)
+
+    - stage: InfraApply
+      displayName: Infrastructure apply (approval)
+      dependsOn:
+        - Changes
+        - InfraPlan
+      condition: and(succeeded('InfraPlan'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+      variables:
+        - group: vg-aianimalfind-dev
+        - group: vg-aianimalfind-dev-infra
+      jobs:
+        # The approval check sits on the service connection sc-aianimalfind-dev-infra: this job waits for it before its first step runs.
+        - deployment: Apply
+          displayName: Apply infra/main.bicep after approval
+          timeoutInMinutes: 40
+          environment: aianimalfind-dev
+          variables:
+            infraRequest: $[ stageDependencies.Changes.Detect.outputs['Areas.infraRequest'] ]
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                  - task: AzureCLI@2
+                    displayName: Re-check the plan, apply, verify the four apps
+                    env:
+                      INFRA_REQUEST: $(infraRequest)
+                      AZURE_LOCATION: $(AzureLocation)
+                      RESOURCE_GROUP: $(ResourceGroup)
+                      NAME_SUFFIX: $(NameSuffix)
+                      ACR_NAME: $(AcrName)
+                      PLAN_DIR: $(Pipeline.Workspace)/infra-whatif
+                      WORK_DIR: $(Agent.TempDirectory)
+                      BUILD_ID: $(Build.BuildId)
+                    inputs:
+                      azureSubscription: sc-aianimalfind-dev-infra
+                      scriptType: pscore
+                      scriptLocation: inlineScript
+                      workingDirectory: $(Build.SourcesDirectory)
+                      inlineScript: |
+                        $ErrorActionPreference = 'Stop'
+                        if ($env:INFRA_REQUEST -cnotmatch '^INFRA-[0-9]{3}$') { throw 'The change request id is not valid.' }
+                        $env:AAF_IMAGE_TAG = ./tools/cd/Get-LiveImageTag.ps1 -ResourceGroup $env:RESOURCE_GROUP -AcrName $env:ACR_NAME -NameSuffix $env:NAME_SUFFIX
+                        az deployment sub what-if --location "$env:AZURE_LOCATION" --template-file infra/main.bicep --parameters infra/env/dev.bicepparam --no-pretty-print --output json > "$env:WORK_DIR/whatif-now.json"
+                        if ($LASTEXITCODE -ne 0) { throw 'what-if failed' }
+                        ./tools/cd/Compare-WhatIf.ps1 -Mode Compare -PlanFile "$env:PLAN_DIR/whatif.json" -CurrentFile "$env:WORK_DIR/whatif-now.json"
+                        if ($LASTEXITCODE -ne 0) { throw 'The change set differs from the approved plan. Nothing was applied.' }
+                        az deployment sub create --name ("aaf-" + $env:INFRA_REQUEST + "-" + $env:BUILD_ID) --location "$env:AZURE_LOCATION" --template-file infra/main.bicep --parameters infra/env/dev.bicepparam --output none
+                        if ($LASTEXITCODE -ne 0) { throw 'deployment failed' }
+                        $env:MODE = 'VerifyOnly'
+                        ./tools/cd/Deploy-ContainerApps.ps1
+                        if ($LASTEXITCODE -ne 0) { throw 'the four apps are not healthy after the apply' }
+
+    - stage: Deploy
+      displayName: Deploy the four apps
+      dependsOn:
+        - Images
+        - Changes
+        - InfraPlan
+        - InfraApply
+      # Runs when application files changed (or a redeployTag was given) and the infra apply, if any, succeeded or was not needed.
+      # redeployTag is never pasted into a runtime expression: the choice is made at compile time.
+      ${{ if ne(parameters.redeployTag, '') }}:
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), true)
+      ${{ else }}:
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'))
+      variables:
+        - group: vg-aianimalfind-dev
+      jobs:
+        - deployment: Rollout
+          displayName: Tiered rollout (auth, main, then gateway, web)
+          timeoutInMinutes: 35
+          environment: aianimalfind-dev
+          variables:
+            prId: $[ stageDependencies.Changes.Detect.outputs['Areas.prId'] ]
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+                  - task: AzureCLI@2
+                    displayName: Update the images and verify
+                    env:
+                      RESOURCE_GROUP: $(ResourceGroup)
+                      NAME_SUFFIX: $(NameSuffix)
+                      ACR_NAME: $(AcrName)
+                      RECORD_DIR: $(Build.ArtifactStagingDirectory)/deploy
+                      PR_ID: $(prId)
+                      ${{ if ne(parameters.redeployTag, '') }}:
+                        TARGET_TAG: ${{ parameters.redeployTag }}
+                        MODE: Redeploy
+                      ${{ else }}:
+                        TARGET_TAG: $(Build.BuildId)
+                        MODE: Rollout
+                    inputs:
+                      azureSubscription: sc-aianimalfind-dev
+                      scriptType: pscore
+                      scriptLocation: scriptPath
+                      scriptPath: tools/cd/Deploy-ContainerApps.ps1
+                      workingDirectory: $(Build.SourcesDirectory)
+                  - publish: $(Build.ArtifactStagingDirectory)/deploy
+                    artifact: deploy-previous
+                    condition: always()
+                    continueOnError: true
+                    displayName: Publish the previous state and the deploy record
+
+        # A plain job (not a second deployment job on the same environment, which could wait for the lock this run holds).
+        - job: Rollback
+          displayName: Roll back to the previous images
+          dependsOn: Rollout
+          timeoutInMinutes: 20
+          condition: and(always(), in(dependencies.Rollout.result, 'Failed', 'Canceled'))
+          steps:
+            - checkout: self
+            - download: current
+              artifact: deploy-previous
+              continueOnError: true
+              displayName: Download the previous state
+            - task: AzureCLI@2
+              displayName: Put every app back on its previous image
+              env:
+                RESOURCE_GROUP: $(ResourceGroup)
+                NAME_SUFFIX: $(NameSuffix)
+                ACR_NAME: $(AcrName)
+                MODE: Rollback
+                PREVIOUS_FILE: $(Pipeline.Workspace)/deploy-previous/deploy-previous.json
+                RECORD_DIR: $(Build.ArtifactStagingDirectory)/rollback
+              inputs:
+                azureSubscription: sc-aianimalfind-dev
+                scriptType: pscore
+                scriptLocation: scriptPath
+                scriptPath: tools/cd/Deploy-ContainerApps.ps1
+                workingDirectory: $(Build.SourcesDirectory)
+            - publish: $(Build.ArtifactStagingDirectory)/rollback
+              artifact: rollback-record
+              condition: always()
+              continueOnError: true
+              displayName: Publish the rollback record
