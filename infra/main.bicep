@@ -65,8 +65,9 @@ param deployAiEventSubscription bool = false
 param emailDeveloperObjectId string
 
 // ---- Hosting: Container Apps + ACR (INFRA-010, FEAT-018, ADR-0028) ----
-@description('Image tag (= Azure DevOps build id) of the four app images in ACR. Empty = public placeholder image (bootstrap, before the pipeline pushed images).')
-param appImageTag string = ''
+@description('Image tag (= Azure DevOps build id) of the four app images in ACR. Required (ADR-0033): the sentinel "placeholder" = public placeholder image (bootstrap, CI compile); otherwise the live tag, read with tools/cd/Get-LiveImageTag.ps1. No default, so a forgotten value is a compile error and never silently resets the apps.')
+@minLength(1)
+param appImageTag string
 
 @description('Public OAuth client id of Google sign-in (not a secret). Empty = Google sign-in off in Auth and Web.')
 param googleClientId string = ''
@@ -134,6 +135,7 @@ var sqlDatabases = [
 
 // Shared names. suffix = region code + instance number (sdc, sdc2, ...).
 var suffix = '${regionShort}${instance}'
+var effectiveImageTag = appImageTag == 'placeholder' ? '' : appImageTag // '' = placeholder image in containerApp.bicep
 var sqlServerName = 'sql-aianimalfind-${env}-${suffix}'
 var keyVaultName = 'kv-aianimalfind-${env}-${suffix}'
 var photosStorageName = 'staianimalfind${env}${suffix}'
@@ -378,7 +380,7 @@ module aiStateSubscription 'modules/eventGridBlobTriggerSubscription.bicep' = if
 }
 
 // ================= Hosting — INFRA-010 (FEAT-018, ADR-0028) =================
-// Bootstrap order (R4): run 1 with appImageTag = '' creates ACR, the environment, the four apps on a public placeholder
+// Bootstrap order (R4, ADR-0033): run 1 with appImageTag = 'placeholder' creates ACR, the environment, the four apps on a public placeholder
 // image, every identity and role (AcrPull included). The pipeline then pushes the images (tag = build id), and run 2 with
 // appImageTag = <build id> switches all four apps to ACR (identity pull) with port 8080 and the /alive probes.
 // Bicep owns the app definition; the pipeline only pushes (ADR-0028 decision 2b).
@@ -537,7 +539,7 @@ module authApp 'modules/containerApp.bicep' = {
     hostName: authHost
     registryServer: registryServer
     repository: 'aianimalfind/auth'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: authEnv
@@ -556,7 +558,7 @@ module mainApp 'modules/containerApp.bicep' = {
     hostName: mainHost
     registryServer: registryServer
     repository: 'aianimalfind/main'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.5'
     memory: '1Gi' // SkiaSharp image processing
     envVars: mainEnv
@@ -575,7 +577,7 @@ module gatewayApp 'modules/containerApp.bicep' = {
     hostName: gatewayHost
     registryServer: registryServer
     repository: 'aianimalfind/gateway'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: gatewayEnv
@@ -594,7 +596,7 @@ module webApp 'modules/containerApp.bicep' = {
     hostName: webHost
     registryServer: registryServer
     repository: 'aianimalfind/web'
-    imageTag: appImageTag
+    imageTag: effectiveImageTag
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: webEnv
