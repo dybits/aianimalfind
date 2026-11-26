@@ -168,10 +168,22 @@ var gatewayAppId = '${rg.id}/providers/Microsoft.App/containerApps/${gatewayAppN
 var webAppId = '${rg.id}/providers/Microsoft.App/containerApps/${webAppName}'
 var pipelineIdentityId = '${rg.id}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/${pipelineIdentityName}'
 
+var resourceGroupName = 'rg-aianimalfind-${env}-${suffix}'
+
+// Declared here, not through modules/environmentResourceGroup.bicep: every module below uses it as `scope`, and Bicep needs a start-of-deployment value for that (BCP120).
+// pipeline-access.bicep declares the same group through the shared module with identical name, location and tags, so what-if shows no change.
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
-  name: 'rg-aianimalfind-${env}-${suffix}'
+  name: resourceGroupName
   location: location
   tags: union(tagsInfra001, { component: 'platform' })
+}
+
+// Ids of the custom roles; the definitions live only in pipeline-access.bicep (applied by a human first, ADR-0033).
+module customRoles 'modules/customRoleIds.bicep' = {
+  name: 'role-ids-${env}-${suffix}'
+  params: {
+    resourceGroupName: resourceGroupName
+  }
 }
 
 module sql 'modules/sqlServer.bicep' = {
@@ -620,6 +632,26 @@ module acrPull 'modules/acrPullAssignments.bicep' = {
   }
 }
 
+// FEAT-020 (ADR-0033): the rollout identity may update the image of exactly these four apps (custom role, defined in pipeline-access.bicep).
+module imageDeployer 'modules/containerAppImageDeployerAssignments.bicep' = {
+  name: 'role-imagedeployer-${env}-${suffix}'
+  scope: rg
+  dependsOn: [
+    authApp
+    mainApp
+    gatewayApp
+    webApp
+    containerEnv
+  ]
+  params: {
+    appNames: [authAppName, mainAppName, gatewayAppName, webAppName]
+    environmentName: containerEnvName
+    principalId: pipelineIdentity.outputs.principalId
+    principalResourceId: pipelineIdentityId
+    roleDefinitionId: customRoles.outputs.imageDeployerRoleId
+  }
+}
+
 module webDataProtection 'modules/webDataProtection.bicep' = {
   name: 'web-dataprotection-${env}-${suffix}'
   scope: rg
@@ -685,13 +717,6 @@ module authSecretDb 'modules/keyVaultSecretReader.bicep' = {
 // Entra-only sending (disableLocalAuth). Senders today: the developer user (local Main/Auth).
 // INFRA-010 assigns the same role to the Auth and Main system identities in module acsSenders (below; a separate
 // module because the apps read the ACS outputs - appending them here would be a dependency cycle).
-module acsEmailSenderRole 'modules/acsEmailSenderRole.bicep' = {
-  name: 'role-acs-email-sender-${env}-${suffix}'
-  params: {
-    resourceGroupName: rg.name
-  }
-}
-
 module acsEmail 'modules/communicationEmail.bicep' = {
   name: 'acs-email-${env}-${suffix}'
   scope: rg
@@ -699,7 +724,7 @@ module acsEmail 'modules/communicationEmail.bicep' = {
     emailServiceName: emailServiceName
     communicationServiceName: communicationServiceName
     dataLocation: 'Europe'
-    senderRoleDefinitionId: acsEmailSenderRole.outputs.roleDefinitionId
+    senderRoleDefinitionId: customRoles.outputs.acsEmailSenderRoleId
     senderPrincipals: [
       {
         principalId: emailDeveloperObjectId
@@ -716,7 +741,7 @@ module acsSenders 'modules/acsEmailSenders.bicep' = {
   scope: rg
   params: {
     communicationServiceName: acsEmail.outputs.communicationServiceName
-    senderRoleDefinitionId: acsEmailSenderRole.outputs.roleDefinitionId
+    senderRoleDefinitionId: customRoles.outputs.acsEmailSenderRoleId
     senders: [
       { principalId: authApp.outputs.principalId, principalResourceId: authAppId, purpose: 'Hosted Auth sends verification/deletion mail (INFRA-010).' }
       { principalId: mainApp.outputs.principalId, principalResourceId: mainAppId, purpose: 'Hosted Main sends notification mail (INFRA-010).' }
