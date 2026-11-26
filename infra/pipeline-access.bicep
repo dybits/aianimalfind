@@ -33,6 +33,10 @@ param federatedSubjectPlan string = ''
 @description('Subject Azure DevOps shows for sc-aianimalfind-dev-infra. Empty = no credential yet.')
 param federatedSubjectInfra string = ''
 
+@description('Principal (object) id of the rollout identity id-aianimalfind-pipeline-<env>-<suffix> (read it once: az identity show). Required, no default: the RBAC condition limits what that identity may be given (SEC-020-03).')
+@minLength(36)
+param rolloutPrincipalId string
+
 var suffix = '${regionShort}${instance}'
 var resourceGroupName = 'rg-aianimalfind-${env}-${suffix}'
 var resourceGroupScope = '${subscription().id}/resourceGroups/${resourceGroupName}'
@@ -243,7 +247,9 @@ var allowedRoleList = join(allowedRoleIds, ', ')
 // https://learn.microsoft.com/azure/role-based-access-control/delegate-role-assignments-portal
 // write: allowed role AND the principal is neither of the two pipeline identities (no self-assignment); delete: allowed role.
 var principalExclusion = '${planIdentity.outputs.principalId}, ${infraIdentity.outputs.principalId}'
-var rbacCondition = '((!(ActionMatches{\'Microsoft.Authorization/roleAssignments/write\'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${allowedRoleList}} AND @Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${principalExclusion}})) AND ((!(ActionMatches{\'Microsoft.Authorization/roleAssignments/delete\'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${allowedRoleList}}))'
+// SEC-020-03: the rollout identity runs after every merge without approval, so an approved apply may give it only AcrPush or Image Deployer.
+var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}'
+var rbacCondition = '((!(ActionMatches{\'Microsoft.Authorization/roleAssignments/write\'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${allowedRoleList}} AND @Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${principalExclusion}} AND (@Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${rolloutPrincipalId}} OR @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${rolloutRoleList}}))) AND ((!(ActionMatches{\'Microsoft.Authorization/roleAssignments/delete\'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${allowedRoleList}}))'
 
 resource infraContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(subscription().id, infraIdentityName, contributorRoleId)

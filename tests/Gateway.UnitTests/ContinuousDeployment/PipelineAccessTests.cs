@@ -141,6 +141,21 @@ public sealed class PipelineAccessTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-020/US-4/S3")]
+    public void RbacCondition_LimitsTheRolloutIdentityToAcrPushAndImageDeployer()
+    {
+        var condition = Regex.Match(Access, @"var rbacCondition = .*").Value;
+
+        Access.ShouldContain("var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}'");
+        condition.ShouldContain("PrincipalId] ForAnyOfAllValues:GuidNotEquals {${rolloutPrincipalId}} OR @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${rolloutRoleList}}");
+        // the 15-GUID allow-list and the plan/infra exclusion stay
+        condition.ShouldContain("GuidEquals {${allowedRoleList}} AND");
+        condition.ShouldContain("GuidNotEquals {${principalExclusion}}");
+        Regex.IsMatch(Access, @"@minLength\(36\)\s+param rolloutPrincipalId string").ShouldBeTrue();
+        Regex.Count(Access, @"(?m)^\s+'[0-9a-f-]{36}' //").ShouldBe(12); // literal roles; plus the 3 custom ids = 15
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-020/US-5/S8")]
     public void BothIdentities_HaveAReadOnlyLock_AndSeparateCredentials()
     {
@@ -173,6 +188,6 @@ public sealed class PipelineAccessTests
         var text = RepositoryFiles.Read("infra/env/dev.pipeline-access.bicepparam");
 
         var names = Regex.Matches(text, @"readEnvironmentVariable\('(AAF_[A-Z_]+)'").Select(m => m.Groups[1].Value).ToList();
-        names.ShouldBe(["AAF_OWNER", "AAF_ADO_WIF_ISSUER", "AAF_ADO_WIF_SUBJECT_PLAN", "AAF_ADO_WIF_SUBJECT_INFRA"]);
+        names.ShouldBe(["AAF_OWNER", "AAF_ROLLOUT_PRINCIPAL_ID", "AAF_ADO_WIF_ISSUER", "AAF_ADO_WIF_SUBJECT_PLAN", "AAF_ADO_WIF_SUBJECT_INFRA"]);
     }
 }

@@ -109,6 +109,7 @@ stages:
           displayName: Compile Bicep (offline)
           env:
             AAF_OWNER: ci-compile
+            AAF_ROLLOUT_PRINCIPAL_ID: 00000000-0000-0000-0000-000000000000
             AAF_SQL_ENTRA_ADMIN_LOGIN: ci-compile
             AAF_SQL_ENTRA_ADMIN_OID: 00000000-0000-0000-0000-000000000000
             AAF_DEV_IP: 0.0.0.0
