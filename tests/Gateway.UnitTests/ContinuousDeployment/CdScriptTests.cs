@@ -138,6 +138,12 @@ public sealed class CdScriptTests
         var firstUpdate = text.IndexOf("Start-ImageUpdate $app $states[$app.Key].TargetImage", StringComparison.Ordinal);
         previous.ShouldBeGreaterThan(0);
         firstUpdate.ShouldBeGreaterThan(previous);
+        // the record survives an az error after the first update
+        var tryAt = text.IndexOf("try {", text.IndexOf("Start-ImageUpdate $app", StringComparison.Ordinal) - 900, StringComparison.Ordinal);
+        tryAt.ShouldBeGreaterThan(0);
+        var finallyAt = text.IndexOf("} finally {", StringComparison.Ordinal);
+        finallyAt.ShouldBeGreaterThan(tryAt);
+        text.IndexOf("Write-DeployRecords $states $previous $startedAt $mode", finallyAt, StringComparison.Ordinal).ShouldBeGreaterThan(finallyAt);
         text.ShouldContain("ROLLBACK FAILED");
         text.ShouldContain("redeployTag");
         text.ShouldContain("exit $script:ExitValidation");

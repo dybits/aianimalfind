@@ -243,25 +243,31 @@ Write-JsonFile 'deploy-previous.json' @{
 }
 
 $failed = $false
-foreach ($tier in 1, 2) {
-    $tierApps = @($apps | Where-Object { $_.Tier -eq $tier })
-    $toUpdate = @($tierApps | Where-Object { $decisions[$_.Key] -eq 'Update' })
-    foreach ($app in $tierApps) {
-        switch ($decisions[$app.Key]) {
-            'AlreadyOnTag' { $states[$app.Key].Result = 'AlreadyOnTag'; $states[$app.Key].PreviousRevision = '' }
-            'SkippedNewerLive' { $states[$app.Key].Result = 'SkippedNewerLive'; $states[$app.Key].TargetImage = $previous[$app.Key].Image; $states[$app.Key].PreviousRevision = '' }
-            default { $states[$app.Key].Result = 'Updated' }
+# The record is written in finally: an az error after the first update must not lose the audit record (the previous state is already on disk).
+try {
+    foreach ($tier in 1, 2) {
+        $tierApps = @($apps | Where-Object { $_.Tier -eq $tier })
+        $toUpdate = @($tierApps | Where-Object { $decisions[$_.Key] -eq 'Update' })
+        foreach ($app in $tierApps) {
+            switch ($decisions[$app.Key]) {
+                'AlreadyOnTag' { $states[$app.Key].Result = 'AlreadyOnTag'; $states[$app.Key].PreviousRevision = '' }
+                'SkippedNewerLive' { $states[$app.Key].Result = 'SkippedNewerLive'; $states[$app.Key].TargetImage = $previous[$app.Key].Image; $states[$app.Key].PreviousRevision = '' }
+                default { $states[$app.Key].Result = 'Updated' }
+            }
         }
+        foreach ($app in $toUpdate) {
+            Write-Output "update $($app.Key): $(Get-TagOf $previous[$app.Key].Image) -> $targetTag"
+            Start-ImageUpdate $app $states[$app.Key].TargetImage
+        }
+        if (-not (Wait-Apps $tierApps $states)) { $failed = $true; break }
     }
-    foreach ($app in $toUpdate) {
-        Write-Output "update $($app.Key): $(Get-TagOf $previous[$app.Key].Image) -> $targetTag"
-        Start-ImageUpdate $app $states[$app.Key].TargetImage
-    }
-    if (-not (Wait-Apps $tierApps $states)) { $failed = $true; break }
+} catch {
+    $failed = $true
+    Write-Output "##vso[task.logissue type=error]Rollout stopped by an error: $($_.Exception.Message)"
+} finally {
+    foreach ($app in $apps) { if ($states[$app.Key].Result -eq 'Updated' -and $states[$app.Key].Verdict -ne 'Healthy') { $states[$app.Key].Result = 'Failed' } }
+    Write-DeployRecords $states $previous $startedAt $mode
 }
-
-foreach ($app in $apps) { if ($states[$app.Key].Result -eq 'Updated' -and $states[$app.Key].Verdict -ne 'Healthy') { $states[$app.Key].Result = 'Failed' } }
-Write-DeployRecords $states $previous $startedAt $mode
 if ($failed) {
     Write-Output '##vso[task.logissue type=error]Rollout failed. The Rollback job puts every app back on its previous image.'
     foreach ($app in $apps) { Write-Output ("  {0}: revision={1} running={2} health={3} reason={4}" -f $app.Key, $states[$app.Key].Revision, $states[$app.Key].RunningState, $states[$app.Key].HealthState, $states[$app.Key].Reason) }
