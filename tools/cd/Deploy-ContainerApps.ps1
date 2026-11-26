@@ -53,6 +53,7 @@ if ($DryRun) {
     exit 0
 }
 
+New-Item -ItemType Directory -Force -Path $recordDir | Out-Null
 Initialize-AzCli
 
 # ---- reading the apps ----
@@ -174,7 +175,11 @@ if ($mode -eq 'VerifyOnly') {
 # =====================================================================================================================
 if ($mode -eq 'Rollback') {
     $previousFile = $env:PREVIOUS_FILE
-    if ([string]::IsNullOrEmpty($previousFile) -or -not (Test-Path -LiteralPath $previousFile)) { Stop-Validation 'PREVIOUS_FILE is missing: nothing to roll back.' }
+    if ([string]::IsNullOrEmpty($previousFile) -or -not (Test-Path -LiteralPath $previousFile)) {
+        # The Rollout stopped before its first write (exit code 2): there is nothing to put back.
+        Write-Output 'deploy-previous.json not found: the rollout changed nothing, nothing to roll back.'
+        exit 0
+    }
     $saved = Get-Content -Raw -LiteralPath $previousFile | ConvertFrom-Json
     $previous = @{}
     $states = @{}
