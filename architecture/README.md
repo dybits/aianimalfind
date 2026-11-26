@@ -101,14 +101,16 @@ in this design; the documents in storage are the messages. Service Bus stays in 
 ## 4. Deployment
 
 The deployment diagram shows two pictures. **In Azure** (one resource group in Sweden Central, created from Bicep in
-`infra/` after a reviewed change request) the databases, Blob Storage, Event Grid, Key Vault, Azure OpenAI, monitoring
-and the AiAnalysis Function App were deployed in October 2026. Web, the gateway, Auth and Main are planned for one
-Azure Container Apps environment (the gateway and the services with internal ingress, only Web public), but they have
-not been deployed yet: they run as local processes. **Locally** each process is started with `dotnet run`, and the
-databases can be created on SQL Server LocalDB from the scripts in `db/`.
+`infra/` through reviewed change requests) the whole system runs since 25 November 2026: Web, the gateway, Auth and Main
+in one Azure Container Apps environment (Web and the gateway with public HTTPS ingress, Auth and Main internal only;
+Web calls the gateway on its environment-internal address), the AiAnalysis Function App, the three Azure SQL databases,
+Blob Storage, Event Grid, Key Vault, Azure OpenAI, Azure Communication Services, Log Analytics and Application Insights.
+The container images are built by the pipeline and stored in Azure Container Registry. Every app scales to zero when
+idle, so the first request after a pause takes about 1-2 minutes. **Locally** each process is started with
+`dotnet run`, and the databases can be created on SQL Server LocalDB from the scripts in `db/`.
 
-The student subscription has been disabled since 28 October 2026, when its credit period ended, so the Azure part is
-described by its Bicep code and change records but is not running now.
+The first (student) subscription was disabled on 28 October 2026 when its credit period ended; the resources were
+rebuilt from the same Bicep in a new subscription.
 
 ## 5. Known limits
 
