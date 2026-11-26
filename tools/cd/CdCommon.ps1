@@ -190,7 +190,13 @@ function Compare-ImageTag {
 function Remove-CdLogCommands {
     <# SEC-020-06: text that comes from Azure is printed to the build log; it must never be read as an Azure Pipelines logging command. #>
     param([AllowNull()][AllowEmptyString()][string]$Text)
-    return ([string]$Text) -replace '(?i)##\s*(vso)?\s*\[', ''
+    # Repeated until nothing changes, so a marker split around another one ("##vs##vso[o[") cannot re-form (SEC-020-10).
+    $current = [string]$Text
+    do {
+        $previous = $current
+        $current = $current -replace '(?i)##\s*(vso)?\s*\[', ''
+    } while ($current -ne $previous)
+    return $current
 }
 
 function Get-CdProperty {

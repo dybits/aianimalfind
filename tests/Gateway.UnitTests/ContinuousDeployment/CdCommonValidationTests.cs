@@ -8,7 +8,7 @@ public sealed class CdCommonValidationTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        var inputs = new[] { "ok ##vso[task.setvariable variable=x]1", "##[error]boom", "## vso [build.addbuildtag]x", "plain text", "" };
+        var inputs = new[] { "ok ##vso[task.setvariable variable=x]1", "##[error]boom", "## vso [build.addbuildtag]x", "plain text", "", "##vs##vso[o[task.setvariable variable=x]1" };
         var r = PwshRunner.RunCases("Remove-CdLogCommands -Text $c", inputs);
 
         var values = r.Select(x => x.TryGetProperty("value", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : "").ToList();
@@ -16,6 +16,7 @@ public sealed class CdCommonValidationTests
         values[1].ShouldBe("error]boom");
         values[2].ShouldBe("build.addbuildtag]x");
         values[3].ShouldBe("plain text");
+        values[5]!.ShouldNotContain("##vso[", Case.Insensitive);
         values.ShouldAllBe(v => !v!.Contains("##", StringComparison.Ordinal));
     }
 
