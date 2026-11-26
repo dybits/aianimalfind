@@ -94,8 +94,8 @@ function Measure-App($app, $state) {
     $state.Verdict = $verdict.Verdict
     $state.Reason = $verdict.Reason
     $state.Alive = $alive
-    $detail = [string](Get-CdProperty -Object $revision -Path @('properties', 'runningStateDetails'))
-    Write-Output ("{0}: revision={1} provisioning={2} running={3} health={4} alive={5} verdict={6} ({7}) {8}" -f $app.Key, $revisionName, $state.ProvisioningState, $state.RunningState, $state.HealthState, $alive, $verdict.Verdict, $verdict.Reason, $detail)
+    $detail = Remove-CdLogCommands -Text ([string](Get-CdProperty -Object $revision -Path @('properties', 'runningStateDetails')))
+    Write-Output ("{0}: revision={1} provisioning={2} running={3} health={4} alive={5} verdict={6} ({7}) {8}" -f $app.Key, $revisionName, $state.ProvisioningState, $state.RunningState, $state.HealthState, $alive, $verdict.Verdict, (Remove-CdLogCommands -Text $verdict.Reason), $detail)
 }
 
 function Wait-Apps($appList, $states) {
@@ -263,7 +263,7 @@ try {
     }
 } catch {
     $failed = $true
-    Write-Output "##vso[task.logissue type=error]Rollout stopped by an error: $($_.Exception.Message)"
+    Write-Output "##vso[task.logissue type=error]Rollout stopped by an error: $(Remove-CdLogCommands -Text $_.Exception.Message)"
 } finally {
     foreach ($app in $apps) { if ($states[$app.Key].Result -eq 'Updated' -and $states[$app.Key].Verdict -ne 'Healthy') { $states[$app.Key].Result = 'Failed' } }
     Write-DeployRecords $states $previous $startedAt $mode

@@ -187,6 +187,12 @@ function Compare-ImageTag {
     return 'Update'
 }
 
+function Remove-CdLogCommands {
+    <# SEC-020-06: text that comes from Azure is printed to the build log; it must never be read as an Azure Pipelines logging command. #>
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+    return ([string]$Text) -replace '(?i)##\s*(vso)?\s*\[', ''
+}
+
 function Get-CdProperty {
     <# Null-safe property path walk (strict mode throws on missing properties). Array index as [int]. #>
     param($Object, [object[]]$Path)

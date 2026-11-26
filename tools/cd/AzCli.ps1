@@ -33,6 +33,7 @@ function Invoke-AzJson {
         }
         $first = ($text -split "`n" | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)
         if ($null -eq $first) { $first = 'no output' }
+        $first = Remove-CdLogCommands -Text $first
         if ($first.Length -gt 300) { $first = $first.Substring(0, 300) }
         throw "az $($Arguments[0]) $($Arguments[1]) failed with exit code ${code}: $first"
     }
