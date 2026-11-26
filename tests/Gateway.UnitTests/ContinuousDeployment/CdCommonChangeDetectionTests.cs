@@ -7,7 +7,7 @@ public sealed class CdCommonChangeDetectionTests
 {
     private sealed record AreaCase(string Name, string[] Files, string Reason, string RedeployTag, bool ForceInfra, bool App, bool Infra, string Mode);
 
-    private static readonly AreaCase[] AreaCases =
+    private static readonly AreaCase[] _areaCases =
     [
         new("main api", ["src/Services/Main/Main.Api/Program.cs"], "IndividualCI", "", false, true, false, "Rollout"),
         new("packages props", ["Directory.Packages.props"], "IndividualCI", "", false, true, false, "Rollout"),
@@ -36,13 +36,13 @@ public sealed class CdCommonChangeDetectionTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        var cases = AreaCases.Select(c => (object)new { files = c.Files, reason = c.Reason, tag = c.RedeployTag, force = c.ForceInfra });
+        var cases = _areaCases.Select(c => (object)new { files = c.Files, reason = c.Reason, tag = c.RedeployTag, force = c.ForceInfra });
         var results = PwshRunner.RunCases("Get-ChangedAreas -Files @($c.files) -Reason $c.reason -RedeployTag $c.tag -ForceInfra:([bool]$c.force)", cases);
 
-        results.Count.ShouldBe(AreaCases.Length);
-        for (var i = 0; i < AreaCases.Length; i++)
+        results.Count.ShouldBe(_areaCases.Length);
+        for (var i = 0; i < _areaCases.Length; i++)
         {
-            var expected = AreaCases[i];
+            var expected = _areaCases[i];
             results[i].GetProperty("ok").GetBoolean().ShouldBeTrue(expected.Name);
             var value = results[i].GetProperty("value");
             value.GetProperty("AppChanged").GetBoolean().ShouldBe(expected.App, expected.Name);

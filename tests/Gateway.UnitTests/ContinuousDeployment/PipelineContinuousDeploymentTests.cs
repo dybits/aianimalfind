@@ -25,7 +25,7 @@ public sealed class PipelineContinuousDeploymentTests
         return result;
     }
 
-    private static readonly string[] CdStages = ["Changes", "InfraPlan", "InfraApply", "Deploy"];
+    private static readonly string[] _cdStages = ["Changes", "InfraPlan", "InfraApply", "Deploy"];
 
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S7")]
@@ -36,7 +36,7 @@ public sealed class PipelineContinuousDeploymentTests
 
         var switchAt = Yaml.IndexOf(SwitchLine, StringComparison.Ordinal);
         switchAt.ShouldBeGreaterThan(0);
-        foreach (var stage in CdStages)
+        foreach (var stage in _cdStages)
         {
             Yaml.IndexOf($"- stage: {stage}", StringComparison.Ordinal).ShouldBeGreaterThan(switchAt, stage);
         }
@@ -55,7 +55,7 @@ public sealed class PipelineContinuousDeploymentTests
     {
         var stages = Stages();
 
-        foreach (var name in CdStages.Prepend("Images"))
+        foreach (var name in _cdStages.Prepend("Images"))
         {
             stages[name].ShouldContain(MainOnly, Case.Sensitive, name);
             stages[name].ShouldContain(NotPullRequest, Case.Sensitive, name);
@@ -151,7 +151,7 @@ public sealed class PipelineContinuousDeploymentTests
         Regex.IsMatch(yaml, @"- name: forceInfra\s*\n\s*type: boolean\s*\n\s*default: false").ShouldBeTrue();
 
         // No inline script text may contain a parameter or a variable macro: values come from env: only.
-        foreach (Match script in Regex.Matches(string.Join("\n", CdStages.Select(n => Stages()[n])), @"(?<ind>[ ]+)inlineScript: \|\n((?:\k<ind>[ ]{2}.*\n|\n)+)"))
+        foreach (Match script in Regex.Matches(string.Join("\n", _cdStages.Select(n => Stages()[n])), @"(?<ind>[ ]+)inlineScript: \|\n((?:\k<ind>[ ]{2}.*\n|\n)+)"))
         {
             script.Groups[1].Value.ShouldNotContain("${{");
             script.Groups[1].Value.ShouldNotContain("$(");

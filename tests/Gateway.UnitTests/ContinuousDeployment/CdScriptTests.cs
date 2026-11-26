@@ -5,7 +5,7 @@ namespace Gateway.UnitTests.ContinuousDeployment;
 /// <summary>The CD scripts: dry run through pwsh (no az), and text checks of what they may and may not do.</summary>
 public sealed class CdScriptTests
 {
-    private static readonly string[] ScriptNames =
+    private static readonly string[] _scriptNames =
     [
         "AzCli.ps1", "CdCommon.ps1", "Compare-WhatIf.ps1", "Deploy-ContainerApps.ps1", "Get-ChangedAreas.ps1", "Get-LiveImageTag.ps1",
     ];
@@ -74,13 +74,13 @@ public sealed class CdScriptTests
     [Trait("AC", "FEAT-020/US-1/S3")]
     public void Scripts_DotSourceTheLibrary_AndNeverUseDynamicExecutionOrWriteHost()
     {
-        foreach (var name in ScriptNames.Where(n => n != "CdCommon.ps1"))
+        foreach (var name in _scriptNames.Where(n => n != "CdCommon.ps1"))
         {
             var text = Script(name);
             Regex.IsMatch(text, @"\. \(Join-Path \$PSScriptRoot '(CdCommon|AzCli)\.ps1'\)").ShouldBeTrue(name);
         }
 
-        foreach (var name in ScriptNames)
+        foreach (var name in _scriptNames)
         {
             var text = Script(name);
             Regex.IsMatch(text, @"(?i)\bInvoke-Expression\b|\biex\b").ShouldBeFalse(name);
@@ -92,7 +92,7 @@ public sealed class CdScriptTests
     [Trait("AC", "FEAT-020/US-4/S1")]
     public void Scripts_ContainNoDestructiveOrSecretReadingAzureCommand()
     {
-        foreach (var name in ScriptNames)
+        foreach (var name in _scriptNames)
         {
             var text = Script(name);
             Regex.IsMatch(text, @"(?i)az[^
@@ -109,7 +109,7 @@ public sealed class CdScriptTests
     [Trait("AC", "FEAT-020/US-6/S3")]
     public void OnlyTheAzCliWrapperCallsAz_AndEveryScriptValueComesFromTheEnvironmentOrTypedParameters()
     {
-        foreach (var name in ScriptNames.Where(n => n != "AzCli.ps1"))
+        foreach (var name in _scriptNames.Where(n => n != "AzCli.ps1"))
         {
             Regex.IsMatch(Script(name), @"(?m)^\s*(&\s*)?az\s|&\s*az\b").ShouldBeFalse($"{name} must call az only through Invoke-AzJson");
         }

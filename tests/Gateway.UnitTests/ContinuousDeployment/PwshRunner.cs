@@ -6,9 +6,9 @@ namespace Gateway.UnitTests.ContinuousDeployment;
 /// <summary>Runs the pure functions of tools/cd/CdCommon.ps1 through pwsh. The fixture travels in CD_TEST_INPUT (no quoting, no file).</summary>
 internal static class PwshRunner
 {
-    private static readonly Lazy<bool> AvailableLazy = new(() => FindPwsh() is not null);
+    private static readonly Lazy<bool> _availableLazy = new(() => FindPwsh() is not null);
 
-    public static bool Available => AvailableLazy.Value;
+    public static bool Available => _availableLazy.Value;
 
     public static string SkipReason => "pwsh is not installed";
 
