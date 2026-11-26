@@ -137,6 +137,8 @@ public sealed class PipelineContinuousDeploymentTests
         condition.ShouldContain("redeployTag");
         condition.ShouldContain("dependencies.InfraApply.result");
         condition.ShouldContain("'Skipped'");
+        // A failed infra plan (InfraApply is then skipped) must never roll the apps out.
+        condition.ShouldContain("in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped')");
         condition.ShouldContain("succeeded('Images')");
         Regex.IsMatch(Stages()["Deploy"], @"dependsOn:\s*\n\s*- Images\s*\n\s*- Changes\s*\n\s*- InfraPlan\s*\n\s*- InfraApply").ShouldBeTrue();
     }
