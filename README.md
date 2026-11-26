@@ -1016,12 +1016,11 @@ parameter file offline (`az bicep build`, dummy values, no sign-in).
 ## Continuous deployment
 
 After the images are published, four more stages can deploy them (`azure-pipelines.yml`, `tools/cd/`, ADR-0033). They
-are compiled in only when the variable `ContinuousDeployment` is `'true'`. **It is `'false'` in this repository today**:
-the pipeline still runs CI and the image publishing only, and the four stages stay off until INFRA-013 has created the
-two extra identities, the service connections, the environment `aianimalfind-dev` and the variable groups. Turning it on
-is a separate, reviewed change.
+are compiled in only when the variable `ContinuousDeployment` is `'true'`. **It is `'true'` since INFRA-013** (applied
+26 November 2026: the two extra identities, the service connections, the environment `aianimalfind-dev` and the
+variable groups). Setting it back to `'false'` turns the four stages off again (CI and image publishing only).
 
-What runs on `main` once it is on (never on a pull request):
+What runs on `main` (never on a pull request):
 
 - **Changes** reads the merge: a change under `src/`, `Directory.Packages.props`, `Directory.Build.props`, `global.json`
   or `NuGet.config` means "deploy the apps"; a change under `infra/` means "plan the infrastructure"; a docs-only merge

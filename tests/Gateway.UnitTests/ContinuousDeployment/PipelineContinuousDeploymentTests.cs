@@ -32,7 +32,7 @@ public sealed class PipelineContinuousDeploymentTests
     public void Switch_IsCommittedOff_AndEveryCdStageIsCompiledInOnlyWhenItIsOn()
     {
         // The flip PR changes this expectation to 'true' (and only this).
-        Regex.IsMatch(Yaml, @"(?m)^  ContinuousDeployment: 'false'$").ShouldBeTrue();
+        Regex.IsMatch(Yaml, @"(?m)^  ContinuousDeployment: 'true'$").ShouldBeTrue();
 
         var switchAt = Yaml.IndexOf(SwitchLine, StringComparison.Ordinal);
         switchAt.ShouldBeGreaterThan(0);

@@ -35,7 +35,7 @@ variables:
   PublishImages: 'true'
   # Compile-time switch for the four CD stages (same reason: the three service connections are validated before the run). Flipped to 'true' by a
   # separate reviewed change after INFRA-013 created the identities, service connections, environment and variable groups.
-  ContinuousDeployment: 'false'
+  ContinuousDeployment: 'true'
 
 # A newer run waits for the exclusive lock on the environment and replaces older queued runs: only the latest merge is deployed.
 lockBehavior: runLatest
