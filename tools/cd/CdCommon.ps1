@@ -302,7 +302,7 @@ function Get-RevisionVerdict {
     return New-Verdict 'Healthy' "revision $revName is ready"
 }
 
-$script:AllowedResults = @('Updated', 'AlreadyOnTag', 'SkippedNewerLive', 'RolledBack', 'RollbackFailed')
+$script:AllowedResults = @('Updated', 'AlreadyOnTag', 'SkippedNewerLive', 'RolledBack', 'RollbackFailed', 'Failed', 'NotStarted')
 
 function New-DeployRecord {
     <# Builds the record from NAMED fields only: nothing else of the input is copied (no secret can leak through an unrelated property). #>
