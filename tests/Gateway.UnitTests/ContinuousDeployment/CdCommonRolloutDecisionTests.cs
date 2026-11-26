@@ -110,6 +110,26 @@ public sealed class CdCommonRolloutDecisionTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-2/S2")]
+    public void GetRevisionVerdict_FailsWhenTheIngressTurnedExternalOrTheImageLeavesTheRegistry()
+    {
+        // SEC-020-04: the fingerprint covers the ingress and the target image is always one of our registry images, so both are caught during the rollout.
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        var script = "$fp = Get-ConfigFingerprint -AppJson $c.before; "
+            + "Get-RevisionVerdict -App $c.after -Revision $c.revision -TargetImage $c.target -Fingerprint $fp";
+        var cases = new object[]
+        {
+            new { before = App(external: false), after = App(external: true), revision = Revision(), target = Target },
+            new { before = App(), after = App(), revision = Revision(image: "docker.io/evil/auth:12"), target = Target },
+        };
+        var r = PwshRunner.RunCases(script, cases);
+
+        r[0].GetProperty("value").GetProperty("Verdict").GetString().ShouldBe("Failed");
+        r[1].GetProperty("value").GetProperty("Verdict").GetString().ShouldBe("Failed");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-020/US-2/S2")]
     public void GetConfigFingerprint_IgnoresImageAndSuffix_ButSeesConfigurationChanges_AndIsHexOnly()
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
