@@ -1,7 +1,7 @@
 # CI for AIAnimalFind: build (warnings as errors), format check, unit tests, vulnerable-package check.
 # Stage CI uses no service connection, variable group, secret or Azure resource. Stage Images (FEAT-018, ADR-0028) pushes the four images to ACR on main only,
 # with a workload identity federation service connection (no secret); it does nothing until the variable AcrName is set (after INFRA-010).
-# FEAT-020 (ADR-0033) adds continuous deployment after Images: Changes, InfraPlan, InfraApply (approval), Deploy (+ Rollback). Those four stages exist only
+# FEAT-020 (ADR-0033) adds continuous deployment: Changes and InfraPlan after CI, InfraApply (approval), and Deploy (+ Rollback) after Images. Those four stages exist only
 # while ContinuousDeployment is 'true'; this repository ships it as 'false', so today the pipeline is CI + Images + an offline Bicep compile in CI.
 trigger:
   branches:
@@ -375,3 +375,8 @@ stages:
                 scriptLocation: scriptPath
                 scriptPath: tools/cd/Deploy-ContainerApps.ps1
                 workingDirectory: $(Build.SourcesDirectory)
+            - publish: $(Build.ArtifactStagingDirectory)/rollback
+              artifact: rollback-record
+              condition: always()
+              continueOnError: true
+              displayName: Publish the rollback record

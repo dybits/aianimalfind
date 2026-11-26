@@ -124,6 +124,7 @@ public sealed class PipelineContinuousDeploymentTests
         rollback.ShouldContain("dependencies.Rollout.result");
         rollback.ShouldContain("artifact: deploy-previous");
         rollback.ShouldContain("MODE: Rollback");
+        rollback.ShouldContain("artifact: rollback-record"); // the rollback outcome is kept
         rollback.ShouldContain("azureSubscription: sc-aianimalfind-dev");
     }
 
