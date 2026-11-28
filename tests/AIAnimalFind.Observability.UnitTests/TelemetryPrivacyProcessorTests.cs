@@ -68,6 +68,35 @@ public sealed class TelemetryPrivacyProcessorTests
         scrubbed.GetTagItem("url.path").ShouldBe("/listings/3fa85f64");
     }
 
+    [Theory]
+    [InlineData("/not-found", 404)]
+    [InlineData("not-found", 404)]
+    [InlineData("/error", 500)]
+    [InlineData("listings/{id:guid}", 404)]
+    [Trait("AC", "FEAT-021/US-3/S2")]
+    public void A_reexecuted_or_not_found_request_has_its_typed_path_replaced_but_keeps_the_route(string route, int status)
+    {
+        var scrubbed = Run(
+            ActivityKind.Server,
+            ("url.path", "/no-such/abc@example.com"),
+            ("http.target", "/no-such/abc@example.com"),
+            ("http.route", route),
+            ("http.response.status_code", status));
+
+        scrubbed.GetTagItem("url.path").ShouldBe("/_unmatched");
+        scrubbed.GetTagItem("http.target").ShouldBe("/_unmatched");
+        scrubbed.GetTagItem("http.route").ShouldBe(route);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-3/S2")]
+    public void A_matched_route_with_a_success_status_keeps_its_path()
+    {
+        var scrubbed = Run(ActivityKind.Server, ("url.path", "/listings/3fa85f64"), ("http.route", "listings/{id:guid}"), ("http.response.status_code", 200));
+
+        scrubbed.GetTagItem("url.path").ShouldBe("/listings/3fa85f64");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-021/US-3/S2")]
     public void A_client_span_path_is_not_replaced_by_the_unmatched_path()

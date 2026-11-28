@@ -59,8 +59,10 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
         var removals = new List<string>();
         string? urlFull = null;
         string? httpUrl = null;
-        var hasRoute = false;
+        string? route = null;
         var hasPath = false;
+        var hasTarget = false;
+        var notFound = false;
 
         foreach (var tag in activity.TagObjects)
         {
@@ -85,7 +87,15 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
             }
             else if (key == "http.route")
             {
-                hasRoute = !string.IsNullOrEmpty(tag.Value as string);
+                route = tag.Value as string;
+            }
+            else if (key == "http.target")
+            {
+                hasTarget = true;
+            }
+            else if (key == "http.response.status_code")
+            {
+                notFound = tag.Value is 404 or "404" or 404L;
             }
             else if (key == "url.path")
             {
@@ -108,9 +118,19 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
             activity.SetTag("http.url", ReduceUrl(httpUrl));
         }
 
-        if (activity.Kind == ActivityKind.Server && hasPath && !hasRoute)
+        // Nothing matched, or the request was re-executed to the Web's not-found / error page (the route is then the page's, while the path
+        // is still what the visitor typed): the path can carry anything, so it is replaced. The route is kept.
+        if (activity.Kind == ActivityKind.Server && (string.IsNullOrEmpty(route) || notFound || IsReExecuteRoute(route)))
         {
-            activity.SetTag("url.path", UnmatchedPath);
+            if (hasPath)
+            {
+                activity.SetTag("url.path", UnmatchedPath);
+            }
+
+            if (hasTarget)
+            {
+                activity.SetTag("http.target", UnmatchedPath);
+            }
         }
 
         TruncateSql(activity, "db.query.text");
@@ -160,6 +180,12 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
         }
 
         return false;
+    }
+
+    private static bool IsReExecuteRoute(string route)
+    {
+        var trimmed = route.TrimStart('/');
+        return trimmed.Equals("not-found", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("error", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void TruncateSql(Activity activity, string key)
