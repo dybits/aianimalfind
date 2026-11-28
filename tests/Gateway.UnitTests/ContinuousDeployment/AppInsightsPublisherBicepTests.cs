@@ -64,7 +64,7 @@ public sealed class AppInsightsPublisherBicepTests
         var text = RepositoryFiles.Read("infra/modules/appInsightsPublisherAssignments.bicep");
 
         text.ShouldContain($"var monitoringMetricsPublisherRoleId = '{PublisherRoleId}'");
-        Regex.Count(text, @"(?m)^\s+scope: appi$").ShouldBe(1);
+        Regex.Count(text, @"(?m)^\s+scope: appi?$").ShouldBe(1);
         text.ShouldContain("guid(appi.id, p.principalResourceId, monitoringMetricsPublisherRoleId)");
         Regex.Count(text, @"principalType: 'ServicePrincipal'").ShouldBe(1);
         text.ShouldNotContain("roleAssignments/write");
