@@ -32,7 +32,7 @@ try
 
     builder.WebHost.ConfigureKestrel(AuthApiHostingExtensions.ConfigureKestrel);
     builder.Services.AddAuthApi(builder.Configuration, builder.Environment);
-    builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-auth");
+    builder.Services.AddPlatformTelemetry(builder.Configuration, builder.Environment, "aianimalfind-auth");
 
     var app = builder.Build();
 

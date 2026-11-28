@@ -20,7 +20,7 @@ try
 
     builder.WebHost.ConfigureKestrel(GatewayHostingExtensions.ConfigureKestrel);
     builder.Services.AddGateway(builder.Configuration);
-    builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-gateway");
+    builder.Services.AddPlatformTelemetry(builder.Configuration, builder.Environment, "aianimalfind-gateway");
 
     var app = builder.Build();
 

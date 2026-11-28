@@ -58,7 +58,7 @@ public sealed class TelemetryExtensionsTests
     {
         using var services = new ServiceCollection()
             .AddLogging()
-            .AddPlatformTelemetry(Configuration(), "aianimalfind-test")
+            .AddPlatformTelemetry(Configuration(), TestEnvironment.Development, "aianimalfind-test")
             .BuildServiceProvider();
 
         var tracer = services.GetRequiredService<TracerProvider>();
@@ -73,7 +73,7 @@ public sealed class TelemetryExtensionsTests
     {
         using var services = new ServiceCollection()
             .AddLogging()
-            .AddPlatformTelemetry(Configuration(), "aianimalfind-test")
+            .AddPlatformTelemetry(Configuration(), TestEnvironment.Development, "aianimalfind-test")
             .BuildServiceProvider();
         _ = services.GetRequiredService<TracerProvider>();
 
@@ -93,6 +93,7 @@ public sealed class TelemetryExtensionsTests
             .AddLogging()
             .AddPlatformTelemetry(
                 Configuration((TelemetrySettings.OtlpEndpointKey, "http://localhost:4317"), (TelemetrySettings.ConsoleExporterKey, "true")),
+                TestEnvironment.Development,
                 "aianimalfind-test")
             .BuildServiceProvider();
 
@@ -104,7 +105,7 @@ public sealed class TelemetryExtensionsTests
     [InlineData("")]
     [InlineData("  ")]
     public void A_service_name_is_required(string name) =>
-        Should.Throw<ArgumentException>(() => new ServiceCollection().AddPlatformTelemetry(Configuration(), name));
+        Should.Throw<ArgumentException>(() => new ServiceCollection().AddPlatformTelemetry(Configuration(), TestEnvironment.Development, name));
 
     private static string? ServiceName(IEnumerable<KeyValuePair<string, object>> attributes) =>
         attributes.Where(attribute => attribute.Key == "service.name").Select(attribute => attribute.Value?.ToString()).SingleOrDefault();
