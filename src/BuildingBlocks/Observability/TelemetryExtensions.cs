@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -100,6 +101,10 @@ public static class TelemetryExtensions
         {
             services.Replace(ServiceDescriptor.Singleton<DistributedContextPropagator>(
                 new OutboundOnlyPropagator(DistributedContextPropagator.CreateW3CPropagator())));
+
+            // The OpenTelemetry ASP.NET Core instrumentation extracts with its own default text-map propagator, not the runtime one above,
+            // and would re-parent the span to a browser's traceparent (QA D1). Process-wide setting, Web edge only.
+            Sdk.SetDefaultTextMapPropagator(OutboundOnlyTextMapPropagator.CreateDefault());
         }
 
         services.AddOpenTelemetry()

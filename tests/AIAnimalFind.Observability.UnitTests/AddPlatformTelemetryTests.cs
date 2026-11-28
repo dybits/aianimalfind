@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using OpenTelemetry;
+using OpenTelemetry.Context.Propagation;
 using OpenTelemetry.Trace;
 
 namespace AIAnimalFind.Observability.UnitTests;
@@ -131,6 +133,65 @@ public sealed class AddPlatformTelemetryTests
 
         recorded.ShouldBeInRange(RateLimitedRatioSampler.Burst, RateLimitedRatioSampler.Burst + 5);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-1/S3")]
+    public void The_public_edge_sets_an_opentelemetry_propagator_that_extracts_nothing_but_still_injects()
+    {
+        var original = Propagators.DefaultTextMapPropagator;
+        try
+        {
+            var carrier = new Dictionary<string, string> { ["traceparent"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" };
+            Register(TelemetryEdge.Public);
+
+            var extracted = Propagators.DefaultTextMapPropagator.Extract(default, carrier, Get);
+            extracted.ActivityContext.TraceId.ShouldBe(default);
+
+            var written = new Dictionary<string, string>();
+            var context = new PropagationContext(
+                new ActivityContext(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded), default);
+            Propagators.DefaultTextMapPropagator.Inject(context, written, (c, k, v) => c[k] = v);
+            written.ShouldContainKey("traceparent");
+        }
+        finally
+        {
+            Sdk.SetDefaultTextMapPropagator(original);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-1/S3")]
+    public void The_internal_edge_leaves_the_opentelemetry_propagator_alone_so_traceparent_is_honoured()
+    {
+        var original = Propagators.DefaultTextMapPropagator;
+        try
+        {
+            Sdk.SetDefaultTextMapPropagator(new CompositeTextMapPropagator([new TraceContextPropagator(), new BaggagePropagator()]));
+            var carrier = new Dictionary<string, string> { ["traceparent"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" };
+            Register(TelemetryEdge.Internal);
+
+            Propagators.DefaultTextMapPropagator.ShouldNotBeOfType<OutboundOnlyTextMapPropagator>();
+            Propagators.DefaultTextMapPropagator.Extract(default, carrier, Get).ActivityContext.TraceId.ToHexString()
+                .ShouldBe("0af7651916cd43dd8448eb211c80319c");
+        }
+        finally
+        {
+            Sdk.SetDefaultTextMapPropagator(original);
+        }
+    }
+
+    private static void Register(TelemetryEdge edge) =>
+        TelemetryExtensions.AddPlatformTelemetry(
+            new ServiceCollection().AddLogging(),
+            Configuration(),
+            TestEnvironment.Development,
+            "x",
+            edge,
+            _ => new StubCredential(),
+            new FakeTimeProvider());
+
+    private static IEnumerable<string>? Get(Dictionary<string, string> carrier, string key) =>
+        carrier.TryGetValue(key, out var value) ? [value] : null;
 
     private static ServiceProvider Build(IHostEnvironment environment, IConfiguration configuration, List<bool> created)
     {
