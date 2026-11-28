@@ -37,7 +37,7 @@ public static class TelemetryExtensions
     /// <summary>The paths that are never traced: liveness and readiness probes and the three-state wake status poll of the cold-start page (FEAT-019, cost).</summary>
     internal static readonly string[] UntracedPaths = ["/health", "/alive", "/wake/status"];
 
-    private static readonly string[] StaticAssetExtensions =
+    private static readonly string[] _staticAssetExtensions =
     [
         ".css", ".js", ".mjs", ".map", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".woff", ".woff2", ".txt",
     ];
@@ -194,7 +194,7 @@ public static class TelemetryExtensions
             var value = path.Value ?? string.Empty;
             var lastSegment = value[(value.LastIndexOf('/') + 1)..];
             var dot = lastSegment.LastIndexOf('.');
-            if (dot >= 0 && Array.Exists(StaticAssetExtensions, e => lastSegment.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+            if (dot >= 0 && Array.Exists(_staticAssetExtensions, e => lastSegment.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }

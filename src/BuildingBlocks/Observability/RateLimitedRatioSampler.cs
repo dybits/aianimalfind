@@ -14,8 +14,8 @@ internal sealed class RateLimitedRatioSampler : Sampler
     /// <summary>The burst the bucket allows before the per-second rate applies.</summary>
     public const int Burst = 30;
 
-    private static readonly SamplingResult Keep = new(SamplingDecision.RecordAndSample);
-    private static readonly SamplingResult Drop = new(SamplingDecision.Drop);
+    private static readonly SamplingResult _keep = new(SamplingDecision.RecordAndSample);
+    private static readonly SamplingResult _drop = new(SamplingDecision.Drop);
 
     private readonly ulong _ratioThreshold;
     private readonly double _tokensPerSecond;
@@ -60,10 +60,10 @@ internal sealed class RateLimitedRatioSampler : Sampler
     {
         if (!PassesRatio(samplingParameters.TraceId))
         {
-            return Drop;
+            return _drop;
         }
 
-        return TryTakeToken() ? Keep : Drop;
+        return TryTakeToken() ? _keep : _drop;
     }
 
     private bool PassesRatio(ActivityTraceId traceId)

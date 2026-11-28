@@ -21,12 +21,12 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
     /// <summary>The path a server span gets when no route matched (a scanner path can carry anything).</summary>
     public const string UnmatchedPath = "/_unmatched";
 
-    private static readonly string[] ClientAddressKeys =
+    private static readonly string[] _clientAddressKeys =
     [
         "client.address", "client.port", "network.peer.address", "network.peer.port", "http.client_ip", "net.peer.ip", "net.sock.peer.addr",
     ];
 
-    private static readonly string[] PlatformHostSuffixes =
+    private static readonly string[] _platformHostSuffixes =
     [
         ".azurecontainerapps.io", ".blob.core.windows.net", ".vault.azure.net", ".communication.azure.com", ".database.windows.net",
     ];
@@ -65,7 +65,7 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
         foreach (var tag in activity.TagObjects)
         {
             var key = tag.Key;
-            if (Array.IndexOf(ClientAddressKeys, key) >= 0
+            if (Array.IndexOf(_clientAddressKeys, key) >= 0
                 || key == "user_agent.original"
                 || key == "url.query"
                 || key.StartsWith("http.request.header.", StringComparison.Ordinal)
@@ -151,7 +151,7 @@ internal sealed class TelemetryPrivacyProcessor : BaseProcessor<Activity>
             return true;
         }
 
-        foreach (var suffix in PlatformHostSuffixes)
+        foreach (var suffix in _platformHostSuffixes)
         {
             if (host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
             {

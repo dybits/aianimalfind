@@ -7,7 +7,7 @@ namespace AIAnimalFind.Observability.UnitTests;
 
 public sealed class TelemetryPrivacyProcessorTests
 {
-    private static readonly ActivitySource Source = new("AIAnimalFind.Tests.Privacy");
+    private static readonly ActivitySource _source = new("AIAnimalFind.Tests.Privacy");
 
     [Theory]
     [InlineData("client.address")]
@@ -161,7 +161,7 @@ public sealed class TelemetryPrivacyProcessorTests
     public void The_status_description_is_cleared_but_the_status_stays_error()
     {
         using var listener = Listen();
-        using var activity = Source.StartActivity("x", ActivityKind.Server)!;
+        using var activity = _source.StartActivity("x", ActivityKind.Server)!;
         activity.SetStatus(ActivityStatusCode.Error, "Person p@example.com not found");
 
         TelemetryPrivacyProcessor.Scrub(activity);
@@ -185,7 +185,7 @@ public sealed class TelemetryPrivacyProcessorTests
     public void An_activity_without_tags_is_fine_and_null_is_ignored()
     {
         using var listener = Listen();
-        using var activity = Source.StartActivity("x")!;
+        using var activity = _source.StartActivity("x")!;
         var processor = new TelemetryPrivacyProcessor();
 
         Should.NotThrow(() => processor.OnEnd(activity));
@@ -198,12 +198,12 @@ public sealed class TelemetryPrivacyProcessorTests
     {
         var exported = new List<ActivityEvent>();
         using var provider = Sdk.CreateTracerProviderBuilder()
-            .AddSource(Source.Name)
+            .AddSource(_source.Name)
             .AddProcessor(new TelemetryPrivacyProcessor())
             .AddProcessor(new SimpleActivityExportProcessor(new CapturingExporter(a => exported.AddRange(a.Events))))
             .Build();
 
-        using (var activity = Source.StartActivity("request", ActivityKind.Server)!)
+        using (var activity = _source.StartActivity("request", ActivityKind.Server)!)
         {
             try
             {
@@ -230,7 +230,7 @@ public sealed class TelemetryPrivacyProcessorTests
     private static Activity Run(ActivityKind kind, params (string Key, object Value)[] tags)
     {
         using var listener = Listen();
-        var activity = Source.StartActivity("span", kind)!;
+        var activity = _source.StartActivity("span", kind)!;
         foreach (var (key, value) in tags)
         {
             activity.SetTag(key, value);
@@ -245,7 +245,7 @@ public sealed class TelemetryPrivacyProcessorTests
     {
         var listener = new ActivityListener
         {
-            ShouldListenTo = s => s.Name == Source.Name,
+            ShouldListenTo = s => s.Name == _source.Name,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
         };
         ActivitySource.AddActivityListener(listener);
