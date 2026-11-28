@@ -27,6 +27,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 11, 4), "AB871B9100F62FF5E92306DA1FDECE7113A67E4F3F2C5D691286BC49909CBFD0"),
         // Same day, still before publication (security SEC-015-01 to 04): single delete, logs, both-sides agreement, place text.
         (new DateOnly(2026, 11, 4), "1799432B003102FDD702E2D712EC6281093574F8848FA193EA4ECF25895C8475"),
+        // FEAT-021: one sentence in "Logs and abuse protection" about the 30-day technical performance records (no IP address, account or typed text).
+        (new DateOnly(2026, 11, 28), "D7B91588A15C496B474AFCD000B3F46DAD89974DC5E5436FDD57327F8A2595CE"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -111,6 +113,16 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-015/BR-6")]
+    public void LogsSection_NamesTheThirtyDayPerformanceRecords_WithoutIpAccountOrTypedText()
+    {
+        var section = Collapse(Page().Find("h2:contains('Logs and abuse protection') + p").TextContent);
+
+        section.ShouldContain("technical performance records for 30 days");
+        section.ShouldContain("without your IP address, your account or anything you typed");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-015/BR-6")]
     public void ContentHash_IgnoresLineEndingsIndentationAndTagEdges_ButNotWordsOrLinks()
     {
         var lf = HashOf("<p>Hello world, <a href=\"mailto:a@b.c\">mail</a> us.</p>\n<ul>\n<li>one</li>\n</ul>");
@@ -154,8 +166,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 4 November 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("4 November 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 28 November 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("28 November 2026");
     }
 
     [Fact]
