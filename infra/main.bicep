@@ -458,6 +458,8 @@ var forwardLimit = '3'
 var commonEnv = concat(
   [
     { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+    // FEAT-021 (INFRA-014): not a secret (local auth is disabled, ingestion needs the app's Entra token). All four apps; AiAnalysis keeps its own setting.
+    { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: aiAppInsights.outputs.connectionString }
   ],
   forwardedNetworks
 )
@@ -628,6 +630,21 @@ module acrPull 'modules/acrPullAssignments.bicep' = {
       { principalId: mainApp.outputs.principalId, principalResourceId: mainAppId, purpose: 'Main pulls its image (INFRA-010).' }
       { principalId: gatewayApp.outputs.principalId, principalResourceId: gatewayAppId, purpose: 'Gateway pulls its image (INFRA-010).' }
       { principalId: webApp.outputs.principalId, principalResourceId: webAppId, purpose: 'Web pulls its image (INFRA-010).' }
+    ]
+  }
+}
+
+// FEAT-021 (INFRA-014): the four apps may publish telemetry to the Application Insights component (local auth is disabled).
+module appInsightsPublishers 'modules/appInsightsPublisherAssignments.bicep' = {
+  name: 'role-appi-publisher-${env}-${suffix}'
+  scope: rg
+  params: {
+    appInsightsName: aiAppInsightsName
+    publishers: [
+      { principalId: authApp.outputs.principalId, principalResourceId: authAppId, purpose: 'Auth publishes telemetry (INFRA-014).' }
+      { principalId: mainApp.outputs.principalId, principalResourceId: mainAppId, purpose: 'Main publishes telemetry (INFRA-014).' }
+      { principalId: gatewayApp.outputs.principalId, principalResourceId: gatewayAppId, purpose: 'Gateway publishes telemetry (INFRA-014).' }
+      { principalId: webApp.outputs.principalId, principalResourceId: webAppId, purpose: 'Web publishes telemetry (INFRA-014).' }
     ]
   }
 }
