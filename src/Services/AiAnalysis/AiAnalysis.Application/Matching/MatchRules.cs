@@ -3,7 +3,7 @@ using AIAnimalFind.Contracts.Ai;
 
 namespace AiAnalysis.Application.Matching;
 
-/// <summary>The date window of the candidates (direction-aware, inclusive). Pure.</summary>
+/// <summary>The date window of the candidates (direction-aware, inclusive), derived from the score settings by <see cref="MatchBound"/>. Pure.</summary>
 public static class MatchWindow
 {
     /// <summary>
@@ -14,32 +14,44 @@ public static class MatchWindow
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        var (_, after, before) = MatchBound.For(options);
         return kind == ListingKind.Lost
-            ? (occurredOn.AddDays(-options.WindowBeforeLostDays), occurredOn.AddDays(options.WindowAfterLostDays))
-            : (occurredOn.AddDays(-options.WindowAfterLostDays), occurredOn.AddDays(options.WindowBeforeLostDays));
+            ? (occurredOn.AddDays(-before), occurredOn.AddDays(after))
+            : (occurredOn.AddDays(-after), occurredOn.AddDays(before));
     }
 }
 
-/// <summary>The score of a pair (pure). The components do not depend on which side asked, so the score is symmetric.</summary>
+/// <summary>
+/// The score of a pair (pure, ADR-0034): <c>appearance x G x T</c>. The factors do not depend on which side asked, so the score is symmetric.
+/// <c>G = (1 - DistanceLossPerStep)^(km / DistanceStepKm)</c>; <c>T = (1 - LateLossPerStep)^(days / LateStepDays)</c> when the Found date is not
+/// before the Lost date, else <c>0.5^(|days| / EarlyHalfLifeDays)</c>. This is the only authority for the stored score.
+/// </summary>
 public static class HybridScorer
 {
     /// <param name="cosineDistance">The cosine distance of the two vectors (0 identical, 2 opposite).</param>
     /// <param name="distanceMetres">Metres between the public points.</param>
     /// <param name="daysFoundMinusLost">The Found date minus the Lost date in days (negative when found before the loss).</param>
-    /// <param name="options">Weights, decays and the similarity range.</param>
+    /// <param name="options">The decay settings and the similarity range.</param>
     public static ScoreParts Score(double cosineDistance, double distanceMetres, double daysFoundMinusLost, MatchingOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var similarity = Math.Clamp((1 - cosineDistance - options.SimilarityFloor) / (options.SimilarityCeiling - options.SimilarityFloor), 0, 1);
-        var geo = Math.Exp(-(Math.Max(0, distanceMetres) / 1000) / options.GeoDecayKm);
+        var appearance = Math.Clamp((1 - cosineDistance - options.SimilarityFloor) / (options.SimilarityCeiling - options.SimilarityFloor), 0, 1);
+        var geo = Math.Pow(1 - options.DistanceLossPerStep, Math.Max(0, distanceMetres) / 1000 / options.DistanceStepKm);
         var time = daysFoundMinusLost >= 0
-            ? Math.Exp(-daysFoundMinusLost / options.LateFoundDecayDays)
-            : Math.Exp(-Math.Abs(daysFoundMinusLost) / options.EarlyFoundDecayDays);
+            ? Math.Pow(1 - options.LateLossPerStep, daysFoundMinusLost / options.LateStepDays)
+            : Math.Pow(0.5, -daysFoundMinusLost / options.EarlyHalfLifeDays);
 
-        var weights = options.Weights;
-        var score = Math.Round((weights.Similarity * similarity) + (weights.Geo * geo) + (weights.Time * time), 3, MidpointRounding.AwayFromZero);
-        return new ScoreParts(similarity, geo, time, Math.Clamp(score, 0, 1));
+        var score = Math.Round(appearance * geo * time, 3, MidpointRounding.AwayFromZero);
+        return new ScoreParts(appearance, geo, time, Math.Clamp(score, 0, 1));
+    }
+
+    /// <summary>Whether a rounded score is stored: from <see cref="MatchingOptions.StoredMinScore"/> (0.050 yes, 0.049 no).</summary>
+    public static bool IsStored(double score, MatchingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return score >= options.StoredMinScore;
     }
 }
 
@@ -125,9 +137,30 @@ public static class DistanceBand
     }
 }
 
-/// <summary>The SQL's hard filters as a C# predicate: the oracle for the SQL text and the filter of the offline evaluation tool.</summary>
+/// <summary>
+/// The SQL's filters as a C# predicate: the oracle for the SQL text and the filter of the offline evaluation tool. Species, type, status, author
+/// and model are business rules; the radius and the date window are the derived technical bound (<see cref="MatchBound"/>); the rank floor is the
+/// score minimum.
+/// </summary>
 public static class CandidateFilter
 {
+    /// <summary>The filters plus the rank floor: the candidate's score must reach <see cref="RankParameters.MinRankScore"/>.</summary>
+    public static bool Matches(MatchQuery query, CandidateListing candidate, double cosineDistance)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(candidate);
+
+        if (!Matches(query, candidate))
+        {
+            return false;
+        }
+
+        var metres = DistanceBand.Metres(query.Location, candidate.Location);
+        var days = (query.Kind == ListingKind.Lost ? candidate.OccurredOn.DayNumber - query.OccurredOn.DayNumber : query.OccurredOn.DayNumber - candidate.OccurredOn.DayNumber);
+        return query.Rank.RankScore(cosineDistance, metres, days) >= query.Rank.MinRankScore;
+    }
+
+    /// <summary>The filters without the score: business rules and the derived bound.</summary>
     public static bool Matches(MatchQuery query, CandidateListing candidate)
     {
         ArgumentNullException.ThrowIfNull(query);

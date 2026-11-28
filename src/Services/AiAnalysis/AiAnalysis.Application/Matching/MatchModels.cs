@@ -16,8 +16,9 @@ namespace AiAnalysis.Application.Matching;
 /// <param name="Vector">The listing's embedding.</param>
 /// <param name="From">The earliest date of a candidate.</param>
 /// <param name="To">The latest date of a candidate.</param>
-/// <param name="RadiusMetres">The radius around the public point.</param>
+/// <param name="RadiusMetres">The derived technical radius around the public point (<see cref="MatchBound"/>), not a business limit.</param>
 /// <param name="Take">At most this many candidates.</param>
+/// <param name="Rank">The parameters of the SQL <c>RankScore</c> (computed once from the options).</param>
 public sealed record MatchQuery(
     Guid ListingId,
     ListingKind Kind,
@@ -30,8 +31,12 @@ public sealed record MatchQuery(
     DateOnly From,
     DateOnly To,
     double RadiusMetres,
-    int Take)
+    int Take,
+    RankParameters Rank)
 {
+    /// <summary>+1 for a Lost listing, -1 for a Found one: multiplied with (candidate date minus own date) it is always Found minus Lost.</summary>
+    public int Direction => Kind == ListingKind.Lost ? 1 : -1;
+
     /// <summary>The query of an Active listing with an embedding.</summary>
     public static MatchQuery For(AiListing listing, MatchingOptions options)
     {
@@ -51,8 +56,9 @@ public sealed record MatchQuery(
             embedding.Vector,
             from,
             to,
-            options.RadiusMetres,
-            options.TopK);
+            MatchBound.For(options).RadiusMetres,
+            options.TopK,
+            RankParameters.From(options));
     }
 }
 
@@ -61,7 +67,8 @@ public sealed record MatchQuery(
 /// <param name="OccurredOn">The candidate's date.</param>
 /// <param name="CosineDistance">0 (identical) to 2.</param>
 /// <param name="DistanceMetres">Metres between the two public points.</param>
-public sealed record MatchCandidateRow(Guid ListingId, DateOnly OccurredOn, double CosineDistance, double DistanceMetres);
+/// <param name="RankScore">The SQL rank (unrounded score) used only for the order; the stored score is always recomputed by <see cref="HybridScorer"/>.</param>
+public sealed record MatchCandidateRow(Guid ListingId, DateOnly OccurredOn, double CosineDistance, double DistanceMetres, double RankScore = 0);
 
 /// <summary>A candidate as the C# filter sees it (the SQL's hard filters as a predicate).</summary>
 public sealed record CandidateListing(

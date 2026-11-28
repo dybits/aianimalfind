@@ -38,11 +38,11 @@ public sealed class MatchThresholdQaTests : IDisposable
         var score = HybridScorer.Score(row.CosineDistance, row.DistanceMetres, days, _h.Matching).Score;
         _h.MatchQuery.Rows.Add(row);
 
-        _h.Matching.MinScore = Math.BitIncrement(score);
+        _h.Matching.StoredMinScore = Math.BitIncrement(score);
         (await _h.Matcher.RunAsync(own, Ct)).Stored.ShouldBe(0);
         _h.MatchRepo.Pairs.ShouldBeEmpty();
 
-        _h.Matching.MinScore = score;
+        _h.Matching.StoredMinScore = score;
         (await _h.Matcher.RunAsync(own, Ct)).Stored.ShouldBe(1);
         _h.MatchRepo.Pairs.ShouldHaveSingleItem();
     }
