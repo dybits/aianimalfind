@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
+using System.Text.Json.Nodes;
 using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.MyListings;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -65,6 +67,11 @@ internal sealed class QueryParameterDescriptionsOperationTransformer : IOpenApiO
             {
                 ["id"] = "The contact request id.",
             }.ToFrozenDictionary(),
+            [MatchesEndpoints.MatchesName] = new Dictionary<string, string>
+            {
+                ["id"] = "The listing id (the signed-in user's own Active listing).",
+                ["tier"] = "The weakest group of suggestions to include: 0 = the strongest group (30 % and more by default, also when omitted), 1 = adds 20 to 29 %, 2 = adds 10 to 19 %, 3 = adds 5 to 9 %. The valid range follows the configured tier borders (0 to 3 by default); a value outside it answers 400.",
+            }.ToFrozenDictionary(),
             [MyListingsEndpoints.Name] = new Dictionary<string, string>
             {
                 ["page"] = "1-based page number, 1 to 1000 (default 1).",
@@ -88,6 +95,19 @@ internal sealed class QueryParameterDescriptionsOperationTransformer : IOpenApiO
             if (parameter.Name is not null && descriptions.TryGetValue(parameter.Name, out var description))
             {
                 parameter.Description = description;
+            }
+
+            if (operation.OperationId == MatchesEndpoints.MatchesName && parameter.Name == "tier")
+            {
+                // The endpoint reads the value as text to answer a stable validation code; the document says what it really is.
+                parameter.Schema = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Integer,
+                    Minimum = "0",
+                    Maximum = "3",
+                    Default = JsonValue.Create(0),
+                };
+                parameter.Example = JsonValue.Create(1);
             }
         }
 

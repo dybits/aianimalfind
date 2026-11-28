@@ -248,7 +248,7 @@ public sealed class MatchingRunnerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-1/S2")]
+    [Trait("AC", "FEAT-022/US-1/S1")]
     public async Task Run_IdenticalPair120KmAnd2DaysAway_IsStoredAtAboutFiftyOnePercent()
     {
         var own = Own();
@@ -261,7 +261,7 @@ public sealed class MatchingRunnerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-1/S3")]
+    [Trait("AC", "FEAT-022/US-1/S4")]
     public async Task Run_5000KmAway_IsNotStored()
     {
         var own = Own();
@@ -295,7 +295,7 @@ public sealed class MatchingRunnerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-4/S4")]
+    [Trait("AC", "FEAT-022/US-4/S5")]
     public async Task Run_ReplacesAllOldPairsOfTheListingTogether()
     {
         var own = Own();
@@ -312,7 +312,7 @@ public sealed class MatchingRunnerTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-3/S2")]
+    [Trait("AC", "FEAT-022/US-4/S4")]
     public async Task Run_EqualScores_KeptByCounterpartId_WhenMoreThanMaxStored()
     {
         var own = Own();

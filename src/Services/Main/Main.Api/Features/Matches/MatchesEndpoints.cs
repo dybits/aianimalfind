@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Main.Api.Hosting;
 using Main.Application.Listings.Matches;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Main.Api.Features.Matches;
 
@@ -31,7 +32,11 @@ internal static class MatchesEndpoints
 
     private const string MatchesDescription =
         "Returns the matches of the signed-in user's own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the " +
-        "analysis state of the AI service and the AI suggestions (at most ten, each with a score percentage, a distance band, the days apart and reason codes). " +
+        "analysis state of the AI service and the AI suggestions, best first (each with a score percentage, a distance band, the days apart and reason codes; at most 50). " +
+        "The suggestions are grouped in tiers by score: tier 0 holds 30 % and more, then 20 to 29 %, 10 to 19 % and 5 to 9 %; below 5 % nothing is ever returned. " +
+        "By default only tier 0 is returned; the optional query parameter tier adds the weaker groups (tier N returns tiers 0 to N). shownTier is the highest tier " +
+        "returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is " +
+        "hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). " +
         "The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot " +
         "be read the state is Unavailable and the chip matches are still returned (this is not an error). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.";
 
@@ -70,6 +75,7 @@ internal static class MatchesEndpoints
             .WithSummary("Matches of my listing")
             .WithDescription(MatchesDescription)
             .Produces<ListingMatchesResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -128,14 +134,25 @@ internal static class MatchesEndpoints
         Guid id,
         ClaimsPrincipal principal,
         [FromServices] GetListingMatchesHandler handler,
-        CancellationToken cancellationToken)
+        [FromServices] IOptions<MatchDisplayOptions> display,
+        CancellationToken cancellationToken,
+        [FromQuery] string? tier = null)
     {
         if (!CurrentUser.TryGet(principal, requireEmail: false, out var user))
         {
             return MainProblems.Unauthorized();
         }
 
-        var result = await handler.HandleAsync(user.Id, id, cancellationToken);
+        // A tier that is not a whole number, or outside 0 .. (borders - 1), is a validation error with a stable code (never the framework's plain 400).
+        var tierNumber = 0;
+        if (tier is not null
+            && (!int.TryParse(tier, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out tierNumber)
+                || tierNumber >= display.Value.Borders.Count))
+        {
+            return MainProblems.Validation(new Dictionary<string, string[]> { ["tier"] = ["tier.invalid"] });
+        }
+
+        var result = await handler.HandleAsync(user.Id, id, tierNumber, cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(ListingMatchesResponse.From(result.Value)) : MainProblems.FromFailure(result);
     }
 

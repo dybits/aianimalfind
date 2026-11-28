@@ -292,7 +292,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [Theory]
     [Trait("AC", "FEAT-017/US-9/S1")]
     [InlineData("/api/listings/{id}/chip-matches", "get", "GetChipMatches", "200", "401,404,409,429,503")]
-    [InlineData("/api/listings/{id}/matches", "get", "GetListingMatches", "200", "401,404,409,429,503")]
+    [InlineData("/api/listings/{id}/matches", "get", "GetListingMatches", "200", "400,401,404,409,429,503")]
     [InlineData("/api/listings/{id}/matches/{counterpartId}/dismissal", "post", "DismissMatch", "204", "401,404,409,429,503")]
     [InlineData("/api/listings/{id}/matches/{counterpartId}/dismissal", "delete", "UndoMatchDismissal", "204", "401,404,429,503")]
     public void MatchesOperations_AreDocumentedWithEveryStatusAndTheMatchesTag(string path, string verb, string operationId, string success, string problems)
@@ -318,6 +318,67 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         operation["responses"]!.AsObject().Select(p => p.Key).ShouldBe(["200", "401", "403", "404", "429", "503"], ignoreOrder: true);
         operation["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["StaffMatches"]!["value"]!["items"]![0]!["kind"]!.GetValue<string>().ShouldBe("Vector");
         operation["responses"]!["503"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldContain("RoleCheckUnavailable");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    public void Matches_TierParameter_IsDocumentedAsAnOptionalIntegerWithLimitsAndAnExample()
+    {
+        var parameter = Operation("/api/listings/{id}/matches", "get")["parameters"]!.AsArray().Single(p => p!["name"]!.GetValue<string>() == "tier")!;
+
+        parameter["in"]!.GetValue<string>().ShouldBe("query");
+        (parameter["required"]?.GetValue<bool>() ?? false).ShouldBeFalse();
+        parameter["description"]!.GetValue<string>().ShouldContain("0 = the strongest group");
+        parameter["schema"]!["type"]!.GetValue<string>().ShouldBe("integer");
+        parameter["schema"]!["minimum"]!.GetValue<int>().ShouldBe(0);
+        parameter["schema"]!["maximum"]!.GetValue<int>().ShouldBe(3);
+        parameter["example"]!.GetValue<int>().ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-3/S4")]
+    public void Matches_Response_DescribesTheThreeNewFields_AndAllExamplesCarryThem()
+    {
+        var schema = _document["components"]!["schemas"]!["ListingMatchesResponse"]!;
+        var properties = schema["properties"]!.AsObject();
+
+        foreach (var name in new[] { "shownTier", "hiddenCount", "nextTier" })
+        {
+            properties[name]!["description"]!.GetValue<string>().ShouldNotBeNullOrWhiteSpace(name);
+        }
+
+        schema["required"]!.AsArray().Select(r => r!.GetValue<string>()).ShouldContain("shownTier");
+        schema["required"]!.AsArray().Select(r => r!.GetValue<string>()).ShouldNotContain("nextTier");
+        var examples = Operation("/api/listings/{id}/matches", "get")["responses"]!["200"]!["content"]!["application/json"]!["examples"]!.AsObject();
+        examples.Select(e => e.Key).ShouldContain("RevealedTier");
+        foreach (var example in examples)
+        {
+            example.Value!["value"]!["shownTier"].ShouldNotBeNull(example.Key);
+            example.Value["value"]!["hiddenCount"].ShouldNotBeNull(example.Key);
+        }
+
+        examples["AiSuggestions"]!["value"]!["nextTier"]!.GetValue<int>().ShouldBe(1);
+        examples["RevealedTier"]!["value"]!["nextTier"]!.GetValue<int>().ShouldBe(3);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    public void Matches_400_HasTheInvalidTierExample()
+    {
+        var examples = Operation("/api/listings/{id}/matches", "get")["responses"]!["400"]!["content"]!["application/problem+json"]!["examples"]!;
+
+        examples["InvalidTier"]!["value"]!["errors"]!["tier"]![0]!.GetValue<string>().ShouldBe("tier.invalid");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S12")]
+    public void StaffMatches_Example_ShowsAllTiersAtOnce()
+    {
+        var value = Operation("/api/moderation/listings/{id}/matches", "get")["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["StaffMatches"]!["value"]!;
+
+        value["hiddenCount"]!.GetValue<int>().ShouldBe(0);
+        value["shownTier"]!.GetValue<int>().ShouldBe(3);
+        value["nextTier"].ShouldBeNull();
     }
 
     [Fact]

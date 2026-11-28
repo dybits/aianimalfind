@@ -65,6 +65,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ChipMatchingOptions>, ChipMatchingOptionsValidator>());
 
+        services.AddOptions<MatchDisplayOptions>()
+            .Bind(configuration.GetSection(MatchDisplayOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MatchDisplayOptions>, MatchDisplayOptionsValidator>());
+
         services.AddOptions<StorageOptions>()
             .Bind(configuration.GetSection(StorageOptions.SectionName))
             .ValidateOnStart();

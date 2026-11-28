@@ -43,6 +43,8 @@ public sealed class MatchesHandlersTests : IDisposable
 
     private static IOptions<ChipMatchingOptions> Opts => Options.Create(new ChipMatchingOptions());
 
+    private static IOptions<MatchDisplayOptions> DisplayOpts => Options.Create(new MatchDisplayOptions());
+
     private static Listing Own(ListingType type = ListingType.Lost, string? chip = Chip, Guid? author = null)
     {
         var listing = ManageListingFixture.StoredListing(type, photos: 1, authorId: author, chip: chip);
@@ -57,7 +59,7 @@ public sealed class MatchesHandlersTests : IDisposable
 
     private GetChipMatchesHandler ChipHandler() => new(_queries.Object, _chip.Object, _seen.Object, Opts, _time, Metrics, new FakeLogger<GetChipMatchesHandler>());
 
-    private GetListingMatchesHandler MatchesHandler() => new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Opts, _time, Metrics, _logger);
+    private GetListingMatchesHandler MatchesHandler() => new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Opts, DisplayOpts, _time, Metrics, _logger);
 
     private DismissMatchHandler DismissHandler() => new(
         _queries.Object,
@@ -257,7 +259,7 @@ public sealed class MatchesHandlersTests : IDisposable
             .ReturnsAsync(new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument("Analysed", "DifferentAnimalPhoto", [])));
         Seen();
 
-        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, Ct);
+        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct);
 
         result.Value.ChipItems.Single().ListingId.ShouldBe(row.Id);
         result.Value.AnalysisState.ShouldBe("Analysed");
@@ -275,7 +277,7 @@ public sealed class MatchesHandlersTests : IDisposable
         _results.Setup(r => r.ReadMatchesAsync(own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(AiResultsRead.NotFound);
         Seen();
 
-        (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, Ct)).Value.AnalysisState.ShouldBe("Pending");
+        (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct)).Value.AnalysisState.ShouldBe("Pending");
     }
 
     [Fact]
@@ -288,7 +290,7 @@ public sealed class MatchesHandlersTests : IDisposable
         _results.Setup(r => r.ReadMatchesAsync(own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(AiResultsRead.NotFound);
         Seen();
 
-        (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, Ct)).Value.AnalysisState.ShouldBe("NotStartedChipMatch");
+        (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct)).Value.AnalysisState.ShouldBe("NotStartedChipMatch");
     }
 
     [Fact]
@@ -302,7 +304,7 @@ public sealed class MatchesHandlersTests : IDisposable
             .ReturnsAsync(new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument("Held", null, [])));
         Seen();
 
-        (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, Ct)).Value.AnalysisState.ShouldBe("Pending");
+        (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct)).Value.AnalysisState.ShouldBe("Pending");
     }
 
     [Fact]
@@ -315,12 +317,81 @@ public sealed class MatchesHandlersTests : IDisposable
         _results.Setup(r => r.ReadMatchesAsync(own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(AiResultsRead.Unreadable);
         Seen();
 
-        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, Ct);
+        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct);
 
         result.Status.ShouldBe(ResultStatus.Ok);
         result.Value.AnalysisState.ShouldBe("Unavailable");
         result.Value.ChipItems.Count.ShouldBe(1);
         result.Value.Notice.ShouldBeNull();
+    }
+
+    // ---- FEAT-022: tiers ----
+
+    [Theory]
+    [Trait("AC", "FEAT-022/US-5/S13")]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(99)]
+    public async Task Matches_ForeignOrUnknownListing_SameNotFoundForEveryTier(int tier)
+    {
+        var foreign = Own(author: _stranger);
+        OwnRow(foreign);
+        var unknownId = Guid.NewGuid();
+        _queries.Setup(q => q.GetPublicAsync(unknownId, It.IsAny<CancellationToken>())).ReturnsAsync((PublicListingRow?)null);
+
+        var asForeign = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, foreign.Id, tier, Ct);
+        var asUnknown = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, unknownId, tier, Ct);
+
+        (asForeign.Status, asForeign.Code).ShouldBe((ResultStatus.NotFound, ResultCodes.ListingNotFound));
+        (asUnknown.Status, asUnknown.Code).ShouldBe((asForeign.Status, asForeign.Code));
+        _chip.VerifyNoOtherCalls();
+        _results.VerifyNoOtherCalls();
+        _seen.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S13")]
+    public async Task Matches_OwnClosedListing_Conflict_ForAnyTier()
+    {
+        var own = Own();
+        own.Close(CloseReason.Reunited, ListingBuilder.Now);
+        OwnRow(own);
+
+        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 2, Ct);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Code.ShouldBe(DomainErrorCodes.ListingNotActive);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S2")]
+    public async Task Matches_TierSelectsTheShownVectorItems_ChipEntriesStayFirstAndSeenIsMarkedOnce()
+    {
+        var own = Own();
+        OwnRow(own);
+        var chipRow = Counterpart();
+        var ids = Enumerable.Range(1, 3).Select(n => new Guid($"00000000-0000-0000-0000-{n:D12}")).ToList();
+        _chip.Setup(c => c.FindForListingAsync(own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ChipCounterpartRows([chipRow], false));
+        _chip.Setup(c => c.FilterLiveChipMatchesAsync(own.Id, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<Guid>());
+        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), ListingType.Lost, ListingBuilder.AuthorId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> wanted, ListingType _, Guid _, CancellationToken _) => [.. wanted.Select(id => Counterpart(id))]);
+        _dismissals.Setup(d => d.GetDismissedAsync(own.Id, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<Guid>());
+        _results.Setup(r => r.ReadMatchesAsync(own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(new AiResultsRead(
+            AiResultsStatus.Read,
+            new AiMatchesDocument("Analysed", null, [new AiMatchItem(ids[0], 0.9, "Under1Km", 1, ["SameSpecies"]), new AiMatchItem(ids[1], 0.25, "Under1Km", 1, ["SameSpecies"]), new AiMatchItem(ids[2], 0.08, "Under1Km", 1, ["SameSpecies"])])));
+        Seen();
+
+        var tier0 = (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct)).Value;
+        var tier1 = (await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 1, Ct)).Value;
+
+        tier0.ChipItems.Single().ListingId.ShouldBe(chipRow.Id);
+        tier0.Items.Select(i => i.ListingId).ShouldBe([ids[0]]);
+        (tier0.ShownTier, tier0.HiddenCount, tier0.NextTier).ShouldBe((0, 2, 1));
+        tier1.ChipItems.Single().ListingId.ShouldBe(chipRow.Id);
+        tier1.Items.Select(i => i.ListingId).ShouldBe([ids[0], ids[1]]);
+        (tier1.ShownTier, tier1.HiddenCount, tier1.NextTier).ShouldBe((1, 1, 3));
+        _seen.Verify(s => s.MarkSeenAsync(own.Id, ListingBuilder.Now, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -333,7 +404,7 @@ public sealed class MatchesHandlersTests : IDisposable
         _results.Setup(r => r.ReadMatchesAsync(own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(AiResultsRead.NotFound);
         Seen();
 
-        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, Ct);
+        var result = await MatchesHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct);
 
         var json = JsonSerializer.Serialize(result.Value);
         json.ShouldNotContain(Chip);

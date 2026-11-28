@@ -12,7 +12,7 @@ public sealed class HybridScorerTests
     private static double Cosine(double appearance) => 1 - 0.30 - (appearance * 0.60);
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-3/S1")]
+    [Trait("AC", "FEAT-022/US-1/S2")]
     public void Score_IdenticalVector_SameDayZeroKm_IsOne()
     {
         var parts = HybridScorer.Score(0, 0, 0, _o);
@@ -56,7 +56,7 @@ public sealed class HybridScorerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-3/S3")]
+    [Trait("AC", "FEAT-022/US-2/S5")]
     public void Score_FoundDayZeroAndOneDayLater_BarelyDrops()
     {
         HybridScorer.Score(Cosine(1), 0, 0, _o).Score.ShouldBe(1.000);
@@ -111,7 +111,7 @@ public sealed class HybridScorerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-3/S1")]
+    [Trait("AC", "FEAT-022/US-2/S4")]
     public void Score_IsSymmetric_SameInputsFromTheLostOrTheFoundSide()
     {
         // The caller always passes Found minus Lost, whichever side asked: the same inputs give the same value.
@@ -146,7 +146,7 @@ public sealed class HybridScorerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-1/S3")]
+    [Trait("AC", "FEAT-022/US-1/S4")]
     public void Score_AppearanceZero_IsZero_AndFarAway_IsUnderStoredMinimum()
     {
         HybridScorer.Score(0.8, 0, 0, _o).Score.ShouldBe(0);
@@ -154,7 +154,7 @@ public sealed class HybridScorerTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-3/S2")]
+    [Trait("AC", "FEAT-022/US-3/S3")]
     public void Score_ChipLikeSituation_HasNoSpecialCase()
     {
         // 400 km and 90 days apart: the formula applies its factors; a chip match is decided elsewhere (Main, ADR-0027).
@@ -177,7 +177,7 @@ public sealed class HybridScorerTests
     public void IsStored_ExactlyTheMinimumIsStored(double score, bool stored) => HybridScorer.IsStored(score, _o).ShouldBe(stored);
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-3/S3")]
+    [Trait("AC", "FEAT-022/US-3/S5")]
     public void Score_DecaySettingsAreConfigurable()
     {
         var gentle = new MatchingOptions { DistanceLossPerStep = 0.02, DistanceStepKm = 15 };
@@ -222,7 +222,7 @@ public sealed class MatchWindowTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-4/S1")]
+    [Trait("AC", "FEAT-022/US-2/S4")]
     public void BothDirections_DescribeTheSamePairs_AtTheBoundEdges()
     {
         var lost = new DateOnly(2026, 5, 1);
@@ -377,16 +377,16 @@ public sealed class CandidateFilterTests
     public void WindowEdges_AreTheDerivedBound(int offset, bool accepted) => CandidateFilter.Matches(Query(), Candidate(dayOffset: offset)).ShouldBe(accepted);
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-1/S1")]
+    [Trait("AC", "FEAT-022/US-4/S1")]
     public void Rejects_OutsideTheDerivedRadius() => CandidateFilter.Matches(Query(), Candidate(latitude: 60.0)).ShouldBeFalse();
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-1/S2")]
+    [Trait("AC", "FEAT-022/US-1/S1")]
     public void Accepts_IdenticalPair120KmAnd2DaysAway_WhichWasHiddenBefore() =>
         CandidateFilter.Matches(Query(), Candidate(dayOffset: 2, latitude: 54.7 + (120 / 111.2)), 0.1).ShouldBeTrue();
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-1/S3")]
+    [Trait("AC", "FEAT-022/US-2/S3")]
     public void RejectsAFarAndLatePairBelowTheScoreFloor_AlthoughInsideTheBound()
     {
         var farAndLate = Candidate(dayOffset: 300, latitude: 54.7 + (300 / 111.2));
@@ -481,7 +481,7 @@ public sealed class MatchingOptionsValidatorTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-4/S3")]
+    [Trait("AC", "FEAT-022/US-3/S5")]
     public void BoundOverTenYearsAfterTheLoss_FailsNamingTheResponsibleKeys_NotTheValues()
     {
         var result = _v.Validate(null, new MatchingOptions { LateLossPerStep = 0.01, LateStepDays = 60, StoredMinScore = 0.01 });

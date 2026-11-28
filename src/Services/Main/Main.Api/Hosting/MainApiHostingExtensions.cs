@@ -144,6 +144,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<EmailSendBudgetOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ContactRequestsOptions>>().Value;
         _ = services.GetRequiredService<IOptions<Main.Application.Listings.ChipMatching.ChipMatchingOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<Main.Application.Listings.Matches.MatchDisplayOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 

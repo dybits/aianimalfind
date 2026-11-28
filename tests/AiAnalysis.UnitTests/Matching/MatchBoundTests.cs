@@ -35,7 +35,7 @@ public sealed class MatchBoundTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-022/US-4/S1")]
+    [Trait("AC", "FEAT-022/US-4/S2")]
     public void NeverNarrowerThanThePerfectMatchDistance()
     {
         var o = new MatchingOptions();
@@ -109,5 +109,16 @@ public sealed class MatchBoundTests
         p.LateLnPerDay.ShouldBe(Math.Log(0.93) / 14, 1e-15);
         p.EarlyLnPerDay.ShouldBe(Math.Log(0.5) / 7, 1e-15);
         p.MinRankScore.ShouldBe(0.0495, 1e-12);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-4/S3")]
+    public void TheBound_IsNotAConfiguredLimit()
+    {
+        var names = typeof(MatchingOptions).GetProperties().Select(property => property.Name).ToList();
+
+        names.ShouldNotContain(name => name.Contains("Radius", StringComparison.OrdinalIgnoreCase) || name.Contains("Window", StringComparison.OrdinalIgnoreCase));
+        names.ShouldNotContain("MinScore");
+        names.ShouldNotContain("Weights");
     }
 }

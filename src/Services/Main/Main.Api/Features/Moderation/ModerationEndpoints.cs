@@ -81,7 +81,7 @@ internal static class ModerationEndpoints
             .WithSummary("Get the matches of a listing as staff")
             .WithDescription(
                 "Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, " +
-                "reason SameMicrochip) and the AI suggestions with the analysis state, in the same shape as the author's view but without the " +
+                "reason SameMicrochip) and every AI suggestion of 5 % or more at once, best first (no tiers, at most 50: shownTier is the last tier, hiddenCount 0), with the analysis state, in the same shape as the author's view but without the " +
                 "author's dismissals and without marking anything as seen. The chip number is never part of the response. Unknown and deleted " +
                 "listings answer 404 listing-not-found. The role is checked against Auth on every call.")
             .Produces<Main.Api.Features.Matches.ListingMatchesResponse>(StatusCodes.Status200OK)

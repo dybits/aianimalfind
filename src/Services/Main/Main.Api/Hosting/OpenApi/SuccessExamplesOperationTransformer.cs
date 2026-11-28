@@ -79,11 +79,12 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     "200",
                     (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
                     ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)),
-                    ("AiSuggestions", "The AI analysis found a look-alike nearby", AiSuggestions()));
+                    ("AiSuggestions", "The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)", AiSuggestions(hidden: 3, next: 1)),
+                    ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", RevealedTier()));
                 break;
 
             case ModerationEndpoints.StaffMatchesName:
-                AddExamples(operation, "200", ("StaffMatches", "The matches of a listing as staff see them (no dismissal filter)", AiSuggestions()));
+                AddExamples(operation, "200", ("StaffMatches", "The matches of a listing as staff see them: every suggestion from 5 %, best first, no tiers (no dismissal filter)", StaffSuggestions()));
                 break;
 
             case ReportListingEndpoint.Name:
@@ -340,18 +341,54 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         ["chipItems"] = withChip ? new JsonArray(ChipCard()) : new JsonArray(),
         ["moreChipMatches"] = 0,
         ["items"] = new JsonArray(),
+        ["shownTier"] = 0,
+        ["hiddenCount"] = 0,
     };
 
-    private static JsonObject AiSuggestions()
+    private static JsonObject VectorCard(int scorePercent, int daysApart, string band, params string[] reasons)
     {
         var card = ChipCard();
         card["kind"] = "Vector";
-        card["scorePercent"] = 82;
-        card["daysApart"] = 3;
-        card["distanceBand"] = "From1To5Km";
-        card["reasons"] = new JsonArray("SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime");
+        card["scorePercent"] = scorePercent;
+        card["daysApart"] = daysApart;
+        card["distanceBand"] = band;
+        card["reasons"] = new JsonArray([.. reasons.Select(reason => (JsonNode?)JsonValue.Create(reason))]);
+        return card;
+    }
+
+    private static JsonObject AiSuggestions(int hidden = 0, int? next = null)
+    {
         var response = ListingMatches("Analysed", withChip: false);
-        response["items"] = new JsonArray(card);
+        response["items"] = new JsonArray(VectorCard(82, 3, "From1To5Km", "SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime"));
+        response["hiddenCount"] = hidden;
+        if (next is not null)
+        {
+            response["nextTier"] = next;
+        }
+
+        return response;
+    }
+
+    private static JsonObject RevealedTier()
+    {
+        var response = ListingMatches("Analysed", withChip: false);
+        response["items"] = new JsonArray(
+            VectorCard(82, 3, "From1To5Km", "SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime"),
+            VectorCard(24, 20, "Over20Km", "SameSpecies"));
+        response["shownTier"] = 1;
+        response["hiddenCount"] = 1;
+        response["nextTier"] = 3;
+        return response;
+    }
+
+    private static JsonObject StaffSuggestions()
+    {
+        var response = ListingMatches("Analysed", withChip: false);
+        response["items"] = new JsonArray(
+            VectorCard(82, 3, "From1To5Km", "SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime"),
+            VectorCard(24, 20, "Over20Km", "SameSpecies"),
+            VectorCard(7, 90, "Over20Km", "SameSpecies"));
+        response["shownTier"] = 3;
         return response;
     }
 
