@@ -98,27 +98,3 @@ public static class TelemetryExtensions
     private static string? ServiceVersion() =>
         System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
 }
-
-/// <summary>What the configuration asks of the telemetry. Contains no secret.</summary>
-/// <param name="OtlpExporter">Spans and metrics are sent to an OTLP collector.</param>
-/// <param name="ConsoleExporter">Spans are written to the console.</param>
-public sealed record TelemetrySettings(bool OtlpExporter, bool ConsoleExporter)
-{
-    /// <summary>The standard OpenTelemetry setting that names the collector; its presence turns the OTLP exporter on.</summary>
-    public const string OtlpEndpointKey = "OTEL_EXPORTER_OTLP_ENDPOINT";
-
-    /// <summary>The key that turns the console exporter on (<c>true</c>/<c>false</c>).</summary>
-    public const string ConsoleExporterKey = "Telemetry:ConsoleExporter";
-
-    /// <summary>Reads the settings. Nothing is exported by default.</summary>
-    /// <param name="configuration">The configuration of the host.</param>
-    /// <returns>The settings.</returns>
-    public static TelemetrySettings From(IConfiguration configuration)
-    {
-        ArgumentNullException.ThrowIfNull(configuration);
-
-        return new TelemetrySettings(
-            OtlpExporter: !string.IsNullOrWhiteSpace(configuration[OtlpEndpointKey]),
-            ConsoleExporter: bool.TryParse(configuration[ConsoleExporterKey], out var console) && console);
-    }
-}
