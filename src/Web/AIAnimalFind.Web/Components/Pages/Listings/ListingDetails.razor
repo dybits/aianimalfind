@@ -190,7 +190,7 @@
 
                 @if (_listing.Viewer?.IsAuthor == true && _listing.Status is "Active")
                 {
-                    <PossibleMatches ListingId="_listing.Id" Dismissed="@DismissedFromQuery" />
+                    <PossibleMatches ListingId="_listing.Id" Dismissed="@DismissedFromQuery" Tier="TierFromQuery" />
                 }
 
                 @if (_listing.Viewer?.IsStaff == true)
@@ -297,6 +297,12 @@ else
     /// <summary>The counterpart the author just dismissed (set by the redirect of the dismissal form).</summary>
     [SupplyParameterFromQuery(Name = "dismissed")]
     private string? DismissedFromQuery { get; set; }
+
+    /// <summary>The tier of the matches shown, from the address (FEAT-022). Anything that is not a whole number of 0 or more means the default list (0).</summary>
+    [SupplyParameterFromQuery(Name = "tier")]
+    private string? TierText { get; set; }
+
+    private int TierFromQuery => int.TryParse(TierText, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var tier) ? tier : 0;
     private bool _throttled;
 
     /// <summary>The photo shown large, 1-based. Anything that is not a number in range means the first photo; each tap on a thumbnail is a normal page load.</summary>

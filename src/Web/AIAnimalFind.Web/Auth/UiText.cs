@@ -549,6 +549,18 @@ internal static class UiText
     public const string UndoDismissal = "Undo";
     public const string MatchActionFailed = "That did not work. Try again in a moment.";
     public const string NoLikelyMatches = "No likely matches yet. We will keep looking as new listings arrive.";
+    public const string NoStrongMatches = "No strong matches yet. Less likely ones are hidden.";
+
+    /// <summary>The control that adds the next group of weaker suggestions (FEAT-022): "Show less likely matches (3 more)".</summary>
+    public static string ShowLessLikelyMatches(int hidden) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Show less likely matches ({hidden} more)");
+
+    /// <summary>The count line of the matches list (FEAT-022), read out by screen readers: "Showing 2 matches · 3 less likely hidden".</summary>
+    public static string ShowingMatches(int shown, int hidden)
+    {
+        var shownText = shown == 1 ? "Showing 1 match" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Showing {shown} matches");
+        return hidden > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{shownText} · {hidden} less likely hidden") : shownText;
+    }
+
     public const string AiSuggestionsHeading = "AI suggestions - may be wrong";
     public const string WhyThisMatch = "Why this match";
     public const string StaffMatchesHeading = "Matches (staff)";

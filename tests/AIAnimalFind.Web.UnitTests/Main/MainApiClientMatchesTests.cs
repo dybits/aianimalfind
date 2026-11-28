@@ -64,13 +64,65 @@ public sealed class MainApiClientMatchesTests
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, $$"""{"analysisState":"ABrandNewState","notice":"DifferentAnimalPhoto","chipItems":[{{CardJson}}],"moreChipMatches":0,"items":[]}""");
 
-        var result = await Create(handler).GetMatchesAsync(_id, Ct);
+        var result = await Create(handler).GetMatchesAsync(_id, 0, Ct);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.AnalysisState.ShouldBe("ABrandNewState");
         result.Value.Notice.ShouldBe("DifferentAnimalPhoto");
         result.Value.ChipItems!.Count.ShouldBe(1);
-        handler.Requests.Single().Uri.ShouldBe(new Uri($"https://main.test/api/listings/{_id:D}/matches"));
+        handler.Requests.Single().Uri.ShouldBe(new Uri($"https://main.test/api/listings/{_id:D}/matches?tier=0"));
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(17)]
+    public async Task Matches_CarriesTheTierInTheQuery(int tier)
+    {
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[]}""");
+
+        await Create(handler).GetMatchesAsync(_id, tier, Ct);
+
+        handler.Requests.Single().Uri.ShouldBe(new Uri($"https://main.test/api/listings/{_id:D}/matches?tier={tier}"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S2")]
+    public async Task Matches_ReadsTheTierFields()
+    {
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, $$"""{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[{{CardJson}}],"shownTier":1,"hiddenCount":2,"nextTier":3}""");
+
+        var wire = (await Create(handler).GetMatchesAsync(_id, 1, Ct)).Value;
+
+        (wire.ShownTier, wire.HiddenCount, wire.NextTier).ShouldBe((1, 2, 3));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-3/S4")]
+    public async Task Matches_FromAnOlderMain_DefaultsTheTierFields()
+    {
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[]}""");
+
+        var wire = (await Create(handler).GetMatchesAsync(_id, 0, Ct)).Value;
+
+        (wire.ShownTier, wire.HiddenCount, wire.NextTier).ShouldBe((0, 0, null));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    public async Task Matches_400ForTheTier_IsAFailureThePageCanRecognise()
+    {
+        var handler = StubHttpMessageHandler.Responding(
+            HttpStatusCode.BadRequest,
+            """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"tier":["tier.invalid"]},"traceId":"00-abc"}""");
+
+        var result = await Create(handler).GetMatchesAsync(_id, 99, Ct);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Failure.StatusCode.ShouldBe(400);
+        result.Failure.FieldErrors.ShouldContainKey("tier");
+        result.Failure.IsUnavailable.ShouldBeFalse();
     }
 
     [Fact]
@@ -124,7 +176,7 @@ public sealed class MainApiClientMatchesTests
         var failure = call switch
         {
             "chip" => (await client.GetChipMatchesAsync(_id, Ct)).Failure,
-            "matches" => (await client.GetMatchesAsync(_id, Ct)).Failure,
+            "matches" => (await client.GetMatchesAsync(_id, 0, Ct)).Failure,
             "dismiss" => (await client.DismissMatchAsync(_id, _other, Ct)).Failure,
             _ => (await client.UndoDismissalAsync(_id, _other, Ct)).Failure,
         };
@@ -180,7 +232,7 @@ public sealed class MainApiClientMatchesTests
         var client = Create(handler, token: null);
 
         (await client.GetChipMatchesAsync(_id, Ct)).Failure.IsSessionEnded.ShouldBeTrue();
-        (await client.GetMatchesAsync(_id, Ct)).Failure.IsSessionEnded.ShouldBeTrue();
+        (await client.GetMatchesAsync(_id, 0, Ct)).Failure.IsSessionEnded.ShouldBeTrue();
         (await client.DismissMatchAsync(_id, _other, Ct)).Failure.IsSessionEnded.ShouldBeTrue();
         (await client.UndoDismissalAsync(_id, _other, Ct)).Failure.IsSessionEnded.ShouldBeTrue();
         handler.Requests.ShouldBeEmpty();
@@ -213,7 +265,7 @@ public sealed class MainApiClientMatchesTests
         var matches = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"items":[],"moreCount":0}""");
         var client = Create(matches);
         await client.GetChipMatchesAsync(_id, Ct);
-        await client.GetMatchesAsync(_id, Ct);
+        await client.GetMatchesAsync(_id, 0, Ct);
         var dismiss = StubHttpMessageHandler.Responding(HttpStatusCode.NoContent);
         await Create(dismiss).DismissMatchAsync(_id, _other, Ct);
         await Create(dismiss).UndoDismissalAsync(_id, _other, Ct);
@@ -221,7 +273,7 @@ public sealed class MainApiClientMatchesTests
         foreach (var request in matches.Requests.Concat(dismiss.Requests))
         {
             (request.Uri?.ToString() ?? string.Empty).ShouldNotContain(Chip);
-            request.Uri!.Query.ShouldBeEmpty();
+            request.Uri!.Query.ShouldMatch(@"^(\?tier=\d+)?$");
             (request.Body ?? string.Empty).ShouldNotContain(Chip);
         }
 

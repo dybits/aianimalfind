@@ -100,8 +100,11 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/listings/{id}/chip-matches</c>: the chip matches of the caller's own listing (the redirect page); needs a signed-in person.</summary>
     Task<MainResult<ChipMatchesWire>> GetChipMatchesAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary><c>GET /api/listings/{id}/matches</c>: chip matches first, then the analysis state and the AI suggestions; needs a signed-in person.</summary>
-    Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// <c>GET /api/listings/{id}/matches?tier={tier}</c>: chip matches first, then the analysis state and the AI suggestions of the tiers 0 to
+    /// <paramref name="tier"/> (FEAT-022; 0 is the default list); needs a signed-in person. A tier outside Main's range answers 400 with the field error <c>tier</c>.
+    /// </summary>
+    Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, int tier, CancellationToken cancellationToken);
 
     /// <summary><c>POST /api/listings/{id}/matches/{counterpartId}/dismissal</c>: "not the same animal"; success is 204.</summary>
     Task<MainResult<bool>> DismissMatchAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);

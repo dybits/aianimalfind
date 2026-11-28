@@ -453,4 +453,13 @@ internal sealed class ListingMatchesWire
     public int MoreChipMatches { get; init; }
 
     public List<MatchCardWire>? Items { get; init; }
+
+    /// <summary>The highest tier included in the items (FEAT-022); 0 when an older Main does not send it.</summary>
+    public int ShownTier { get; init; }
+
+    /// <summary>How many suggestions are hidden because of the tier; 0 when an older Main does not send it.</summary>
+    public int HiddenCount { get; init; }
+
+    /// <summary>The next tier that has a hidden suggestion; null when nothing is hidden.</summary>
+    public int? NextTier { get; init; }
 }

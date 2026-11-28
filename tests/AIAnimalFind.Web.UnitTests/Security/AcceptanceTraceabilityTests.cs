@@ -230,6 +230,15 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-022/", StringComparison.Ordinal))
+        {
+            // FEAT-022 (01-story.md): US-1 7, US-2 5, US-3 6, US-4 5, US-5 13, US-6 4 scenarios.
+            tag.ShouldMatch(
+                @"^FEAT-022/(US-1/S[1-7]|US-2/S[1-5]|US-3/S[1-6]|US-4/S[1-5]|US-5/S([1-9]|1[0-3])|US-6/S[1-4]|BR-\d+|NFR-[A-Za-z]+|ADR-\d+)$",
+                "FEAT-022 tags are FEAT-022/US-n/Sk (US-1 S1-7, US-2 S1-5, US-3 S1-6, US-4 S1-5, US-5 S1-13, US-6 S1-4), FEAT-022/BR-n, FEAT-022/NFR-x or FEAT-022/ADR-nnnn");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-019/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(@"^FEAT-019/(US-[1-3](/S\d+)?|BR-\d+|NFR-[A-Za-z]+|Q\d)$", "FEAT-019 tags are FEAT-019/US-n/Sk, FEAT-019/BR-n or FEAT-019/NFR-x");

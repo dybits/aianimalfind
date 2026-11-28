@@ -69,14 +69,15 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         _main.Setup(m => m.GetListingAsync(_id, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingDetailsWire>.Success(listing));
 
     private void MatchesReturn(ListingMatchesWire wire) =>
-        _main.Setup(m => m.GetMatchesAsync(_id, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingMatchesWire>.Success(wire));
+        _main.Setup(m => m.GetMatchesAsync(_id, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingMatchesWire>.Success(wire));
 
     private static ListingMatchesWire Matches(string state, params MatchCardWire[] chip) =>
         new() { AnalysisState = state, ChipItems = [.. chip], MoreChipMatches = 0, Items = [] };
 
-    private IRenderedComponent<ListingDetails> RenderDetails(string? dismissed = null)
+    private IRenderedComponent<ListingDetails> RenderDetails(string? dismissed = null, string? tier = null)
     {
-        Services.GetRequiredService<NavigationManager>().NavigateTo(dismissed is null ? $"/listings/{_id:D}" : $"/listings/{_id:D}?dismissed={dismissed}");
+        var query = string.Join("&", new[] { dismissed is null ? null : $"dismissed={dismissed}", tier is null ? null : $"tier={tier}" }.Where(part => part is not null));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(query.Length == 0 ? $"/listings/{_id:D}" : $"/listings/{_id:D}?{query}");
         return Render<ListingDetails>(p => p.Add(c => c.Id, _id).AddCascadingValue(_http));
     }
 
@@ -97,7 +98,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         section.QuerySelectorAll("[data-match-card]").Length.ShouldBe(1);
         section.QuerySelector("[data-match-card]")!.TextContent.ShouldContain("Same microchip");
         section.QuerySelector("[data-match-card]")!.TextContent.ShouldContain("100%");
-        _main.Verify(m => m.GetMatchesAsync(_id, It.IsAny<CancellationToken>()), Times.Once);
+        _main.Verify(m => m.GetMatchesAsync(_id, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -109,7 +110,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         var cut = RenderDetails();
 
         cut.FindAll("[data-possible-matches]").ShouldBeEmpty();
-        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -123,7 +124,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         var cut = RenderDetails();
 
         cut.Markup.ShouldNotContain("possible-matches");
-        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
@@ -135,7 +136,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         ListingReturns(Listing(author: true, status));
 
         RenderDetails().FindAll("[data-possible-matches]").ShouldBeEmpty();
-        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -173,7 +174,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
     public void Section_Unavailable_WhenMainFails_SaysSoAndKeepsThePage()
     {
         ListingReturns(Listing(author: true));
-        _main.Setup(m => m.GetMatchesAsync(_id, It.IsAny<CancellationToken>()))
+        _main.Setup(m => m.GetMatchesAsync(_id, It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(MainResult<ListingMatchesWire>.Failed(new MainFailure(503, null, MainFailure.NoFieldErrors, null, null, MainUnavailableReason.ServerError)));
 
         var cut = RenderDetails();
@@ -349,6 +350,176 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
 
         _main.Verify(m => m.DismissMatchAsync(_id, _counterpart, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    // ---- FEAT-022: tiers ----
+
+    private void TierReturns(int tier, ListingMatchesWire wire) =>
+        _main.Setup(m => m.GetMatchesAsync(_id, tier, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingMatchesWire>.Success(wire));
+
+    private static ListingMatchesWire Tiered(int shown, int hidden, int? next, params int[] scores) =>
+        new() { AnalysisState = "Analysed", ChipItems = [], MoreChipMatches = 0, Items = [.. scores.Select(score => Card("Vector", ["SameSpecies"], score))], ShownTier = shown, HiddenCount = hidden, NextTier = next };
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S1")]
+    public void Tiers_Default_ShowsTheHiddenCount_AndALinkToTheNextTier()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, Tiered(0, 3, 1, 85, 40));
+
+        var cut = RenderDetails();
+
+        cut.Find("[data-match-counts]").TextContent.ShouldBe("Showing 2 matches · 3 less likely hidden");
+        var link = cut.Find("[data-show-less-likely]");
+        link.TagName.ShouldBe("A");
+        link.GetAttribute("href").ShouldBe($"/listings/{_id:D}?tier=1#possible-matches");
+        link.TextContent.ShouldBe("Show less likely matches (3 more)");
+        _main.Verify(m => m.GetMatchesAsync(_id, 0, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S2")]
+    public void Tiers_AfterAReveal_TheLinkPointsToTheNextTier_AndGoesWhenNothingIsHidden()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(1, Tiered(1, 2, 2, 85, 40, 25));
+        TierReturns(3, Tiered(3, 0, null, 85, 40, 25, 15, 7));
+
+        RenderDetails(tier: "1").Find("[data-show-less-likely]").GetAttribute("href").ShouldBe($"/listings/{_id:D}?tier=2#possible-matches");
+
+        var last = RenderDetails(tier: "3");
+        last.FindAll("[data-show-less-likely]").ShouldBeEmpty();
+        last.Find("[data-match-counts]").TextContent.ShouldBe("Showing 5 matches");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    public void Tiers_TheControl_IsAPlainLinkThatWorksWithoutScript_AndIsPartOfALiveStatusRegion()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, Tiered(0, 3, 1, 85));
+
+        var cut = RenderDetails();
+
+        var link = cut.Find("[data-show-less-likely]");
+        link.Attributes.Select(attribute => attribute.Name).ShouldNotContain(name => name.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+        link.ClassList.ShouldContain("button");
+        link.TextContent.ShouldContain("3");
+        cut.Find("[data-match-status]").GetAttribute("role").ShouldBe("status");
+        cut.Find("[data-match-status] [data-match-counts]").TextContent.ShouldContain("3 less likely hidden");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S5")]
+    public void Tiers_OneMatchIsSingular()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, Tiered(0, 0, null, 85));
+
+        RenderDetails().Find("[data-match-counts]").TextContent.ShouldBe("Showing 1 match");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S9")]
+    public void Tiers_OnlyWeakPairs_SayNoStrongMatches_AndKeepTheControl()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, Tiered(0, 2, 1));
+
+        var cut = RenderDetails();
+
+        cut.Find("[data-no-strong-matches]").TextContent.ShouldBe(UiText.NoStrongMatches);
+        cut.FindAll("[data-no-matches]").ShouldBeEmpty();
+        cut.Find("[data-show-less-likely]").TextContent.ShouldBe("Show less likely matches (2 more)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S8")]
+    public void Tiers_NothingAtAll_SaysNoLikelyMatches_AndHasNoControl()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, Tiered(0, 0, null));
+
+        var cut = RenderDetails();
+
+        cut.Find("[data-no-matches]").TextContent.ShouldBe(UiText.NoLikelyMatches);
+        cut.FindAll("[data-show-less-likely], [data-no-strong-matches], [data-match-counts]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S11")]
+    public void Tiers_ChipItems_AreShownWhateverTheTier()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, new ListingMatchesWire { AnalysisState = "NotStartedChipMatch", ChipItems = [Card()], Items = [], ShownTier = 0, HiddenCount = 1, NextTier = 3 });
+
+        var cut = RenderDetails();
+
+        cut.FindAll("[data-chip-matches] [data-match-card]").Count.ShouldBe(1);
+        cut.Find("[data-no-strong-matches]").ShouldNotBeNull();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    [InlineData("abc")]
+    [InlineData("-3")]
+    [InlineData("1.5")]
+    [InlineData("")]
+    [InlineData("99999999999999999999")]
+    public void Tiers_GarbageInTheAddress_IsTheDefaultList(string tier)
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, Tiered(0, 1, 1, 85));
+
+        RenderDetails(tier: tier).Find("[data-match-counts]").ShouldNotBeNull();
+
+        _main.Verify(m => m.GetMatchesAsync(_id, 0, It.IsAny<CancellationToken>()), Times.Once);
+        _main.Verify(m => m.GetMatchesAsync(_id, It.Is<int>(t => t != 0), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    public void Tiers_ATierMainRefuses_FallsBackToTheDefaultList_WithOneMoreCall()
+    {
+        ListingReturns(Listing(author: true));
+        _main.Setup(m => m.GetMatchesAsync(_id, 99, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingMatchesWire>.Failed(
+            new MainFailure(400, null, new Dictionary<string, string[]> { ["tier"] = ["tier.invalid"] }, null, null, null)));
+        TierReturns(0, Tiered(0, 3, 1, 85, 40));
+
+        var cut = RenderDetails(tier: "99");
+
+        cut.Find("[data-match-counts]").TextContent.ShouldContain("Showing 2 matches");
+        _main.Verify(m => m.GetMatchesAsync(_id, 99, It.IsAny<CancellationToken>()), Times.Once);
+        _main.Verify(m => m.GetMatchesAsync(_id, 0, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S4")]
+    public async Task Tiers_DismissAndUndo_KeepTheRevealedTierInTheAddress()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(2, Tiered(2, 1, 3, 85, 25, 15));
+        _main.Setup(m => m.DismissMatchAsync(_id, _counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<bool>.Success(true));
+        _main.Setup(m => m.UndoDismissalAsync(_id, _counterpart, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<bool>.Success(true));
+
+        await RenderDetails(tier: "2").Find("[data-ai-matches] form").SubmitAsync();
+        Uri.ShouldContain($"/listings/{_id:D}?tier=2&dismissed={_counterpart:D}");
+
+        await RenderDetails(dismissed: _counterpart.ToString("D"), tier: "2").Find("[data-match-status] form").SubmitAsync();
+        Uri.ShouldEndWith($"/listings/{_id:D}?tier=2#possible-matches");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S13")]
+    public void Tiers_ANonAuthor_GetsNoSection_AndNoCallWhateverTheTier()
+    {
+        ListingReturns(Listing(author: false));
+
+        var cut = RenderDetails(tier: "3");
+
+        cut.FindAll("[data-possible-matches]").ShouldBeEmpty();
+        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
 
     // ---- My listings badge ----
 

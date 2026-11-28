@@ -280,9 +280,9 @@ internal sealed partial class MainApiClient(
         return await SendAsync<ChipMatchesWire>(message, ChipMatchesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
-    public async Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<MainResult<ListingMatchesWire>> GetMatchesAsync(Guid id, int tier, CancellationToken cancellationToken)
     {
-        var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{id:D}/matches");
+        var message = new HttpRequestMessage(HttpMethod.Get, string.Create(CultureInfo.InvariantCulture, $"api/listings/{id:D}/matches?tier={tier}"));
         return await SendAsync<ListingMatchesWire>(message, MatchesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
