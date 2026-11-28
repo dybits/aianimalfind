@@ -209,6 +209,10 @@ function Get-CdProperty {
             $arr = @($current)
             if ($step -ge $arr.Count) { return $null }
             $current = $arr[$step]
+        } elseif ($current -is [System.Collections.IDictionary]) {
+            # The scripts build records as hashtables (@{...}); their keys are not PSObject properties (M3 run 20261128.2).
+            if (-not $current.Contains([string]$step)) { return $null }
+            $current = $current[[string]$step]
         } else {
             $prop = $current.PSObject.Properties[[string]$step]
             if ($null -eq $prop) { return $null }

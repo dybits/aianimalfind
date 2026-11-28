@@ -208,4 +208,26 @@ public sealed class CdCommonRolloutDecisionTests
         summary.ShouldContain("| ca-aianimalfind-auth-dev-sdc2 | 11 | 12 | auth--r2 | Updated |");
         r[1].GetProperty("ok").GetBoolean().ShouldBeFalse();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-020/US-6/S1")]
+    public void NewDeployRecord_AcceptsHashtablesAsDeployContainerAppsBuildsThem()
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        // Deploy-ContainerApps.ps1 builds context and apps as @{...} hashtables; the first real run (M3, 20261128.2) failed with
+        // "result '' is not allowed" because Get-CdProperty only read PSObject properties.
+        var script = "$ctx = @{ runId = '32'; buildNumber = '20261128.2'; mode = 'Rollout' }; "
+            + "$apps = @(@{ name = 'ca-aianimalfind-auth-dev-sdc2'; previousImage = 'acr.azurecr.io/aianimalfind/auth:17'; targetImage = 'acr.azurecr.io/aianimalfind/auth:17'; result = 'AlreadyOnTag' }); "
+            + "$rec = New-DeployRecord -Context $ctx -Apps $apps; "
+            + "@{ json = ($rec | ConvertTo-Json -Depth 8 -Compress); nested = (Get-CdProperty -Object @{ a = @{ b = 'x' } } -Path @('a', 'b')) }";
+        var r = PwshRunner.RunCases(script, [new { }]);
+
+        var value = r[0].GetProperty("value");
+        var json = value.GetProperty("json").GetString()!;
+        json.ShouldContain("\"result\":\"AlreadyOnTag\"");
+        json.ShouldContain("\"runId\":\"32\"");
+        json.ShouldContain("\"name\":\"ca-aianimalfind-auth-dev-sdc2\"");
+        value.GetProperty("nested").GetString().ShouldBe("x");
+    }
 }
