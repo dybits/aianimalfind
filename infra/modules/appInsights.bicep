@@ -24,6 +24,8 @@ resource appi 'Microsoft.Insights/components@2020-02-02' = {
     WorkspaceResourceId: workspaceId
     IngestionMode: 'LogAnalytics'
     DisableLocalAuth: true
+    // INFRA-015 (PM-01): the privacy page promises 30 days; the component default (90) also set the App* tables to 90.
+    RetentionInDays: 30
     publicNetworkAccessForIngestion: 'Enabled'
     publicNetworkAccessForQuery: 'Enabled'
   }

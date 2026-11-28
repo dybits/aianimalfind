@@ -9,9 +9,44 @@ public sealed class AppInsightsPublisherBicepTests
 
     [Fact]
     [Trait("AC", "FEAT-021/US-9/S1")]
-    public void Marker_IsInfra014()
+    public void Marker_IsTheCurrentChangeRequest()
     {
-        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-014");
+        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-015");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-3/S1")]
+    public void AppInsightsTables_And_Component_Keep30Days()
+    {
+        RepositoryFiles.Read("infra/modules/appInsights.bicep").ShouldContain("RetentionInDays: 30");
+
+        var retention = RepositoryFiles.Read("infra/modules/appInsightsTableRetention.bicep");
+        foreach (var table in new[] { "AppRequests", "AppDependencies", "AppTraces", "AppExceptions", "AppMetrics", "AppEvents" })
+        {
+            retention.ShouldContain($"'{table}'");
+        }
+
+        retention.ShouldContain("retentionInDays: retentionInDays");
+        retention.ShouldContain("totalRetentionInDays: retentionInDays");
+        Regex.IsMatch(retention, @"param retentionInDays int = 30").ShouldBeTrue();
+        RepositoryFiles.Read("infra/main.bicep").ShouldContain("module appInsightsTableRetention 'modules/appInsightsTableRetention.bicep'");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-3/S1")]
+    public void Statsbeat_IsDisabledOnTheFourApps_WithTheNameTheExporterReads()
+    {
+        var main = RepositoryFiles.Read("infra/main.bicep");
+        var commonStart = main.IndexOf("var commonEnv = concat(", StringComparison.Ordinal);
+        var commonEnd = main.IndexOf("var googleEnabled", StringComparison.Ordinal);
+        main[commonStart..commonEnd].ShouldContain("{ name: 'APPLICATIONINSIGHTS_STATSBEAT_DISABLED', value: 'true' }");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-9/S1")]
+    public void Pipeline_PinsTheContainerAppExtension()
+    {
+        Regex.IsMatch(RepositoryFiles.Read("azure-pipelines.yml"), @"(?m)^  CONTAINERAPP_EXTENSION_VERSION: '[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?'\r?$").ShouldBeTrue();
     }
 
     [Fact]

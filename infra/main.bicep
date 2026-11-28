@@ -283,6 +283,18 @@ module aiAppInsights 'modules/appInsights.bicep' = {
   }
 }
 
+// INFRA-015: the App* tables keep 30 days like the rest of the workspace (privacy page).
+module appInsightsTableRetention 'modules/appInsightsTableRetention.bicep' = {
+  name: 'appi-retention-${env}-${suffix}'
+  scope: rg
+  params: {
+    workspaceName: logAnalytics.outputs.workspaceName
+  }
+  dependsOn: [
+    aiAppInsights
+  ]
+}
+
 module aiFunction 'modules/functionApp.bicep' = {
   name: 'func-${env}-${suffix}'
   scope: rg
@@ -460,6 +472,8 @@ var commonEnv = concat(
     { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
     // FEAT-021 (INFRA-014): not a secret (local auth is disabled, ingestion needs the app's Entra token). All four apps; AiAnalysis keeps its own setting.
     { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: aiAppInsights.outputs.connectionString }
+    // INFRA-015 (L3): no exporter usage statistics to Microsoft's own resource. Azure.Monitor.OpenTelemetry.Exporter 1.10.0 reads this name.
+    { name: 'APPLICATIONINSIGHTS_STATSBEAT_DISABLED', value: 'true' }
   ],
   forwardedNetworks
 )
