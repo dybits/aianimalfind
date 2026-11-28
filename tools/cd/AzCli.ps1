@@ -20,11 +20,14 @@ function Invoke-AzJson {
         $attempt++
         $output = & az @Arguments 2>&1
         $code = $LASTEXITCODE
+        # stderr lines arrive as ErrorRecords (warnings such as "the behavior of this command has been altered by the following
+        # extension"); the value is stdout only, the error text uses both.
+        $stdout = (@($output) | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join "`n"
         $text = (@($output) | ForEach-Object { "$_" }) -join "`n"
         if ($code -eq 0) {
-            if ($Raw) { return $text.Trim() }
-            if ([string]::IsNullOrWhiteSpace($text)) { return $null }
-            return ($text | ConvertFrom-Json)
+            if ($Raw) { return $stdout.Trim() }
+            if ([string]::IsNullOrWhiteSpace($stdout)) { return $null }
+            return ($stdout | ConvertFrom-Json)
         }
         if ($attempt -lt 3 -and (Test-AzErrorRetryable -Text $text)) {
             Write-CdLog "az $($Arguments[0]) $($Arguments[1]) failed (attempt $attempt of 3), retrying in $BackoffSeconds s"
@@ -41,7 +44,8 @@ function Invoke-AzJson {
 
 function Initialize-AzCli {
     <# Checks the CLI version and installs the containerapp extension. CONTAINERAPP_EXTENSION_VERSION pins it (set after the first successful dry run, M3). #>
-    $version = Invoke-AzJson -Arguments @('version', '--query', '"azure-cli"', '--output', 'tsv') -Raw
+    # No --query with a quoted key: az.cmd on Windows drops the quotes. The JSON is parsed here instead.
+    $version = [string](Get-CdProperty -Object (Invoke-AzJson -Arguments @('version', '--output', 'json')) -Path @('azure-cli'))
     Test-AzCliVersion -Version $version | Out-Null
     $extensionArgs = @('extension', 'add', '--name', 'containerapp', '--upgrade', '--only-show-errors', '--yes')
     $pinned = $env:CONTAINERAPP_EXTENSION_VERSION

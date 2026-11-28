@@ -113,8 +113,8 @@ The first (student) subscription was disabled on 28 October 2026 when its credit
 rebuilt from the same Bicep in a new subscription.
 
 Deployment of new images is built as a gated pipeline (FEAT-020, ADR-0033): what-if, an approved infrastructure apply,
-and a two-tier rollout of the four apps with automatic rollback. It is switched off (`ContinuousDeployment: 'false'`)
-until its Azure and Azure DevOps setup (INFRA-013) is done.
+and a two-tier rollout of the four apps with automatic rollback. It is on (`ContinuousDeployment: 'true'`) since its
+Azure and Azure DevOps setup (INFRA-013) was applied on 26 November 2026.
 
 ## 5. Known limits
 

@@ -134,8 +134,8 @@ All services answer every error in one format, **RFC 9457 ProblemDetails** (`app
 - **Delivery:** `azure-pipelines.yml` builds with warnings as errors, checks formatting, runs the unit tests and the
   vulnerable-package check (and compiles the Bicep templates offline); on `main` it then publishes the four container
   images to Azure Container Registry (workload identity federation, no secret). Continuous deployment of the images
-  (what-if, approved apply, tiered rollout with rollback, FEAT-020) is built but switched off by `ContinuousDeployment: 'false'`
-  until INFRA-013; see the root README, "Continuous deployment". The infrastructure is Bicep (`infra/`), changed only through approved change
+  (what-if, approved apply, tiered rollout with rollback, FEAT-020) is on since INFRA-013 (`ContinuousDeployment: 'true'`);
+  see the root README, "Continuous deployment". The infrastructure is Bicep (`infra/`), changed only through approved change
   requests (what-if first): INFRA-007 (e-mail), INFRA-008 (rebuild), INFRA-009 (Event Grid), INFRA-010 (hosting),
   INFRA-011 (internal Web-to-gateway call), INFRA-012 (forwarded-header hop limit).
 - **Checked on the live site:** the two Playwright browser tests (`tests/AIAnimalFind.Web.E2ETests`, run with
