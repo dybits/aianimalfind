@@ -7,7 +7,10 @@ namespace AIAnimalFind.Observability.UnitTests;
 
 public sealed class TelemetryPrivacyProcessorTests
 {
-    private static readonly ActivitySource _source = new("AIAnimalFind.Tests.Privacy");
+    // The listener compares with a constant, never with the static field: a listener is called for every ActivitySource created
+    // anywhere in the test process, also while this type's static field is still being initialised (CI run on PR 18).
+    private const string SourceName = "AIAnimalFind.Tests.Privacy";
+    private static readonly ActivitySource _source = new(SourceName);
 
     [Theory]
     [InlineData("client.address")]
@@ -274,7 +277,7 @@ public sealed class TelemetryPrivacyProcessorTests
     {
         var listener = new ActivityListener
         {
-            ShouldListenTo = s => s.Name == _source.Name,
+            ShouldListenTo = s => s.Name == SourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
         };
         ActivitySource.AddActivityListener(listener);
