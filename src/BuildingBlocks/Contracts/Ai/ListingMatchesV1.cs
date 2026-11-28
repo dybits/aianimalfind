@@ -31,7 +31,7 @@ public sealed record ListingMatchesV1
     /// <summary><c>null</c> or <c>DifferentAnimalPhoto</c>.</summary>
     public string? Notice { get; init; }
 
-    /// <summary>The best counterparts, best first (at most 20).</summary>
+    /// <summary>The best counterparts, best first (at most <c>Matching:MaxStored</c> of AiAnalysis, 50 by default; scores from 0.05).</summary>
     public required IReadOnlyList<ListingMatchItemV1> Matches { get; init; }
 }
 

@@ -2,7 +2,7 @@
 
 An offline tool that measures how well the vector matching ranks the true counterpart of a lost or found animal (FEAT-017, US-12).
 It is **not part of the product**: no service references it, it is not packed or deployed, it reads no Azure resource and opens no
-network connection. It uses the same pure code as the service (`CandidateFilter`, `HybridScorer`, `MatchWindow`), so a number it
+network connection. It uses the same pure code as the service (`CandidateFilter`, `HybridScorer`, `MatchBound`), so a number it
 prints is the number the service would produce for the same listings. Only the cosine distance is computed in C# instead of by
 `VECTOR_DISTANCE('cosine')`.
 
@@ -18,17 +18,17 @@ the two built-in variants:
 
 | variant | meaning |
 |---|---|
-| `similarity-only` | weights 1/0/0: only the picture counts (the hard filters still apply) |
-| `full` | the formula of the service with its defaults (0.70 picture, 0.20 place, 0.10 time) |
+| `similarity-only` | the mildest valid losses (2 % per 15 km, 2 % per 14 days, 60-day half life before the loss): the picture decides, distance and time only break ties |
+| `full` | the formula of the service with its defaults: appearance x distance factor (8 % per 15 km) x time factor (7 % per 14 days after, halving every 7 days before) |
 
 Columns: `queries` (Lost listings with a labelled counterpart), `recall@1/5/10` (share of queries whose true counterpart is in the top 1/5/10),
-`MRR` (mean of 1/rank). A true counterpart that the hard filters remove (other species, same author, outside the window or the radius) counts
-as "never found".
+`MRR` (mean of 1/rank). A true counterpart that the hard filters remove (other species, same author, a score below the stored minimum) counts
+as "never found". There is no fixed radius or date window any more, only the derived search bound.
 
 More options:
 
 - `--variant settings.json` adds a custom variant named after the file. Members are those of `MatchingOptions` in camelCase, for example
-  `{ "weights": { "similarity": 0.6, "geo": 0.3, "time": 0.1 }, "minScore": 0.4 }`. Anything not given keeps the default; an unknown member or
+  `{ "distanceLossPerStep": 0.05, "storedMinScore": 0.1 }`. Anything not given keeps the default; an unknown member or
   settings that fail the service's validation are refused.
 - `--csv out.csv` also writes the table as CSV.
 - Exit code 0 on success, 2 on bad input (one `Error:` line, no stack trace).

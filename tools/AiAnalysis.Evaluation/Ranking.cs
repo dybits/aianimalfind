@@ -6,7 +6,7 @@ using AiAnalysis.Domain;
 namespace AiAnalysis.Evaluation;
 
 /// <summary>
-/// Ranks the candidates of every Lost listing of a labelled set with the code of the service: the hard filters (<see cref="CandidateFilter"/>), the
+/// Ranks the candidates of every Lost listing of a labelled set with the code of the service: the filters (<see cref="CandidateFilter"/>: business rules, the derived search bound and the score floor), the
 /// cosine distance computed here instead of by <c>VECTOR_DISTANCE</c>, and <see cref="HybridScorer"/>. The rank of the true Found listing is what
 /// the metrics use; a true counterpart the filters remove has no rank (it counts as "never found").
 /// </summary>
@@ -40,20 +40,21 @@ internal static class Ranking
         ArgumentNullException.ThrowIfNull(options);
 
         var (from, to) = MatchWindow.For(lost.Kind, lost.OccurredOn, options);
-        var query = new MatchQuery(lost.Id, lost.Kind, lost.Species, lost.OccurredOn, lost.Location, AuthorBytes(lost.AuthorRef), ModelId, lost.Vector, from, to, options.RadiusMetres, options.TopK);
+        var query = new MatchQuery(lost.Id, lost.Kind, lost.Species, lost.OccurredOn, lost.Location, AuthorBytes(lost.AuthorRef), ModelId, lost.Vector, from, to, MatchBound.For(options).RadiusMetres, options.TopK, RankParameters.From(options));
 
         var scored = new List<(Guid ListingId, double Score)>();
         foreach (var found in founds)
         {
             var candidate = new CandidateListing(found.Id, found.Kind, found.Species, AiListingStatus.Active, found.OccurredOn, found.Location, AuthorBytes(found.AuthorRef), ModelId);
-            if (!CandidateFilter.Matches(query, candidate))
+            var cosine = CosineDistance(lost.Vector, found.Vector);
+            if (!CandidateFilter.Matches(query, candidate, cosine))
             {
                 continue;
             }
 
             var metres = DistanceBand.Metres(lost.Location, found.Location);
             var days = found.OccurredOn.DayNumber - lost.OccurredOn.DayNumber;
-            var parts = HybridScorer.Score(CosineDistance(lost.Vector, found.Vector), metres, days, options);
+            var parts = HybridScorer.Score(cosine, metres, days, options);
             scored.Add((found.Id, parts.Score));
         }
 
