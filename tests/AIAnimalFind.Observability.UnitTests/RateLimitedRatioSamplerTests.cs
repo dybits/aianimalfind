@@ -129,13 +129,27 @@ public sealed class RateLimitedRatioSamplerTests
 
     [Fact]
     [Trait("AC", "FEAT-021/US-6/S2")]
-    public void An_unsampled_remote_parent_is_off_and_local_parents_decide()
+    public void An_unsampled_remote_parent_follows_the_bucket_and_local_parents_decide()
     {
         var sampler = RateLimitedRatioSampler.ParentBased(new RateLimitedRatioSampler(1.0, 1.0, new FakeTimeProvider()));
 
-        DecideWithParent(sampler, remote: true, ActivityTraceFlags.None).ShouldBe(SamplingDecision.Drop);
+        // An unsampled flag from a caller cannot switch tracing off (L2) ...
+        DecideWithParent(sampler, remote: true, ActivityTraceFlags.None).ShouldBe(SamplingDecision.RecordAndSample);
         DecideWithParent(sampler, remote: false, ActivityTraceFlags.Recorded).ShouldBe(SamplingDecision.RecordAndSample);
         DecideWithParent(sampler, remote: false, ActivityTraceFlags.None).ShouldBe(SamplingDecision.Drop);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-021/US-6/S2")]
+    public void An_unsampled_remote_parent_cannot_exceed_the_bucket()
+    {
+        var sampler = RateLimitedRatioSampler.ParentBased(new RateLimitedRatioSampler(1.0, 1.0, new FakeTimeProvider()));
+        for (var i = 0; i < RateLimitedRatioSampler.Burst; i++)
+        {
+            DecideWithParent(sampler, remote: true, ActivityTraceFlags.None);
+        }
+
+        DecideWithParent(sampler, remote: true, ActivityTraceFlags.None).ShouldBe(SamplingDecision.Drop);
     }
 
     private static ActivityTraceId TraceId(ulong low)

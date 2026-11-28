@@ -42,8 +42,8 @@ internal sealed class RateLimitedRatioSampler : Sampler
     }
 
     /// <summary>
-    /// Wraps a sampler for roots: a sampled remote parent follows the same bucket (it cannot raise the volume), an unsampled remote
-    /// parent is off, a local parent decides for its children.
+    /// Wraps a sampler for roots: a remote parent, sampled or not, follows the same bucket (it cannot raise the volume, and an unsampled flag
+    /// cannot hide a caller's spans), a local parent decides for its children.
     /// </summary>
     /// <param name="root">The root sampler (this class).</param>
     /// <returns>The parent-based sampler.</returns>
@@ -51,7 +51,7 @@ internal sealed class RateLimitedRatioSampler : Sampler
         new ParentBasedSampler(
             root,
             remoteParentSampled: root,
-            remoteParentNotSampled: new AlwaysOffSampler(),
+            remoteParentNotSampled: root,
             localParentSampled: new AlwaysOnSampler(),
             localParentNotSampled: new AlwaysOffSampler());
 
