@@ -11,7 +11,7 @@ try
 
     builder.WebHost.ConfigureKestrel(WebHostingExtensions.ConfigureKestrel);
     builder.Services.AddWeb(builder.Configuration, builder.Environment);
-    builder.Services.AddPlatformTelemetry(builder.Configuration, "aianimalfind-web");
+    builder.Services.AddPlatformTelemetry(builder.Configuration, builder.Environment, "aianimalfind-web", TelemetryEdge.Public);
 
     var app = builder.Build();
 
