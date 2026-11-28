@@ -29,6 +29,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 11, 4), "1799432B003102FDD702E2D712EC6281093574F8848FA193EA4ECF25895C8475"),
         // FEAT-021: one sentence in "Logs and abuse protection" about the 30-day technical performance records (no IP address, account or typed text).
         (new DateOnly(2026, 11, 28), "D7B91588A15C496B474AFCD000B3F46DAD89974DC5E5436FDD57327F8A2595CE"),
+        // Same day, before publication (FEAT-021 security I3): e-mail or account name, and forms or searches.
+        (new DateOnly(2026, 11, 28), "025C24A9255BFD732CFAE57DD0B07D3993607D14C6F551A292DDFC75920045B0"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -118,7 +120,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         var section = Collapse(Page().Find("h2:contains('Logs and abuse protection') + p").TextContent);
 
         section.ShouldContain("technical performance records for 30 days");
-        section.ShouldContain("without your IP address, your account or anything you typed");
+        section.ShouldContain("without your IP address, your e-mail or account name, or anything you typed into forms or searches");
     }
 
     [Fact]
