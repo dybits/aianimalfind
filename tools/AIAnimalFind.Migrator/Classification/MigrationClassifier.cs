@@ -93,7 +93,7 @@ internal static class MigrationClassifier
     {
         CreateTableOperation or AddColumnOperation or CreateIndexOperation or AddForeignKeyOperation or AddPrimaryKeyOperation
             or AddUniqueConstraintOperation or AddCheckConstraintOperation or EnsureSchemaOperation or CreateSequenceOperation
-            or InsertDataOperation => null,
+            or InsertDataOperation or RenameIndexOperation => null, // an index name is not referenced by application SQL
         AlterColumnOperation alter => AlterColumnReason(alter),
         SqlOperation sql => SqlTextRules.IsExpand(sql.Sql, out var why) ? null : "SqlOperation: " + why,
         _ => Describe(operation),

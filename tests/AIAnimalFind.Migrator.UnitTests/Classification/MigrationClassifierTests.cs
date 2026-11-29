@@ -18,6 +18,7 @@ public sealed class MigrationClassifierTests
         { "AddCheckConstraint", new AddCheckConstraintOperation { Schema = "main", Table = "T", Name = "CK", Sql = "[C] > 0" } },
         { "EnsureSchema", new EnsureSchemaOperation { Name = "main" } },
         { "CreateSequence", new CreateSequenceOperation { Schema = "main", Name = "S", ClrType = typeof(long) } },
+        { "RenameIndex", new RenameIndexOperation { Schema = "main", Table = "T", Name = "IX", NewName = "IY" } },
         { "InsertData", new InsertDataOperation { Schema = "main", Table = "T", Columns = ["C"], Values = new object[,] { { 1 } } } },
     };
 
@@ -34,7 +35,6 @@ public sealed class MigrationClassifierTests
         { "DropSequence", new DropSequenceOperation { Schema = "main", Name = "S" }, "DropSequence main.S" },
         { "RenameTable", new RenameTableOperation { Schema = "main", Name = "T", NewName = "U" }, "RenameTable main.T" },
         { "RenameColumn", new RenameColumnOperation { Schema = "main", Table = "T", Name = "C", NewName = "D" }, "RenameColumn main.T.C" },
-        { "RenameIndex", new RenameIndexOperation { Schema = "main", Table = "T", Name = "IX", NewName = "IY" }, "RenameIndex main.T.IX" },
         { "RenameSequence", new RenameSequenceOperation { Schema = "main", Name = "S", NewName = "U" }, "RenameSequence main.S" },
         { "UpdateData", new UpdateDataOperation { Schema = "main", Table = "T", KeyColumns = ["Id"], KeyValues = new object[,] { { 1 } }, Columns = ["C"], Values = new object[,] { { 1 } } }, "UpdateData main.T" },
         { "DeleteData", new DeleteDataOperation { Schema = "main", Table = "T", KeyColumns = ["Id"], KeyValues = new object[,] { { 1 } } }, "DeleteData main.T" },
