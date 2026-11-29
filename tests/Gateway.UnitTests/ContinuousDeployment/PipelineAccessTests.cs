@@ -130,7 +130,7 @@ public sealed class PipelineAccessTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-4/S3")]
-    public void RbacCondition_ExcludesBothPipelineIdentities_AsAssignedPrincipalsOnWrite()
+    public void RbacCondition_ExcludesPlanInfraAndMigratorIdentities_AsAssignedPrincipalsOnWrite()
     {
         var condition = Regex.Match(Access, @"var rbacCondition = .*").Value;
 
@@ -138,7 +138,7 @@ public sealed class PipelineAccessTests
         condition.ShouldContain("roleAssignments/delete");
         condition.ShouldContain("RoleDefinitionId] ForAnyOfAnyValues:GuidEquals");
         condition.ShouldContain("PrincipalId] ForAnyOfAllValues:GuidNotEquals {${principalExclusion}}");
-        Access.ShouldContain("var principalExclusion = '${planIdentity.outputs.principalId}, ${infraIdentity.outputs.principalId}'");
+        Access.ShouldContain("var principalExclusion = '${planIdentity.outputs.principalId}, ${infraIdentity.outputs.principalId}, ${migrateIdentity.outputs.principalId}'");
         Access.ShouldContain("conditionVersion: '2.0'");
     }
 
@@ -161,15 +161,17 @@ public sealed class PipelineAccessTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-5/S8")]
-    public void BothIdentities_HaveAReadOnlyLock_AndSeparateCredentials()
+    public void AllThreeIdentities_HaveAReadOnlyLock_AndSeparateCredentials()
     {
         Regex.Count(Access, @"readOnlyLock: true").ShouldBe(2);
+        Access.ShouldContain("readOnlyLock: !empty(federatedSubjectMigrate)"); // FEAT-024: the migrator's lock exists only once its credential does
         var module = RepositoryFiles.Read("infra/modules/pipelineIdentity.bicep");
         module.ShouldContain("Microsoft.Authorization/locks@");
         module.ShouldContain("level: 'ReadOnly'");
         module.ShouldContain("param federatedCredentialName string = 'ado-sc-aianimalfind-dev'");
         Access.ShouldContain("federatedCredentialName: 'ado-sc-aianimalfind-dev-plan'");
         Access.ShouldContain("federatedCredentialName: 'ado-sc-aianimalfind-dev-infra'");
+        Access.ShouldContain("federatedCredentialName: 'ado-sc-aianimalfind-dev-migrate'");
     }
 
     [Fact]
@@ -192,6 +194,7 @@ public sealed class PipelineAccessTests
         var text = RepositoryFiles.Read("infra/env/dev.pipeline-access.bicepparam");
 
         var names = Regex.Matches(text, @"readEnvironmentVariable\('(AAF_[A-Z_]+)'").Select(m => m.Groups[1].Value).ToList();
-        names.ShouldBe(["AAF_OWNER", "AAF_ROLLOUT_PRINCIPAL_ID", "AAF_ADO_WIF_ISSUER", "AAF_ADO_WIF_SUBJECT_PLAN", "AAF_ADO_WIF_SUBJECT_INFRA"]);
+        names.ShouldBe(["AAF_OWNER", "AAF_ROLLOUT_PRINCIPAL_ID", "AAF_ADO_WIF_ISSUER", "AAF_ADO_WIF_SUBJECT_PLAN", "AAF_ADO_WIF_SUBJECT_INFRA", "AAF_ADO_WIF_SUBJECT_MIGRATE"]);
+        text.ShouldContain("readEnvironmentVariable('AAF_ADO_WIF_SUBJECT_MIGRATE', '')");
     }
 }

@@ -13,6 +13,7 @@ Everything needed to read, create and fill the AIAnimalFind databases.
 | [security/verify-auth-roles.sql](security/verify-auth-roles.sql), [security/verify-main-roles.sql](security/verify-main-roles.sql) | Checks that each role can do what it should and nothing more. |
 | [security/add-local-user.sql](security/add-local-user.sql) | Creates a local SQL login and puts it into one role. |
 | [security/add-azure-identity.sql](security/add-azure-identity.sql) | Azure SQL: puts a managed identity into one role (no password). |
+| [security/add-migrator.sql](security/add-migrator.sql), [security/verify-migrator.sql](security/verify-migrator.sql) | Azure SQL (FEAT-024): add the CD migration identity (`db_ddladmin`, `db_datareader`, `db_datawriter`; `UNMASK` + `ALTER ANY MASK` in `auth` and `main` only) and check it. Run by the human as Entra admin in `auth`, `main` and `ai` before the first CD run; the pipeline never runs them. |
 | [ddl/ai.sql](ddl/ai.sql) | Schema script of the `ai` database of the AiAnalysis service (traits, embeddings in a `vector(1536)` column, usage counters). Needs Azure SQL or SQL Server 2025; see "The ai database". |
 | [generate-ddl.ps1](generate-ddl.ps1) | Regenerates the three schema scripts from the migrations. |
 
