@@ -95,6 +95,23 @@ function Write-FunctionRecords {
     Write-Output "##vso[task.uploadsummary]$summaryPath"
 }
 
+# Rollback: decide first whether this run started a function write. If not, nothing is read from Azure at all.
+if ($mode -eq 'Rollback') {
+    $recordFile = if ([string]::IsNullOrEmpty($previousFile)) { '' } else { Join-Path (Split-Path -Parent $previousFile) 'function-record.json' }
+    $saved = $null
+    if ($recordFile -ne '' -and (Test-Path -LiteralPath $recordFile)) {
+        try { $saved = Get-Content -Raw -LiteralPath $recordFile | ConvertFrom-Json } catch { $saved = $null }
+    }
+    $wrote = ($null -ne $saved) -and ([string](Get-CdProperty -Object $saved -Path @('function', 'writeStarted')) -eq 'True')
+    if (-not $wrote) {
+        # The Rollout stopped before its first function write (or the record is missing): the function was not touched.
+        Write-Output 'function-record.json does not say that a function write started: the function app was not changed, nothing to roll back.'
+        Set-StepOutput 'result' 'NothingToRollBack'
+        Set-StepOutput 'executed' 'False'
+        exit 0
+    }
+}
+
 # ---- Azure reads (all through AzCli.ps1) ----
 $subscriptionId = Get-AzSubscriptionId
 $siteUrl = "https://management.azure.com/subscriptions/$subscriptionId/resourceGroups/$resourceGroup/providers/Microsoft.Web/sites/$($names.FunctionApp)"
@@ -256,19 +273,6 @@ if ($mode -eq 'VerifyOnly') {
 
 # =====================================================================================================================
 if ($mode -eq 'Rollback') {
-    $recordFile = if ([string]::IsNullOrEmpty($previousFile)) { '' } else { Join-Path (Split-Path -Parent $previousFile) 'function-record.json' }
-    $saved = $null
-    if ($recordFile -ne '' -and (Test-Path -LiteralPath $recordFile)) {
-        try { $saved = Get-Content -Raw -LiteralPath $recordFile | ConvertFrom-Json } catch { $saved = $null }
-    }
-    $wrote = ($null -ne $saved) -and ([string](Get-CdProperty -Object $saved -Path @('function', 'writeStarted')) -eq 'True')
-    if (-not $wrote) {
-        # The Rollout stopped before its first function write (or the record is missing): the function was not touched.
-        Write-Output 'function-record.json does not say that a function write started: the function app was not changed, nothing to roll back.'
-        Set-StepOutput 'result' 'NotStarted'
-        Set-StepOutput 'executed' 'False'
-        exit 0
-    }
     $previousZip = Join-Path (Split-Path -Parent $previousFile) 'function-previous.zip'
     try {
         $previousInfo = Get-Content -Raw -LiteralPath $previousFile | ConvertFrom-Json

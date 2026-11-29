@@ -228,4 +228,50 @@ public sealed class FunctionScriptStructureTests
         text.ShouldContain("variable=result;isOutput=true");
         text.ShouldContain("appsWritten");
     }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [Trait("AC", "FEAT-023/US-4/S3")]
+    public void Rollback_ExitsWithoutAnyAzureRead_WhenNoFunctionWriteWasStarted(bool recordExists, bool writeStarted)
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        var dir = Path.Combine(Path.GetTempPath(), "aaf-rb-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            if (recordExists)
+            {
+                File.WriteAllText(Path.Combine(dir, "function-record.json"), $"{{\"function\":{{\"writeStarted\":{(writeStarted ? "true" : "false")}}}}}");
+            }
+
+            // az is shadowed by a function that fails the test if it is ever called
+            var script = $"function az {{ Write-Output 'AZ-WAS-CALLED'; $global:LASTEXITCODE = 1 }}; $env:MODE='Rollback'; $env:RESOURCE_GROUP='rg-test'; $env:NAME_SUFFIX='dev-sdc2'; "
+                + $"$env:PREVIOUS_FILE='{Path.Combine(dir, "function-previous.json")}'; & ./tools/cd/Deploy-FunctionApp.ps1; exit $LASTEXITCODE";
+            var result = PwshRunner.Run(script);
+
+            result.ExitCode.ShouldBe(0, result.Stdout + result.Stderr);
+            result.Stdout.ShouldNotContain("AZ-WAS-CALLED");
+            result.Stdout.ShouldContain("nothing to roll back");
+            result.Stdout.ShouldContain("variable=result;isOutput=true]NothingToRollBack");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-023/US-4/S3")]
+    public void DeployFunctionApp_DecidesAboutTheRollbackBeforeThePreflightReads()
+    {
+        var text = Script("Deploy-FunctionApp.ps1");
+
+        var decision = text.IndexOf("$wrote = ", StringComparison.Ordinal);
+        decision.ShouldBeGreaterThan(0);
+        decision.ShouldBeLessThan(text.IndexOf("Get-AzSubscriptionId", StringComparison.Ordinal));
+        decision.ShouldBeLessThan(text.IndexOf("Get-AzAccessToken", StringComparison.Ordinal));
+        Regex.Count(text, @"\$wrote = ").ShouldBe(1);
+    }
 }

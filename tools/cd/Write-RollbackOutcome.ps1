@@ -12,7 +12,7 @@ function Read-Flag([string]$File, [string[]]$Path) {
 }
 
 function Clean-Step([string]$Value) {
-    if ($Value -cin @('RolledBack', 'RollbackFailed', 'NotStarted', 'Succeeded', 'Failed')) { return $Value }
+    if ($Value -cin @('RolledBack', 'RollbackFailed', 'NotStarted', 'NothingToRollBack', 'Succeeded', 'Failed')) { return $Value }
     return ''
 }
 
