@@ -117,8 +117,16 @@ public sealed class CdCommonFunctionVerdictTests
 
         var cases = _verifyCases.Select(c => (object)new
         {
-            kudu = c.Kudu, prev = c.Previous, dep = c.Deployment, arm = c.Arm, host = c.Host, fns = c.Functions,
-            em = c.ExpectedMd5, am = c.ActiveMd5, eb = c.ExpectedBuild, ab = c.ActiveBuild,
+            kudu = c.Kudu,
+            prev = c.Previous,
+            dep = c.Deployment,
+            arm = c.Arm,
+            host = c.Host,
+            fns = c.Functions,
+            em = c.ExpectedMd5,
+            am = c.ActiveMd5,
+            eb = c.ExpectedBuild,
+            ab = c.ActiveBuild,
         });
         var r = PwshRunner.RunCases(
             "Get-FunctionVerifyVerdict -Kudu $c.kudu -PreviousDeploymentId $c.prev -DeploymentId $c.dep -DeploymentStatus $c.arm -HostStatus $c.host -Functions @($c.fns) "
