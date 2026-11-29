@@ -282,8 +282,8 @@ public sealed class PipelineContinuousDeploymentTests
             Regex.IsMatch(yaml, $@"(?m)^\s*{variable}: \$\{{\{{ parameters\.redeployFunctionBuild \}}\}}\s*$").ShouldBeTrue(variable);
         }
 
-        // the parameter value appears only in env (twice) and as the artifact run id
-        Regex.Count(yaml, @"\$\{\{ parameters\.redeployFunctionBuild \}\}").ShouldBe(3);
+        // the parameter value appears only in env (Changes, provenance check, step B) and as the artifact run id
+        Regex.Count(yaml, @"\$\{\{ parameters\.redeployFunctionBuild \}\}").ShouldBe(4);
     }
 
     [Fact]

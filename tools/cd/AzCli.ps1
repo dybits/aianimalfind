@@ -124,3 +124,17 @@ function Invoke-BearerRequest {
         Body         = if ($OutFile -eq '') { [string]$response.Content } else { '' }
     }
 }
+
+function Get-AdoBuild {
+    <# SEC-023-01: ONE GET of the build document of the requested run, with the pipeline's own System.AccessToken (passed in by the caller from an
+       environment variable). The address is built and validated by New-AdoBuildUrl, so nothing else can be called with this token. The token is
+       registered as a secret first and is never logged or returned. Returns the parsed JSON, or $null when the answer is not a JSON build document. #>
+    param([Parameter(Mandatory)][string]$CollectionUri, [Parameter(Mandatory)][string]$ProjectId, [Parameter(Mandatory)][string]$BuildId, [Parameter(Mandatory)][string]$AccessToken)
+    $uri = New-AdoBuildUrl -CollectionUri $CollectionUri -ProjectId $ProjectId -BuildId $BuildId
+    if ([string]::IsNullOrWhiteSpace($AccessToken) -or $AccessToken -match '\s') { throw 'the pipeline access token is not available' }
+    [Console]::Out.WriteLine("##vso[task.setsecret]$AccessToken")
+    $headers = @{ Authorization = ('Bearer ' + $AccessToken) }
+    $response = Invoke-WebRequest -Method GET -Uri $uri -Headers $headers -SkipHttpErrorCheck -MaximumRedirection 0 -TimeoutSec 60
+    if ([int]$response.StatusCode -ne 200) { return $null }
+    try { return ([string]$response.Content | ConvertFrom-Json) } catch { return $null }
+}

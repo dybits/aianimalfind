@@ -5,6 +5,7 @@
 #   TARGET_BUILD_ID  digits only; required for Deploy, Redeploy and VerifyOnly (the build id of the package, or redeployFunctionBuild)
 #   PACKAGE_DIR  folder with function.zip and function.json (Deploy, Redeploy)       RECORD_DIR  where records are written (default: current directory)
 #   PREVIOUS_FILE  function-previous.json of the Rollout job, next to function-previous.zip and function-record.json (Rollback only)
+#   EXPECTED_COMMIT  verified commit of the requested build (Redeploy only, from Test-FunctionBuildSource.ps1)
 #   BUILD_BUILDID, BUILD_BUILDNUMBER, BUILD_SOURCEVERSION, BUILD_REQUESTEDFOR, PR_ID   audit context
 # -DryRun validates the parameters and prints the intended steps. It never calls az and needs no sign-in.
 # Exit codes: 0 ok, 1 failed after a write may have started (rollback needed), 2 failed before any write (validation / preflight / refused by the SCM).
@@ -72,6 +73,10 @@ if ($DryRun) {
 }
 
 New-Item -ItemType Directory -Force -Path $recordDir | Out-Null
+
+# SEC-023-01: a redeploy by hand needs the commit of the verified source run (Test-FunctionBuildSource.ps1); the package must carry exactly that commit.
+$expectedCommit = ([string]$env:EXPECTED_COMMIT).ToLowerInvariant()
+if ($mode -eq 'Redeploy' -and $expectedCommit -cnotmatch '^[0-9a-f]{40}$') { Stop-Validation 'EXPECTED_COMMIT (the verified commit of the requested build) is missing. Nothing was changed.' }
 
 # ---- state and records ----
 $state = @{
@@ -327,6 +332,7 @@ try {
     $info = New-PackageInfo -BuildId ([string]$infoRaw.buildId) -Commit ([string]$infoRaw.commit) -Sha256 ([string]$infoRaw.sha256) -Md5Base64 ([string]$infoRaw.md5Base64) -Size ([long]$infoRaw.size)
     if ($info.buildId -cne $targetBuildId) { throw "function.json is for build $($info.buildId), not for $targetBuildId" }
     if (-not (Compare-PackageMd5 -Actual (Get-Md5OfFile $zipPath) -Expected $info.md5Base64)) { throw 'function.zip does not match function.json' }
+    if ($mode -eq 'Redeploy' -and -not (Compare-PackageCommit -InfoCommit $info.commit -SourceVersion $expectedCommit)) { throw 'the package is not built from the commit of the requested build' }
 } catch {
     Stop-Validation "$($_.Exception.Message). Nothing was changed."
 }

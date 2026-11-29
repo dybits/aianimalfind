@@ -367,6 +367,18 @@ stages:
               deploy:
                 steps:
                   - checkout: self
+                  # SEC-023-01: before anything is written or downloaded, the requested run must be a successful main build of this pipeline (not a PR build).
+                  # The token reaches the script through env only.
+                  - ${{ if ne(parameters.redeployFunctionBuild, '') }}:
+                    - pwsh: ./tools/cd/Test-FunctionBuildSource.ps1
+                      name: provenance
+                      displayName: Check the requested function build (main, this pipeline, succeeded)
+                      env:
+                        BUILD_ID: ${{ parameters.redeployFunctionBuild }}
+                        COLLECTION_URI: $(System.CollectionUri)
+                        PROJECT_ID: $(System.TeamProjectId)
+                        DEFINITION_ID: $(System.DefinitionId)
+                        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
                   # Step A: the four apps (FEAT-020, unchanged script). Skipped when only the function changed or was asked for.
                   - task: AzureCLI@2
                     displayName: Update the images and verify
@@ -420,6 +432,7 @@ stages:
                         TARGET_BUILD_ID: ${{ parameters.redeployFunctionBuild }}
                         MODE: Redeploy
                         PACKAGE_DIR: $(Pipeline.Workspace)/function-package-requested
+                        EXPECTED_COMMIT: $(provenance.sourceVersion)
                       ${{ else }}:
                         TARGET_BUILD_ID: $(Build.BuildId)
                         MODE: Deploy

@@ -904,3 +904,40 @@ function ConvertTo-FunctionSummary {
     if ($f.skipReason -ne '') { $lines.Add(''); $lines.Add("Note: $($f.skipReason)") }
     return ($lines -join "`n")
 }
+
+function New-AdoBuildUrl {
+    <# The one address the provenance check may call: GET <collection>/<project id>/_apis/build/builds/<id>. Everything is validated, nothing is trusted. #>
+    param([AllowNull()][AllowEmptyString()][string]$CollectionUri, [AllowNull()][AllowEmptyString()][string]$ProjectId, [AllowNull()][AllowEmptyString()][string]$BuildId)
+    if ([string]$CollectionUri -cnotmatch '^https://dev\.azure\.com/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/$') { throw 'the collection address is not an Azure DevOps organisation address' }
+    if ([string]$ProjectId -cnotmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') { throw 'the project id is not valid' }
+    Assert-BuildId -BuildId $BuildId -What 'The build id'
+    return "$CollectionUri$ProjectId/_apis/build/builds/${BuildId}?api-version=7.1"
+}
+
+function Get-FunctionBuildSourceVerdict {
+    <# SEC-023-01: a function package may be redeployed only from a finished, successful run of THIS pipeline on main that was not a pull request.
+       Build = the ADO build document (parsed JSON). The reason never echoes a value taken from the document. #>
+    param([AllowNull()]$Build, [Parameter(Mandatory)][string]$DefinitionId, [Parameter(Mandatory)][string]$BuildId)
+    function New-Source([bool]$Ok, [string]$Reason, [string]$Commit = '') { [pscustomobject]@{ Ok = $Ok; Reason = $Reason; SourceVersion = $Commit } }
+    Assert-Tag -Tag $DefinitionId -What 'DefinitionId'
+    Assert-BuildId -BuildId $BuildId
+    if ($null -eq $Build) { return New-Source $false 'the requested build could not be read' }
+    if ([string](Get-CdProperty -Object $Build -Path @('id')) -cne $BuildId) { return New-Source $false 'the answer is not the requested build' }
+    if ([string](Get-CdProperty -Object $Build -Path @('definition', 'id')) -cne $DefinitionId) { return New-Source $false 'the requested build belongs to another pipeline' }
+    if ([string](Get-CdProperty -Object $Build -Path @('sourceBranch')) -cne 'refs/heads/main') { return New-Source $false 'the requested build did not run on main' }
+    if ([string](Get-CdProperty -Object $Build -Path @('reason')) -ieq 'pullRequest') { return New-Source $false 'the requested build is a pull request build' }
+    if ([string](Get-CdProperty -Object $Build -Path @('status')) -cne 'completed') { return New-Source $false 'the requested build is not completed' }
+    if ([string](Get-CdProperty -Object $Build -Path @('result')) -cne 'succeeded') { return New-Source $false 'the requested build did not succeed' }
+    $commit = ([string](Get-CdProperty -Object $Build -Path @('sourceVersion'))).ToLowerInvariant()
+    if ($commit -cnotmatch '^[0-9a-f]{40}$') { return New-Source $false 'the requested build has no valid commit' }
+    return New-Source $true 'the requested build is a successful main build of this pipeline' $commit
+}
+
+function Compare-PackageCommit {
+    <# The commit inside function.json must be the commit of the verified source run (case-insensitive hex, 40 characters). #>
+    param([AllowNull()][AllowEmptyString()][string]$InfoCommit, [AllowNull()][AllowEmptyString()][string]$SourceVersion)
+    $a = ([string]$InfoCommit).ToLowerInvariant()
+    $b = ([string]$SourceVersion).ToLowerInvariant()
+    if ($a -cnotmatch '^[0-9a-f]{40}$' -or $b -cnotmatch '^[0-9a-f]{40}$') { return $false }
+    return ($a -ceq $b)
+}
