@@ -82,27 +82,41 @@ function Resolve-LiveTag {
 }
 
 function Get-ChangedAreas {
-    <# Decides what the merge touched. Files = changed paths; Reason = Build.Reason. Returns AppChanged, InfraChanged, Mode (Rollout | Redeploy | None). #>
+    <# Decides what the merge touched. Files = changed paths; Reason = Build.Reason. Returns AppChanged, InfraChanged, Mode (Rollout | Redeploy | None),
+       PipelineChanged and (FEAT-023) FunctionChanged, FunctionMode (Deploy | Redeploy | None).
+       The four apps do not depend on src/Services/AiAnalysis/ (a test pins that no app project references it); the function does not depend on the rest of src/
+       except BuildingBlocks/Contracts. #>
     param(
         [AllowEmptyCollection()][string[]]$Files = @(),
         [Parameter(Mandatory)][string]$Reason,
         [AllowNull()][AllowEmptyString()][string]$RedeployTag = '',
-        [bool]$ForceInfra = $false
+        [bool]$ForceInfra = $false,
+        [AllowNull()][AllowEmptyString()][string]$RedeployFunctionBuild = ''
     )
     if (-not [string]::IsNullOrEmpty($RedeployTag)) {
         Assert-Tag -Tag $RedeployTag -What 'redeployTag'
     }
+    if (-not [string]::IsNullOrEmpty($RedeployFunctionBuild)) {
+        Assert-Tag -Tag $RedeployFunctionBuild -What 'redeployFunctionBuild'
+    }
     if ($Reason -eq 'PullRequest') {
-        return [pscustomobject]@{ AppChanged = $false; InfraChanged = $false; Mode = 'None'; PipelineChanged = $false }
+        return [pscustomobject]@{ AppChanged = $false; InfraChanged = $false; Mode = 'None'; PipelineChanged = $false; FunctionChanged = $false; FunctionMode = 'None' }
     }
     $appChanged = $false
+    $functionChanged = $false
     $infraChanged = $false
     $pipelineChanged = $false
+    $rootInputs = @('Directory.Packages.props', 'Directory.Build.props', 'global.json', 'NuGet.config')
     foreach ($raw in $Files) {
         if ([string]::IsNullOrWhiteSpace($raw)) { continue }
         $file = $raw.Trim().Replace('\', '/')
-        if ($file -cmatch '^src/' -or $file -cin @('Directory.Packages.props', 'Directory.Build.props', 'global.json', 'NuGet.config')) {
+        $isAiAnalysis = $file -cmatch '^src/Services/AiAnalysis/'
+        $isRootInput = $file -cin $rootInputs
+        if (($file -cmatch '^src/' -and -not $isAiAnalysis) -or $isRootInput) {
             $appChanged = $true
+        }
+        if ($isAiAnalysis -or $file -cmatch '^src/BuildingBlocks/Contracts/' -or $isRootInput) {
+            $functionChanged = $true
         }
         if ($file -cmatch '^infra/') {
             $infraChanged = $true
@@ -113,16 +127,22 @@ function Get-ChangedAreas {
         }
     }
     $mode = 'None'
-    if ($Reason -eq 'Manual' -and -not [string]::IsNullOrEmpty($RedeployTag)) {
-        $appChanged = $true
-        $mode = 'Redeploy'
-    } elseif ($Reason -eq 'Manual') {
-        $appChanged = $false # a manual run without a tag deploys nothing
-    } elseif ($appChanged) {
-        $mode = 'Rollout'
+    $functionMode = 'None'
+    if ($Reason -eq 'Manual') {
+        # A manual run deploys only what a parameter names; the two parameters are independent (apps only, function only, or both).
+        $appChanged = -not [string]::IsNullOrEmpty($RedeployTag)
+        if ($appChanged) { $mode = 'Redeploy' }
+        $functionChanged = -not [string]::IsNullOrEmpty($RedeployFunctionBuild)
+        if ($functionChanged) { $functionMode = 'Redeploy' }
+    } else {
+        if ($appChanged) { $mode = 'Rollout' }
+        if ($functionChanged) { $functionMode = 'Deploy' }
     }
     if ($ForceInfra) { $infraChanged = $true }
-    return [pscustomobject]@{ AppChanged = $appChanged; InfraChanged = $infraChanged; Mode = $mode; PipelineChanged = $pipelineChanged }
+    return [pscustomobject]@{
+        AppChanged = $appChanged; InfraChanged = $infraChanged; Mode = $mode; PipelineChanged = $pipelineChanged
+        FunctionChanged = $functionChanged; FunctionMode = $functionMode
+    }
 }
 
 function Get-InfraRequest {
