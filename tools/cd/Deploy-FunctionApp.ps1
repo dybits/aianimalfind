@@ -163,6 +163,8 @@ function Get-KuduState {
 
 function Get-Md5OfFile([string]$Path) { [Convert]::ToBase64String([System.Security.Cryptography.MD5]::HashData([IO.File]::ReadAllBytes($Path))) }
 
+function Get-Sha256OfFile([string]$Path) { ([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($Path))) -replace '-', '').ToLowerInvariant() }
+
 function Read-MarkerFromZip([string]$ZipPath) {
     $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
@@ -278,8 +280,10 @@ if ($mode -eq 'Rollback') {
         $previousInfo = Get-Content -Raw -LiteralPath $previousFile | ConvertFrom-Json
         $expectedMd5 = [string](Get-CdProperty -Object $previousInfo -Path @('md5Base64'))
         $previousBuild = [string](Get-CdProperty -Object $previousInfo -Path @('buildId'))
+        $expectedSha = [string](Get-CdProperty -Object $previousInfo -Path @('sha256'))
         if (-not (Test-Path -LiteralPath $previousZip)) { throw 'function-previous.zip is missing' }
         if (-not (Compare-PackageMd5 -Actual (Get-Md5OfFile $previousZip) -Expected $expectedMd5)) { throw 'function-previous.zip does not match its recorded hash' }
+        if (-not (Compare-PackageSha256 -Actual (Get-Sha256OfFile $previousZip) -Expected $expectedSha)) { throw 'function-previous.zip does not match its recorded SHA-256' }
     } catch {
         Write-Output "##vso[task.logissue type=error]ROLLBACK FAILED: the previous package cannot be used: $(Remove-CdSensitiveText -Text $_.Exception.Message)"
         $state.result = 'RollbackFailed'; $state.writeStarted = $true
@@ -332,6 +336,7 @@ try {
     $info = New-PackageInfo -BuildId ([string]$infoRaw.buildId) -Commit ([string]$infoRaw.commit) -Sha256 ([string]$infoRaw.sha256) -Md5Base64 ([string]$infoRaw.md5Base64) -Size ([long]$infoRaw.size)
     if ($info.buildId -cne $targetBuildId) { throw "function.json is for build $($info.buildId), not for $targetBuildId" }
     if (-not (Compare-PackageMd5 -Actual (Get-Md5OfFile $zipPath) -Expected $info.md5Base64)) { throw 'function.zip does not match function.json' }
+    if (-not (Compare-PackageSha256 -Actual (Get-Sha256OfFile $zipPath) -Expected $info.sha256)) { throw 'function.zip does not match the SHA-256 of function.json' }
     if ($mode -eq 'Redeploy' -and -not (Compare-PackageCommit -InfoCommit $info.commit -SourceVersion $expectedCommit)) { throw 'the package is not built from the commit of the requested build' }
 } catch {
     Stop-Validation "$($_.Exception.Message). Nothing was changed."
@@ -347,6 +352,7 @@ try {
     $download = Get-Blob "$activeId.zip" $previousZip
     if ($download.StatusCode -ne 200) { Stop-Validation "no previous package, manual restore needed (download answered HTTP $($download.StatusCode)). Nothing was changed." }
     $previousMd5 = Get-Md5OfFile $previousZip
+    $previousSha = Get-Sha256OfFile $previousZip
     if ($download.ContentMd5 -ne '' -and -not (Compare-PackageMd5 -Actual $download.ContentMd5 -Expected $previousMd5)) { Stop-Validation 'The downloaded previous package does not match its stored hash. Nothing was changed.' }
     $previousBuild = Read-MarkerFromZip $previousZip
 } catch {
@@ -355,7 +361,7 @@ try {
 $state.previousDeploymentId = $activeId
 $state.previousBuildId = $previousBuild
 $state.previousMd5 = $previousMd5
-Write-JsonFile 'function-previous.json' ([ordered]@{ deploymentId = $activeId; buildId = $previousBuild; md5Base64 = $previousMd5; size = (Get-Item -LiteralPath $previousZip).Length })
+Write-JsonFile 'function-previous.json' ([ordered]@{ deploymentId = $activeId; buildId = $previousBuild; md5Base64 = $previousMd5; sha256 = $previousSha; size = (Get-Item -LiteralPath $previousZip).Length })
 Write-Output "previous package: deployment $activeId, build $previousBuild"
 
 $decision = Get-FunctionDeployVerdict -ActiveBuildId $previousBuild -TargetBuildId $targetBuildId -Mode $(if ($mode -eq 'Redeploy') { 'Redeploy' } else { 'Deploy' })

@@ -606,6 +606,13 @@ function Compare-PackageMd5 {
     return ([string]$Actual -ceq [string]$Expected)
 }
 
+function Compare-PackageSha256 {
+    <# Lower-case hex SHA-256 of the zip against the recorded one (SEC-023-04: the release gate; MD5 stays only for the Content-MD5 comparison with the blob). #>
+    param([AllowNull()][AllowEmptyString()][string]$Actual, [AllowNull()][AllowEmptyString()][string]$Expected)
+    if ([string]$Actual -cnotmatch '^[0-9a-f]{64}$' -or [string]$Expected -cnotmatch '^[0-9a-f]{64}$') { return $false }
+    return ([string]$Actual -ceq [string]$Expected)
+}
+
 function Test-FunctionPublishRetryable {
     <# 5xx, 429 and 409 "deployment in progress" are retried (twice); everything else is final. #>
     param([int]$StatusCode, [AllowNull()][AllowEmptyString()][string]$Body = '')
