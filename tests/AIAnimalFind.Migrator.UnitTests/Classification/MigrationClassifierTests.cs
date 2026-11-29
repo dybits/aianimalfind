@@ -140,6 +140,8 @@ public sealed class MigrationClassifierTests
     [InlineData("-- DROP TABLE x\nCREATE VIEW reporting.V AS SELECT 1 AS One", true)]
     [InlineData("CREATE VIEW reporting.V AS SELECT 1 AS One\nGO\nCREATE VIEW reporting.W AS SELECT 2 AS Two", true)]
     [InlineData("CREATE TRIGGER t ON main.T AFTER INSERT AS SELECT 1", true)]
+    [InlineData("CREATE SPATIAL INDEX SIX_T ON main.T (Location) USING GEOGRAPHY_AUTO_GRID", true)]
+    [InlineData("CREATE SPATIAL INDEX SIX_T ON main.T (Location); DROP TABLE main.T", false)]
     [InlineData("", true)]
     [InlineData("EXEC('CREATE VIEW v AS SELECT 1')", false)]
     [InlineData("EXECUTE sp_executesql N'x'", false)]

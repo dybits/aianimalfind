@@ -16,6 +16,7 @@ internal static partial class SqlTextRules
         "CREATE OR ALTER VIEW ",
         "CREATE TRIGGER ",
         "CREATE OR ALTER TRIGGER ",
+        "CREATE SPATIAL INDEX ", // InitialMainSchema, InitialAiSchema (added in FEAT-024: it only creates an index)
     ];
 
     public static bool IsExpand(string? sql, out string reason)
