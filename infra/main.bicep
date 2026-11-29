@@ -683,6 +683,25 @@ module imageDeployer 'modules/containerAppImageDeployerAssignments.bicep' = {
   }
 }
 
+// FEAT-023 (ADR-0035): the rollout identity may deploy the code package of the AiAnalysis Function App (custom role at the site) and read the packages
+// in the single container deploymentpackage (Storage Blob Data Reader at that container). Role definition: pipeline-access.bicep (human-applied, run P).
+module functionCodeDeployer 'modules/functionCodeDeployerAssignments.bicep' = {
+  name: 'role-functiondeployer-${env}-${suffix}'
+  scope: rg
+  dependsOn: [
+    aiFunction
+    aiHostStorage
+  ]
+  params: {
+    functionAppName: aiFunctionName
+    hostStorageAccountName: aiHostStorageName
+    containerName: 'deploymentpackage' // created by modules/functionStorage.bicep
+    principalId: pipelineIdentity.outputs.principalId
+    principalResourceId: pipelineIdentityId
+    roleDefinitionId: customRoles.outputs.functionCodeDeployerRoleId
+  }
+}
+
 module webDataProtection 'modules/webDataProtection.bicep' = {
   name: 'web-dataprotection-${env}-${suffix}'
   scope: rg
