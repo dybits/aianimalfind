@@ -211,11 +211,6 @@ function Wait-Function([string]$PreviousDeploymentId, [string]$DeploymentId, [st
     while ($true) {
         try {
             $kudu = ConvertFrom-KuduState -Json (Get-Blob $StateBlob).Body
-            $armStatus = ''
-            $statusId = if ($DeploymentId -ne '') { $DeploymentId } else { $kudu.LatestDeploymentId }
-            if ($statusId -cmatch '^[A-Za-z0-9-]{1,64}$') {
-                try { $armStatus = [string](Get-CdProperty -Object (Get-Arm "/deploymentStatus/$statusId") -Path @('properties', 'status')) } catch { $armStatus = '' }
-            }
             $hostDoc = Get-Arm '/host/default/properties/status'
             $hostStatus = @{ State = [string](Get-CdProperty -Object $hostDoc -Path @('properties', 'state')); Errors = @(@(Get-CdProperty -Object $hostDoc -Path @('properties', 'errors')) | Where-Object { $null -ne $_ }) }
             $functionDoc = Get-Arm '/functions'
@@ -238,7 +233,7 @@ function Wait-Function([string]$PreviousDeploymentId, [string]$DeploymentId, [st
                     }
                 }
             }
-            $verdict = Get-FunctionVerifyVerdict -Kudu $kudu -PreviousDeploymentId $PreviousDeploymentId -DeploymentId $DeploymentId -DeploymentStatus $armStatus `
+            $verdict = Get-FunctionVerifyVerdict -Kudu $kudu -PreviousDeploymentId $PreviousDeploymentId -DeploymentId $DeploymentId `
                 -HostStatus $hostStatus -Functions $functions -ExpectedMd5 $ExpectedMd5 -ActiveMd5 $activeMd5 -ExpectedBuildId $ExpectedBuildId -ActiveBuildId $activeBuild
         } catch {
             $verdict = [pscustomobject]@{ Verdict = 'Pending'; Reason = "read failed: $(Remove-CdSensitiveText -Text $_.Exception.Message)"; Checks = $null }

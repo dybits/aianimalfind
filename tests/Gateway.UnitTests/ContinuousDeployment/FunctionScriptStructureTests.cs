@@ -274,4 +274,16 @@ public sealed class FunctionScriptStructureTests
         decision.ShouldBeLessThan(text.IndexOf("Get-AzAccessToken", StringComparison.Ordinal));
         Regex.Count(text, @"\$wrote = ").ShouldBe(1);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-023/US-3/S1")]
+    public void DeployFunctionApp_DoesNotPollADeploymentStatus_BecauseNoSuchRoleActionExists()
+    {
+        var text = Script("Deploy-FunctionApp.ps1");
+
+        text.ShouldNotContain("deploymentStatus", Case.Insensitive);
+        text.ShouldNotContain("-DeploymentStatus");
+        text.ShouldContain("Get-Arm '/host/default/properties/status'");
+        text.ShouldContain("Get-Arm '/functions'");
+    }
 }
