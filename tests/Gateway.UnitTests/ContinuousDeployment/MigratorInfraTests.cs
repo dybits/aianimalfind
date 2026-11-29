@@ -182,5 +182,7 @@ public sealed class MigratorInfraTests
 
         readme.ShouldContain("security/add-migrator.sql");
         readme.ShouldContain("security/verify-migrator.sql");
+        readme.ShouldContain("only after the identity's credential and lock exist"); // SEC-024-03
+        RepositoryFiles.Read("README.md").ShouldContain("SQL Status Reader` (two read actions, resource-group scope) is kept on purpose"); // SEC-024-05
     }
 }

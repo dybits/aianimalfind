@@ -1112,7 +1112,7 @@ The pipeline applies the EF Core migrations of the three databases (`auth`, `mai
   drops (an index, foreign key or check constraint that the same migration re-creates under the same name is expand), renames of tables and columns, narrowing, data changes, raw SQL that is not a plain view/trigger/spatial index, and any operation the tool does not know.
 - **Identity:** the tool signs in as the migrator identity (`sc-aianimalfind-dev-migrate`, workload identity federation, no secret) with the Azure CLI token. In each
   database that identity is a contained user in `db_ddladmin`, `db_datareader` and `db_datawriter` (plus `UNMASK` and `ALTER ANY MASK` in `auth` and `main`),
-  created by `db/security/add-migrator.sql`. It is not a server admin and cannot grant rights. Any change to this stage or to the identity's roles goes through an INFRA
+  created by `db/security/add-migrator.sql` (run only after the identity's federated credential and ReadOnly lock exist). It is not a server admin and has no GRANT or ALTER ROLE right; it is denied database DDL triggers, and `verify-migrator.sql` fails on a DDL trigger or an EXECUTE AS module. The custom Azure role `AIAnimalFind SQL Status Reader` (two read actions, resource-group scope) is kept on purpose: the Azure CLI sign-in of a workload-identity connection needs at least one role in the subscription to select it; the tool itself makes no Azure call. Any change to this stage or to the identity's roles goes through an INFRA
   request (`infra/pipeline-access.bicep`, applied by a human) or a reviewed pull request, never a portal edit.
 
 **Expand / contract rule (the app rollback does not roll the schema back):**
