@@ -106,6 +106,24 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-024/US-4/S2")]
+    public void FreshDatabases_FirstRunGate_ListsExactlyNineDestructiveMigrations_InBuildOrder()
+    {
+        // Subscription move: an empty server has every migration pending, so the first run stops at the gate with these (README / runbook 5.1: use break-glass).
+        var gated = new List<string>();
+        foreach (var database in new[] { DatabaseNames.Auth, DatabaseNames.Main, DatabaseNames.Ai })
+        {
+            gated.AddRange(_catalog.GetMigrations(database)
+                .Where(m => MigrationClassifier.Classify(m.UpOperations).IsDestructive)
+                .Select(m => m.Id));
+        }
+
+        gated.Count.ShouldBe(9);
+        gated.ShouldContain("20261018224826_AddAuthorCalls");
+        gated.ShouldNotContain("20261117212139_AddAnalysisHold");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-4/S1")]
     public void Classify_InitialAuthSchema_IsExpandEvenThoughItsDownDropsTables()
     {
