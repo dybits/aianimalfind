@@ -107,7 +107,7 @@ function Invoke-BearerRequest {
         [string]$OutFile = '',
         [int]$TimeoutSeconds = 600
     )
-    if (-not (Test-AllowedHost -Uri $Uri -NameSuffix $NameSuffix)) { throw 'the address is not on the allow-list of the function deploy' }
+    if (-not (Test-AllowedHost -Uri $Uri -NameSuffix $NameSuffix -Method $Method)) { throw 'the address is not on the allow-list of the function deploy' }
     $headers = @{ Authorization = "Bearer $Token" }
     if ($Uri -match '^https://[a-z0-9]+\.blob\.core\.windows\.net/') { $headers['x-ms-version'] = '2023-11-03' }
     $request = @{ Method = $Method; Uri = $Uri; Headers = $headers; SkipHttpErrorCheck = $true; MaximumRedirection = 0; TimeoutSec = $TimeoutSeconds }

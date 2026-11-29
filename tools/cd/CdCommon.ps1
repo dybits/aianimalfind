@@ -503,24 +503,40 @@ function Remove-CdSensitiveText {
 }
 
 function Test-AllowedHost {
-    <# The only URLs the CD scripts may call with a bearer token (decision 1 of the plan): the SCM site of the Function App and the
-       deploymentpackage container of its host storage. https only, default port, no user info, no fragment, no dot segments, no SAS query. #>
-    param([AllowNull()][AllowEmptyString()][string]$Uri, [Parameter(Mandatory)][string]$NameSuffix)
+    <# The only requests the CD scripts may send with a bearer token, per method (SEC-023-03):
+         POST      the SCM site: exactly /api/publish?RemoteBuild=false&Deployer=aianimalfind-cd
+         GET/HEAD  the deploymentpackage container of the host storage: the container list (restype=container&comp=list&prefix=<safe>) and /<container>/<name>
+       Everything else is refused (nothing is read from or posted to any other SCM path, no write to storage). https only, default port, no user info,
+       no fragment, no dot segments, no SAS query. ARM reads go through Invoke-AzRest (GET, exact path list), not through here. #>
+    param([AllowNull()][AllowEmptyString()][string]$Uri, [Parameter(Mandatory)][string]$NameSuffix, [Parameter(Mandatory)][ValidateSet('GET', 'HEAD', 'POST')][string]$Method)
     $names = Get-CdNames -NameSuffix $NameSuffix
     $raw = [string]$Uri
-    if ([string]::IsNullOrEmpty($raw) -or $raw -match '[\s\\@#]' -or $raw -match '(?i)%2e|%2f|%5c|%00' -or $raw -match '(^|/)\.\.?(/|\?|$)') { return $false }
+    if ([string]::IsNullOrEmpty($raw) -or $raw -match '[\s\@#]' -or $raw -match '(?i)%2e|%2f|%5c|%00' -or $raw -match '(^|/)\.\.?(/|\?|$)') { return $false }
     $u = $null
     if (-not [uri]::TryCreate($raw, [System.UriKind]::Absolute, [ref]$u)) { return $false }
     if ($u.Scheme -ne 'https' -or -not $u.IsDefaultPort -or -not [string]::IsNullOrEmpty($u.UserInfo) -or -not [string]::IsNullOrEmpty($u.Fragment)) { return $false }
     if ($u.Query -match '(?i)(^|[?&])(sig|sv|se|sp|sr|sas|token|key|code)=') { return $false }
+    # query as a map; a repeated key is refused
+    $query = @{}
+    foreach ($pair in @($u.Query.TrimStart('?') -split '&' | Where-Object { $_ -ne '' })) {
+        $kv = $pair -split '=', 2
+        if ($query.ContainsKey($kv[0])) { return $false }
+        $query[$kv[0]] = if ($kv.Count -gt 1) { $kv[1] } else { '' }
+    }
     $hostName = $u.Host.ToLowerInvariant()
     $scm = "$($names.FunctionApp).scm.azurewebsites.net"
     $blob = "$($names.HostStorage).blob.core.windows.net"
     if ($hostName -ceq $scm) {
-        return ($u.AbsolutePath -cmatch '^/api/[A-Za-z0-9._/-]*$')
+        if ($Method -ne 'POST' -or $u.AbsolutePath -cne '/api/publish') { return $false }
+        return ($query.Count -eq 2 -and $query['RemoteBuild'] -ceq 'false' -and $query['Deployer'] -ceq 'aianimalfind-cd')
     }
     if ($hostName -ceq $blob) {
-        return ($u.AbsolutePath -cmatch ('^/' + [regex]::Escape($names.DeploymentContainer) + '(/[A-Za-z0-9._-]+)?$'))
+        if ($Method -notin @('GET', 'HEAD')) { return $false }
+        $container = [regex]::Escape($names.DeploymentContainer)
+        if ($u.AbsolutePath -ceq "/$($names.DeploymentContainer)") {
+            return ($Method -eq 'GET' -and $query.Count -eq 3 -and $query['restype'] -ceq 'container' -and $query['comp'] -ceq 'list' -and $query.ContainsKey('prefix') -and $query['prefix'] -cmatch '^[A-Za-z0-9._-]*$')
+        }
+        return ($query.Count -eq 0 -and $u.AbsolutePath -cmatch ('^/' + $container + '/[A-Za-z0-9._-]+$'))
     }
     return $false
 }
