@@ -57,3 +57,70 @@ function Initialize-AzCli {
     }
     Invoke-AzJson -Arguments $extensionArgs -Raw | Out-Null
 }
+
+# ---------------------------------------------------------------------------------------------------------------------
+# FEAT-023 (ADR-0035): the three thin wrappers of the function deploy. Still the only file that talks to Azure or the network.
+# ---------------------------------------------------------------------------------------------------------------------
+
+function Get-AzSubscriptionId {
+    <# The id of the subscription the service connection signed in to (needed for ARM paths; never printed). #>
+    $id = [string](Get-CdProperty -Object (Invoke-AzJson -Arguments @('account', 'show', '--output', 'json')) -Path @('id'))
+    if ($id -cnotmatch '^[0-9a-fA-F-]{36}$') { throw 'the subscription id could not be read' }
+    return $id
+}
+
+function Invoke-AzRest {
+    <# GET only (the method is hard-coded). Only the allow-listed read paths below, none of which reveals a key. Returns parsed JSON; a 404 returns $null with -NullOn404. #>
+    param([Parameter(Mandatory)][string]$Url, [switch]$NullOn404)
+    # Allow-list of the exact read paths of the function deploy: the site, its functions, its host status, a deployment status, the Event Grid topic and subscription.
+    $allowed = '^https://management\.azure\.com/subscriptions/[0-9a-fA-F-]{36}/resourceGroups/[A-Za-z0-9._()-]{1,90}/providers/' +
+        '(Microsoft\.Web/sites/[a-z0-9-]{2,60}(/functions|/host/default/properties/status|/deploymentStatus/[A-Za-z0-9-]{1,64})?|' +
+        'Microsoft\.EventGrid/systemTopics/[a-z0-9-]{3,60}(/eventSubscriptions/[a-z0-9-]{3,60})?)\?api-version=[0-9a-z.-]{8,30}$'
+    if ($Url -cnotmatch $allowed) { throw 'the ARM address is not on the allow-list of the function deploy' }
+    try {
+        return Invoke-AzJson -Arguments @('rest', '--method', 'get', '--url', $Url, '--output', 'json')
+    } catch {
+        if ($NullOn404 -and $_.Exception.Message -match '\b404\b|ResourceNotFound|NotFound') { return $null }
+        throw
+    }
+}
+
+function Get-AzAccessToken {
+    <# Short-lived Entra token for one of two audiences. Registered as a secret first, never printed, never logged. #>
+    param([Parameter(Mandatory)][ValidateSet('https://management.azure.com/', 'https://storage.azure.com/')][string]$Resource)
+    $token = Invoke-AzJson -Arguments @('account', 'get-access-token', '--resource', $Resource, '--query', 'accessToken', '--output', 'tsv') -Raw
+    if ([string]::IsNullOrWhiteSpace($token) -or $token -match '\s') { throw 'the access token could not be read' }
+    [Console]::Out.WriteLine("##vso[task.setsecret]$token")
+    return $token
+}
+
+function Invoke-BearerRequest {
+    <# One HTTPS request with an Authorization: Bearer header, only to the allow-listed addresses (Test-AllowedHost). The header is built here
+       and never logged or returned. 4xx/5xx answers are returned as data (the caller applies its retry rule); a network error throws. #>
+    param(
+        [Parameter(Mandatory)][ValidateSet('GET', 'POST')][string]$Method,
+        [Parameter(Mandatory)][string]$Uri,
+        [Parameter(Mandatory)][string]$Token,
+        [Parameter(Mandatory)][string]$NameSuffix,
+        [string]$InFile = '',
+        [string]$ContentType = '',
+        [string]$OutFile = '',
+        [int]$TimeoutSeconds = 600
+    )
+    if (-not (Test-AllowedHost -Uri $Uri -NameSuffix $NameSuffix)) { throw 'the address is not on the allow-list of the function deploy' }
+    $headers = @{ Authorization = "Bearer $Token" }
+    if ($Uri -match '^https://[a-z0-9]+\.blob\.core\.windows\.net/') { $headers['x-ms-version'] = '2023-11-03' }
+    $request = @{ Method = $Method; Uri = $Uri; Headers = $headers; SkipHttpErrorCheck = $true; MaximumRedirection = 0; TimeoutSec = $TimeoutSeconds }
+    if ($InFile -ne '') { $request['InFile'] = $InFile }
+    if ($ContentType -ne '') { $request['ContentType'] = $ContentType }
+    if ($OutFile -ne '') { $request['OutFile'] = $OutFile; $request['PassThru'] = $true }
+    $response = Invoke-WebRequest @request
+    $header = { param($n) if ($response.Headers.ContainsKey($n)) { [string](@($response.Headers[$n])[0]) } else { '' } }
+    return [pscustomobject]@{
+        StatusCode   = [int]$response.StatusCode
+        ContentMd5   = (& $header 'Content-MD5')
+        Location     = (& $header 'Location')
+        DeploymentId = (& $header 'x-ms-deployment-id')
+        Body         = if ($OutFile -eq '') { [string]$response.Content } else { '' }
+    }
+}
