@@ -67,7 +67,7 @@ public static class MigratorApp
         }
         catch (Exception ex)
         {
-            log.Error($"unexpected {ex.GetType().Name}: {ex.Message}");
+            log.Error(Connection.SqlErrorMap.SafeText(ex));
             return ExitCodes.FailedAfterWrite;
         }
     }

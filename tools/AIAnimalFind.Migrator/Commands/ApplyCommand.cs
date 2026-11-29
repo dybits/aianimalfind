@@ -159,7 +159,7 @@ internal sealed class ApplyCommand
 
         var message = SqlErrorMap.Classify(exception) == SqlErrorKind.PermissionDenied
             ? SqlErrorMap.PermissionMessage(plan.Database)
-            : exception.Message;
+            : SqlErrorMap.SafeText(exception);
         return before with
         {
             Status = DatabaseStatus.Failed,

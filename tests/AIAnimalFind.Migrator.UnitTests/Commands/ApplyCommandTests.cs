@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AIAnimalFind.Migrator.Cli;
 using AIAnimalFind.Migrator.Commands;
+using AIAnimalFind.Migrator.Connection;
 using AIAnimalFind.Migrator.Model;
 using AIAnimalFind.Migrator.Planning;
 using Microsoft.Extensions.Time.Testing;
@@ -167,7 +168,9 @@ public sealed class ApplyCommandTests : IDisposable
         record.Databases[1].Status.ShouldBe(DatabaseStatus.Failed);
         record.Databases[1].FailedMigration.ShouldBe(MainNew);
         record.Databases[1].Error.ShouldNotBeNull();
-        record.Databases[1].Error!.ShouldContain("already an object");
+        record.Databases[1].Error!.ShouldBe("unexpected InvalidOperationException");
+        record.Databases[1].Error!.ShouldNotContain("already an object");
+        _output.ToString().ShouldNotContain("already an object");
         record.Databases[2].Status.ShouldBe(DatabaseStatus.NotAttempted);
         _connector.Sessions["ai"].MigrateCalls.ShouldBe(0);
         _output.ToString().ShouldContain($"main: migration {MainNew} failed");
@@ -338,5 +341,22 @@ public sealed class ApplyCommandTests : IDisposable
 
         exit.ShouldBe(2);
         _connector.Opened.ShouldBeEmpty();
+    }
+}
+
+public sealed class SafeTextTests
+{
+    [Fact]
+    [Trait("AC", "FEAT-024/US-2/S1")]
+    public void SafeText_NeverUsesTheMessageOfAnOrdinaryException()
+    {
+        SqlErrorMap.SafeText(new InvalidOperationException("duplicate key value is (user@example.com)")).ShouldBe("unexpected InvalidOperationException");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-2/S1")]
+    public void SafeText_KeepsTheMessageOfOurOwnFailure()
+    {
+        SqlErrorMap.SafeText(new MigratorFailure("permission denied for ai")).ShouldBe("permission denied for ai");
     }
 }

@@ -85,6 +85,23 @@ internal static class SqlErrorMap
         return null;
     }
 
+    /// <summary>
+    /// Text that is safe for the log, the run record and the summary: the message of our own failures, otherwise only the SQL error number or the exception
+    /// type. The message of a SQL or framework exception is never used (SQL Server messages can contain data values, for example a duplicate key value).
+    /// </summary>
+    public static string SafeText(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        if (exception is Model.MigratorFailure failure)
+        {
+            return failure.Message;
+        }
+
+        var number = NumberOf(exception);
+        return number is null ? $"unexpected {exception.GetType().Name}" : $"SQL error {number}";
+    }
+
     public static string PermissionMessage(string database) => $"permission denied for {database}";
 
     public static string FirewallMessage(string database) =>
