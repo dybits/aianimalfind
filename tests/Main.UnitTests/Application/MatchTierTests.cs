@@ -53,6 +53,25 @@ public sealed class MatchTierTests
 
     private static int[] Percents(VectorMatchPage page) => [.. page.Items.Select(i => i.ScorePercent)];
 
+    [Theory]
+    [Trait("AC", "FEAT-022/US-5/S1")]
+    [Trait("AC", "FEAT-022/US-1/S3")]
+    [InlineData(0.985, 0)]
+    [InlineData(0.963, 0)]
+    [InlineData(0.886, 0)]
+    [InlineData(0.750, 0)]
+    [InlineData(0.508, 0)]
+    [InlineData(0.187, 2)]
+    [InlineData(0.852, 0)]
+    [InlineData(0.729, 0)]
+    [InlineData(0.156, 2)]
+    [InlineData(0.607, 0)]
+    [InlineData(0.137, 2)]
+    [InlineData(0.788, 0)]
+    [InlineData(0.197, 1)] // shown as 20 %, so first reveal (story text says 10-20: tier follows the shown whole percentage, US-5 S7)
+    public void WorkedExampleScores_LandInTheTiersOfTheStory(double score, int tier) =>
+        VectorMatches.TierOf(VectorMatches.PercentOf(score), _borders).ShouldBe(tier);
+
     [Fact]
     [Trait("AC", "FEAT-022/US-5/S1")]
     public async Task Default_ShowsOnlyThirtyPercentAndMore_WithTheHiddenCount()
