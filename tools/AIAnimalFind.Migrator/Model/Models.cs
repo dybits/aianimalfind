@@ -15,6 +15,7 @@ internal sealed record Verdict(bool IsDestructive, IReadOnlyList<string> Reasons
 internal sealed record MigrationInfo(string Id, Verdict Verdict)
 {
     /// <summary>The name without the 14 digit timestamp prefix.</summary>
+    [JsonIgnore]
     public string Name => Id.Length > 15 && Id[14] == '_' ? Id[15..] : Id;
 }
 
