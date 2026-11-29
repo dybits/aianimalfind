@@ -124,6 +124,10 @@ public sealed class MigratorInfraTests
         branch.ShouldContain("GRANT UNMASK TO [$(Identity)];");
         branch.ShouldContain("GRANT ALTER ANY MASK TO [$(Identity)];");
         Regex.Count(sql, "UNMASK").ShouldBe(1);
+
+        // SEC-024-01: db_ddladmin could plant a database-level DDL trigger; the denial is in every database, outside the auth/main branch
+        sql.ShouldContain("DENY ALTER ANY DATABASE DDL TRIGGER TO [$(Identity)];", Case.Sensitive);
+        branch.ShouldNotContain("DENY");
         Regex.Count(sql, "ALTER ANY MASK").ShouldBe(1);
     }
 
@@ -160,6 +164,10 @@ public sealed class MigratorInfraTests
         sql.ShouldContain("STRING_SPLIT(@others");
         sql.ShouldContain("r.name = N'db_ddladmin'");
         sql.ShouldContain("THROW 50026");
+        sql.ShouldContain("FROM sys.triggers WHERE parent_class = 0"); // SEC-024-01
+        sql.ShouldContain("THROW 50027");
+        sql.ShouldContain("FROM sys.sql_modules WHERE execute_as_principal_id IS NOT NULL");
+        sql.ShouldContain("THROW 50028");
         sql.ShouldContain("IF @others LIKE N'$(%' SET @others = N'';"); // the "Others" variable is optional
         VerifyScript.ShouldContain("pass Others=\"\" to skip");
         Regex.IsMatch(sql, @"(?m)^\s*GO\s*$").ShouldBeFalse();

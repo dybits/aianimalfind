@@ -8,6 +8,7 @@
 -- No secret: the pipeline proves who it is with its managed identity (Entra token), the database knows it only as a user with these rights:
 --   - db_ddladmin   create, alter and drop objects (what a migration does)
 --   - db_datareader and db_datawriter   migrations that move data, and EF's own history table
+--   - DENY ALTER ANY DATABASE DDL TRIGGER (SEC-024-01): no database-level trigger can be planted
 --   - auth and main only: UNMASK and ALTER ANY MASK, because the masking migrations add/drop masks on e-mail columns and a
 --     migration that rebuilds a masked column has to read the real values (Gate 2 Q1 a). Never in ai (nothing there is masked).
 -- It is not a member of any owner, security or access administration role and gets no database-wide control right. The app, rollout, plan and
@@ -36,6 +37,10 @@ IF DATABASE_PRINCIPAL_ID(N'$(Identity)') IS NULL
 ALTER ROLE db_ddladmin ADD MEMBER [$(Identity)];
 ALTER ROLE db_datareader ADD MEMBER [$(Identity)];
 ALTER ROLE db_datawriter ADD MEMBER [$(Identity)];
+
+-- SEC-024-01: db_ddladmin includes the right to create database-level DDL triggers, which would run as the next person who changes the schema (for example the
+-- administrator running this script). The explicit denial wins over the role membership.
+DENY ALTER ANY DATABASE DDL TRIGGER TO [$(Identity)];
 
 IF DB_NAME() IN (N'auth', N'main')
 BEGIN

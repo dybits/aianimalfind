@@ -9,6 +9,7 @@
 --   - the migrator is in an owner, security or access administration role or has CONTROL,
 --   - the migrator has UNMASK / ALTER ANY MASK in ai, or lacks either one in auth or main,
 --   - the migrator is missing one of the three roles it needs,
+--   - the database holds a database-level DDL trigger, or a module runs EXECUTE AS a fixed principal (SEC-024-01: db_ddladmin could plant either),
 --   - any identity listed in "Others" is a member of db_ddladmin.
 SET NOCOUNT ON;
 
@@ -76,5 +77,12 @@ IF LEN(@others) > 0 AND EXISTS (
     JOIN sys.database_role_members rm ON rm.member_principal_id = m.principal_id
     JOIN sys.database_principals r ON r.principal_id = rm.role_principal_id AND r.name = N'db_ddladmin')
     THROW 50026, 'An application, rollout, plan or infra identity is a member of db_ddladmin.', 1;
+
+-- Guard 5 (SEC-024-01): nothing that would run as somebody else. No migration of this repository creates either.
+IF EXISTS (SELECT 1 FROM sys.triggers WHERE parent_class = 0)
+    THROW 50027, 'The database holds a database-level DDL trigger.', 1;
+
+IF EXISTS (SELECT 1 FROM sys.sql_modules WHERE execute_as_principal_id IS NOT NULL)
+    THROW 50028, 'A module runs EXECUTE AS a fixed principal.', 1;
 
 SELECT N'migrator checks passed' AS Result, DB_NAME() AS [Database];
