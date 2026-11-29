@@ -49,6 +49,7 @@ internal sealed class ApplyCommand
 
         var results = databases.ToDictionary(d => d, d => NotAttempted(d), StringComparer.Ordinal);
         var sessions = new List<(string Database, IDatabaseSession Session)>();
+        var writeStarted = false;
         try
         {
             // Phase 1, no write: open every database, read its history, plan again.
@@ -81,6 +82,7 @@ internal sealed class ApplyCommand
             }
 
             // Phase 2: apply in the fixed order, stop at the first failure.
+            writeStarted = true;
             var failed = false;
             for (var i = 0; i < databases.Count; i++)
             {
@@ -133,6 +135,11 @@ internal sealed class ApplyCommand
         {
             // Opening or reading a database failed: nothing has been applied yet.
             return Refuse(results, databases, failure.Message, recordDirectory, failure.ExitCode);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && !writeStarted)
+        {
+            // Anything else before the first write (a SQL error while reading the history, an unreadable plan): nothing was applied, so exit 2 with a record.
+            return Refuse(results, databases, SqlErrorMap.SafeText(ex), recordDirectory);
         }
         finally
         {

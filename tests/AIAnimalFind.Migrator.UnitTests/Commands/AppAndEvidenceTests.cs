@@ -199,6 +199,29 @@ public sealed class AdoApprovalEvidenceTests
 
     [Fact]
     [Trait("AC", "FEAT-024/US-4/S5")]
+    public async Task HasApproval_HttpClientTimeout_IsAMigratorFailure_NotACancellation()
+    {
+        var handler = new FakeHandler(_ => throw new TaskCanceledException("timed out"));
+
+        var failure = await Should.ThrowAsync<MigratorFailure>(() => Create(handler).HasApprovalAsync(CancellationToken.None));
+
+        failure.ExitCode.ShouldBe(2);
+        failure.Message.ShouldContain("not reachable");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-4/S5")]
+    public async Task HasApproval_CallerCancellation_StaysACancellation()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var handler = new FakeHandler(_ => throw new TaskCanceledException("cancelled", null, cancelled.Token));
+
+        await Should.ThrowAsync<TaskCanceledException>(() => Create(handler).HasApprovalAsync(cancelled.Token));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-4/S5")]
     public async Task HasApproval_AnswerFromAnotherHost_IsRefused()
     {
         var handler = new FakeHandler(request =>

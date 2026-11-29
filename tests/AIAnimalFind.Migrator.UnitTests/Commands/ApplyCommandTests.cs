@@ -331,6 +331,24 @@ public sealed class ApplyCommandTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-024/US-2/S1")]
+    public async Task Apply_UnexpectedExceptionWhileReadingTheHistory_IsExitTwo_WithARecord_AndNoSqlText()
+    {
+        AddPending("main", Fixtures.Expand(MainNew));
+        var plan = WritePlan();
+        _connector.OpenFailures["main"] = new InvalidOperationException("duplicate key value is (user@example.com)");
+
+        var exit = await RunAsync(plan);
+
+        exit.ShouldBe(2);
+        Record().Result.ShouldBe("refused");
+        _connector.Sessions.Values.ShouldAllBe(s => s.MigrateCalls == 0);
+        _output.ToString().ShouldContain("unexpected InvalidOperationException");
+        _output.ToString().ShouldNotContain("user@example.com");
+        _dir.Read("migration-record.json").ShouldNotContain("user@example.com");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-4/S1")]
     public async Task Apply_UnreadablePlan_FailsBeforeOpeningAnything()
     {

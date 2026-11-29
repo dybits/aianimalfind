@@ -68,8 +68,9 @@ internal sealed partial class AdoApprovalEvidence : IApprovalEvidence
         {
             response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
+            // Includes the HttpClient timeout, which surfaces as a TaskCanceledException.
             throw new MigratorFailure("the approval evidence could not be read (the run timeline is not reachable)");
         }
 
