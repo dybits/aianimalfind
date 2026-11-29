@@ -4,7 +4,7 @@
 --   sqlcmd -S <server>.database.windows.net -d <auth|main|ai> -G -I -b -i db/security/verify-migrator.sql ^
 --          -v Identity="<migrator identity>" Others="<app>,<rollout>,<plan>,<infra identity names, comma separated>"
 --
--- "Others" is optional (leave the variable out, or empty, to skip that check). The script has no GO and changes nothing. It prints the members of
+-- "Others" is optional: pass Others="" to skip that check (ODBC sqlcmd reports a variable that is not passed at all as an error). The script has no GO and changes nothing. It prints the members of
 -- the two powerful roles, the roles and database-level permissions of the migrator, and ends with an error if
 --   - the migrator is in an owner, security or access administration role or has CONTROL,
 --   - the migrator has UNMASK / ALTER ANY MASK in ai, or lacks either one in auth or main,

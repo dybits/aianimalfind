@@ -23,6 +23,10 @@ IF CAST(SERVERPROPERTY('EngineEdition') AS int) <> 5
 IF DB_NAME() NOT IN (N'auth', N'main', N'ai')
     THROW 50006, 'Run this script in the database auth, main or ai.', 1;
 
+-- The value must be a plain identity name: sqlcmd substitutes the text before the batch is parsed, so a quote would already break the batch, and ] is refused here.
+IF N'$(Identity)' LIKE N'%]%'
+    THROW 50008, 'Identity must be a plain name without brackets or quotes.', 1;
+
 IF N'$(Identity)' NOT LIKE N'id-aianimalfind-pipeline-migrate-%'
     THROW 50007, 'Identity must be the migrator identity (id-aianimalfind-pipeline-migrate-<env>-<suffix>).', 1;
 

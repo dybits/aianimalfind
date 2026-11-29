@@ -117,6 +117,7 @@ public sealed class MigratorInfraTests
         sql.ShouldContain("CREATE USER [$(Identity)] FROM EXTERNAL PROVIDER;");
         sql.ShouldContain("IF DATABASE_PRINCIPAL_ID(N'$(Identity)') IS NULL");
         sql.ShouldContain("EngineEdition");
+        sql.ShouldContain("IF N'$(Identity)' LIKE N'%]%'"); // nit: no bracket in the identity name
 
         // UNMASK / ALTER ANY MASK appear once each, both inside the auth/main branch
         var branch = Regex.Match(sql, @"IF DB_NAME\(\) IN \(N'auth', N'main'\)\s*BEGIN(.*?)END;", RegexOptions.Singleline).Groups[1].Value;
@@ -160,6 +161,7 @@ public sealed class MigratorInfraTests
         sql.ShouldContain("r.name = N'db_ddladmin'");
         sql.ShouldContain("THROW 50026");
         sql.ShouldContain("IF @others LIKE N'$(%' SET @others = N'';"); // the "Others" variable is optional
+        VerifyScript.ShouldContain("pass Others=\"\" to skip");
         Regex.IsMatch(sql, @"(?m)^\s*GO\s*$").ShouldBeFalse();
         Regex.IsMatch(sql, @"(?m)^\s*(CREATE|ALTER|DROP|GRANT|REVOKE|INSERT|UPDATE|DELETE)\b").ShouldBeFalse("the verify script changes nothing");
     }
