@@ -1,5 +1,6 @@
 # Decides which stages of the CD pipeline run (FEAT-020). Reads only the environment and the checked-out git history (fetchDepth 2).
-# Outputs (isOutput): appChanged, infraChanged, infraRequest, prId, deployMode. Values: BUILD_REASON, REDEPLOY_TAG, FORCE_INFRA.
+# Outputs (isOutput): appChanged, infraChanged, infraRequest, prId, deployMode, pipelineChanged, functionChanged, functionMode (FEAT-023).
+# Values: BUILD_REASON, REDEPLOY_TAG, REDEPLOY_FUNCTION_BUILD, FORCE_INFRA.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'CdCommon.ps1')
 
@@ -10,6 +11,7 @@ function Set-StageOutput([string]$Name, [string]$Value) {
 $reason = $env:BUILD_REASON
 if ([string]::IsNullOrEmpty($reason)) { $reason = 'Manual' }
 $redeployTag = $env:REDEPLOY_TAG
+$redeployFunctionBuild = $env:REDEPLOY_FUNCTION_BUILD
 $forceInfra = ($env:FORCE_INFRA -eq 'True' -or $env:FORCE_INFRA -eq 'true')
 
 # A manual run on a commit with no parent still works: the list is empty.
@@ -21,7 +23,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 try {
-    $areas = Get-ChangedAreas -Files $files -Reason $reason -RedeployTag $redeployTag -ForceInfra $forceInfra
+    $areas = Get-ChangedAreas -Files $files -Reason $reason -RedeployTag $redeployTag -ForceInfra $forceInfra -RedeployFunctionBuild $redeployFunctionBuild
 } catch {
     Write-Output "##vso[task.logissue type=error]$($_.Exception.Message)"
     exit 1
@@ -51,9 +53,12 @@ Set-StageOutput 'infraRequest' $infraRequest
 Set-StageOutput 'prId' $prId
 Set-StageOutput 'deployMode' $areas.Mode
 Set-StageOutput 'pipelineChanged' ([string]$areas.PipelineChanged)
-Write-Output "areas: app=$($areas.AppChanged) infra=$($areas.InfraChanged) mode=$($areas.Mode) reason=$reason"
+Set-StageOutput 'functionChanged' ([string]$areas.FunctionChanged)
+Set-StageOutput 'functionMode' $areas.FunctionMode
+Write-Output "areas: app=$($areas.AppChanged) infra=$($areas.InfraChanged) mode=$($areas.Mode) function=$($areas.FunctionChanged) functionMode=$($areas.FunctionMode) reason=$reason"
 
-if (-not $areas.AppChanged -and -not $areas.InfraChanged) {
+# The function's own skip text is written by its deploy step (Deploy-FunctionApp.ps1).
+if (-not $areas.AppChanged -and -not $areas.InfraChanged -and -not $areas.FunctionChanged) {
     $summary = Join-Path ([IO.Path]::GetTempPath()) 'deploy-skipped.md'
     Set-Content -LiteralPath $summary -Value 'Deploy skipped: no application change'
     Write-Output "##vso[task.uploadsummary]$summary"

@@ -151,16 +151,17 @@ public sealed class CdScriptTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S4")]
-    public void GetChangedAreas_ReadsOnlyTheEnvironment_AndSetsTheFiveOutputs()
+    [Trait("AC", "FEAT-023/US-1/S3")]
+    public void GetChangedAreas_ReadsOnlyTheEnvironment_AndSetsTheEightOutputs()
     {
         var text = Script("Get-ChangedAreas.ps1");
 
-        foreach (var variable in new[] { "BUILD_REASON", "REDEPLOY_TAG", "FORCE_INFRA" })
+        foreach (var variable in new[] { "BUILD_REASON", "REDEPLOY_TAG", "REDEPLOY_FUNCTION_BUILD", "FORCE_INFRA" })
         {
             text.ShouldContain("$env:" + variable);
         }
 
-        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged" })
+        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged", "functionChanged", "functionMode" })
         {
             text.ShouldContain($"Set-StageOutput '{output}'");
         }
