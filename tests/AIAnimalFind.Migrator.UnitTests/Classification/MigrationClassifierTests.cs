@@ -162,6 +162,18 @@ public sealed class MigrationClassifierTests
     [InlineData("DENY SELECT ON main.T TO public", false)]
     [InlineData("CREATE VIEW v AS SELECT * FROM sp_who", false)]
     [InlineData("INSERT INTO main.T VALUES (1)", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; ALTER ROLE db_owner ADD MEMBER [x]", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; ALTER AUTHORIZATION ON SCHEMA::main TO dbo", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; ALTER INDEX IX ON main.T DISABLE", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; ALTER USER u WITH LOGIN = x", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; DBCC SHRINKDATABASE (main)", false)]
+    [InlineData("CREATE VIEW v AS SELECT * FROM OPENROWSET(BULK 'x', SINGLE_BLOB) AS d", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; CREATE USER u WITHOUT LOGIN", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; create login l with password = 'x'", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; CREATE ROLE r", false)]
+    [InlineData("CREATE VIEW v AS SELECT 1; SET IDENTITY_INSERT main.T ON", false)]
+    [InlineData("CREATE OR ALTER VIEW v AS SELECT 1\nGO\nCREATE OR ALTER TRIGGER t ON main.T AFTER INSERT AS SELECT 1", true)]
+    [InlineData("CREATE OR ALTER VIEW v AS SELECT 1; ALTER VIEW w AS SELECT 2", false)]
     [Trait("AC", "FEAT-024/US-4/S2")]
     public void Classify_RawSql_IsExpandOnlyWhenAllowListedAndFreeOfForbiddenWords(string sql, bool expand)
     {

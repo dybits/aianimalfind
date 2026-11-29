@@ -48,7 +48,9 @@ internal static partial class SqlTextRules
             }
         }
 
-        var forbidden = ForbiddenWords().Match(text);
+        // Only the first statement of a batch is prefix-checked, so what may follow it is limited by words: every ALTER (role, authorization, index, user, table, ...)
+        // is forbidden except the one in "CREATE OR ALTER VIEW/TRIGGER".
+        var forbidden = ForbiddenWords().Match(CreateOrAlter().Replace(text, "CREATE $1"));
         if (forbidden.Success)
         {
             reason = "raw SQL contains '" + forbidden.Value + "'";
@@ -154,6 +156,9 @@ internal static partial class SqlTextRules
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
-    [GeneratedRegex(@"\b(DROP|DELETE|UPDATE|TRUNCATE|MERGE|EXEC|EXECUTE|GRANT|REVOKE|DENY|INTO|MASKED)\b|ALTER\s+TABLE|\bSP_|\bXP_", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"CREATE OR ALTER (VIEW|TRIGGER)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex CreateOrAlter();
+
+    [GeneratedRegex(@"\b(DROP|DELETE|UPDATE|TRUNCATE|MERGE|EXEC|EXECUTE|GRANT|REVOKE|DENY|INTO|MASKED|ALTER|DBCC|OPENROWSET|OPENDATASOURCE|OPENQUERY|BULK|IDENTITY_INSERT)\b|CREATE\s+(USER|LOGIN|ROLE)\b|\bSP_|\bXP_", RegexOptions.CultureInvariant)]
     private static partial Regex ForbiddenWords();
 }
