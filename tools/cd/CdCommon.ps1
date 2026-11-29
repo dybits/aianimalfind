@@ -24,8 +24,14 @@ function Get-CdNames {
         [pscustomobject]@{ Key = 'web'; Name = "ca-aianimalfind-web-$NameSuffix"; Repository = 'web'; Tier = 2; NeedsAlive = $true }
     )
     return [pscustomobject]@{
-        Environment = "cae-aianimalfind-$NameSuffix"
-        Apps        = $apps
+        Environment         = "cae-aianimalfind-$NameSuffix"
+        Apps                = $apps
+        # FEAT-023 (ADR-0035): same templates as infra/main.bicep (aiFunctionName, aiHostStorageName, aiSystemTopicName, subscriptionName)
+        FunctionApp         = "func-aianimalfind-$NameSuffix"
+        HostStorage         = 'stfnaianimalfind' + ($NameSuffix -replace '-', '')
+        DeploymentContainer = 'deploymentpackage'
+        SystemTopic         = "evgt-aianimalfind-st-$NameSuffix"
+        EventSubscription   = "evgs-aianimalfind-listingstate-$NameSuffix"
     }
 }
 
@@ -470,4 +476,398 @@ function Compare-WhatIfPlan {
     foreach ($x in $a) { if ($x -notin $b) { $differences += "- in plan only: $x" } }
     foreach ($x in $b) { if ($x -notin $a) { $differences += "+ in current only: $x" } }
     return [pscustomobject]@{ Equal = ($differences.Count -eq 0); Differences = $differences }
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Part 5: Function App (FEAT-023, ADR-0035). Same rules as above: pure, no az, no network, no file write.
+# ---------------------------------------------------------------------------------------------------------------------
+
+$script:FunctionRequired = @('ListingStateTrigger', 'DailyMaintenance')
+$script:FunctionResults = @('Deployed', 'AlreadyOnBuild', 'SkippedNewerLive', 'Skipped', 'RolledBack', 'RollbackFailed', 'Failed', 'NotStarted')
+$script:ManualBaseline = 'manual-baseline'
+
+function Assert-BuildId {
+    param([AllowNull()][AllowEmptyString()][string]$BuildId, [string]$What = 'Build id')
+    Assert-Tag -Tag $BuildId -What $What
+}
+
+function Remove-CdSensitiveText {
+    <# Free text that reaches a record, summary or log: no logging command, no URL query, no token, no key=value secret. #>
+    param([AllowNull()][AllowEmptyString()][string]$Text)
+    $t = Remove-CdLogCommands -Text $Text
+    $t = $t -replace '(?i)(https?://[^\s?"<>]*)\?[^\s"<>]*', '$1'
+    $t = $t -replace 'eyJ[A-Za-z0-9_-]{8,}(\.[A-Za-z0-9_-]*){1,2}', '[token]'
+    $t = $t -replace '(?i)\b(sig|token|key|password|secret|code|authorization)\s*[=:]\s*\S+', '$1=[removed]'
+    $t = $t -replace '(?i)bearer\s+\S+', 'bearer [removed]'
+    return $t
+}
+
+function Test-AllowedHost {
+    <# The only URLs the CD scripts may call with a bearer token (decision 1 of the plan): the SCM site of the Function App and the
+       deploymentpackage container of its host storage. https only, default port, no user info, no fragment, no dot segments, no SAS query. #>
+    param([AllowNull()][AllowEmptyString()][string]$Uri, [Parameter(Mandatory)][string]$NameSuffix)
+    $names = Get-CdNames -NameSuffix $NameSuffix
+    $raw = [string]$Uri
+    if ([string]::IsNullOrEmpty($raw) -or $raw -match '[\s\\@#]' -or $raw -match '(?i)%2e|%2f|%5c|%00' -or $raw -match '(^|/)\.\.?(/|\?|$)') { return $false }
+    $u = $null
+    if (-not [uri]::TryCreate($raw, [System.UriKind]::Absolute, [ref]$u)) { return $false }
+    if ($u.Scheme -ne 'https' -or -not $u.IsDefaultPort -or -not [string]::IsNullOrEmpty($u.UserInfo) -or -not [string]::IsNullOrEmpty($u.Fragment)) { return $false }
+    if ($u.Query -match '(?i)(^|[?&])(sig|sv|se|sp|sr|sas|token|key|code)=') { return $false }
+    $hostName = $u.Host.ToLowerInvariant()
+    $scm = "$($names.FunctionApp).scm.azurewebsites.net"
+    $blob = "$($names.HostStorage).blob.core.windows.net"
+    if ($hostName -ceq $scm) {
+        return ($u.AbsolutePath -cmatch '^/api/[A-Za-z0-9._/-]*$')
+    }
+    if ($hostName -ceq $blob) {
+        return ($u.AbsolutePath -cmatch ('^/' + [regex]::Escape($names.DeploymentContainer) + '(/[A-Za-z0-9._-]+)?$'))
+    }
+    return $false
+}
+
+function Test-ScmHost {
+    <# Picks the Repository host from the site's hostNameSslStates and checks it belongs to this site. Returns the host name or throws. #>
+    param([AllowNull()]$HostNameSslStates, [Parameter(Mandatory)][string]$SiteName)
+    $candidates = @(@($HostNameSslStates) | Where-Object { $null -ne $_ -and [string](Get-CdProperty -Object $_ -Path @('hostType')) -eq 'Repository' })
+    if ($candidates.Count -ne 1) { throw 'the SCM host of the function app could not be determined' }
+    $name = ([string](Get-CdProperty -Object $candidates[0] -Path @('name'))).ToLowerInvariant()
+    if ($name -cnotmatch ('^' + [regex]::Escape($SiteName.ToLowerInvariant()) + '\.scm\.azurewebsites\.net$')) {
+        throw 'the SCM host of the function app is not the scm.azurewebsites.net host of this site'
+    }
+    return $name
+}
+
+function Get-KuduStateBlobName {
+    <# Exactly one kudu-state-*.json in the container, else an error (the format is undocumented: doubt = red before any write). #>
+    param([AllowEmptyCollection()][AllowNull()][string[]]$BlobNames)
+    $found = @(@($BlobNames) | Where-Object { $_ -cmatch '^kudu-state-[A-Za-z0-9._-]+\.json$' })
+    if ($found.Count -ne 1) { throw 'cannot find the active deployment (expected exactly one kudu-state file)' }
+    return [string]$found[0]
+}
+
+function ConvertFrom-BlobListXml {
+    <# Blob names of a List Blobs response (XML). DTD processing is prohibited. #>
+    param([AllowNull()][AllowEmptyString()][string]$Xml)
+    $text = ([string]$Xml).TrimStart([char]0xFEFF)
+    if ([string]::IsNullOrWhiteSpace($text)) { return , @() }
+    $settings = [System.Xml.XmlReaderSettings]::new()
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+    $doc = [System.Xml.XmlDocument]::new()
+    try {
+        $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($text), $settings)
+        try { $doc.Load($reader) } finally { $reader.Dispose() }
+    } catch {
+        throw 'the blob list is not valid XML'
+    }
+    $names = @($doc.SelectNodes('//Blobs/Blob/Name') | ForEach-Object { [string]$_.InnerText })
+    return , $names
+}
+
+function ConvertFrom-KuduState {
+    <# ActiveDeploymentId, LatestDeploymentId and Status (case-insensitive); everything else is ignored. Missing field = ''. #>
+    param([AllowNull()][AllowEmptyString()][string]$Json)
+    $text = ([string]$Json).TrimStart([char]0xFEFF).Trim()
+    if ([string]::IsNullOrEmpty($text)) { throw 'cannot read the active deployment (empty state)' }
+    try { $doc = $text | ConvertFrom-Json } catch { throw 'cannot read the active deployment (state is not JSON)' }
+    if ($null -eq $doc -or $doc -isnot [System.Management.Automation.PSCustomObject]) { throw 'cannot read the active deployment (state is not an object)' }
+    $read = {
+        param($name, [bool]$isId)
+        $v = Get-CdProperty -Object $doc -Path @($name)
+        $v = if ($null -eq $v) { '' } else { [string]$v }
+        if ($isId -and $v -ne '' -and $v -cnotmatch '^[A-Za-z0-9-]{1,64}$') { throw "cannot read the active deployment ($name is not an id)" }
+        if (-not $isId -and $v.Length -gt 64) { $v = $v.Substring(0, 64) }
+        return $v
+    }
+    return [pscustomobject]@{
+        ActiveDeploymentId = (& $read 'ActiveDeploymentId' $true)
+        LatestDeploymentId = (& $read 'LatestDeploymentId' $true)
+        Status             = (Remove-CdSensitiveText -Text (& $read 'Status' $false))
+    }
+}
+
+function Get-PackageIdentity {
+    <# aianimalfind-build.json text -> buildId, or manual-baseline when the marker is absent or not valid. #>
+    param([AllowNull()][AllowEmptyString()][string]$MarkerText)
+    $text = ([string]$MarkerText).TrimStart([char]0xFEFF).Trim()
+    if ($text -eq '') { return $script:ManualBaseline }
+    try { $doc = $text | ConvertFrom-Json } catch { return $script:ManualBaseline }
+    if ($doc -isnot [System.Management.Automation.PSCustomObject]) { return $script:ManualBaseline }
+    $id = Get-CdProperty -Object $doc -Path @('buildId')
+    if ($null -eq $id -or -not (Test-ImageTag -Tag ([string]$id))) { return $script:ManualBaseline }
+    return [string]$id
+}
+
+function Compare-PackageMd5 {
+    <# Base64 Content-MD5 of the active blob against the expected one. Case-sensitive (base64 is). #>
+    param([AllowNull()][AllowEmptyString()][string]$Actual, [AllowNull()][AllowEmptyString()][string]$Expected)
+    $pattern = '^[A-Za-z0-9+/]{22}==$'
+    if ([string]$Actual -cnotmatch $pattern -or [string]$Expected -cnotmatch $pattern) { return $false }
+    return ([string]$Actual -ceq [string]$Expected)
+}
+
+function Test-FunctionPublishRetryable {
+    <# 5xx, 429 and 409 "deployment in progress" are retried (twice); everything else is final. #>
+    param([int]$StatusCode, [AllowNull()][AllowEmptyString()][string]$Body = '')
+    if ($StatusCode -ge 500 -and $StatusCode -le 599) { return $true }
+    if ($StatusCode -eq 429) { return $true }
+    return ($StatusCode -eq 409 -and ([string]$Body) -match '(?i)in progress')
+}
+
+function New-BuildMarker {
+    <# Content of aianimalfind-build.json at the package root (BR-5: no app setting is written, the version travels in the package). #>
+    param([Parameter(Mandatory)][string]$BuildId, [Parameter(Mandatory)][string]$Commit, [Parameter(Mandatory)][string]$CreatedUtc)
+    Assert-BuildId -BuildId $BuildId
+    if ($Commit -cnotmatch '^[0-9a-f]{7,64}$') { throw 'Commit is not a hex commit id.' }
+    if ($CreatedUtc -cnotmatch '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$') { throw 'CreatedUtc is not a UTC timestamp.' }
+    return ([ordered]@{ buildId = $BuildId; commit = $Commit; createdUtc = $CreatedUtc } | ConvertTo-Json -Compress)
+}
+
+function New-PackageInfo {
+    <# function.json next to function.zip: what the deploy and the verify compare against. #>
+    param([Parameter(Mandatory)][string]$BuildId, [Parameter(Mandatory)][string]$Commit, [Parameter(Mandatory)][string]$Sha256, [Parameter(Mandatory)][string]$Md5Base64, [Parameter(Mandatory)][long]$Size)
+    Assert-BuildId -BuildId $BuildId
+    if ($Commit -cnotmatch '^[0-9a-f]{7,64}$') { throw 'Commit is not a hex commit id.' }
+    if ($Sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Sha256 is not a lower-case hex hash.' }
+    if ($Md5Base64 -cnotmatch '^[A-Za-z0-9+/]{22}==$') { throw 'Md5Base64 is not a base64 MD5.' }
+    if ($Size -le 0) { throw 'Size must be positive.' }
+    return [pscustomobject][ordered]@{ buildId = $BuildId; commit = $Commit; sha256 = $Sha256; md5Base64 = $Md5Base64; size = $Size }
+}
+
+function Get-FunctionDeployVerdict {
+    <# Deploy | AlreadyOnBuild | SkippedNewerLive. ActiveBuildId may be a build id, manual-baseline or empty (then the package is replaced).
+       Deploy mode never goes back to an older build; Redeploy (a human asked) may. #>
+    param(
+        [AllowNull()][AllowEmptyString()][string]$ActiveBuildId,
+        [Parameter(Mandatory)][string]$TargetBuildId,
+        [ValidateSet('Deploy', 'Redeploy')][string]$Mode = 'Deploy'
+    )
+    Assert-BuildId -BuildId $TargetBuildId -What 'Target build id'
+    if (-not (Test-ImageTag -Tag $ActiveBuildId)) { return 'Deploy' }
+    $active = [long]$ActiveBuildId
+    $target = [long]$TargetBuildId
+    if ($active -eq $target) { return 'AlreadyOnBuild' }
+    if ($active -gt $target -and $Mode -ne 'Redeploy') { return 'SkippedNewerLive' }
+    return 'Deploy'
+}
+
+function Get-FunctionVerifyVerdict {
+    <# Healthy | Pending | Failed for the function app after a publish. Plain objects in, so the tests build them inline:
+       Kudu {ActiveDeploymentId, Status}; DeploymentStatus = ARM deploymentStatus text or empty (best effort, never a failure when unreadable);
+       HostStatus {State, Errors[]} or $null; Functions [{Name, IsDisabled}]; version = ActiveMd5 against ExpectedMd5, else ActiveBuildId against ExpectedBuildId.
+       Pending = "not yet" (the script keeps polling until its deadline and then fails with the last reason). #>
+    param(
+        [Parameter(Mandatory)]$Kudu,
+        [AllowNull()][AllowEmptyString()][string]$PreviousDeploymentId = '',
+        [AllowNull()][AllowEmptyString()][string]$DeploymentId = '',
+        [AllowNull()][AllowEmptyString()][string]$DeploymentStatus = '',
+        [AllowNull()]$HostStatus = $null,
+        [AllowNull()][AllowEmptyCollection()]$Functions = @(),
+        [AllowNull()][AllowEmptyString()][string]$ExpectedMd5 = '',
+        [AllowNull()][AllowEmptyString()][string]$ActiveMd5 = '',
+        [AllowNull()][AllowEmptyString()][string]$ExpectedBuildId = '',
+        [AllowNull()][AllowEmptyString()][string]$ActiveBuildId = ''
+    )
+    $checks = [ordered]@{ deploy = 'Pending'; host = 'Pending'; functions = 'Pending'; version = 'NotChecked' }
+    $reasons = [ordered]@{}
+
+    # --- deploy: the new package is the active one and complete ---
+    $active = [string](Get-CdProperty -Object $Kudu -Path @('ActiveDeploymentId'))
+    $status = [string](Get-CdProperty -Object $Kudu -Path @('Status'))
+    $armStatus = [string]$DeploymentStatus
+    if ($armStatus -match '(?i)failed$') {
+        $checks.deploy = 'Failed'; $reasons.deploy = "deployment status $(Remove-CdSensitiveText -Text $armStatus)"
+    } elseif ($status -match '(?i)fail') {
+        $checks.deploy = 'Failed'; $reasons.deploy = "deployment state $(Remove-CdSensitiveText -Text $status)"
+    } elseif ([string]::IsNullOrEmpty($active)) {
+        $reasons.deploy = 'no active deployment is named yet'
+    } elseif (-not [string]::IsNullOrEmpty($DeploymentId) -and $active -cne $DeploymentId) {
+        $reasons.deploy = 'the new deployment is not the active one yet'
+    } elseif ([string]::IsNullOrEmpty($DeploymentId) -and $active -ceq [string]$PreviousDeploymentId) {
+        $reasons.deploy = 'the active deployment has not changed yet'
+    } elseif ($status -match '(?i)(progress|pending|building|deploying|starting|queued)') {
+        $reasons.deploy = "deployment state $(Remove-CdSensitiveText -Text $status)"
+    } elseif ($armStatus -ne '' -and $armStatus -cne 'RuntimeSuccessful') {
+        $reasons.deploy = "deployment status $(Remove-CdSensitiveText -Text $armStatus)"
+    } else {
+        $checks.deploy = 'Passed'
+    }
+
+    # --- version: only meaningful once the new package is the active one ---
+    if ($checks.deploy -eq 'Passed') {
+        if (-not [string]::IsNullOrEmpty($ExpectedMd5) -and -not [string]::IsNullOrEmpty($ActiveMd5)) {
+            if (Compare-PackageMd5 -Actual $ActiveMd5 -Expected $ExpectedMd5) { $checks.version = 'Passed' } else { $checks.version = 'Failed'; $reasons.version = 'deployed version mismatch (package hash differs)' }
+        } elseif (-not [string]::IsNullOrEmpty($ExpectedBuildId) -and -not [string]::IsNullOrEmpty($ActiveBuildId)) {
+            if ($ActiveBuildId -ceq $ExpectedBuildId) { $checks.version = 'Passed' } else { $checks.version = 'Failed'; $reasons.version = "deployed version mismatch (expected build $(Remove-CdSensitiveText -Text $ExpectedBuildId), found $(Remove-CdSensitiveText -Text $ActiveBuildId))" }
+        } else {
+            $checks.version = 'Failed'; $reasons.version = 'deployed version cannot be read'
+        }
+    }
+
+    # --- host ---
+    $state = [string](Get-CdProperty -Object $HostStatus -Path @('State'))
+    $errors = @(@(Get-CdProperty -Object $HostStatus -Path @('Errors')) | Where-Object { $null -ne $_ -and [string]$_ -ne '' })
+    if ($null -eq $HostStatus -or $state -eq '') {
+        $reasons.host = 'host not running (state unknown)'
+    } elseif ($state -eq 'Error') {
+        $checks.host = 'Failed'; $reasons.host = 'host not running (state Error)'
+    } elseif ($state -ne 'Running') {
+        $reasons.host = "host not running (state $(Remove-CdSensitiveText -Text $state))"
+    } elseif ($errors.Count -gt 0) {
+        $first = Remove-CdSensitiveText -Text ([string]$errors[0])
+        if ($first.Length -gt 200) { $first = $first.Substring(0, 200) }
+        $checks.host = 'Failed'; $reasons.host = "host reports $($errors.Count) error(s): $first"
+    } else {
+        $checks.host = 'Passed'
+    }
+
+    # --- functions: listed and enabled ---
+    $list = @(@($Functions) | Where-Object { $null -ne $_ })
+    $missing = @()
+    $disabled = @()
+    foreach ($name in $script:FunctionRequired) {
+        $match = @($list | Where-Object { [string](Get-CdProperty -Object $_ -Path @('Name')) -ceq $name })
+        if ($match.Count -eq 0) { $missing += $name; continue }
+        $isDisabled = Get-CdProperty -Object $match[0] -Path @('IsDisabled')
+        if ($isDisabled -eq $true -or [string]$isDisabled -eq 'True') { $disabled += $name }
+    }
+    if ($disabled.Count -gt 0) {
+        $checks.functions = 'Failed'; $reasons.functions = "function disabled: $($disabled -join ', ')"
+    } elseif ($missing.Count -gt 0) {
+        $reasons.functions = "function missing: $($missing -join ', ')"
+    } else {
+        $checks.functions = 'Passed'
+    }
+
+    $verdict = 'Healthy'
+    $reason = 'deployed, host running, functions listed and enabled, version matches'
+    $failed = @($checks.Keys | Where-Object { $checks[$_] -eq 'Failed' })
+    $pending = @($checks.Keys | Where-Object { $checks[$_] -eq 'Pending' })
+    if ($failed.Count -gt 0) {
+        $verdict = 'Failed'; $reason = [string]$reasons[$failed[0]]
+    } elseif ($pending.Count -gt 0) {
+        $verdict = 'Pending'; $reason = [string]$reasons[$pending[0]]
+    }
+    return [pscustomobject]@{ Verdict = $verdict; Reason = $reason; Checks = [pscustomobject]$checks }
+}
+
+function Test-EventGridVerdict {
+    <# Ok / Reason for the blob-created event subscription (read only, never the key-revealing getFullUrl). Subscription = the ARM GET document or $null. #>
+    param([AllowNull()]$Subscription, [Parameter(Mandatory)][string]$DefaultHostName)
+    function New-EgResult([bool]$Ok, [string]$Reason) { [pscustomobject]@{ Ok = $Ok; Reason = $Reason } }
+    if ($null -eq $Subscription) { return New-EgResult $false 'the event subscription does not exist' }
+    $prov = [string](Get-CdProperty -Object $Subscription -Path @('properties', 'provisioningState'))
+    if ($prov -ne 'Succeeded') {
+        $hint = if ($prov -eq 'AwaitingManualAction') { ' (the validation handshake is not completed)' } else { '' }
+        return New-EgResult $false ("provisioningState is '$(Remove-CdSensitiveText -Text $prov)', expected Succeeded$hint")
+    }
+    $type = [string](Get-CdProperty -Object $Subscription -Path @('properties', 'destination', 'endpointType'))
+    if ($type -ne 'WebHook') { return New-EgResult $false "endpoint type is '$(Remove-CdSensitiveText -Text $type)', expected WebHook" }
+    $base = ([string](Get-CdProperty -Object $Subscription -Path @('properties', 'destination', 'properties', 'endpointBaseUrl')))
+    $base = ($base -split '\?')[0]
+    $expected = "https://$($DefaultHostName.ToLowerInvariant())/runtime/webhooks/blobs"
+    if ($base.ToLowerInvariant() -cne $expected) { return New-EgResult $false 'the webhook base URL is not the function app blob webhook' }
+    $prefix = [string](Get-CdProperty -Object $Subscription -Path @('properties', 'filter', 'subjectBeginsWith'))
+    if (-not $prefix.EndsWith('/containers/listing-state/blobs/', [StringComparison]::Ordinal)) {
+        return New-EgResult $false 'the subject filter does not end with /containers/listing-state/blobs/'
+    }
+    return New-EgResult $true 'subscription is Succeeded, WebHook, targets the function app blob webhook and the listing-state container'
+}
+
+function Get-FunctionRollbackPlan {
+    <# What the Rollback job does and how the run ends (architecture 1.6). Order: function back, apps back, Event Grid re-check.
+       The apps always go back when this run wrote them, even if the function rollback failed (Q2). The result inputs are
+       Succeeded | Failed | NotRun and only matter for the outcome. #>
+    param(
+        [bool]$FunctionWriteStarted,
+        [bool]$AppsWritten,
+        [ValidateSet('Succeeded', 'Failed', 'NotRun')][string]$FunctionBack = 'NotRun',
+        [ValidateSet('Succeeded', 'Failed', 'NotRun')][string]$AppsBack = 'NotRun',
+        [ValidateSet('Succeeded', 'Failed', 'NotRun')][string]$EventGridRecheck = 'NotRun'
+    )
+    $actions = @()
+    if ($FunctionWriteStarted) { $actions += 'FunctionBack' }
+    if ($AppsWritten) { $actions += 'AppsBack' }
+    if ($FunctionWriteStarted) { $actions += 'EventGridRecheck' }
+    $results = @{ FunctionBack = $FunctionBack; AppsBack = $AppsBack; EventGridRecheck = $EventGridRecheck }
+    $outcome = 'RolledBack'
+    $label = 'ROLLED BACK'
+    if ($actions.Count -eq 0) {
+        $outcome = 'NothingToRollBack'; $label = 'NOTHING TO ROLL BACK'
+    } else {
+        $failedActions = @($actions | Where-Object { $results[$_] -ne 'Succeeded' })
+        if ($failedActions -contains 'FunctionBack') {
+            $outcome = 'ROLLBACK FAILED'
+        } elseif ($failedActions -contains 'AppsBack') {
+            $outcome = if ($actions -contains 'FunctionBack') { 'ROLLBACK INCOMPLETE' } else { 'ROLLBACK FAILED' }
+        } elseif ($failedActions.Count -gt 0) {
+            $outcome = 'ROLLBACK INCOMPLETE'
+        }
+        if ($outcome -ne 'RolledBack') { $label = "$outcome - manual action needed" }
+    }
+    return [pscustomobject]@{ Actions = $actions; Outcome = $outcome; Label = $label; Red = ($outcome -notin @('RolledBack', 'NothingToRollBack')) }
+}
+
+function New-FunctionRecord {
+    <# Builds the function record from NAMED fields only (same rule as New-DeployRecord). Every free-text field is cleaned. #>
+    param([Parameter(Mandatory)]$Context, [Parameter(Mandatory)]$Function)
+    function Field($o, [string]$n) { $v = Get-CdProperty -Object $o -Path @($n); if ($null -eq $v) { '' } else { Remove-CdSensitiveText -Text ([string]$v) } }
+    $result = Field $Function 'result'
+    if ($result -notin $script:FunctionResults) { throw "result '$result' is not allowed" }
+    $checks = Get-CdProperty -Object $Function -Path @('checks')
+    $writeStarted = Get-CdProperty -Object $Function -Path @('writeStarted')
+    return [pscustomobject][ordered]@{
+        runId        = Field $Context 'runId'
+        buildNumber  = Field $Context 'buildNumber'
+        commit       = Field $Context 'commit'
+        prId         = (([string](Get-CdProperty -Object $Context -Path @('prId'))) -replace '[^0-9]', '')
+        requestedFor = Field $Context 'requestedFor'
+        function     = [ordered]@{
+            mode                 = Field $Function 'mode'
+            previousDeploymentId = Field $Function 'previousDeploymentId'
+            previousBuildId      = Field $Function 'previousBuildId'
+            previousMd5          = Field $Function 'previousMd5'
+            targetBuildId        = Field $Function 'targetBuildId'
+            targetCommit         = Field $Function 'targetCommit'
+            targetSha256         = Field $Function 'targetSha256'
+            deploymentId         = Field $Function 'deploymentId'
+            writeStarted         = ($writeStarted -eq $true -or [string]$writeStarted -eq 'True')
+            start                = Field $Function 'start'
+            end                  = Field $Function 'end'
+            checks               = [ordered]@{
+                deploy    = Field $checks 'deploy'
+                host      = Field $checks 'host'
+                functions = Field $checks 'functions'
+                version   = Field $checks 'version'
+                eventGrid = Field $checks 'eventGrid'
+            }
+            result       = $result
+            skipReason   = Field $Function 'skipReason'
+        }
+    }
+}
+
+function ConvertTo-FunctionSummary {
+    param([Parameter(Mandatory)]$Record)
+    $f = $Record.function
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add("## Function app $($f.mode) - run $($Record.runId)")
+    $lines.Add('')
+    $lines.Add("Commit $($Record.commit), PR $($Record.prId), requested by $($Record.requestedFor)")
+    $lines.Add('')
+    if ($f.result -eq 'Skipped') {
+        $lines.Add("Function deploy skipped: $($f.skipReason)")
+        return ($lines -join "`n")
+    }
+    $lines.Add("Build before: $($f.previousBuildId), build after: $($f.targetBuildId), result: $($f.result)")
+    if ($f.result -eq 'SkippedNewerLive') { $lines.Add('Superseded by a newer build: nothing was written.') }
+    if ($f.result -eq 'AlreadyOnBuild') { $lines.Add('The target build is already live: nothing was written.') }
+    $lines.Add('')
+    $lines.Add('| Check | Result |')
+    $lines.Add('|---|---|')
+    foreach ($name in 'deploy', 'host', 'functions', 'version', 'eventGrid') {
+        $lines.Add("| $name | $($f.checks.$name) |")
+    }
+    if ($f.skipReason -ne '') { $lines.Add(''); $lines.Add("Note: $($f.skipReason)") }
+    return ($lines -join "`n")
 }
