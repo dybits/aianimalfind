@@ -73,6 +73,8 @@ public sealed class CdCommonFunctionParsingTests
     [InlineData("https://stdlaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/a.zip", "GET", false)]
     [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/a.zip?sv=2022&sig=abc", "GET", false)]
     [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage#x", "GET", false)]
+    [InlineData(@"https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api\publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData(@"https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/..\azure-webjobs-secrets\x", "GET", false)]
     [InlineData("", "GET", false)]
     [InlineData("not a url", "GET", false)]
     [Trait("AC", "SEC-023-03")]

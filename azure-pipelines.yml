@@ -382,7 +382,7 @@ stages:
                   # Step A: the four apps (FEAT-020, unchanged script). Skipped when only the function changed or was asked for.
                   - task: AzureCLI@2
                     displayName: Update the images and verify
-                    condition: eq(variables.appChanged, 'True')
+                    condition: and(succeeded(), eq(variables.appChanged, 'True'))
                     env:
                       RESOURCE_GROUP: $(ResourceGroup)
                       NAME_SUFFIX: $(NameSuffix)

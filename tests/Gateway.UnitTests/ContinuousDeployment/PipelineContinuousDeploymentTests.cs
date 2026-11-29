@@ -201,7 +201,8 @@ public sealed class PipelineContinuousDeploymentTests
         c.ShouldBeGreaterThan(b);
         publish.ShouldBeGreaterThan(c);
 
-        rollout.ShouldContain("condition: eq(variables.appChanged, 'True')");
+        // SEC-023-09: a refused provenance check stops the app rollout too.
+        rollout.ShouldContain("condition: and(succeeded(), eq(variables.appChanged, 'True'))");
         rollout.ShouldContain("condition: and(in(variables['Agent.JobStatus'], 'Succeeded', 'SucceededWithIssues'), eq(variables.functionChanged, 'True'))");
         rollout.ShouldContain("condition: and(in(variables['Agent.JobStatus'], 'Succeeded', 'SucceededWithIssues'), eq(variables['functionStep.executed'], 'True'))");
         rollout.ShouldContain("name: functionStep");

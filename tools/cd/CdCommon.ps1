@@ -511,7 +511,7 @@ function Test-AllowedHost {
     param([AllowNull()][AllowEmptyString()][string]$Uri, [Parameter(Mandatory)][string]$NameSuffix, [Parameter(Mandatory)][ValidateSet('GET', 'HEAD', 'POST')][string]$Method)
     $names = Get-CdNames -NameSuffix $NameSuffix
     $raw = [string]$Uri
-    if ([string]::IsNullOrEmpty($raw) -or $raw -match '[\s\@#]' -or $raw -match '(?i)%2e|%2f|%5c|%00' -or $raw -match '(^|/)\.\.?(/|\?|$)') { return $false }
+    if ([string]::IsNullOrEmpty($raw) -or $raw -match '[\s\\@#]' -or $raw -match '(?i)%2e|%2f|%5c|%00' -or $raw -match '(^|/)\.\.?(/|\?|$)') { return $false }
     $u = $null
     if (-not [uri]::TryCreate($raw, [System.UriKind]::Absolute, [ref]$u)) { return $false }
     if ($u.Scheme -ne 'https' -or -not $u.IsDefaultPort -or -not [string]::IsNullOrEmpty($u.UserInfo) -or -not [string]::IsNullOrEmpty($u.Fragment)) { return $false }
