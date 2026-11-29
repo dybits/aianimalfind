@@ -17,7 +17,8 @@ internal static class RepositoryFiles
         }
     }
 
-    public static string Read(string relativePath) => File.ReadAllText(Path.Combine(Root, relativePath));
+    /// <summary>The file text with LF line endings, so text pins hold on a Windows checkout (core.autocrlf) as on the Linux CI agent.</summary>
+    public static string Read(string relativePath) => File.ReadAllText(Path.Combine(Root, relativePath)).ReplaceLineEndings("\n");
 
     public static IEnumerable<string> Files(string relativeDirectory, string pattern) =>
         Directory.EnumerateFiles(Path.Combine(Root, relativeDirectory), pattern, SearchOption.AllDirectories);

@@ -122,7 +122,7 @@ function Invoke-BearerRequest {
         ContentLength = $(if ((& $header 'Content-Length') -match '^[0-9]{1,15}$') { [long](& $header 'Content-Length') } else { [long]-1 })
         Location     = (& $header 'Location')
         DeploymentId = (& $header 'x-ms-deployment-id')
-        Body         = if ($OutFile -eq '') { [string]$response.Content } else { '' }
+        Body         = if ($OutFile -eq '') { ConvertTo-ResponseText -Content $response.Content } else { '' }
     }
 }
 
@@ -137,5 +137,5 @@ function Get-AdoBuild {
     $headers = @{ Authorization = ('Bearer ' + $AccessToken) }
     $response = Invoke-WebRequest -Method GET -Uri $uri -Headers $headers -SkipHttpErrorCheck -MaximumRedirection 0 -TimeoutSec 60
     if ([int]$response.StatusCode -ne 200) { return $null }
-    try { return ([string]$response.Content | ConvertFrom-Json) } catch { return $null }
+    try { return ((ConvertTo-ResponseText -Content $response.Content) | ConvertFrom-Json) } catch { return $null }
 }

@@ -991,3 +991,12 @@ function Compare-PackageCommit {
     if ($a -cnotmatch '^[0-9a-f]{40}$' -or $b -cnotmatch '^[0-9a-f]{40}$') { return $false }
     return ($a -ceq $b)
 }
+
+function ConvertTo-ResponseText {
+    <# The body of an Invoke-WebRequest answer as text. PowerShell gives byte[] (not a string) when the content type is not text, e.g. the
+       application/octet-stream of the kudu-state JSON blob; [string] of a byte[] is "123 34 ...", so bytes are decoded as UTF-8 (BOM dropped). #>
+    param([AllowNull()]$Content)
+    if ($null -eq $Content) { return '' }
+    if ($Content -is [byte[]]) { return ([System.Text.Encoding]::UTF8.GetString($Content)).TrimStart([char]0xFEFF) }
+    return [string]$Content
+}
