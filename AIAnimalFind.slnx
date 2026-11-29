@@ -32,6 +32,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/AiAnalysis.Evaluation/AiAnalysis.Evaluation.csproj" />
+    <Project Path="tools/AIAnimalFind.Migrator/AIAnimalFind.Migrator.csproj" />
   </Folder>
   <Folder Name="/src/Web/">
     <Project Path="src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj" />
@@ -39,6 +40,7 @@
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/AIAnimalFind.Email.UnitTests/AIAnimalFind.Email.UnitTests.csproj" />
+    <Project Path="tests/AIAnimalFind.Migrator.UnitTests/AIAnimalFind.Migrator.UnitTests.csproj" />
     <Project Path="tests/AIAnimalFind.Observability.UnitTests/AIAnimalFind.Observability.UnitTests.csproj" />
     <Project Path="tests/AIAnimalFind.Web.UnitTests/AIAnimalFind.Web.UnitTests.csproj" />
     <Project Path="tests/AIAnimalFind.Web.E2ETests/AIAnimalFind.Web.E2ETests.csproj" />

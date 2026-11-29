@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The database migrator of the CD pipeline (FEAT-024, ADR-0036). A console tool that classifies the EF Core migrations of the three databases
+    (auth, main, ai), plans which are pending, and applies them from the pipeline with the Entra token of the migrator identity (AzureCliCredential
+    only, no password). It references the three Infrastructure projects (their DbContexts and migrations) and nothing else of the services.
+    It is published by CI (artifact "schema") and run by the pipeline only; never run `plan` or `apply` from a developer machine (TF_BUILD guard).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>true</IsPublishable>
+    <RootNamespace>AIAnimalFind.Migrator</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Services\Auth\Auth.Infrastructure\Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\Main\Main.Infrastructure\Main.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Infrastructure\AiAnalysis.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AIAnimalFind.Migrator.UnitTests" />
+  </ItemGroup>
+
+</Project>
