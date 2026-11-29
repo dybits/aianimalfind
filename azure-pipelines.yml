@@ -3,6 +3,8 @@
 # with a workload identity federation service connection (no secret); it does nothing until the variable AcrName is set (after INFRA-010).
 # FEAT-020 (ADR-0033) adds continuous deployment: Changes and InfraPlan after CI, InfraApply (approval), and Deploy (+ Rollback) after Images. Those four stages exist only
 # while ContinuousDeployment is 'true'; this repository ships it as 'false', so today the pipeline is CI + Images + an offline Bicep compile in CI.
+# FEAT-023 (ADR-0035) adds the AiAnalysis Function App: job PackageFunction (stage Images) builds function.zip once, the Rollout job deploys it after the apps
+# (step B, one-deploy with an Entra token) and checks the Event Grid subscription (step C); the Rollback job puts the function back first, then the apps.
 trigger:
   branches:
     include:
@@ -17,6 +19,11 @@ pr:
 parameters:
   # Manual run only: redeploy this tag of all four apps (rollback by hand, or a re-run). Digits only; checked by the scripts.
   - name: redeployTag
+    type: string
+    default: ''
+  # Manual run only: deploy the function package of this build id (the run id of a main run that published function-package). The apps are not touched.
+  # Digits only; checked by the scripts. Together with redeployTag both are deployed under one joint rollback.
+  - name: redeployFunctionBuild
     type: string
     default: ''
   # Manual run only: plan and apply the infrastructure even when infra/ did not change.
@@ -179,6 +186,32 @@ stages:
                   dotnet publish src/Web/AIAnimalFind.Web/AIAnimalFind.Web.csproj -c Release --no-restore -t:PublishContainer -p:ContainerRegistry="$ACR.azurecr.io" -p:ContainerImageTag="$(Build.BuildId)"
                   echo "image: $ACR.azurecr.io/aianimalfind/web:$(Build.BuildId)"
 
+      # FEAT-023: needs no service connection, no registry and no secret. Builds the function app once, writes the build marker, zips it and publishes the
+      # artifact function-package on every main run. Deploy, redeploy and rollback only ever upload an existing zip. Independent of PublishImages.
+      - job: PackageFunction
+        displayName: Package the AiAnalysis function app
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK from global.json
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+          - script: dotnet restore AIAnimalFind.slnx --locked-mode
+            displayName: Restore (locked mode)
+          - script: dotnet publish src/Services/AiAnalysis/AiAnalysis.Functions/AiAnalysis.Functions.csproj -c Release --no-restore -o $(Build.BinariesDirectory)/function
+            displayName: Publish the function app
+          # Values reach the script through env only.
+          - pwsh: ./tools/cd/New-FunctionPackage.ps1
+            displayName: Write the build marker, zip and hash
+            env:
+              PACKAGE_DIR: $(Build.BinariesDirectory)/function
+              OUT_DIR: $(Build.BinariesDirectory)/function-out
+              BUILD_ID: $(Build.BuildId)
+              COMMIT: $(Build.SourceVersion)
+          - publish: $(Build.BinariesDirectory)/function-out
+            artifact: function-package
+            displayName: Publish the function package
+
   # ============ FEAT-020 continuous deployment (ADR-0033). Compiled in only when ContinuousDeployment is 'true'. ============
   - ${{ if eq(variables.ContinuousDeployment, 'true') }}:
     - stage: Changes
@@ -198,6 +231,7 @@ stages:
               env:
                 BUILD_REASON: $(Build.Reason)
                 REDEPLOY_TAG: ${{ parameters.redeployTag }}
+                REDEPLOY_FUNCTION_BUILD: ${{ parameters.redeployFunctionBuild }}
                 FORCE_INFRA: ${{ parameters.forceInfra }}
 
     - stage: InfraPlan
@@ -305,34 +339,38 @@ stages:
                         if ($LASTEXITCODE -ne 0) { throw 'the four apps are not healthy after the apply' }
 
     - stage: Deploy
-      displayName: Deploy the four apps
+      displayName: Deploy the four apps and the function app
       dependsOn:
         - Images
         - Changes
         - InfraPlan
         - InfraApply
-      # Runs when application files changed (or a redeployTag was given) and the infra apply, if any, succeeded or was not needed.
-      # redeployTag is never pasted into a runtime expression: the choice is made at compile time.
-      ${{ if ne(parameters.redeployTag, '') }}:
+      # Runs when application or function files changed (or a redeployTag / redeployFunctionBuild was given) and the infra apply, if any, succeeded or was not needed.
+      # The parameters are never pasted into a runtime expression: the choice is made at compile time.
+      ${{ if or(ne(parameters.redeployTag, ''), ne(parameters.redeployFunctionBuild, '')) }}:
         condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), true)
       ${{ else }}:
-        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'))
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), or(eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'), eq(dependencies.Changes.outputs['Detect.Areas.functionChanged'], 'True')))
       variables:
         - group: vg-aianimalfind-dev
       jobs:
         - deployment: Rollout
-          displayName: Tiered rollout (auth, main, then gateway, web)
-          timeoutInMinutes: 35
+          displayName: Tiered rollout (auth, main, then gateway, web), then the function app
+          timeoutInMinutes: 50
           environment: aianimalfind-dev
           variables:
             prId: $[ stageDependencies.Changes.Detect.outputs['Areas.prId'] ]
+            appChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.appChanged'] ]
+            functionChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.functionChanged'] ]
           strategy:
             runOnce:
               deploy:
                 steps:
                   - checkout: self
+                  # Step A: the four apps (FEAT-020, unchanged script). Skipped when only the function changed or was asked for.
                   - task: AzureCLI@2
                     displayName: Update the images and verify
+                    condition: eq(variables.appChanged, 'True')
                     env:
                       RESOURCE_GROUP: $(ResourceGroup)
                       NAME_SUFFIX: $(NameSuffix)
@@ -351,17 +389,73 @@ stages:
                       scriptLocation: scriptPath
                       scriptPath: tools/cd/Deploy-ContainerApps.ps1
                       workingDirectory: $(Build.SourcesDirectory)
+                  # The package of this run, or (redeployFunctionBuild) the package of that earlier main run.
+                  - ${{ if ne(parameters.redeployFunctionBuild, '') }}:
+                    - task: DownloadPipelineArtifact@2
+                      displayName: Download the function package of the requested build
+                      inputs:
+                        source: specific
+                        project: $(System.TeamProjectId)
+                        pipeline: $(System.DefinitionId)
+                        runVersion: specific
+                        runId: ${{ parameters.redeployFunctionBuild }}
+                        artifact: function-package
+                        targetPath: $(Pipeline.Workspace)/function-package-requested
+                  - ${{ else }}:
+                    - download: current
+                      artifact: function-package
+                      displayName: Download the function package of this run
+                  # Step B: the function app, only after green apps (or when step A was skipped). Agent.JobStatus, not a bare succeeded(): the result of
+                  # a skipped predecessor must not be relied on.
+                  - task: AzureCLI@2
+                    name: functionStep
+                    displayName: Deploy the function app and verify
+                    condition: and(in(variables['Agent.JobStatus'], 'Succeeded', 'SucceededWithIssues'), eq(variables.functionChanged, 'True'))
+                    env:
+                      RESOURCE_GROUP: $(ResourceGroup)
+                      NAME_SUFFIX: $(NameSuffix)
+                      RECORD_DIR: $(Build.ArtifactStagingDirectory)/deploy
+                      PR_ID: $(prId)
+                      ${{ if ne(parameters.redeployFunctionBuild, '') }}:
+                        TARGET_BUILD_ID: ${{ parameters.redeployFunctionBuild }}
+                        MODE: Redeploy
+                        PACKAGE_DIR: $(Pipeline.Workspace)/function-package-requested
+                      ${{ else }}:
+                        TARGET_BUILD_ID: $(Build.BuildId)
+                        MODE: Deploy
+                        PACKAGE_DIR: $(Pipeline.Workspace)/function-package
+                    inputs:
+                      azureSubscription: sc-aianimalfind-dev
+                      scriptType: pscore
+                      scriptLocation: scriptPath
+                      scriptPath: tools/cd/Deploy-FunctionApp.ps1
+                      workingDirectory: $(Build.SourcesDirectory)
+                  # Step C: read-only Event Grid check with the plan identity (Reader). A second connection inside this job; it already is authorised for the pipeline.
+                  - task: AzureCLI@2
+                    name: eventGridStep
+                    displayName: Check the Event Grid subscription (read only)
+                    condition: and(in(variables['Agent.JobStatus'], 'Succeeded', 'SucceededWithIssues'), eq(variables['functionStep.executed'], 'True'))
+                    env:
+                      RESOURCE_GROUP: $(ResourceGroup)
+                      NAME_SUFFIX: $(NameSuffix)
+                    inputs:
+                      azureSubscription: sc-aianimalfind-dev-plan
+                      scriptType: pscore
+                      scriptLocation: scriptPath
+                      scriptPath: tools/cd/Test-EventGridSubscription.ps1
+                      workingDirectory: $(Build.SourcesDirectory)
                   - publish: $(Build.ArtifactStagingDirectory)/deploy
                     artifact: deploy-previous
                     condition: always()
                     continueOnError: true
-                    displayName: Publish the previous state and the deploy record
+                    displayName: Publish the previous state and the deploy records
 
         # A plain job (not a second deployment job on the same environment, which could wait for the lock this run holds).
+        # Order (Q2): the function goes back first, the apps go back even when that failed, then the Event Grid re-check, then the outcome.
         - job: Rollback
-          displayName: Roll back to the previous images
+          displayName: Roll back to the previous function package and images
           dependsOn: Rollout
-          timeoutInMinutes: 20
+          timeoutInMinutes: 35
           condition: and(always(), in(dependencies.Rollout.result, 'Failed', 'Canceled'))
           steps:
             - checkout: self
@@ -369,8 +463,29 @@ stages:
               artifact: deploy-previous
               continueOnError: true
               displayName: Download the previous state
+            # 1. The function app. The script decides itself (function-record.json: writeStarted) whether it was touched.
             - task: AzureCLI@2
+              name: fnRollback
+              displayName: Put the previous function package back
+              continueOnError: true
+              env:
+                RESOURCE_GROUP: $(ResourceGroup)
+                NAME_SUFFIX: $(NameSuffix)
+                MODE: Rollback
+                PREVIOUS_FILE: $(Pipeline.Workspace)/deploy-previous/function-previous.json
+                RECORD_DIR: $(Build.ArtifactStagingDirectory)/rollback
+              inputs:
+                azureSubscription: sc-aianimalfind-dev
+                scriptType: pscore
+                scriptLocation: scriptPath
+                scriptPath: tools/cd/Deploy-FunctionApp.ps1
+                workingDirectory: $(Build.SourcesDirectory)
+            # 2. The apps. Runs whatever step 1 did (no dependency on its success); the script exits 0 when no app was written.
+            - task: AzureCLI@2
+              name: appsRollback
               displayName: Put every app back on its previous image
+              condition: always()
+              continueOnError: true
               env:
                 RESOURCE_GROUP: $(ResourceGroup)
                 NAME_SUFFIX: $(NameSuffix)
@@ -384,6 +499,31 @@ stages:
                 scriptLocation: scriptPath
                 scriptPath: tools/cd/Deploy-ContainerApps.ps1
                 workingDirectory: $(Build.SourcesDirectory)
+            # 3. Event Grid re-check (read only, plan identity).
+            - task: AzureCLI@2
+              name: eventGridRecheck
+              displayName: Re-check the Event Grid subscription (read only)
+              condition: always()
+              continueOnError: true
+              env:
+                RESOURCE_GROUP: $(ResourceGroup)
+                NAME_SUFFIX: $(NameSuffix)
+              inputs:
+                azureSubscription: sc-aianimalfind-dev-plan
+                scriptType: pscore
+                scriptLocation: scriptPath
+                scriptPath: tools/cd/Test-EventGridSubscription.ps1
+                workingDirectory: $(Build.SourcesDirectory)
+            # 4. The outcome: red with ROLLBACK FAILED / ROLLBACK INCOMPLETE when a step above did not finish the job.
+            - pwsh: ./tools/cd/Write-RollbackOutcome.ps1
+              displayName: Name the rollback outcome
+              condition: always()
+              env:
+                PREVIOUS_DIR: $(Pipeline.Workspace)/deploy-previous
+                RECORD_DIR: $(Build.ArtifactStagingDirectory)/rollback
+                FUNCTION_STEP: $(fnRollback.result)
+                APPS_STEP: $(appsRollback.result)
+                EVENTGRID_STEP: $(eventGridRecheck.result)
             - publish: $(Build.ArtifactStagingDirectory)/rollback
               artifact: rollback-record
               condition: always()
