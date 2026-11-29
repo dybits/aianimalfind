@@ -6,7 +6,7 @@ namespace AIAnimalFind.Migrator.Classification;
 /// <summary>
 /// Classifies a migration from its <b>Up</b> operations only (never Down: <c>InitialAuthSchema</c> drops tables in Down and is still expand).
 /// Allow-list design (ADR-0036): the operations below are expand; everything else, including any operation type this class has not heard of,
-/// is destructive. A false positive costs the human one approval; a false negative would drop data without a gate.
+/// is destructive (except a drop that the same migration re-creates by name, see PairedDrops). A false positive costs the human one approval; a false negative would drop data without a gate.
 /// </summary>
 internal static class MigrationClassifier
 {
@@ -14,10 +14,17 @@ internal static class MigrationClassifier
     {
         ArgumentNullException.ThrowIfNull(upOperations);
 
+        var operations = upOperations.ToList();
+        var paired = PairedDrops(operations);
         var reasons = new List<string>();
-        foreach (var operation in upOperations)
+        for (var i = 0; i < operations.Count; i++)
         {
-            var reason = Reason(operation);
+            if (paired.Contains(i))
+            {
+                continue;
+            }
+
+            var reason = Reason(operations[i]);
             if (reason is not null)
             {
                 reasons.Add(reason);
@@ -26,6 +33,60 @@ internal static class MigrationClassifier
 
         return reasons.Count == 0 ? Verdict.Expand : Verdict.Destructive(reasons);
     }
+
+    /// <summary>
+    /// A dropped index, foreign key or check constraint that the same migration creates again later under the same schema, table and name (case-insensitive)
+    /// is metadata only (EF emits this pair whenever the definition changes), so it is expand. One create pairs with one drop; a create before the drop,
+    /// another table or another name does not pair. Anything that can lose rows (DropColumn, DropTable, raw SQL, ...) is judged on its own.
+    /// </summary>
+    private static HashSet<int> PairedDrops(List<MigrationOperation> operations)
+    {
+        var paired = new HashSet<int>();
+        var consumed = new HashSet<int>();
+        for (var i = 0; i < operations.Count; i++)
+        {
+            var key = DropKey(operations[i]);
+            if (key is null)
+            {
+                continue;
+            }
+
+            for (var j = i + 1; j < operations.Count; j++)
+            {
+                if (consumed.Contains(j) || CreateKey(operations[j]) is not { } create || create.Kind != key.Value.Kind)
+                {
+                    continue;
+                }
+
+                if (string.Equals(create.Schema, key.Value.Schema, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(create.Table, key.Value.Table, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(create.Name, key.Value.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    consumed.Add(j);
+                    paired.Add(i);
+                    break;
+                }
+            }
+        }
+
+        return paired;
+    }
+
+    private static (string Kind, string Schema, string Table, string Name)? DropKey(MigrationOperation operation) => operation switch
+    {
+        DropIndexOperation o => ("index", o.Schema ?? string.Empty, o.Table ?? string.Empty, o.Name),
+        DropForeignKeyOperation o => ("fk", o.Schema ?? string.Empty, o.Table, o.Name),
+        DropCheckConstraintOperation o => ("check", o.Schema ?? string.Empty, o.Table, o.Name),
+        _ => null,
+    };
+
+    private static (string Kind, string Schema, string Table, string Name)? CreateKey(MigrationOperation operation) => operation switch
+    {
+        CreateIndexOperation o => ("index", o.Schema ?? string.Empty, o.Table, o.Name),
+        AddForeignKeyOperation o => ("fk", o.Schema ?? string.Empty, o.Table, o.Name),
+        AddCheckConstraintOperation o => ("check", o.Schema ?? string.Empty, o.Table, o.Name),
+        _ => null,
+    };
 
     /// <summary>Null when the operation is expand; otherwise the reason it is destructive.</summary>
     private static string? Reason(MigrationOperation operation) => operation switch

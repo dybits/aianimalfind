@@ -37,7 +37,7 @@ public sealed class HistoricMigrationTests
         { "ai", "20261018195321_InitialAiSchema", true },
         { "ai", "20261018224826_AddAuthorCalls", false }, // DropIndex
         { "ai", "20261116012452_AddAuthorContext", true },
-        { "ai", "20261117212139_AddAnalysisHold", false }, // DropCheckConstraint
+        { "ai", "20261117212139_AddAnalysisHold", true }, // DropCheckConstraint + AddCheckConstraint of the same name
         { "ai", "20261118130747_AddMatchCandidates", true },
     };
 

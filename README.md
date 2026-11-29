@@ -1109,7 +1109,7 @@ The pipeline applies the EF Core migrations of the three databases (`auth`, `mai
   **and** the run timeline shows the approval. A failed migration stops the run before any app or function is touched; the red step names the database and the
   migration. A redeploy by hand (`redeployTag`, `redeployFunctionBuild`) never moves the schema.
 - **What is "destructive":** an allow-list decides what is expand (new tables, columns, indexes, constraints, widening a column). Everything else is destructive:
-  drops, renames, narrowing, data changes, raw SQL that is not a plain view/trigger/spatial index, and any operation the tool does not know.
+  drops (an index, foreign key or check constraint that the same migration re-creates under the same name is expand), renames of tables and columns, narrowing, data changes, raw SQL that is not a plain view/trigger/spatial index, and any operation the tool does not know.
 - **Identity:** the tool signs in as the migrator identity (`sc-aianimalfind-dev-migrate`, workload identity federation, no secret) with the Azure CLI token. In each
   database that identity is a contained user in `db_ddladmin`, `db_datareader` and `db_datawriter` (plus `UNMASK` and `ALTER ANY MASK` in `auth` and `main`),
   created by `db/security/add-migrator.sql`. It is not a server admin and cannot grant rights. Any change to this stage or to the identity's roles goes through an INFRA
