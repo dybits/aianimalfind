@@ -206,7 +206,7 @@ function Send-Package([string]$ZipPath) {
         $detail = Remove-CdSensitiveText -Text $line
         if ($detail.Length -gt 200) { $detail = $detail.Substring(0, 200) }
         if ((Test-FunctionPublishRetryable -StatusCode $response.StatusCode -Body $response.Body) -and $attempt -lt 3) {
-            Write-Output "publish answered HTTP $($response.StatusCode), retrying (attempt $attempt of 3)"
+            [Console]::Out.WriteLine("publish answered HTTP $($response.StatusCode), retrying (attempt $attempt of 3)")
             Start-Sleep -Seconds $script:PollSeconds
             continue
         }
@@ -257,13 +257,13 @@ function Wait-Function([string]$PreviousDeploymentId, [string]$DeploymentId, [st
             $verdict = [pscustomobject]@{ Verdict = 'Pending'; Reason = "read failed: $(Remove-CdSensitiveText -Text $_.Exception.Message)"; Checks = $null }
         }
         $last = $verdict
-        Write-Output ("verify: verdict={0} ({1})" -f $verdict.Verdict, (Remove-CdSensitiveText -Text $verdict.Reason))
+        [Console]::Out.WriteLine(("verify: verdict={0} ({1})" -f $verdict.Verdict, (Remove-CdSensitiveText -Text $verdict.Reason)))
         if ($null -ne $verdict.Checks) {
             foreach ($name in 'deploy', 'host', 'functions', 'version') { $state.checks[$name] = [string]$verdict.Checks.$name }
         }
         if ($verdict.Verdict -in 'Healthy', 'Failed') { return $verdict }
         if ([DateTime]::UtcNow -ge $deadline) {
-            Write-Output '##vso[task.logissue type=error]Timeout: the function app was not healthy within 10 minutes.'
+            [Console]::Out.WriteLine('##vso[task.logissue type=error]Timeout: the function app was not healthy within 10 minutes.')
             return [pscustomobject]@{ Verdict = 'Failed'; Reason = $last.Reason; Checks = $last.Checks }
         }
         Start-Sleep -Seconds $script:PollSeconds

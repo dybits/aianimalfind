@@ -95,7 +95,7 @@ function Measure-App($app, $state) {
     $state.Reason = $verdict.Reason
     $state.Alive = $alive
     $detail = Remove-CdLogCommands -Text ([string](Get-CdProperty -Object $revision -Path @('properties', 'runningStateDetails')))
-    Write-Output ("{0}: revision={1} provisioning={2} running={3} health={4} alive={5} verdict={6} ({7}) {8}" -f $app.Key, $revisionName, $state.ProvisioningState, $state.RunningState, $state.HealthState, $alive, $verdict.Verdict, (Remove-CdLogCommands -Text $verdict.Reason), $detail)
+    [Console]::Out.WriteLine(("{0}: revision={1} provisioning={2} running={3} health={4} alive={5} verdict={6} ({7}) {8}" -f $app.Key, $revisionName, $state.ProvisioningState, $state.RunningState, $state.HealthState, $alive, $verdict.Verdict, (Remove-CdLogCommands -Text $verdict.Reason), $detail))
 }
 
 function Wait-Apps($appList, $states) {
@@ -109,7 +109,7 @@ function Wait-Apps($appList, $states) {
         }
         if (@($appList | Where-Object { $states[$_.Key].Verdict -ne 'Healthy' }).Count -eq 0) { return $true }
         if ([DateTime]::UtcNow -ge $deadline) {
-            Write-Output '##vso[task.logissue type=error]Timeout: not every app became healthy within 10 minutes.'
+            [Console]::Out.WriteLine('##vso[task.logissue type=error]Timeout: not every app became healthy within 10 minutes.')
             return $false
         }
         Start-Sleep -Seconds $script:PollSeconds
