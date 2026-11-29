@@ -1036,12 +1036,12 @@ to `main`: restore in locked mode (`packages.lock.json` must be current), build 
 `dotnet format --verify-no-changes`, unit tests (results and coverage published) and a vulnerable-package check
 (`tools/ci/check-vulnerable-packages.ps1`, which reads the JSON output of `dotnet list package` and fails on any
 vulnerability, any reported problem or unreadable output). It runs on the Microsoft-hosted `ubuntu-latest` pool. The
-pipeline needs no service connection, secret or Azure resource. Its CI stage also compiles every Bicep template and
+CI stage needs no service connection, secret or Azure resource (the migration tool is only built and run offline there). It also compiles every Bicep template and
 parameter file offline (`az bicep build`, dummy values, no sign-in).
 
 ## Continuous deployment
 
-After the images are published, four more stages can deploy them, and the AiAnalysis Function App with them (`azure-pipelines.yml`,
+After the images are published, more stages can migrate the databases and deploy the images, and the AiAnalysis Function App with them (`azure-pipelines.yml`,
 `tools/cd/`, ADR-0033, ADR-0035, FEAT-023). They
 are compiled in only when the variable `ContinuousDeployment` is `'true'`. **It is `'true'` since INFRA-013** (applied
 26 November 2026: the two extra identities, the service connections, the environment `aianimalfind-dev` and the
@@ -1089,10 +1089,47 @@ What runs on `main` (never on a pull request):
   point (`manual-baseline`), and the run is the first pipeline deploy of the function code. Checks that need Azure
   (M1-M4) are listed in the FEAT-023 implementation notes and in `docs/infra/subscription-migration-runbook.md`.
 
-Rules that stay manual: a database migration is **expand-only** (add, never drop or rename in the same release) and the
-human applies it **before** merging the code that needs it; the pipeline never touches a database. This includes the `ai`
-database: a merge that changes the function code **and** needs an `ai` schema change needs the migration applied by hand
-first (until FEAT-024 moves migrations into the pipeline).
+### Database migrations in the pipeline (FEAT-024, ADR-0036)
+
+The pipeline applies the EF Core migrations of the three databases (`auth`, `main`, `ai`) **before** the apps and the function that need them. A small tool
+(`tools/AIAnimalFind.Migrator`, run by `tools/cd/Invoke-Migrator.ps1`) does the work; nothing else in the pipeline touches a database.
+
+- **CI (every build, pull requests too, no Azure):** the tool is published as the artifact `schema`. `inspect` fails the build when the model changed without a
+  migration (`model change without a migration in <db>`) and writes the verdict of every migration plus the review SQL; `report` prints, for the migrations
+  this change adds, `main: 1 new - AddFoo - expand-only` or `- destructive: DropColumn main.Listings.Foo` (a warning says it will stop at the gate after merge),
+  or `no new migrations`.
+- **SchemaPlan (main only, read only):** runs in parallel with the image publishing for the databases the run deploys: `auth` and `main` when the apps roll
+  out, `ai` when the function deploys (so the `ai` database stays asleep on app-only merges). It reads each history table, waits up to 5 minutes for a paused
+  serverless database, and publishes `schema-plan` (the plan and the exact SQL of what is pending, `pending-<db>.sql`).
+- **SchemaApproval (main only, only when a destructive migration is pending):** the run waits on the environment `aianimalfind-dev-schema` for the maintainer's
+  Approve. Read `pending-<db>.sql` and the run summary first. **Approve only if the current and the previous app revision no longer use the dropped, renamed or
+  narrowed object**: an app rollback cannot bring it back. Rejecting stops the run before anything is applied.
+- **Step 0 of the Rollout job:** applies the pending migrations database by database (`auth`, `main`, `ai`), checks that every migration is in the history
+  afterwards, and writes `migration-record.json`. The tool refuses a destructive migration unless it was in the plan, the stage graph passed `APPROVED=True`
+  **and** the run timeline shows the approval. A failed migration stops the run before any app or function is touched; the red step names the database and the
+  migration. A redeploy by hand (`redeployTag`, `redeployFunctionBuild`) never moves the schema.
+- **What is "destructive":** an allow-list decides what is expand (new tables, columns, indexes, constraints, widening a column). Everything else is destructive:
+  drops (an index, foreign key or check constraint that the same migration re-creates under the same name is expand), renames of tables and columns, narrowing, data changes, raw SQL that is not a plain view/index/spatial index (every trigger goes to the gate), and any operation the tool does not know.
+- **Identity:** the tool signs in as the migrator identity (`sc-aianimalfind-dev-migrate`, workload identity federation, no secret) with the Azure CLI token. In each
+  database that identity is a contained user in `db_ddladmin`, `db_datareader` and `db_datawriter` (plus `UNMASK` and `ALTER ANY MASK` in `auth` and `main`),
+  created by `db/security/add-migrator.sql` (run only after the identity's federated credential and ReadOnly lock exist). It is not a server admin and has no GRANT or ALTER ROLE right; it is denied database DDL triggers, and `verify-migrator.sql` fails on a DDL trigger or an EXECUTE AS module. The custom Azure role `AIAnimalFind SQL Status Reader` (two read actions, resource-group scope) is kept on purpose: the Azure CLI sign-in of a workload-identity connection needs at least one role in the subscription to select it; the tool itself makes no Azure call. Any change to this stage or to the identity's roles goes through an INFRA
+  request (`infra/pipeline-access.bicep`, applied by a human) or a reviewed pull request, never a portal edit.
+
+**Expand / contract rule (the app rollback does not roll the schema back):**
+
+1. *Expand* release: add tables, nullable columns (or columns with a default) and indexes. The previous app revision must keep working on the new schema.
+2. Deploy the app that uses the new shape and stop using the old object (keep it mapped).
+3. *Contract* release (later, separate pull request): drop, rename or narrow. It is classified destructive and stops at the gate. Approve only if the current **and**
+   the previous revision no longer use the object.
+4. Data moves (`UpdateData`, raw `UPDATE`) are always gated; backfills outside migrations are out of scope.
+5. An app rollback never undoes a migration (the Rollback summary says `Schema: not rolled back; applied in this run: <ids>`). Bad data: restore the database to a
+   point in time by hand (runbook), then a normal run applies what is pending again.
+
+**Break-glass (the tool is down, or the first build-up of an empty database):** run the migration from your own shell with the design-time factory, never with the
+vault: `dotnet ef database update --project <X>.Infrastructure --startup-project <X>.Api --connection "<Entra-only connection string>"`
+(`Authentication=Active Directory Default`, no password; for `ai` the startup project is `AiAnalysis.Functions`). On a new subscription the whole history is
+pending and several old migrations are destructive, so prefer break-glass for that first build-up and let the pipeline handle later migrations
+(`docs/infra/subscription-migration-runbook.md`). `plan` and `apply` refuse to run outside Azure Pipelines (`TF_BUILD`).
 
 Running Bicep by hand needs the tag the apps run now, otherwise the apps would be reset:
 

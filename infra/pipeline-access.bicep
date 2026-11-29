@@ -9,6 +9,8 @@
 // -> apply main.bicep. Re-running this file needs the human to remove the two locks first (Owner); the run puts them back.
 // FEAT-023 / INFRA-016: applied by run P BEFORE the merge of FEAT-023 (Function Code Deployer role + the extended rollout condition). The pipeline
 // applies the two role assignments that use them (infra/modules/functionCodeDeployerAssignments.bicep) after the merge.
+// FEAT-024 / INFRA-017: applied by run P BEFORE the merge of FEAT-024 (migrator identity, SQL Status Reader role, narrowed RBAC condition).
+// The migrator identity follows the INFRA-013 order: run without federatedSubjectMigrate -> service connection with the real client id -> run again with it.
 targetScope = 'subscription'
 
 @description('Environment name.')
@@ -35,6 +37,9 @@ param federatedSubjectPlan string = ''
 @description('Subject Azure DevOps shows for sc-aianimalfind-dev-infra. Empty = no credential yet.')
 param federatedSubjectInfra string = ''
 
+@description('FEAT-024: subject Azure DevOps shows for sc-aianimalfind-dev-migrate. Empty = no credential yet (and no lock yet, INFRA-013 order).')
+param federatedSubjectMigrate string = ''
+
 @description('Principal (object) id of the rollout identity id-aianimalfind-pipeline-<env>-<suffix> (read it once: az identity show). Required, no default: the RBAC condition limits what that identity may be given (SEC-020-03).')
 @minLength(36)
 param rolloutPrincipalId string
@@ -44,6 +49,8 @@ var resourceGroupName = 'rg-aianimalfind-${env}-${suffix}'
 var resourceGroupScope = '${subscription().id}/resourceGroups/${resourceGroupName}'
 var planIdentityName = 'id-aianimalfind-pipeline-plan-${env}-${suffix}'
 var infraIdentityName = 'id-aianimalfind-pipeline-infra-${env}-${suffix}'
+// FEAT-024: the database migrator (applies EF Core migrations from the pipeline). Its database rights are T-SQL (db/security/add-migrator.sql), not Azure roles.
+var migrateIdentityName = 'id-aianimalfind-pipeline-migrate-${env}-${suffix}'
 
 // Same tags as main.bicep puts on the resource group (baseTags + changeRequest INFRA-001 + component platform).
 var groupTags = {
@@ -75,10 +82,12 @@ var imageDeployerRoleName = 'AIAnimalFind Container App Image Deployer'
 var whatIfRoleName = 'AIAnimalFind Deployment What-If'
 var acsEmailSenderRoleName = 'AIAnimalFind ACS Email Sender'
 var functionCodeDeployerRoleName = 'AIAnimalFind Function Code Deployer'
+var sqlStatusReaderRoleName = 'AIAnimalFind SQL Status Reader'
 var imageDeployerRoleGuid = guid(subscription().id, resourceGroupName, imageDeployerRoleName)
 var whatIfRoleGuid = guid(subscription().id, resourceGroupName, whatIfRoleName)
 var acsEmailSenderRoleGuid = guid(subscription().id, resourceGroupName, acsEmailSenderRoleName)
 var functionCodeDeployerRoleGuid = guid(subscription().id, resourceGroupName, functionCodeDeployerRoleName)
+var sqlStatusReaderRoleGuid = guid(subscription().id, resourceGroupName, sqlStatusReaderRoleName)
 
 module rgDeclaration 'modules/environmentResourceGroup.bicep' = {
   name: 'rg-access-${env}-${suffix}'
@@ -199,6 +208,34 @@ resource functionCodeDeployerRole 'Microsoft.Authorization/roleDefinitions@2022-
   }
 }
 
+// FEAT-024 / INFRA-017: the migrator must find the SQL server and see whether a database is online (serverless resume). Read only: no write, no delete, no list-keys.
+// NOT in the RBAC allow-list on purpose: an approved infra apply can never assign this role (or any role) to the migrator.
+resource sqlStatusReaderRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: sqlStatusReaderRoleGuid
+  dependsOn: [
+    rgDeclaration
+  ]
+  properties: {
+    roleName: sqlStatusReaderRoleName
+    description: 'Read the SQL server and its databases (status only) so the migration tool can wait for a paused serverless database. FEAT-024, ADR-0036.'
+    type: 'CustomRole'
+    assignableScopes: [
+      resourceGroupScope
+    ]
+    permissions: [
+      {
+        actions: [
+          'Microsoft.Sql/servers/read'
+          'Microsoft.Sql/servers/databases/read'
+        ]
+        notActions: []
+        dataActions: []
+        notDataActions: []
+      }
+    ]
+  }
+}
+
 module planIdentity 'modules/pipelineIdentity.bicep' = {
   name: 'id-plan-${env}-${suffix}'
   scope: resourceGroup(resourceGroupName)
@@ -233,6 +270,24 @@ module infraIdentity 'modules/pipelineIdentity.bicep' = {
   }
 }
 
+// FEAT-024: no lock until the credential exists (the lock would make the second run P impossible without lifting it); INFRA-013 order.
+module migrateIdentity 'modules/pipelineIdentity.bicep' = {
+  name: 'id-migrate-${env}-${suffix}'
+  scope: resourceGroup(resourceGroupName)
+  dependsOn: [
+    rgDeclaration
+  ]
+  params: {
+    location: location
+    identityName: migrateIdentityName
+    federatedIssuer: federatedIssuer
+    federatedSubject: federatedSubjectMigrate
+    federatedCredentialName: 'ado-sc-aianimalfind-dev-migrate'
+    readOnlyLock: !empty(federatedSubjectMigrate)
+    tags: identityTags
+  }
+}
+
 // ---- Plan identity: Reader + What-If (read only) ----
 resource planReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(subscription().id, planIdentityName, readerRoleId)
@@ -251,6 +306,20 @@ resource planWhatIf 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalId: planIdentity.outputs.principalId
     principalType: 'ServicePrincipal'
     description: 'Plan identity runs what-if and validate only (FEAT-020).'
+  }
+}
+
+// ---- Migrator identity: SQL Status Reader at resource-group scope (not subscription) ----
+module migrateSqlStatusReader 'modules/sqlStatusReaderAssignment.bicep' = {
+  name: 'sql-status-reader-${env}-${suffix}'
+  scope: resourceGroup(resourceGroupName)
+  dependsOn: [
+    rgDeclaration
+  ]
+  params: {
+    principalId: migrateIdentity.outputs.principalId
+    roleDefinitionId: sqlStatusReaderRole.id
+    nameSeed: migrateIdentityName
   }
 }
 
@@ -279,7 +348,8 @@ var allowedRoleList = join(allowedRoleIds, ', ')
 // Grammar: Microsoft Learn "Delegate Azure role assignment management to others with conditions"
 // https://learn.microsoft.com/azure/role-based-access-control/delegate-role-assignments-portal
 // write: allowed role AND the principal is neither of the two pipeline identities (no self-assignment); delete: allowed role.
-var principalExclusion = '${planIdentity.outputs.principalId}, ${infraIdentity.outputs.principalId}'
+// FEAT-024: the migrator is excluded as well, so no approved infra apply can give it a role.
+var principalExclusion = '${planIdentity.outputs.principalId}, ${infraIdentity.outputs.principalId}, ${migrateIdentity.outputs.principalId}'
 // SEC-020-03 (amended by FEAT-023 / ADR-0035): the rollout identity runs after every merge without approval, so an approved apply may give it only AcrPush,
 // Image Deployer, Function Code Deployer or Storage Blob Data Reader (2a2b9908-..., used only at the scope of the container deploymentpackage, pinned by a test).
 var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}, ${functionCodeDeployerRoleGuid}, 2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
@@ -309,3 +379,4 @@ resource infraRbacAdministrator 'Microsoft.Authorization/roleAssignments@2022-04
 
 output planIdentityClientId string = planIdentity.outputs.clientId
 output infraIdentityClientId string = infraIdentity.outputs.clientId
+output migrateIdentityClientId string = migrateIdentity.outputs.clientId

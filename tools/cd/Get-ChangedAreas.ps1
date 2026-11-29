@@ -1,5 +1,5 @@
 # Decides which stages of the CD pipeline run (FEAT-020). Reads only the environment and the checked-out git history (fetchDepth 2).
-# Outputs (isOutput): appChanged, infraChanged, infraRequest, prId, deployMode, pipelineChanged, functionChanged, functionMode (FEAT-023).
+# Outputs (isOutput): appChanged, infraChanged, infraRequest, prId, deployMode, pipelineChanged, functionChanged, functionMode (FEAT-023), migrationDatabases (FEAT-024).
 # Values: BUILD_REASON, REDEPLOY_TAG, REDEPLOY_FUNCTION_BUILD, FORCE_INFRA.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'CdCommon.ps1')
@@ -55,7 +55,8 @@ Set-StageOutput 'deployMode' $areas.Mode
 Set-StageOutput 'pipelineChanged' ([string]$areas.PipelineChanged)
 Set-StageOutput 'functionChanged' ([string]$areas.FunctionChanged)
 Set-StageOutput 'functionMode' $areas.FunctionMode
-Write-Output "areas: app=$($areas.AppChanged) infra=$($areas.InfraChanged) mode=$($areas.Mode) function=$($areas.FunctionChanged) functionMode=$($areas.FunctionMode) reason=$reason"
+Set-StageOutput 'migrationDatabases' $areas.MigrationDatabases
+Write-Output "areas: app=$($areas.AppChanged) infra=$($areas.InfraChanged) mode=$($areas.Mode) function=$($areas.FunctionChanged) functionMode=$($areas.FunctionMode) migrationDatabases=$($areas.MigrationDatabases) reason=$reason"
 
 if (-not $areas.AppChanged -and -not $areas.InfraChanged -and -not $areas.FunctionChanged) {
     $summary = Join-Path ([IO.Path]::GetTempPath()) 'deploy-skipped.md'

@@ -158,7 +158,7 @@ public sealed class FunctionBuildProvenanceTests
         check.ShouldBeLessThan(apps); // nothing is written before the source is verified
         rollout[..check].ShouldContain("- ${{ if ne(parameters.redeployFunctionBuild, '') }}:");
 
-        var step = rollout[check..rollout.IndexOf("# Step A", StringComparison.Ordinal)];
+        var step = rollout[check..rollout.IndexOf("# FEAT-024 step 0", StringComparison.Ordinal)];
         step.ShouldContain("name: provenance");
         step.ShouldContain("SYSTEM_ACCESSTOKEN: $(System.AccessToken)");
         step.ShouldContain("DEFINITION_ID: $(System.DefinitionId)");
@@ -167,8 +167,8 @@ public sealed class FunctionBuildProvenanceTests
         step.ShouldContain("BUILD_ID: ${{ parameters.redeployFunctionBuild }}");
         step.ShouldNotContain("azureSubscription");
 
-        // the token appears once, in env: nowhere else in the pipeline, and never on a command line
-        Regex.Count(yaml, @"System\.AccessToken").ShouldBe(1);
+        // the token appears twice, in env: the provenance check and step 0 of FEAT-024 (MigratorPipelineTests pins that one); nowhere else, and never on a command line
+        Regex.Count(yaml, @"System\.AccessToken").ShouldBe(2);
         rollout.ShouldContain("EXPECTED_COMMIT: $(provenance.sourceVersion)");
     }
 

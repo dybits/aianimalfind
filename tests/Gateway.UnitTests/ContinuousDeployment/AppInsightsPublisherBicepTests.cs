@@ -11,7 +11,7 @@ public sealed class AppInsightsPublisherBicepTests
     [Trait("AC", "FEAT-021/US-9/S1")]
     public void Marker_IsTheCurrentChangeRequest()
     {
-        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-016");
+        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-017");
     }
 
     [Fact]

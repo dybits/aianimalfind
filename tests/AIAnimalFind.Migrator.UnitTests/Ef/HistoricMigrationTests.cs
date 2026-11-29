@@ -1,0 +1,154 @@
+using AIAnimalFind.Migrator.Classification;
+using AIAnimalFind.Migrator.Ef;
+using AIAnimalFind.Migrator.Model;
+
+namespace AIAnimalFind.Migrator.UnitTests.Ef;
+
+/// <summary>
+/// Pins on the real compiled migrations of the three services (no database, no network: the design-time placeholder connection is never opened).
+/// The verdict table below is the classifier's contract with the history: a rule change that flips one of these rows must be a conscious decision.
+/// </summary>
+public sealed class HistoricMigrationTests
+{
+    private static readonly EfMigrationCatalog _catalog = new();
+
+    /// <summary>All 24 migrations known when FEAT-024 was built (id, expand = true). Later migrations are not listed here.</summary>
+    public static TheoryData<string, string, bool> Verdicts() => new()
+    {
+        { "auth", "20261004203705_InitialAuthSchema", true },
+        { "auth", "20261009102314_GoogleSignInAndSessionStamp", false }, // DropIndex
+        { "auth", "20261009184651_RecordGoogleEmailAuthority", true },
+        { "auth", "20261027183438_AddUserErasures", true },
+        { "auth", "20261031162146_AddDeletionConfirmations", true },
+        { "auth", "20261101041800_AddEmailVerificationTokens", true },
+        { "auth", "20261114153427_AddReportingViewsAndEmailMasking", false }, // raw ALTER TABLE ... ADD MASKED, DROP INDEX
+        { "auth", "20261124220407_AddEmailSendLog", true },
+        { "main", "20261013231238_InitialMainSchema", true },
+        { "main", "20261017225552_ListingReportsAndModeration", true },
+        { "main", "20261018133832_AddRestoreStatusAndAuditOutcome", true },
+        { "main", "20261026095906_AddFoundWhereNow", false }, // raw UPDATE
+        { "main", "20261026122129_RemoveListingContact", false }, // DropColumn
+        { "main", "20261027165820_AccountErasure", false }, // DropForeignKey
+        { "main", "20261028014638_AddEmailOutbox", true },
+        { "main", "20261028150333_AddContactRequests", true },
+        { "main", "20261114153421_AddReportingViewsAuditTriggerAndMasking", false }, // raw UPDATE / ALTER TABLE ... MASKED
+        { "main", "20261115135415_RemovePhotoUploadedOutboxRows", false }, // raw DELETE
+        { "main", "20261123181355_ChipMatching", false }, // raw UPDATE
+        { "ai", "20261018195321_InitialAiSchema", true },
+        { "ai", "20261018224826_AddAuthorCalls", false }, // DropIndex
+        { "ai", "20261116012452_AddAuthorContext", true },
+        { "ai", "20261117212139_AddAnalysisHold", true }, // DropCheckConstraint + AddCheckConstraint of the same name
+        { "ai", "20261118130747_AddMatchCandidates", true },
+    };
+
+    [Theory]
+    [InlineData("auth")]
+    [InlineData("main")]
+    [InlineData("ai")]
+    [Trait("AC", "FEAT-024/US-5/S4")]
+    public void EveryMigration_Instantiates_AndTheModelMatchesTheLastSnapshot(string database)
+    {
+        var migrations = _catalog.GetMigrations(database);
+
+        migrations.ShouldNotBeEmpty();
+        migrations.Select(m => m.Id).ShouldBe(migrations.Select(m => m.Id).OrderBy(i => i, StringComparer.Ordinal).ToList());
+        // The unit-test twin of "dotnet ef migrations has-pending-model-changes" (R3): a model change without a migration fails here and in CI (inspect).
+        _catalog.HasPendingModelChanges(database).ShouldBeFalse($"model change without a migration in {database}");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-5/S4")]
+    public void TheTwentyFourKnownMigrations_AreAllPresent()
+    {
+        var known = Verdicts().Select(row => (row.Data.Item1, row.Data.Item2)).ToList();
+        known.Count.ShouldBe(24);
+
+        foreach (var (database, id) in known)
+        {
+            _catalog.GetMigrations(database).Select(m => m.Id).ShouldContain(id);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Verdicts))]
+    [Trait("AC", "FEAT-024/US-4/S1")]
+    [Trait("AC", "FEAT-024/US-4/S2")]
+    public void Classify_HistoricMigration_HasTheExpectedVerdict(string database, string id, bool expand)
+    {
+        var migration = _catalog.GetMigrations(database).Single(m => m.Id == id);
+
+        var verdict = MigrationClassifier.Classify(migration.UpOperations);
+
+        verdict.IsDestructive.ShouldBe(!expand, string.Join("; ", verdict.Reasons));
+        (verdict.Reasons.Count == 0).ShouldBe(expand);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-4/S2")]
+    public void Classify_TheSixMigrationsThatChangeOrDeleteData_AreDestructive()
+    {
+        // Section 7 of the architecture: these must always stop at the gate.
+        var mustBeGated = new[]
+        {
+            ("main", "20261026095906_AddFoundWhereNow"),
+            ("main", "20261026122129_RemoveListingContact"),
+            ("main", "20261123181355_ChipMatching"),
+            ("main", "20261115135415_RemovePhotoUploadedOutboxRows"),
+            ("auth", "20261114153427_AddReportingViewsAndEmailMasking"),
+            ("main", "20261114153421_AddReportingViewsAuditTriggerAndMasking"),
+        };
+
+        foreach (var (database, id) in mustBeGated)
+        {
+            var migration = _catalog.GetMigrations(database).Single(m => m.Id == id);
+            MigrationClassifier.Classify(migration.UpOperations).IsDestructive.ShouldBeTrue(id);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-4/S2")]
+    public void FreshDatabases_FirstRunGate_ListsExactlyNineDestructiveMigrations_InBuildOrder()
+    {
+        // Subscription move: an empty server has every migration pending, so the first run stops at the gate with these (README / runbook 5.1: use break-glass).
+        var gated = new List<string>();
+        foreach (var database in new[] { DatabaseNames.Auth, DatabaseNames.Main, DatabaseNames.Ai })
+        {
+            gated.AddRange(_catalog.GetMigrations(database)
+                .Where(m => MigrationClassifier.Classify(m.UpOperations).IsDestructive)
+                .Select(m => m.Id));
+        }
+
+        gated.Count.ShouldBe(9);
+        gated.ShouldContain("20261018224826_AddAuthorCalls");
+        gated.ShouldNotContain("20261117212139_AddAnalysisHold");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-4/S1")]
+    public void Classify_InitialAuthSchema_IsExpandEvenThoughItsDownDropsTables()
+    {
+        var migration = _catalog.GetMigrations(DatabaseNames.Auth).Single(m => m.Id == "20261004203705_InitialAuthSchema");
+
+        MigrationClassifier.Classify(migration.UpOperations).IsDestructive.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-1/S1")]
+    public void GenerateScript_ForTheFullRange_IsOfflineAndContainsTheHistoryInsert()
+    {
+        var script = _catalog.GenerateScript(DatabaseNames.Ai, from: null, to: null, idempotent: true);
+
+        script.ShouldContain("__EFMigrationsHistory");
+        script.ShouldContain("20261018195321_InitialAiSchema");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-024/US-1/S1")]
+    public void GenerateScript_ForAPendingRange_ContainsOnlyThoseMigrations()
+    {
+        var script = _catalog.GenerateScript(DatabaseNames.Ai, "20261116012452_AddAuthorContext", null, idempotent: false);
+
+        script.ShouldContain("20261117212139_AddAnalysisHold");
+        script.ShouldNotContain("20261018195321_InitialAiSchema");
+    }
+}

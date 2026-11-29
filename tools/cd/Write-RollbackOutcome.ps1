@@ -1,5 +1,5 @@
 # Last step of the Rollback job (FEAT-023, architecture 1.6): turns the run red with the right label when the joint rollback did not fully work.
-# Environment: PREVIOUS_DIR (the downloaded deploy-previous artifact: function-record.json, deploy-previous.json), RECORD_DIR (where the summary goes),
+# Environment: PREVIOUS_DIR (the downloaded deploy-previous artifact: function-record.json, deploy-previous.json, migration-record.json (FEAT-024)), RECORD_DIR (where the summary goes),
 #   FUNCTION_STEP, APPS_STEP, EVENTGRID_STEP (the `result` step outputs of the three rollback steps; an unresolved value counts as "did not report").
 # Exit codes: 0 rolled back (or nothing to roll back), 1 ROLLBACK FAILED / ROLLBACK INCOMPLETE.
 $ErrorActionPreference = 'Stop'
@@ -23,6 +23,13 @@ $plan = Get-RollbackOutcome -FunctionWriteStarted $functionWritten -AppsWritten 
 
 $lines = @("## Rollback: $($plan.Label)", '', "Actions planned: $(if ($plan.Actions.Count -eq 0) { 'none' } else { $plan.Actions -join ', ' })")
 if (-not $functionWritten -and $appsWritten) { $lines += 'Function deploy skipped: app rollout failed' }
+# FEAT-024 (BR-3): the schema is never rolled back; say which migrations this run applied. No record (no migration step ran) = no line.
+if (-not [string]::IsNullOrEmpty($dir)) {
+    $migrationRecord = Join-Path $dir 'migration-record.json'
+    if (Test-Path -LiteralPath $migrationRecord) {
+        try { $lines += Get-SchemaRollbackLine -Record (Get-Content -Raw -LiteralPath $migrationRecord | ConvertFrom-Json) } catch { }
+    }
+}
 $recordDir = if ([string]::IsNullOrEmpty($env:RECORD_DIR)) { (Get-Location).Path } else { $env:RECORD_DIR }
 New-Item -ItemType Directory -Force -Path $recordDir | Out-Null
 $summary = Join-Path $recordDir 'rollback-summary.md'

@@ -25,7 +25,7 @@ public sealed class PipelineContinuousDeploymentTests
         return result;
     }
 
-    private static readonly string[] _cdStages = ["Changes", "InfraPlan", "InfraApply", "Deploy"];
+    private static readonly string[] _cdStages = ["Changes", "InfraPlan", "InfraApply", "SchemaPlan", "SchemaApproval", "Deploy"];
 
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S7")]
@@ -77,10 +77,14 @@ public sealed class PipelineContinuousDeploymentTests
             plan.ShouldBe(name is "InfraPlan" or "Deploy", $"{name}: plan connection");
             infra.ShouldBe(name == "InfraApply", $"{name}: infra connection");
             rollout.ShouldBe(name is "Images" or "Deploy", $"{name}: rollout connection");
+            // FEAT-024: the migration identity is used by the schema plan and by step 0 of the rollout, nowhere else (never CI, Images, Changes, the infra stages or the gate)
+            var migrate = block.Contains("azureSubscription: sc-aianimalfind-dev-migrate", StringComparison.Ordinal);
+            migrate.ShouldBe(name is "SchemaPlan" or "Deploy", $"{name}: migrate connection");
         }
 
         Regex.Count(Yaml, @"azureSubscription: sc-aianimalfind-dev-plan").ShouldBe(3); // the what-if, step C and the rollback re-check
         Regex.Count(Yaml, @"azureSubscription: sc-aianimalfind-dev-infra").ShouldBe(1);
+        Regex.Count(Yaml, @"azureSubscription: sc-aianimalfind-dev-migrate").ShouldBe(2); // the schema plan and step 0 of the rollout
     }
 
     [Fact]
@@ -124,10 +128,11 @@ public sealed class PipelineContinuousDeploymentTests
 
         Yaml.ShouldContain("lockBehavior: runLatest");
         Regex.IsMatch(stages["InfraApply"], @"- deployment: Apply[\s\S]*?timeoutInMinutes: 40[\s\S]*?environment: aianimalfind-dev").ShouldBeTrue();
-        Regex.IsMatch(stages["Deploy"], @"- deployment: Rollout[\s\S]*?timeoutInMinutes: 50[\s\S]*?environment: aianimalfind-dev").ShouldBeTrue();
+        Regex.IsMatch(stages["Deploy"], @"- deployment: Rollout[\s\S]*?timeoutInMinutes: 65[\s\S]*?environment: aianimalfind-dev").ShouldBeTrue(); // FEAT-024: 50 + step 0 (15)
         Regex.IsMatch(stages["InfraPlan"], @"- job: Plan[\s\S]*?timeoutInMinutes: 15").ShouldBeTrue();
         Regex.IsMatch(stages["Deploy"], @"- job: Rollback[\s\S]*?timeoutInMinutes: 35").ShouldBeTrue();
-        Regex.Count(Yaml, @"environment: aianimalfind-dev").ShouldBe(2);
+        Regex.Count(Yaml, @"(?m)environment: aianimalfind-dev\s*$").ShouldBe(2);
+        Regex.Count(Yaml, @"(?m)environment: aianimalfind-dev-schema\s*$").ShouldBe(1); // FEAT-024: the gate, a separate environment without the exclusive lock
     }
 
     [Fact]
