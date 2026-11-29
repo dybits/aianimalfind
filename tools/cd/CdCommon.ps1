@@ -695,12 +695,23 @@ function Get-FunctionVerifyVerdict {
 
     # --- version: only meaningful once the new package is the active one ---
     if ($checks.deploy -eq 'Passed') {
-        if (-not [string]::IsNullOrEmpty($ExpectedMd5) -and -not [string]::IsNullOrEmpty($ActiveMd5)) {
-            if (Compare-PackageMd5 -Actual $ActiveMd5 -Expected $ExpectedMd5) { $checks.version = 'Passed' } else { $checks.version = 'Failed'; $reasons.version = 'deployed version mismatch (package hash differs)' }
-        } elseif (-not [string]::IsNullOrEmpty($ExpectedBuildId) -and -not [string]::IsNullOrEmpty($ActiveBuildId)) {
-            if ($ActiveBuildId -ceq $ExpectedBuildId) { $checks.version = 'Passed' } else { $checks.version = 'Failed'; $reasons.version = "deployed version mismatch (expected build $(Remove-CdSensitiveText -Text $ExpectedBuildId), found $(Remove-CdSensitiveText -Text $ActiveBuildId))" }
-        } else {
+        # Equal Content-MD5 = the package that was built. Absent or different MD5 is not a failure by itself (the platform may re-pack the zip):
+        # then the build marker inside the active package decides; it fails only when it is missing or names another build.
+        $md5Equal = (-not [string]::IsNullOrEmpty($ExpectedMd5)) -and (-not [string]::IsNullOrEmpty($ActiveMd5)) -and (Compare-PackageMd5 -Actual $ActiveMd5 -Expected $ExpectedMd5)
+        $md5Known = (-not [string]::IsNullOrEmpty($ExpectedMd5)) -and (-not [string]::IsNullOrEmpty($ActiveMd5))
+        if ($md5Equal) {
+            $checks.version = 'Passed'
+        } elseif ([string]::IsNullOrEmpty($ExpectedBuildId)) {
+            $checks.version = 'Failed'
+            $reasons.version = if ($md5Known) { 'deployed version mismatch (package hash differs)' } else { 'deployed version cannot be read' }
+        } elseif ([string]::IsNullOrEmpty($ActiveBuildId)) {
             $checks.version = 'Failed'; $reasons.version = 'deployed version cannot be read'
+        } elseif ($ActiveBuildId -ceq $script:ManualBaseline) {
+            $checks.version = 'Failed'; $reasons.version = 'deployed version mismatch (the active package has no build marker)'
+        } elseif ($ActiveBuildId -ceq $ExpectedBuildId) {
+            $checks.version = 'Passed'
+        } else {
+            $checks.version = 'Failed'; $reasons.version = "deployed version mismatch (expected build $(Remove-CdSensitiveText -Text $ExpectedBuildId), found $(Remove-CdSensitiveText -Text $ActiveBuildId))"
         }
     }
 

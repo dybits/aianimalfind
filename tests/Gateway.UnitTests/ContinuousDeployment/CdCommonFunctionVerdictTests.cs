@@ -103,6 +103,12 @@ public sealed class CdCommonFunctionVerdictTests
 
         new() { Name = "wrong package hash", Verdict = "Failed", ActiveMd5 = Md5B, ReasonContains = "deployed version mismatch" },
         new() { Name = "wrong build marker", Verdict = "Failed", ExpectedMd5 = string.Empty, ActiveMd5 = string.Empty, ExpectedBuild = "456", ActiveBuild = "455", ReasonContains = "deployed version mismatch" },
+        new() { Name = "md5 equal needs no marker", ExpectedBuild = "456", ActiveBuild = string.Empty },
+        new() { Name = "md5 differs but marker matches", ActiveMd5 = Md5B, ExpectedBuild = "456", ActiveBuild = "456" },
+        new() { Name = "md5 differs and marker names another build", Verdict = "Failed", ActiveMd5 = Md5B, ExpectedBuild = "456", ActiveBuild = "455", ReasonContains = "deployed version mismatch" },
+        new() { Name = "md5 differs and marker is missing", Verdict = "Failed", ActiveMd5 = Md5B, ExpectedBuild = "456", ActiveBuild = "manual-baseline", ReasonContains = "no build marker" },
+        new() { Name = "md5 differs and marker not read", Verdict = "Failed", ActiveMd5 = Md5B, ExpectedBuild = "456", ActiveBuild = string.Empty, ReasonContains = "cannot be read" },
+        new() { Name = "no md5 and marker matches", ActiveMd5 = string.Empty, ExpectedBuild = "456", ActiveBuild = "456" },
         new() { Name = "version unreadable", Verdict = "Failed", ExpectedMd5 = string.Empty, ActiveMd5 = string.Empty, ReasonContains = "cannot be read" },
         new() { Name = "md5 expected but not read falls back to marker", ActiveMd5 = string.Empty, ExpectedBuild = "456", ActiveBuild = "456" },
     ];

@@ -222,8 +222,8 @@ function Wait-Function([string]$PreviousDeploymentId, [string]$DeploymentId, [st
             if ($kudu.ActiveDeploymentId -ne '' -and $kudu.ActiveDeploymentId -cne $PreviousDeploymentId -and ($DeploymentId -eq '' -or $kudu.ActiveDeploymentId -ceq $DeploymentId)) {
                 $identity = Get-ActivePackageIdentity $kudu.ActiveDeploymentId
                 $activeMd5 = $identity.Md5
-                if ($activeMd5 -eq '' -or $ExpectedMd5 -eq '') {
-                    # No Content-MD5 on the blob (or none to compare): download the active package and read its marker.
+                if ($activeMd5 -eq '' -or $ExpectedMd5 -eq '' -or -not (Compare-PackageMd5 -Actual $activeMd5 -Expected $ExpectedMd5)) {
+                    # No Content-MD5, none to compare, or it differs (the platform may re-pack): download the active package and decide on its build marker.
                     $temp = Join-Path ([IO.Path]::GetTempPath()) ("aaf-active-" + [guid]::NewGuid().ToString('N') + '.zip')
                     try {
                         $download = Get-Blob "$($kudu.ActiveDeploymentId).zip" $temp
