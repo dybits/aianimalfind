@@ -286,7 +286,7 @@ public sealed class MigratorPipelineTests
     {
         var project = RepositoryFiles.Read("tools/AIAnimalFind.Migrator/AIAnimalFind.Migrator.csproj");
 
-        Regex.Matches(project, @"ProjectReference Include=""([^""]+)""").Select(m => Path.GetFileNameWithoutExtension(m.Groups[1].Value)).Order().ShouldBe(
+        Regex.Matches(project, @"ProjectReference Include=""([^""]+)""").Select(m => Path.GetFileNameWithoutExtension(m.Groups[1].Value.Replace('\\', '/'))).Order().ShouldBe(
             ["AiAnalysis.Infrastructure", "Auth.Infrastructure", "Main.Infrastructure"]);
         project.ShouldContain("<IsPublishable>true</IsPublishable>");
         project.ShouldContain("<IsPackable>false</IsPackable>");
