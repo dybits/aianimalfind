@@ -132,6 +132,18 @@ internal static class MigrationClassifier
         return string.IsNullOrEmpty(target) ? name : name + " " + target;
     }
 
+    /// <summary>The store type without its size: <c>nvarchar(254)</c> and <c>nvarchar(max)</c> are both <c>nvarchar</c>. MaxLength, precision and scale carry the rest.</summary>
+    private static string BaseType(string? columnType)
+    {
+        if (string.IsNullOrWhiteSpace(columnType))
+        {
+            return string.Empty;
+        }
+
+        var open = columnType.IndexOf('(', StringComparison.Ordinal);
+        return (open < 0 ? columnType : columnType[..open]).Trim();
+    }
+
     private static string Join(params string?[] parts) => string.Join('.', parts.Where(p => !string.IsNullOrEmpty(p)));
 
     /// <summary>
@@ -151,7 +163,7 @@ internal static class MigrationClassifier
         var lengthNarrowed = alter.MaxLength is not null && (old.MaxLength is null || alter.MaxLength < old.MaxLength);
 
         var typeChanged = old.ClrType != alter.ClrType
-            || !string.Equals(old.ColumnType, alter.ColumnType, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(BaseType(old.ColumnType), BaseType(alter.ColumnType), StringComparison.OrdinalIgnoreCase)
             || old.Precision != alter.Precision
             || old.Scale != alter.Scale
             || old.IsUnicode != alter.IsUnicode

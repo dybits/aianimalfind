@@ -86,3 +86,35 @@ public sealed class DropRecreatePairTests
         verdict.Reasons.ShouldBe(["DropIndex main.T.IX_A"]);
     }
 }
+
+/// <summary>Review finding 2: scaffolded AlterColumn operations carry <c>ColumnType</c>; only the base type counts, the size is judged by MaxLength.</summary>
+public sealed class AlterColumnColumnTypeTests
+{
+    private static AlterColumnOperation Alter(string? type, int? length, bool nullable, string? oldType, int? oldLength) => new()
+    {
+        Schema = "main",
+        Table = "T",
+        Name = "C",
+        ClrType = typeof(string),
+        ColumnType = type,
+        MaxLength = length,
+        IsNullable = nullable,
+        OldColumn = new AddColumnOperation { ClrType = typeof(string), ColumnType = oldType, MaxLength = oldLength, IsNullable = nullable },
+    };
+
+    [Theory]
+    [InlineData("nvarchar(500)", 500, "nvarchar(254)", 254, true)] // widened
+    [InlineData("nvarchar(max)", null, "nvarchar(254)", 254, true)] // unbounded
+    [InlineData("NVARCHAR(500)", 500, "nvarchar(254)", 254, true)] // case
+    [InlineData("nvarchar(254)", 254, "nvarchar(500)", 500, false)] // narrowed
+    [InlineData("nvarchar(500)", 500, "nvarchar(max)", null, false)] // bounded from unbounded
+    [InlineData("varchar(500)", 500, "nvarchar(254)", 254, false)] // another base type
+    [InlineData("nvarchar(254)", 254, "nvarchar(254)", 254, false)] // nothing wider
+    [Trait("AC", "FEAT-024/US-4/S2")]
+    public void Classify_AlterColumnWithColumnType_IsExpandOnlyForALengthWidening(string type, int? length, string oldType, int? oldLength, bool expand)
+    {
+        var verdict = MigrationClassifier.Classify([Alter(type, length, true, oldType, oldLength)]);
+
+        verdict.IsDestructive.ShouldBe(!expand, string.Join(";", verdict.Reasons));
+    }
+}
