@@ -1,12 +1,14 @@
 // HUMAN-APPLIED ONLY (FEAT-020, ADR-0033). The pipeline never applies this file (the identity that applies infrastructure
 // must not be able to change its own rights, roles or credentials). It defines:
 //   - the resource group (shared module, identical to main.bicep),
-//   - the three custom role definitions (Image Deployer, Deployment What-If, ACS Email Sender - moved unchanged from main.bicep),
+//   - the four custom role definitions (Image Deployer, Deployment What-If, ACS Email Sender - moved unchanged from main.bicep - and, since FEAT-023, Function Code Deployer),
 //   - the plan identity (read-only what-if) and the infra identity (gated apply), each with a federated credential and a ReadOnly lock,
 //   - their subscription-scope role assignments.
 // There is no Role Definition Writer and no roleDefinitions/write right anywhere: the infra identity cannot rewrite a custom role.
 // Order (INFRA-013): create both service connections as drafts -> apply this file (az deployment sub create) -> finish the connections
 // -> apply main.bicep. Re-running this file needs the human to remove the two locks first (Owner); the run puts them back.
+// FEAT-023 / INFRA-016: applied by run P BEFORE the merge of FEAT-023 (Function Code Deployer role + the extended rollout condition). The pipeline
+// applies the two role assignments that use them (infra/modules/functionCodeDeployerAssignments.bicep) after the merge.
 targetScope = 'subscription'
 
 @description('Environment name.')
@@ -72,9 +74,11 @@ var rbacAdministratorRoleId = 'f58310d9-a9f6-439a-9e8d-f62e7b41a168'
 var imageDeployerRoleName = 'AIAnimalFind Container App Image Deployer'
 var whatIfRoleName = 'AIAnimalFind Deployment What-If'
 var acsEmailSenderRoleName = 'AIAnimalFind ACS Email Sender'
+var functionCodeDeployerRoleName = 'AIAnimalFind Function Code Deployer'
 var imageDeployerRoleGuid = guid(subscription().id, resourceGroupName, imageDeployerRoleName)
 var whatIfRoleGuid = guid(subscription().id, resourceGroupName, whatIfRoleName)
 var acsEmailSenderRoleGuid = guid(subscription().id, resourceGroupName, acsEmailSenderRoleName)
+var functionCodeDeployerRoleGuid = guid(subscription().id, resourceGroupName, functionCodeDeployerRoleName)
 
 module rgDeclaration 'modules/environmentResourceGroup.bicep' = {
   name: 'rg-access-${env}-${suffix}'
@@ -167,6 +171,34 @@ resource acsEmailSenderRole 'Microsoft.Authorization/roleDefinitions@2022-04-01'
   }
 }
 
+resource functionCodeDeployerRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: functionCodeDeployerRoleGuid
+  dependsOn: [
+    rgDeclaration
+  ]
+  properties: {
+    roleName: functionCodeDeployerRoleName
+    description: 'Deploy a code package to the AiAnalysis Function App (one-deploy) and read its state. No settings, keys, restart, routing or role rights. FEAT-023, ADR-0035.'
+    type: 'CustomRole'
+    assignableScopes: [
+      resourceGroupScope
+    ]
+    permissions: [
+      {
+        actions: [
+          'Microsoft.Web/sites/Read'
+          'Microsoft.Web/sites/publish/Action'
+          'microsoft.web/sites/functions/read'
+          'Microsoft.Web/sites/host/properties/read'
+        ]
+        notActions: []
+        dataActions: []
+        notDataActions: []
+      }
+    ]
+  }
+}
+
 module planIdentity 'modules/pipelineIdentity.bicep' = {
   name: 'id-plan-${env}-${suffix}'
   scope: resourceGroup(resourceGroupName)
@@ -223,7 +255,7 @@ resource planWhatIf 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 // ---- Infra identity: Contributor + RBAC Administrator with a condition ----
-// Allow-list: every role main.bicep and its modules assign (literal ids, a test pins the list against infra/**) + the three custom roles.
+// Allow-list: every role main.bicep and its modules assign (literal ids, a test pins the list against infra/**) + the four custom roles.
 // Owner, User Access Administrator and Role Based Access Control Administrator are NOT in it.
 var allowedRoleIds = [
   '7f951dda-4ed3-4680-a7ca-43fe172d538d' // AcrPull
@@ -241,14 +273,16 @@ var allowedRoleIds = [
   imageDeployerRoleGuid
   whatIfRoleGuid
   acsEmailSenderRoleGuid
+  functionCodeDeployerRoleGuid
 ]
 var allowedRoleList = join(allowedRoleIds, ', ')
 // Grammar: Microsoft Learn "Delegate Azure role assignment management to others with conditions"
 // https://learn.microsoft.com/azure/role-based-access-control/delegate-role-assignments-portal
 // write: allowed role AND the principal is neither of the two pipeline identities (no self-assignment); delete: allowed role.
 var principalExclusion = '${planIdentity.outputs.principalId}, ${infraIdentity.outputs.principalId}'
-// SEC-020-03: the rollout identity runs after every merge without approval, so an approved apply may give it only AcrPush or Image Deployer.
-var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}'
+// SEC-020-03 (amended by FEAT-023 / ADR-0035): the rollout identity runs after every merge without approval, so an approved apply may give it only AcrPush,
+// Image Deployer, Function Code Deployer or Storage Blob Data Reader (2a2b9908-..., used only at the scope of the container deploymentpackage, pinned by a test).
+var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}, ${functionCodeDeployerRoleGuid}, 2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
 var rbacCondition = '((!(ActionMatches{\'Microsoft.Authorization/roleAssignments/write\'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${allowedRoleList}} AND @Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${principalExclusion}} AND (@Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${rolloutPrincipalId}} OR @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${rolloutRoleList}}))) AND ((!(ActionMatches{\'Microsoft.Authorization/roleAssignments/delete\'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${allowedRoleList}}))'
 
 resource infraContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {

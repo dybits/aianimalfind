@@ -5,15 +5,15 @@ namespace Gateway.UnitTests.ContinuousDeployment;
 /// <summary>Change detection and input validation of tools/cd/CdCommon.ps1 (run through pwsh, one process per class).</summary>
 public sealed class CdCommonChangeDetectionTests
 {
-    private sealed record AreaCase(string Name, string[] Files, string Reason, string RedeployTag, bool ForceInfra, bool App, bool Infra, string Mode);
+    private sealed record AreaCase(string Name, string[] Files, string Reason, string RedeployTag, bool ForceInfra, bool App, bool Infra, string Mode, bool Function = false, string FunctionMode = "None", string RedeployFunctionBuild = "");
 
     private static readonly AreaCase[] _areaCases =
     [
         new("main api", ["src/Services/Main/Main.Api/Program.cs"], "IndividualCI", "", false, true, false, "Rollout"),
-        new("packages props", ["Directory.Packages.props"], "IndividualCI", "", false, true, false, "Rollout"),
-        new("build props", ["Directory.Build.props"], "IndividualCI", "", false, true, false, "Rollout"),
-        new("global json", ["global.json"], "IndividualCI", "", false, true, false, "Rollout"),
-        new("nuget config", ["NuGet.config"], "IndividualCI", "", false, true, false, "Rollout"),
+        new("packages props", ["Directory.Packages.props"], "IndividualCI", "", false, true, false, "Rollout", true, "Deploy"),
+        new("build props", ["Directory.Build.props"], "IndividualCI", "", false, true, false, "Rollout", true, "Deploy"),
+        new("global json", ["global.json"], "IndividualCI", "", false, true, false, "Rollout", true, "Deploy"),
+        new("nuget config", ["NuGet.config"], "IndividualCI", "", false, true, false, "Rollout", true, "Deploy"),
         new("tests only", ["tests/Foo/BarTests.cs"], "IndividualCI", "", false, false, false, "None"),
         new("readme only", ["README.md"], "IndividualCI", "", false, false, false, "None"),
         new("pipeline yaml", ["azure-pipelines.yml"], "IndividualCI", "", false, false, false, "None"),
@@ -28,16 +28,33 @@ public sealed class CdCommonChangeDetectionTests
         new("manual redeploy", [], "Manual", "123", false, true, false, "Redeploy"),
         new("manual without tag", ["src/a.cs"], "Manual", "", false, false, false, "None"),
         new("force infra", [], "Manual", "", true, false, true, "None"),
+
+        // FEAT-023: the function is its own area
+        new("aianalysis only", ["src/Services/AiAnalysis/AiAnalysis.Domain/X.cs"], "IndividualCI", "", false, false, false, "None", true, "Deploy"),
+        new("contracts only", ["src/BuildingBlocks/Contracts/ListingStateV1.cs"], "IndividualCI", "", false, true, false, "Rollout", true, "Deploy"),
+        new("email building block", ["src/BuildingBlocks/Email/X.cs"], "IndividualCI", "", false, true, false, "Rollout"),
+        new("main and aianalysis", ["src/Services/Main/Main.Api/Program.cs", "src/Services/AiAnalysis/AiAnalysis.Functions/Program.cs"], "IndividualCI", "", false, true, false, "Rollout", true, "Deploy"),
+        new("aianalysis windows separators", ["src\\Services\\AiAnalysis\\AiAnalysis.Functions\\Program.cs"], "IndividualCI", "", false, false, false, "None", true, "Deploy"),
+        new("aianalysis lookalike", ["src/Services/AiAnalysisX/a.cs", "src/Services/aianalysis/a.cs"], "IndividualCI", "", false, true, false, "Rollout", false, "None"),
+        new("tests of aianalysis", ["tests/AiAnalysis.UnitTests/A.cs"], "IndividualCI", "", false, false, false, "None"),
+        new("infra and tools and docs are not function inputs", ["infra/main.bicep", "tools/cd/x.ps1", "docs/x.md", "azure-pipelines.yml"], "IndividualCI", "", false, false, true, "None"),
+        new("manual function redeploy", [], "Manual", "", false, false, false, "None", true, "Redeploy", "77"),
+        new("manual function redeploy ignores files", ["src/Services/Main/Main.Api/Program.cs"], "Manual", "", false, false, false, "None", true, "Redeploy", "77"),
+        new("manual without function build", ["src/Services/AiAnalysis/AiAnalysis.Functions/Program.cs"], "Manual", "", false, false, false, "None"),
+        new("manual both parameters", [], "Manual", "123", false, true, false, "Redeploy", true, "Redeploy", "77"),
+        new("manual tag only leaves the function", [], "Manual", "123", false, true, false, "Redeploy"),
+        new("pull request with function build", ["src/Services/AiAnalysis/A.cs"], "PullRequest", "", false, false, false, "None", false, "None", "77"),
     ];
 
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S4")]
-    public void GetChangedAreas_DecidesAppAndInfra_PerCaseTable()
+    [Trait("AC", "FEAT-023/US-1/S1")]
+    public void GetChangedAreas_DecidesAppInfraAndFunction_PerCaseTable()
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        var cases = _areaCases.Select(c => (object)new { files = c.Files, reason = c.Reason, tag = c.RedeployTag, force = c.ForceInfra });
-        var results = PwshRunner.RunCases("Get-ChangedAreas -Files @($c.files) -Reason $c.reason -RedeployTag $c.tag -ForceInfra:([bool]$c.force)", cases);
+        var cases = _areaCases.Select(c => (object)new { files = c.Files, reason = c.Reason, tag = c.RedeployTag, force = c.ForceInfra, build = c.RedeployFunctionBuild });
+        var results = PwshRunner.RunCases("Get-ChangedAreas -Files @($c.files) -Reason $c.reason -RedeployTag $c.tag -ForceInfra:([bool]$c.force) -RedeployFunctionBuild $c.build", cases);
 
         results.Count.ShouldBe(_areaCases.Length);
         for (var i = 0; i < _areaCases.Length; i++)
@@ -48,7 +65,40 @@ public sealed class CdCommonChangeDetectionTests
             value.GetProperty("AppChanged").GetBoolean().ShouldBe(expected.App, expected.Name);
             value.GetProperty("InfraChanged").GetBoolean().ShouldBe(expected.Infra, expected.Name);
             value.GetProperty("Mode").GetString().ShouldBe(expected.Mode, expected.Name);
+            value.GetProperty("FunctionChanged").GetBoolean().ShouldBe(expected.Function, expected.Name);
+            value.GetProperty("FunctionMode").GetString().ShouldBe(expected.FunctionMode, expected.Name);
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-023/US-1/S4")]
+    public void GetChangedAreas_RejectsAnInvalidRedeployFunctionBuild()
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        var invalid = new[] { "abc", "12 34", "1;x", "$(x)", "12345678901" };
+        var results = PwshRunner.RunCases("Get-ChangedAreas -Files @() -Reason 'Manual' -RedeployFunctionBuild $c", invalid);
+
+        results.ShouldAllBe(r => !r.GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-023/US-2/S1")]
+    public void NoAppProject_ReferencesAnAiAnalysisProject_SoTheAppExclusionStaysTrue()
+    {
+        var offenders = new List<string>();
+        foreach (var area in new[] { "src/Services/Auth", "src/Services/Main", "src/Gateway", "src/Web" })
+        {
+            foreach (var project in RepositoryFiles.Files(area, "*.csproj"))
+            {
+                if (File.ReadAllText(project).Contains("AiAnalysis", StringComparison.OrdinalIgnoreCase))
+                {
+                    offenders.Add(project);
+                }
+            }
+        }
+
+        offenders.ShouldBeEmpty();
     }
 
     [Fact]

@@ -1041,16 +1041,24 @@ parameter file offline (`az bicep build`, dummy values, no sign-in).
 
 ## Continuous deployment
 
-After the images are published, four more stages can deploy them (`azure-pipelines.yml`, `tools/cd/`, ADR-0033). They
+After the images are published, four more stages can deploy them, and the AiAnalysis Function App with them (`azure-pipelines.yml`,
+`tools/cd/`, ADR-0033, ADR-0035, FEAT-023). They
 are compiled in only when the variable `ContinuousDeployment` is `'true'`. **It is `'true'` since INFRA-013** (applied
 26 November 2026: the two extra identities, the service connections, the environment `aianimalfind-dev` and the
 variable groups). Setting it back to `'false'` turns the four stages off again (CI and image publishing only).
 
 What runs on `main` (never on a pull request):
 
-- **Changes** reads the merge: a change under `src/`, `Directory.Packages.props`, `Directory.Build.props`, `global.json`
-  or `NuGet.config` means "deploy the apps"; a change under `infra/` means "plan the infrastructure"; a docs-only merge
-  ends with "Deploy skipped: no application change".
+- **Changes** reads the merge. A change under `src/` **except `src/Services/AiAnalysis/`**, or in `Directory.Packages.props`,
+  `Directory.Build.props`, `global.json` or `NuGet.config`, means "deploy the four apps". A change under
+  `src/Services/AiAnalysis/` or `src/BuildingBlocks/Contracts/`, or in those four root files, means "deploy the function
+  app" (`tests/`, `docs/`, `infra/`, `tools/` and `azure-pipelines.yml` are inputs of neither). A change under `infra/`
+  means "plan the infrastructure"; a docs-only merge ends with "Deploy skipped: no application change". When only the apps
+  change, the summary says "Function deploy skipped: no function change".
+- **PackageFunction** (stage `Images`, no service connection, no secret) publishes the AiAnalysis Function App once per
+  `main` run, writes the marker `aianimalfind-build.json` (build id and commit) into it, zips it and publishes the
+  artifact `function-package` (`function.zip` plus `function.json` with the SHA-256 and the MD5). Deploy, redeploy and
+  rollback only ever upload an existing zip.
 - **InfraPlan** (read-only identity) runs `az deployment sub what-if` and publishes it as the artifact `infra-whatif`.
   Every delete and every change to a role, role assignment, federated credential or lock is shown as a warning.
 - **InfraApply** waits for a human approval on the service connection, runs what-if again, stops if the change set
@@ -1058,13 +1066,33 @@ What runs on `main` (never on a pull request):
   also changes `infra/change-request.txt` (one line, `INFRA-nnn`): the approval text names that request.
 - **Deploy** updates the image of the four apps in two tiers (Auth and Main, then the gateway and Web) and checks each
   revision (and `/alive` of the gateway and Web) for up to 10 minutes. If anything fails or the run is cancelled, the
-  **Rollback** job puts every app back on its previous image. Only the image is changed; everything else stays in Bicep.
+  Rollback** job puts every app back on its previous image. Only the image is changed; everything else stays in Bicep.
+  **After the apps are green, the same run deploys the function app** (`tools/cd/Deploy-FunctionApp.ps1`, one-deploy
+  with the Entra token of the rollout identity; no publish profile, no key, no app setting is written). It first reads
+  the active package from the container `deploymentpackage` and keeps it as the rollback point, skips when the build is
+  already live or a newer one is, uploads `function.zip`, then waits up to 10 minutes until the new package is the active
+  one, the host runs without errors, `ListingStateTrigger` and `DailyMaintenance` are listed and enabled, and the deployed
+  package is the one that was built. A read-only check (`Test-EventGridSubscription.ps1`, plan identity) then confirms the
+  Event Grid subscription is `Succeeded`, a WebHook to that function app and filtered to `listing-state`. If the function
+  step fails, **everything goes back as one release**: the Rollback job restores the previous function package first, then
+  the four apps (even if the function rollback failed, and only if the apps were changed), re-checks Event Grid and names the
+  outcome (`ROLLED BACK`, `ROLLBACK FAILED - manual action needed` or `ROLLBACK INCOMPLETE - manual action needed`).
 - **Redeploy by hand:** run the pipeline manually with `redeployTag` set to a build id (digits only) to put all four
   apps on that tag, for example to go back to an earlier release. `forceInfra` plans and applies the infrastructure
   without an `infra/` change.
+- **Redeploy the function by hand:** run the pipeline manually with `redeployFunctionBuild` set to the run id (digits
+  only) of a `main` run that published `function-package`. Only the function app is deployed (the apps are not touched);
+  an older build than the live one is allowed because a human asked for it. `redeployTag` alone leaves the function
+  alone; both together deploy both under one joint rollback.
+- **First function deploy (once):** after INFRA-016 is applied, start a manual run with `redeployFunctionBuild` = the
+  latest `main` run id. The package that is live then was published by hand and has no marker: it is kept as the rollback
+  point (`manual-baseline`), and the run is the first pipeline deploy of the function code. Checks that need Azure
+  (M1-M4) are listed in the FEAT-023 implementation notes and in `docs/infra/subscription-migration-runbook.md`.
 
 Rules that stay manual: a database migration is **expand-only** (add, never drop or rename in the same release) and the
-human applies it **before** merging the code that needs it; the pipeline never touches a database.
+human applies it **before** merging the code that needs it; the pipeline never touches a database. This includes the `ai`
+database: a merge that changes the function code **and** needs an `ai` schema change needs the migration applied by hand
+first (until FEAT-024 moves migrations into the pipeline).
 
 Running Bicep by hand needs the tag the apps run now, otherwise the apps would be reset:
 

@@ -63,7 +63,7 @@ public sealed class PipelineAccessTests
     {
         var ids = RepositoryFiles.Read("infra/modules/customRoleIds.bicep");
 
-        foreach (var name in new[] { "AIAnimalFind Container App Image Deployer", "AIAnimalFind Deployment What-If", "AIAnimalFind ACS Email Sender" })
+        foreach (var name in new[] { "AIAnimalFind Container App Image Deployer", "AIAnimalFind Deployment What-If", "AIAnimalFind ACS Email Sender", "AIAnimalFind Function Code Deployer" })
         {
             ids.ShouldContain($"'{name}'");
             Access.ShouldContain($"'{name}'");
@@ -121,6 +121,8 @@ public sealed class PipelineAccessTests
         allowList.ShouldContain("imageDeployerRoleGuid");
         allowList.ShouldContain("whatIfRoleGuid");
         allowList.ShouldContain("acsEmailSenderRoleGuid");
+        allowList.ShouldContain("functionCodeDeployerRoleGuid");
+        Regex.Count(allowList, @"(?m)^\s+\S").ShouldBe(16); // 12 literal roles + 4 custom ids
         allowList.ShouldNotContain("8e3af657-a8ff-443c-a75c-2fe8c4bcb635"); // Owner
         allowList.ShouldNotContain("18d7d88d-d35e-4fb5-a5c3-7773c20a72d9"); // User Access Administrator
         allowList.ShouldNotContain("f58310d9-a9f6-439a-9e8d-f62e7b41a168"); // Role Based Access Control Administrator
@@ -142,17 +144,19 @@ public sealed class PipelineAccessTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-4/S3")]
-    public void RbacCondition_LimitsTheRolloutIdentityToAcrPushAndImageDeployer()
+    [Trait("AC", "FEAT-023/US-6/S1")]
+    public void RbacCondition_LimitsTheRolloutIdentityToTheFourRolloutRoles()
     {
         var condition = Regex.Match(Access, @"var rbacCondition = .*").Value;
 
-        Access.ShouldContain("var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}'");
+        // AcrPush + Image Deployer + Function Code Deployer + Storage Blob Data Reader (FEAT-023, ADR-0035)
+        Access.ShouldContain("var rolloutRoleList = '8311e382-0749-4cb8-b61a-304f252e45ec, ${imageDeployerRoleGuid}, ${functionCodeDeployerRoleGuid}, 2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'");
         condition.ShouldContain("PrincipalId] ForAnyOfAllValues:GuidNotEquals {${rolloutPrincipalId}} OR @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${rolloutRoleList}}");
-        // the 15-GUID allow-list and the plan/infra exclusion stay
+        // the 16-GUID allow-list and the plan/infra exclusion stay
         condition.ShouldContain("GuidEquals {${allowedRoleList}} AND");
         condition.ShouldContain("GuidNotEquals {${principalExclusion}}");
         Regex.IsMatch(Access, @"@minLength\(36\)\s+param rolloutPrincipalId string").ShouldBeTrue();
-        Regex.Count(Access, @"(?m)^\s+'[0-9a-f-]{36}' //").ShouldBe(12); // literal roles; plus the 3 custom ids = 15
+        Regex.Count(Access, @"(?m)^\s+'[0-9a-f-]{36}' //").ShouldBe(12); // literal roles; plus the 4 custom ids = 16
     }
 
     [Fact]

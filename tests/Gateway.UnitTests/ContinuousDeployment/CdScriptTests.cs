@@ -8,6 +8,7 @@ public sealed class CdScriptTests
     private static readonly string[] _scriptNames =
     [
         "AzCli.ps1", "CdCommon.ps1", "Compare-WhatIf.ps1", "Deploy-ContainerApps.ps1", "Get-ChangedAreas.ps1", "Get-LiveImageTag.ps1",
+        "Deploy-FunctionApp.ps1", "New-FunctionPackage.ps1", "Test-EventGridSubscription.ps1", "Write-RollbackOutcome.ps1",
     ];
 
     /// <summary>Script text without comments (comments may name what is forbidden).</summary>
@@ -138,6 +139,9 @@ public sealed class CdScriptTests
         var firstUpdate = text.IndexOf("Start-ImageUpdate $app $states[$app.Key].TargetImage", StringComparison.Ordinal);
         previous.ShouldBeGreaterThan(0);
         firstUpdate.ShouldBeGreaterThan(previous);
+        // FEAT-023: the file written first says that apps were written (the joint rollback reads it)
+        text.IndexOf("appsWritten = $true", previous, StringComparison.Ordinal).ShouldBeGreaterThan(previous);
+        text.IndexOf("appsWritten = $true", previous, StringComparison.Ordinal).ShouldBeLessThan(firstUpdate);
         // the record survives an az error after the first update
         var tryAt = text.IndexOf("try {", text.IndexOf("Start-ImageUpdate $app", StringComparison.Ordinal) - 900, StringComparison.Ordinal);
         tryAt.ShouldBeGreaterThan(0);
@@ -151,20 +155,22 @@ public sealed class CdScriptTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S4")]
-    public void GetChangedAreas_ReadsOnlyTheEnvironment_AndSetsTheFiveOutputs()
+    [Trait("AC", "FEAT-023/US-1/S3")]
+    public void GetChangedAreas_ReadsOnlyTheEnvironment_AndSetsTheEightOutputs()
     {
         var text = Script("Get-ChangedAreas.ps1");
 
-        foreach (var variable in new[] { "BUILD_REASON", "REDEPLOY_TAG", "FORCE_INFRA" })
+        foreach (var variable in new[] { "BUILD_REASON", "REDEPLOY_TAG", "REDEPLOY_FUNCTION_BUILD", "FORCE_INFRA" })
         {
             text.ShouldContain("$env:" + variable);
         }
 
-        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged" })
+        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged", "functionChanged", "functionMode" })
         {
             text.ShouldContain($"Set-StageOutput '{output}'");
         }
 
         text.ShouldContain("Deploy skipped: no application change");
+        text.ShouldContain("Function deploy skipped: no function change");
     }
 }

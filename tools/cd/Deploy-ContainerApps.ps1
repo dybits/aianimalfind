@@ -178,9 +178,15 @@ if ($mode -eq 'Rollback') {
     if ([string]::IsNullOrEmpty($previousFile) -or -not (Test-Path -LiteralPath $previousFile)) {
         # The Rollout stopped before its first write (exit code 2): there is nothing to put back.
         Write-Output 'deploy-previous.json not found: the rollout changed nothing, nothing to roll back.'
+        Write-Output '##vso[task.setvariable variable=result;isOutput=true]NotStarted'
         exit 0
     }
     $saved = Get-Content -Raw -LiteralPath $previousFile | ConvertFrom-Json
+    if ([string](Get-CdProperty -Object $saved -Path @('appsWritten')) -eq 'False') {
+        Write-Output 'deploy-previous.json says no app was written: nothing to roll back.'
+        Write-Output '##vso[task.setvariable variable=result;isOutput=true]NotStarted'
+        exit 0
+    }
     $previous = @{}
     $states = @{}
     foreach ($app in $apps) {
@@ -206,6 +212,7 @@ if ($mode -eq 'Rollback') {
     $ok = ($toRevert.Count -eq 0) -or (Wait-Apps $toRevert $states)
     foreach ($app in $toRevert) { $states[$app.Key].Result = if ($states[$app.Key].Verdict -eq 'Healthy') { 'RolledBack' } else { 'RollbackFailed' } }
     Write-DeployRecords $states $previous $startedAt 'Rollback'
+    Write-Output "##vso[task.setvariable variable=result;isOutput=true]$(if ($ok) { 'RolledBack' } else { 'RollbackFailed' })"
     if ($ok) { Write-Output 'Rollback finished: all four apps are on their previous image.'; exit 0 }
     $hint = Get-TagOf $previous['auth'].Image
     Write-Output '##vso[task.logissue type=error]ROLLBACK FAILED'
@@ -238,7 +245,9 @@ foreach ($app in $apps) {
 }
 
 # The previous state is written BEFORE the first update, so the Rollback job can always find it.
+# appsWritten (FEAT-023): the file exists exactly when this run may have changed an app, so the joint rollback knows the apps must go back.
 Write-JsonFile 'deploy-previous.json' @{
+    appsWritten = $true
     apps = @(foreach ($app in $apps) { @{ key = $app.Key; name = $app.Name; image = $previous[$app.Key].Image; revision = $previous[$app.Key].Revision; fingerprint = $states[$app.Key].Fingerprint } })
 }
 
