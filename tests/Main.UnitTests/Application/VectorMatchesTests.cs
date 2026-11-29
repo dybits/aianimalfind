@@ -136,6 +136,14 @@ public sealed class VectorMatchesTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-017/US-10/S1")]
+    public void Vector_DocumentEntries_AreCappedAtTheHighestMaxStored()
+    {
+        // S-1 (FEAT-022): the counterpart lookup never takes more than the highest accepted Matching:MaxStored entries of one document.
+        VectorMatches.MaxDocumentEntries.ShouldBe(100);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-017/US-9/S1")]
     public async Task Vector_UnknownReasonOrBand_Dropped()
     {

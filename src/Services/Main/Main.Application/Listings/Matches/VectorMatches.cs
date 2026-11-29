@@ -13,6 +13,12 @@ namespace Main.Application.Listings.Matches;
 internal static class VectorMatches
 {
     /// <summary>
+    /// The most entries of one result document that are used (S-1): the highest accepted <c>Matching:MaxStored</c>. AiAnalysis writes the
+    /// document with its own identity, so this is defence in depth that keeps the counterpart lookup bounded.
+    /// </summary>
+    internal const int MaxDocumentEntries = 100;
+
+    /// <summary>
     /// The tier of a displayed whole percentage: 0 from the first border up, 1 from the second up, and so on; -1 under the last border (never shown).
     /// </summary>
     public static int TierOf(int percent, IReadOnlyList<int> borders)
@@ -65,6 +71,7 @@ internal static class VectorMatches
             .DistinctBy(match => match.CounterpartListingId)
             .OrderByDescending(match => match.Score)
             .ThenBy(match => match.CounterpartListingId)
+            .Take(MaxDocumentEntries)
             .ToList();
         if (entries.Count == 0)
         {

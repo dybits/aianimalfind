@@ -416,6 +416,18 @@ public sealed class MatchingOptionsValidatorTests
 
     [Fact]
     [Trait("AC", "FEAT-022/US-3/S5")]
+    public void DerivedRadius_WiderThan2000Km_IsRefused_NamingTheKeysOnly()
+    {
+        // S-2: a very gentle distance loss would derive a radius of thousands of kilometres.
+        var result = _v.Validate(null, new MatchingOptions { DistanceStepKm = 100, DistanceLossPerStep = 0.01, StoredMinScore = 0.01 });
+
+        result.Succeeded.ShouldBeFalse();
+        result.FailureMessage!.ShouldContain("Matching:DistanceLossPerStep");
+        result.FailureMessage!.ShouldContain("2000 km");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-3/S5")]
     public void Defaults_AreTheReviewedNumbers()
     {
         var o = new MatchingOptions();

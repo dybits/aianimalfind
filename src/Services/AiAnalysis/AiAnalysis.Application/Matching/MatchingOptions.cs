@@ -49,6 +49,9 @@ public sealed class MatchingOptions
 /// <summary>Validates <see cref="MatchingOptions"/>. The messages name the configuration key only, never a value.</summary>
 public sealed class MatchingOptionsValidator : IValidateOptions<MatchingOptions>
 {
+    /// <summary>The widest derived search radius a configuration may give (S-2): 2,000 km; the defaults give about 541 km.</summary>
+    internal const double MaxRadiusMetres = 2_000_000;
+
     public ValidateOptionsResult Validate(string? name, MatchingOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -73,7 +76,12 @@ public sealed class MatchingOptionsValidator : IValidateOptions<MatchingOptions>
         // the keys that cause it and is never narrowed silently.
         if (failures.Count == 0)
         {
-            var (_, daysAfter, daysBefore) = MatchBound.For(options);
+            var (radiusMetres, daysAfter, daysBefore) = MatchBound.For(options);
+            if (radiusMetres > MaxRadiusMetres)
+            {
+                failures.Add($"{MatchingOptions.SectionName}:DistanceLossPerStep, {MatchingOptions.SectionName}:DistanceStepKm and {MatchingOptions.SectionName}:StoredMinScore must give a search radius of at most {MaxRadiusMetres / 1000} km.");
+            }
+
             if (daysAfter > MatchBound.MaxDays)
             {
                 failures.Add($"{MatchingOptions.SectionName}:LateLossPerStep, {MatchingOptions.SectionName}:LateStepDays and {MatchingOptions.SectionName}:StoredMinScore must give a search bound of at most {MatchBound.MaxDays} days after the loss.");
