@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AIAnimalFind.Migrator.UnitTests" />
+    <!-- Moq (Castle DynamicProxy) must be able to mock the internal ports. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
 </Project>
