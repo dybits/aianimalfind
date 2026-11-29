@@ -813,7 +813,7 @@ function New-FunctionRecord {
     param([Parameter(Mandatory)]$Context, [Parameter(Mandatory)]$Function)
     function Field($o, [string]$n) { $v = Get-CdProperty -Object $o -Path @($n); if ($null -eq $v) { '' } else { Remove-CdSensitiveText -Text ([string]$v) } }
     $result = Field $Function 'result'
-    if ($result -notin $script:FunctionResults) { throw "result '$result' is not allowed" }
+    if ($result -cnotin $script:FunctionResults) { throw "result '$result' is not allowed" }
     $checks = Get-CdProperty -Object $Function -Path @('checks')
     $writeStarted = Get-CdProperty -Object $Function -Path @('writeStarted')
     return [pscustomobject][ordered]@{
