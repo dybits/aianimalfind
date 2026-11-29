@@ -89,7 +89,10 @@ function Resolve-LiveTag {
 
 function Get-ChangedAreas {
     <# Decides what the merge touched. Files = changed paths; Reason = Build.Reason. Returns AppChanged, InfraChanged, Mode (Rollout | Redeploy | None),
-       PipelineChanged and (FEAT-023) FunctionChanged, FunctionMode (Deploy | Redeploy | None).
+       PipelineChanged, (FEAT-023) FunctionChanged, FunctionMode (Deploy | Redeploy | None) and (FEAT-024) MigrationDatabases.
+       MigrationDatabases (string, comma separated, fixed order) = the databases whose migrations step 0 of the rollout applies: auth,main when the
+       apps roll out (Mode = Rollout), plus ai when the function deploys (FunctionMode = Deploy). Empty for Redeploy, None and pull requests:
+       a redeploy never moves the schema (ADR-0036, Gate 2 Q2 a).
        The four apps do not depend on src/Services/AiAnalysis/ (a test pins that no app project references it); the function does not depend on the rest of src/
        except BuildingBlocks/Contracts. #>
     param(
@@ -106,7 +109,7 @@ function Get-ChangedAreas {
         Assert-Tag -Tag $RedeployFunctionBuild -What 'redeployFunctionBuild'
     }
     if ($Reason -eq 'PullRequest') {
-        return [pscustomobject]@{ AppChanged = $false; InfraChanged = $false; Mode = 'None'; PipelineChanged = $false; FunctionChanged = $false; FunctionMode = 'None' }
+        return [pscustomobject]@{ AppChanged = $false; InfraChanged = $false; Mode = 'None'; PipelineChanged = $false; FunctionChanged = $false; FunctionMode = 'None'; MigrationDatabases = '' }
     }
     $appChanged = $false
     $functionChanged = $false
@@ -128,7 +131,8 @@ function Get-ChangedAreas {
             $infraChanged = $true
         }
         # SEC-020-05: the approver's context (summary, compare step) comes from these files, so a change to them is shown to the approver.
-        if ($file -ceq 'azure-pipelines.yml' -or $file -cmatch '^tools/cd/') {
+        # FEAT-024 (SEC-020-05): the migration tool classifies what needs the schema gate, so a change to it is shown to the approver too.
+        if ($file -ceq 'azure-pipelines.yml' -or $file -cmatch '^tools/cd/' -or $file -cmatch '^tools/AIAnimalFind\.Migrator/') {
             $pipelineChanged = $true
         }
     }
@@ -145,10 +149,28 @@ function Get-ChangedAreas {
         if ($functionChanged) { $functionMode = 'Deploy' }
     }
     if ($ForceInfra) { $infraChanged = $true }
+    $migrationDatabases = @()
+    if ($mode -eq 'Rollout') { $migrationDatabases += @('auth', 'main') }
+    if ($functionMode -eq 'Deploy') { $migrationDatabases += 'ai' }
     return [pscustomobject]@{
         AppChanged = $appChanged; InfraChanged = $infraChanged; Mode = $mode; PipelineChanged = $pipelineChanged
-        FunctionChanged = $functionChanged; FunctionMode = $functionMode
+        FunctionChanged = $functionChanged; FunctionMode = $functionMode; MigrationDatabases = ($migrationDatabases -join ',')
     }
+}
+
+function Get-SchemaRollbackLine {
+    <# FEAT-024 (BR-3): the line the rollback summary shows about the schema. Record = the parsed migration-record.json of the Rollout job (or $null).
+       Named fields only (databases[].applied[]); an id that is not <14 digits>_<name> is dropped, so the line never carries free text. Logs nothing. #>
+    param([AllowNull()]$Record)
+    $ids = [System.Collections.Generic.List[string]]::new()
+    foreach ($database in @(Get-CdProperty -Object $Record -Path @('databases'))) {
+        foreach ($id in @(Get-CdProperty -Object $database -Path @('applied'))) {
+            $text = [string]$id
+            if ($text -cmatch '^[0-9]{14}_[A-Za-z0-9_]{1,100}$') { $ids.Add($text) }
+        }
+    }
+    if ($ids.Count -eq 0) { return 'Schema: no migration was applied in this run' }
+    return "Schema: not rolled back (BR-3); applied in this run: $($ids -join ', ')"
 }
 
 function Get-InfraRequest {

@@ -8,7 +8,7 @@ public sealed class CdScriptTests
     private static readonly string[] _scriptNames =
     [
         "AzCli.ps1", "CdCommon.ps1", "Compare-WhatIf.ps1", "Deploy-ContainerApps.ps1", "Get-ChangedAreas.ps1", "Get-LiveImageTag.ps1",
-        "Deploy-FunctionApp.ps1", "New-FunctionPackage.ps1", "Test-EventGridSubscription.ps1", "Write-RollbackOutcome.ps1",
+        "Deploy-FunctionApp.ps1", "New-FunctionPackage.ps1", "Test-EventGridSubscription.ps1", "Write-RollbackOutcome.ps1", "Invoke-Migrator.ps1",
     ];
 
     /// <summary>Script text without comments (comments may name what is forbidden).</summary>
@@ -156,7 +156,7 @@ public sealed class CdScriptTests
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S4")]
     [Trait("AC", "FEAT-023/US-1/S3")]
-    public void GetChangedAreas_ReadsOnlyTheEnvironment_AndSetsTheEightOutputs()
+    public void GetChangedAreas_ReadsOnlyTheEnvironment_AndSetsTheNineOutputs()
     {
         var text = Script("Get-ChangedAreas.ps1");
 
@@ -165,7 +165,7 @@ public sealed class CdScriptTests
             text.ShouldContain("$env:" + variable);
         }
 
-        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged", "functionChanged", "functionMode" })
+        foreach (var output in new[] { "appChanged", "infraChanged", "infraRequest", "prId", "deployMode", "pipelineChanged", "functionChanged", "functionMode", "migrationDatabases" })
         {
             text.ShouldContain($"Set-StageOutput '{output}'");
         }
