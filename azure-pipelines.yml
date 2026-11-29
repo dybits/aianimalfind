@@ -5,6 +5,10 @@
 # while ContinuousDeployment is 'true'; this repository ships it as 'false', so today the pipeline is CI + Images + an offline Bicep compile in CI.
 # FEAT-023 (ADR-0035) adds the AiAnalysis Function App: job PackageFunction (stage Images) builds function.zip once, the Rollout job deploys it after the apps
 # (step B, one-deploy with an Entra token) and checks the Event Grid subscription (step C); the Rollback job puts the function back first, then the apps.
+# FEAT-024 (ADR-0036) applies the database migrations: CI publishes the migration tool (artifact schema) and inspects/reports migrations offline; stage SchemaPlan
+# (read only, in parallel with Images) reads the history of the databases the run deploys; stage SchemaApproval (environment aianimalfind-dev-schema, an
+# approval check configured in Azure DevOps) runs only when a destructive migration is pending; step 0 of the Rollout job applies the migrations before the apps
+# and the function. Only SchemaPlan and Rollout use the connection sc-aianimalfind-dev-migrate. A redeploy by hand never moves the schema.
 trigger:
   branches:
     include:
@@ -59,6 +63,10 @@ stages:
     jobs:
       - job: Build
         steps:
+        # Depth 2 so the migration report can list the files this change adds (HEAD^1..HEAD).
+        - checkout: self
+          fetchDepth: 2
+
         - task: UseDotNet@2
           displayName: Install .NET SDK from global.json
           inputs:
@@ -87,6 +95,27 @@ stages:
             --logger trx --collect "XPlat Code Coverage"
             --results-directory $(Agent.TempDirectory)/tr
           displayName: Unit tests
+
+        # FEAT-024: the migration tool (no service connection, no variable group, no database in this job). Inspect = offline drift check, verdicts and review SQL;
+        # Report = the new migrations of this change and whether they are expand-only. Values reach the script through env only.
+        - script: dotnet publish tools/AIAnimalFind.Migrator -c $(BuildConfiguration) --no-restore -o $(Build.BinariesDirectory)/schema/migrator
+          displayName: Publish the migration tool
+
+        - pwsh: ./tools/cd/Invoke-Migrator.ps1
+          displayName: Inspect the migrations (offline, model drift check)
+          env:
+            MODE: Inspect
+            SCHEMA_DIR: $(Build.BinariesDirectory)/schema
+
+        - pwsh: ./tools/cd/Invoke-Migrator.ps1
+          displayName: Report the new migrations of this change
+          env:
+            MODE: Report
+            SCHEMA_DIR: $(Build.BinariesDirectory)/schema
+
+        - publish: $(Build.BinariesDirectory)/schema
+          artifact: schema
+          displayName: Publish the migration tool and the schema review
 
         - task: PublishTestResults@2
           displayName: Publish test results
@@ -338,6 +367,71 @@ stages:
                         ./tools/cd/Deploy-ContainerApps.ps1
                         if ($LASTEXITCODE -ne 0) { throw 'the four apps are not healthy after the apply' }
 
+    # FEAT-024 (ADR-0036): read-only look at the databases the run deploys. Runs in parallel with Images (no dependency on it), so a paused database wakes up
+    # while the images are built. The only connection is sc-aianimalfind-dev-migrate (authorised for this pipeline, branch control main).
+    - stage: SchemaPlan
+      displayName: Database migration plan (read only)
+      dependsOn: Changes
+      condition: and(succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), ne(dependencies.Changes.outputs['Detect.Areas.migrationDatabases'], ''))
+      variables:
+        - group: vg-aianimalfind-dev
+      jobs:
+        - job: Plan
+          displayName: Read the migration history and plan
+          timeoutInMinutes: 15
+          variables:
+            migrationDatabases: $[ stageDependencies.Changes.Detect.outputs['Areas.migrationDatabases'] ]
+          steps:
+            - checkout: self
+            - task: UseDotNet@2
+              displayName: Install .NET SDK from global.json
+              inputs:
+                packageType: sdk
+                useGlobalJson: true
+            - download: current
+              artifact: schema
+              displayName: Download the migration tool
+            - task: AzureCLI@2
+              name: planStep
+              displayName: Plan the migrations (no database is changed)
+              env:
+                MODE: Plan
+                DATABASES: $(migrationDatabases)
+                NAME_SUFFIX: $(NameSuffix)
+                SCHEMA_DIR: $(Pipeline.Workspace)/schema
+                OUT_DIR: $(Build.ArtifactStagingDirectory)/schema-plan
+              inputs:
+                azureSubscription: sc-aianimalfind-dev-migrate
+                scriptType: pscore
+                scriptLocation: scriptPath
+                scriptPath: tools/cd/Invoke-Migrator.ps1
+                workingDirectory: $(Build.SourcesDirectory)
+            - publish: $(Build.ArtifactStagingDirectory)/schema-plan
+              artifact: schema-plan
+              condition: always()
+              continueOnError: true
+              displayName: Publish the plan and the exact SQL
+
+    # The gate exists only when a destructive migration (drop, rename, narrowing, data change, unknown) is pending. The Approvals check is configured on the
+    # environment in Azure DevOps (approver = the maintainer), never in this file. Expand-only migrations skip this stage.
+    - stage: SchemaApproval
+      displayName: Schema approval (destructive migrations only)
+      dependsOn: SchemaPlan
+      condition: and(succeeded('SchemaPlan'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), eq(dependencies.SchemaPlan.outputs['Plan.planStep.destructive'], 'True'))
+      jobs:
+        - deployment: Approve
+          displayName: Approve the destructive schema change
+          environment: aianimalfind-dev-schema
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - download: none
+                  - pwsh: Write-Output "schema gate passed for run $env:RUN_ID"
+                    displayName: Schema gate passed
+                    env:
+                      RUN_ID: $(Build.BuildId)
+
     - stage: Deploy
       displayName: Deploy the four apps and the function app
       dependsOn:
@@ -345,23 +439,28 @@ stages:
         - Changes
         - InfraPlan
         - InfraApply
+        - SchemaPlan
+        - SchemaApproval
+      # FEAT-024: also needs the migration plan to have succeeded or been skipped, and, when it found a destructive migration, the schema approval to have succeeded.
       # Runs when application or function files changed (or a redeployTag / redeployFunctionBuild was given) and the infra apply, if any, succeeded or was not needed.
       # The parameters are never pasted into a runtime expression: the choice is made at compile time.
       ${{ if or(ne(parameters.redeployTag, ''), ne(parameters.redeployFunctionBuild, '')) }}:
-        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), true)
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.SchemaPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), or(ne(dependencies.SchemaPlan.outputs['Plan.planStep.destructive'], 'True'), eq(dependencies.SchemaApproval.result, 'Succeeded')), true)
       ${{ else }}:
-        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), or(eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'), eq(dependencies.Changes.outputs['Detect.Areas.functionChanged'], 'True')))
+        condition: and(succeeded('Images'), succeeded('Changes'), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), in(dependencies.InfraPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.InfraApply.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), in(dependencies.SchemaPlan.result, 'Succeeded', 'SucceededWithIssues', 'Skipped'), or(ne(dependencies.SchemaPlan.outputs['Plan.planStep.destructive'], 'True'), eq(dependencies.SchemaApproval.result, 'Succeeded')), or(eq(dependencies.Changes.outputs['Detect.Areas.appChanged'], 'True'), eq(dependencies.Changes.outputs['Detect.Areas.functionChanged'], 'True')))
       variables:
         - group: vg-aianimalfind-dev
       jobs:
         - deployment: Rollout
           displayName: Tiered rollout (auth, main, then gateway, web), then the function app
-          timeoutInMinutes: 50
+          timeoutInMinutes: 65
           environment: aianimalfind-dev
           variables:
             prId: $[ stageDependencies.Changes.Detect.outputs['Areas.prId'] ]
             appChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.appChanged'] ]
             functionChanged: $[ stageDependencies.Changes.Detect.outputs['Areas.functionChanged'] ]
+            migrationDatabases: $[ stageDependencies.Changes.Detect.outputs['Areas.migrationDatabases'] ]
+            schemaDestructive: $[ stageDependencies.SchemaPlan.Plan.outputs['planStep.destructive'] ]
           strategy:
             runOnce:
               deploy:
@@ -379,6 +478,46 @@ stages:
                         PROJECT_ID: $(System.TeamProjectId)
                         DEFINITION_ID: $(System.DefinitionId)
                         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                  # FEAT-024 step 0: the database migrations, before the apps and the function that need them. Empty migrationDatabases (a redeploy by hand) skips it, so a
+                  # redeploy never moves the schema. A failed step leaves steps A and B unrun. APPROVED comes from the stage graph; the tool also requires the approval
+                  # in the run timeline before it applies a destructive migration. Nothing here is a secret except the run token, which only the tool reads (env).
+                  - download: current
+                    artifact: schema
+                    condition: and(succeeded(), ne(variables.migrationDatabases, ''))
+                    displayName: Download the migration tool
+                  - download: current
+                    artifact: schema-plan
+                    condition: and(succeeded(), ne(variables.migrationDatabases, ''))
+                    displayName: Download the migration plan
+                  - task: UseDotNet@2
+                    displayName: Install .NET SDK from global.json
+                    condition: and(succeeded(), ne(variables.migrationDatabases, ''))
+                    inputs:
+                      packageType: sdk
+                      useGlobalJson: true
+                  - task: AzureCLI@2
+                    name: migrateStep
+                    displayName: Apply the database migrations
+                    condition: and(succeeded(), ne(variables.migrationDatabases, ''))
+                    timeoutInMinutes: 15
+                    env:
+                      MODE: Apply
+                      DATABASES: $(migrationDatabases)
+                      NAME_SUFFIX: $(NameSuffix)
+                      SCHEMA_DIR: $(Pipeline.Workspace)/schema
+                      PLAN_FILE: $(Pipeline.Workspace)/schema-plan/schema-plan.json
+                      APPROVED: $(schemaDestructive)
+                      RECORD_DIR: $(Build.ArtifactStagingDirectory)/deploy
+                      COLLECTION_URI: $(System.CollectionUri)
+                      PROJECT_ID: $(System.TeamProjectId)
+                      BUILD_ID: $(Build.BuildId)
+                      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                    inputs:
+                      azureSubscription: sc-aianimalfind-dev-migrate
+                      scriptType: pscore
+                      scriptLocation: scriptPath
+                      scriptPath: tools/cd/Invoke-Migrator.ps1
+                      workingDirectory: $(Build.SourcesDirectory)
                   # Step A: the four apps (FEAT-020, unchanged script). Skipped when only the function changed or was asked for.
                   - task: AzureCLI@2
                     displayName: Update the images and verify
