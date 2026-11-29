@@ -8,6 +8,7 @@ public sealed class CdScriptTests
     private static readonly string[] _scriptNames =
     [
         "AzCli.ps1", "CdCommon.ps1", "Compare-WhatIf.ps1", "Deploy-ContainerApps.ps1", "Get-ChangedAreas.ps1", "Get-LiveImageTag.ps1",
+        "Deploy-FunctionApp.ps1", "New-FunctionPackage.ps1", "Test-EventGridSubscription.ps1", "Write-RollbackOutcome.ps1",
     ];
 
     /// <summary>Script text without comments (comments may name what is forbidden).</summary>
@@ -138,6 +139,9 @@ public sealed class CdScriptTests
         var firstUpdate = text.IndexOf("Start-ImageUpdate $app $states[$app.Key].TargetImage", StringComparison.Ordinal);
         previous.ShouldBeGreaterThan(0);
         firstUpdate.ShouldBeGreaterThan(previous);
+        // FEAT-023: the file written first says that apps were written (the joint rollback reads it)
+        text.IndexOf("appsWritten = $true", previous, StringComparison.Ordinal).ShouldBeGreaterThan(previous);
+        text.IndexOf("appsWritten = $true", previous, StringComparison.Ordinal).ShouldBeLessThan(firstUpdate);
         // the record survives an az error after the first update
         var tryAt = text.IndexOf("try {", text.IndexOf("Start-ImageUpdate $app", StringComparison.Ordinal) - 900, StringComparison.Ordinal);
         tryAt.ShouldBeGreaterThan(0);
@@ -167,5 +171,6 @@ public sealed class CdScriptTests
         }
 
         text.ShouldContain("Deploy skipped: no application change");
+        text.ShouldContain("Function deploy skipped: no function change");
     }
 }

@@ -57,9 +57,14 @@ Set-StageOutput 'functionChanged' ([string]$areas.FunctionChanged)
 Set-StageOutput 'functionMode' $areas.FunctionMode
 Write-Output "areas: app=$($areas.AppChanged) infra=$($areas.InfraChanged) mode=$($areas.Mode) function=$($areas.FunctionChanged) functionMode=$($areas.FunctionMode) reason=$reason"
 
-# The function's own skip text is written by its deploy step (Deploy-FunctionApp.ps1).
 if (-not $areas.AppChanged -and -not $areas.InfraChanged -and -not $areas.FunctionChanged) {
     $summary = Join-Path ([IO.Path]::GetTempPath()) 'deploy-skipped.md'
     Set-Content -LiteralPath $summary -Value 'Deploy skipped: no application change'
+    Write-Output "##vso[task.uploadsummary]$summary"
+}
+elseif ($areas.AppChanged -and -not $areas.FunctionChanged) {
+    # Run-level line for the audit (FEAT-023, US-6): the apps are deployed, the function is not.
+    $summary = Join-Path ([IO.Path]::GetTempPath()) 'function-skipped.md'
+    Set-Content -LiteralPath $summary -Value 'Function deploy skipped: no function change'
     Write-Output "##vso[task.uploadsummary]$summary"
 }

@@ -98,7 +98,7 @@ function Invoke-BearerRequest {
     <# One HTTPS request with an Authorization: Bearer header, only to the allow-listed addresses (Test-AllowedHost). The header is built here
        and never logged or returned. 4xx/5xx answers are returned as data (the caller applies its retry rule); a network error throws. #>
     param(
-        [Parameter(Mandatory)][ValidateSet('GET', 'POST')][string]$Method,
+        [Parameter(Mandatory)][ValidateSet('GET', 'HEAD', 'POST')][string]$Method,
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$Token,
         [Parameter(Mandatory)][string]$NameSuffix,

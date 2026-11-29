@@ -808,6 +808,28 @@ function Get-FunctionRollbackPlan {
     return [pscustomobject]@{ Actions = $actions; Outcome = $outcome; Label = $label; Red = ($outcome -notin @('RolledBack', 'NothingToRollBack')) }
 }
 
+function Get-RollbackOutcome {
+    <# Maps the raw step results of the Rollback job (step output variables; an unresolved macro or an empty text counts as "did not report") to the plan.
+       A step that was planned and did not report RolledBack/Succeeded counts as failed. #>
+    param(
+        [bool]$FunctionWriteStarted,
+        [bool]$AppsWritten,
+        [AllowNull()][AllowEmptyString()][string]$FunctionStep = '',
+        [AllowNull()][AllowEmptyString()][string]$AppsStep = '',
+        [AllowNull()][AllowEmptyString()][string]$EventGridStep = ''
+    )
+    $map = {
+        param([bool]$planned, [string]$value)
+        if (-not $planned) { return 'NotRun' }
+        if ($value -ceq 'RolledBack' -or $value -ceq 'Succeeded') { return 'Succeeded' }
+        return 'Failed'
+    }
+    $function = & $map $FunctionWriteStarted $FunctionStep
+    $apps = & $map $AppsWritten $AppsStep
+    $eventGrid = & $map $FunctionWriteStarted $EventGridStep
+    return Get-FunctionRollbackPlan -FunctionWriteStarted $FunctionWriteStarted -AppsWritten $AppsWritten -FunctionBack $function -AppsBack $apps -EventGridRecheck $eventGrid
+}
+
 function New-FunctionRecord {
     <# Builds the function record from NAMED fields only (same rule as New-DeployRecord). Every free-text field is cleaned. #>
     param([Parameter(Mandatory)]$Context, [Parameter(Mandatory)]$Function)
