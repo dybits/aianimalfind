@@ -22,6 +22,11 @@
         {
             <p class="notice" data-action-message>@_actionMessage</p>
         }
+
+        @if (_matches is { } counts && (counts.Items is { Count: > 0 } || counts.HiddenCount > 0))
+        {
+            <p data-match-counts>@UiText.ShowingMatches((counts.ChipItems?.Count ?? 0) + (counts.Items?.Count ?? 0), counts.HiddenCount)</p>
+        }
     </div>
 
     @if (_matches is null)
@@ -77,9 +82,18 @@
                 }
             </ul>
         }
+        else if (_matches.HiddenCount > 0)
+        {
+            <p data-no-strong-matches>@UiText.NoStrongMatches</p>
+        }
         else if (_matches.AnalysisState == "Analysed" && _matches.ChipItems is not { Count: > 0 })
         {
             <p data-no-matches>@UiText.NoLikelyMatches</p>
+        }
+
+        @if (_matches.HiddenCount > 0 && _matches.NextTier is { } nextTier)
+        {
+            <p><a class="button secondary" href="/listings/@ListingId.ToString("D")?tier=@nextTier#possible-matches" data-show-less-likely>@UiText.ShowLessLikelyMatches(_matches.HiddenCount)</a></p>
         }
     }
 </section>
@@ -89,6 +103,7 @@
     private Guid? _justDismissed;
     private string? _actionMessage;
     private readonly object _formModel = new();
+    private int _tier;
 
     /// <summary>The author's own Active listing.</summary>
     [Parameter, EditorRequired]
@@ -98,8 +113,15 @@
     [Parameter]
     public string? Dismissed { get; set; }
 
+    /// <summary>The highest tier of suggestions to show (0 = the default list; from the address, already a non-negative whole number).</summary>
+    [Parameter]
+    public int Tier { get; set; }
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
+
+    /// <summary>"tier=2&amp;" for the redirects after a dismissal (the reveal state stays), empty for the default list.</summary>
+    private string TierQuery => _tier > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"tier={_tier}&") : string.Empty;
 
     private static string DismissFormName(Guid counterpart) => $"dismiss-match-{counterpart:N}";
 
@@ -108,7 +130,15 @@
         _justDismissed = Guid.TryParse(Dismissed, out var parsed) ? parsed : null;
 
         var cancellation = HttpContext?.RequestAborted ?? CancellationToken.None;
-        var result = await MainApi.GetMatchesAsync(ListingId, cancellation);
+        _tier = Math.Max(0, Tier);
+        var result = await MainApi.GetMatchesAsync(ListingId, _tier, cancellation);
+        if (!result.IsSuccess && _tier > 0 && result.Failure.StatusCode == 400 && result.Failure.FieldErrors.ContainsKey("tier"))
+        {
+            // A hand-edited address with a tier Main does not know: fall back to the default list once.
+            _tier = 0;
+            result = await MainApi.GetMatchesAsync(ListingId, _tier, cancellation);
+        }
+
         if (result.IsSuccess)
         {
             _matches = result.Value;
@@ -134,7 +164,7 @@
         var result = await MainApi.DismissMatchAsync(ListingId, counterpart, HttpContext.RequestAborted);
         if (result.IsSuccess)
         {
-            Redirect.RedirectTo($"/listings/{ListingId:D}?dismissed={counterpart:D}#possible-matches");
+            Redirect.RedirectTo($"/listings/{ListingId:D}?{TierQuery}dismissed={counterpart:D}#possible-matches");
             return;
         }
 
@@ -156,7 +186,7 @@
         var result = await MainApi.UndoDismissalAsync(ListingId, counterpart, HttpContext.RequestAborted);
         if (result.IsSuccess)
         {
-            Redirect.RedirectTo($"/listings/{ListingId:D}#possible-matches");
+            Redirect.RedirectTo(_tier > 0 ? $"/listings/{ListingId:D}?tier={_tier}#possible-matches" : $"/listings/{ListingId:D}#possible-matches");
             return;
         }
 

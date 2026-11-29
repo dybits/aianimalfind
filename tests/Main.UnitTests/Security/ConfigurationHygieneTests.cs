@@ -34,6 +34,7 @@ public sealed partial class ConfigurationHygieneTests
         "Erasure:",
         "Email:",
         "ChipMatching:",
+        "MatchDisplay:",
         "RateLimiting:",
         "ForwardedHeaders:",
     ];

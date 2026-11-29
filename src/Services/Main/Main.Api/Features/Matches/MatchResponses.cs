@@ -72,13 +72,19 @@ internal sealed record ChipMatchesResponse(IReadOnlyList<MatchCardResponse> Item
 /// <param name="Notice">Absent, or DifferentAnimalPhoto.</param>
 /// <param name="ChipItems">At most five chip matches.</param>
 /// <param name="MoreChipMatches">How many more chip matches exist.</param>
-/// <param name="Items">At most ten AI suggestions.</param>
+/// <param name="Items">The AI suggestions that are shown, best first (the tiers asked for, at most 50).</param>
+/// <param name="ShownTier">The highest tier included in the items: 0 is the strongest group (30 % and more by default); a higher tier adds the next weaker group. Staff always get the last tier.</param>
+/// <param name="HiddenCount">How many suggestions of 5 % or more are in a weaker tier than shown (0 for staff).</param>
+/// <param name="NextTier">The next tier that has a hidden suggestion (an empty tier is skipped); absent when nothing is hidden.</param>
 internal sealed record ListingMatchesResponse(
     string AnalysisState,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notice,
     IReadOnlyList<MatchCardResponse> ChipItems,
     int MoreChipMatches,
-    IReadOnlyList<MatchCardResponse> Items)
+    IReadOnlyList<MatchCardResponse> Items,
+    int ShownTier,
+    int HiddenCount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextTier)
 {
     public static ListingMatchesResponse From(ListingMatchesView view)
     {
@@ -89,6 +95,9 @@ internal sealed record ListingMatchesResponse(
             view.Notice,
             [.. view.ChipItems.Select(MatchCardResponse.From)],
             view.MoreChipMatches,
-            [.. view.Items.Select(MatchCardResponse.From)]);
+            [.. view.Items.Select(MatchCardResponse.From)],
+            view.ShownTier,
+            view.HiddenCount,
+            view.NextTier);
     }
 }

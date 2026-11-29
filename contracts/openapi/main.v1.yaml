@@ -1868,15 +1868,25 @@ paths:
       tags:
         - Matches
       summary: Matches of my listing
-      description: 'Returns the matches of the signed-in user''s own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions (at most ten, each with a score percentage, a distance band, the days apart and reason codes). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.'
+      description: 'Returns the matches of the signed-in user''s own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions, best first (each with a score percentage, a distance band, the days apart and reason codes; at most 50). The suggestions are grouped in tiers by score: tier 0 holds 30 % and more, then 20 to 29 %, 10 to 19 % and 5 to 9 %; below 5 % nothing is ever returned. By default only tier 0 is returned; the optional query parameter tier adds the weaker groups (tier N returns tiers 0 to N). shownTier is the highest tier returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.'
       operationId: GetListingMatches
       parameters:
         - name: id
           in: path
+          description: The listing id (the signed-in user's own Active listing).
           required: true
           schema:
             type: string
             format: uuid
+        - name: tier
+          in: query
+          description: 'The weakest group of suggestions to include: 0 = the strongest group (30 % and more by default, also when omitted), 1 = adds 20 to 29 %, 2 = adds 10 to 19 %, 3 = adds 5 to 9 %. The valid range follows the configured tier borders (0 to 3 by default); a value outside it answers 400.'
+          schema:
+            maximum: 3
+            minimum: 0
+            type: integer
+            default: 0
+          example: 1
       responses:
         '200':
           description: OK
@@ -1905,6 +1915,8 @@ paths:
                           - SameMicrochip
                     moreChipMatches: 0
                     items: []
+                    shownTier: 0
+                    hiddenCount: 0
                 Analysed:
                   summary: The AI analysis finished and found nothing yet
                   value:
@@ -1912,8 +1924,10 @@ paths:
                     chipItems: []
                     moreChipMatches: 0
                     items: []
+                    shownTier: 0
+                    hiddenCount: 0
                 AiSuggestions:
-                  summary: The AI analysis found a look-alike nearby
+                  summary: The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)
                   value:
                     analysisState: Analysed
                     chipItems: []
@@ -1935,6 +1949,65 @@ paths:
                           - SimilarAppearance
                           - Nearby
                           - CloseInTime
+                    shownTier: 0
+                    hiddenCount: 3
+                    nextTier: 1
+                RevealedTier:
+                  summary: tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3
+                  value:
+                    analysisState: Analysed
+                    chipItems: []
+                    moreChipMatches: 0
+                    items:
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 82
+                        distanceBand: From1To5Km
+                        daysApart: 3
+                        reasons:
+                          - SameSpecies
+                          - SimilarAppearance
+                          - Nearby
+                          - CloseInTime
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 24
+                        distanceBand: Over20Km
+                        daysApart: 20
+                        reasons:
+                          - SameSpecies
+                    shownTier: 1
+                    hiddenCount: 1
+                    nextTier: 3
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+              examples:
+                InvalidTier:
+                  summary: The tier is not a whole number or is outside 0 to the number of configured tier borders minus one (0 to 3 by default)
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.1
+                    title: One or more validation errors occurred.
+                    status: 400
+                    errors:
+                      tier:
+                        - tier.invalid
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
         '401':
           description: Unauthorized
           headers:
@@ -4108,7 +4181,7 @@ paths:
       tags:
         - Moderation
       summary: Get the matches of a listing as staff
-      description: 'Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, reason SameMicrochip) and the AI suggestions with the analysis state, in the same shape as the author''s view but without the author''s dismissals and without marking anything as seen. The chip number is never part of the response. Unknown and deleted listings answer 404 listing-not-found. The role is checked against Auth on every call.'
+      description: 'Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, reason SameMicrochip) and every AI suggestion of 5 % or more at once, best first (no tiers, at most 50: shownTier is the last tier, hiddenCount 0), with the analysis state, in the same shape as the author''s view but without the author''s dismissals and without marking anything as seen. The chip number is never part of the response. Unknown and deleted listings answer 404 listing-not-found. The role is checked against Auth on every call.'
       operationId: GetStaffMatches
       parameters:
         - name: id
@@ -4126,7 +4199,7 @@ paths:
                 $ref: '#/components/schemas/ListingMatchesResponse'
               examples:
                 StaffMatches:
-                  summary: The matches of a listing as staff see them (no dismissal filter)
+                  summary: 'The matches of a listing as staff see them: every suggestion from 5 %, best first, no tiers (no dismissal filter)'
                   value:
                     analysisState: Analysed
                     chipItems: []
@@ -4148,6 +4221,34 @@ paths:
                           - SimilarAppearance
                           - Nearby
                           - CloseInTime
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 24
+                        distanceBand: Over20Km
+                        daysApart: 20
+                        reasons:
+                          - SameSpecies
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 7
+                        distanceBand: Over20Km
+                        daysApart: 90
+                        reasons:
+                          - SameSpecies
+                    shownTier: 3
+                    hiddenCount: 0
         '401':
           description: Unauthorized
           headers:
@@ -4995,13 +5096,17 @@ components:
       properties:
         latitude:
           type: number
+          description: Degrees north.
           format: double
         longitude:
           type: number
+          description: Degrees east.
           format: double
         radiusMetres:
           type: integer
+          description: The radius shown to the public (the author's radius, at least 300 m).
           format: int32
+      description: 'The public point of a listing: the centre of a ~300 m grid cell, never the exact point.'
     AuditEntryResponse:
       required:
         - action
@@ -5013,11 +5118,14 @@ components:
           $ref: '#/components/schemas/ModerationActionKind'
         reason:
           type: string
+          description: The reason the moderator gave.
         actorEmail:
           type: string
+          description: The moderator's account email at that time; absent after the moderator deleted the account.
           nullable: true
         occurredAt:
           type: string
+          description: When it happened (UTC).
           format: date-time
         resultingStatus:
           type: string
@@ -5026,7 +5134,9 @@ components:
           nullable: true
         activeLimitApplied:
           type: boolean
+          description: True when a restore ended Closed instead of Active because the author already had 20 Active listings.
           default: false
+      description: One entry of the audit trail.
     ChipMatchesResponse:
       required:
         - items
@@ -5037,15 +5147,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MatchCardResponse'
+          description: At most five, newest counterpart first.
         moreCount:
           type: integer
+          description: How many more chip matches exist.
           format: int32
+      description: The chip matches of a listing for the redirect page.
     CloseListingRequest:
       type: object
       properties:
         reason:
           type: string
+          description: 'Why the listing is closed: Reunited, FoundElsewhere, NoLongerSearching or Other.'
           nullable: true
+      description: The body of `POST /api/listings/{id}/close`.
     CloseReason:
       enum:
         - Reunited
@@ -5305,18 +5420,23 @@ components:
       properties:
         listingId:
           type: string
+          description: The listing whose author is asked.
           format: uuid
         attachedListingIds:
           type: array
           items:
             type: string
             format: uuid
+          description: One to three of your own Active listings; the author sees them as cards (no free text exists).
           nullable: true
         consent:
           type: boolean
+          description: 'Must be `true`: you agree to share your e-mail address if the author accepts.'
         consentVersion:
           type: integer
+          description: The version of the consent text you saw; 1 today.
           format: int32
+      description: The body of `POST /api/contact-requests`.
     EmailDeliveryState:
       enum:
         - Pending
@@ -5334,13 +5454,17 @@ components:
       properties:
         latitude:
           type: number
+          description: Degrees north.
           format: double
         longitude:
           type: number
+          description: Degrees east.
           format: double
         radiusMetres:
           type: integer
+          description: The radius the author entered (the public shape shows at least 300 m); the edit form needs it.
           format: int32
+      description: The exact point of a listing. Only the author gets it.
     HttpValidationProblemDetails:
       type: object
       properties:
@@ -5396,9 +5520,11 @@ components:
       properties:
         id:
           type: string
+          description: The listing id.
           format: uuid
         title:
           type: string
+          description: The generated title, for example "Found cat - Antakalnis".
         type:
           $ref: '#/components/schemas/ListingType'
         species:
@@ -5407,18 +5533,23 @@ components:
           $ref: '#/components/schemas/ListingStatus'
         areaText:
           type: string
+          description: The free-text area the author entered.
         approximateLocation:
           $ref: '#/components/schemas/ApproximateLocationResponse'
         occurredOn:
           type: string
+          description: The day the pet was lost or found.
           format: date
         description:
           type: string
+          description: The author's description (may be empty).
         breed:
           type: string
+          description: The breed, when given.
           nullable: true
         colour:
           type: string
+          description: Colour and markings, when given.
           nullable: true
         size:
           type: string
@@ -5429,8 +5560,10 @@ components:
           $ref: '#/components/schemas/CollarInfo'
         hasChip:
           type: boolean
+          description: Whether a microchip number was given. The number itself is shown to the author only.
         sightingOnly:
           type: boolean
+          description: 'Found only: the finder saw the animal but did not take it.'
         whereNow:
           type: object
           allOf:
@@ -5440,11 +5573,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PhotoResponse'
+          description: The gallery in order; fetch a photo with the photo endpoint.
         createdAt:
           type: string
+          description: When the listing was created (UTC).
           format: date-time
         updatedAt:
           type: string
+          description: When the listing was last changed (UTC).
           format: date-time
         viewer:
           $ref: '#/components/schemas/ViewerResponse'
@@ -5455,6 +5591,7 @@ components:
           nullable: true
         chipNumber:
           type: string
+          description: 'Author only: the microchip number.'
           nullable: true
         closeReason:
           type: string
@@ -5463,6 +5600,7 @@ components:
           nullable: true
         closedAt:
           type: string
+          description: 'Author only: when the listing was closed.'
           format: date-time
           nullable: true
         removal:
@@ -5472,40 +5610,66 @@ components:
           nullable: true
         version:
           type: string
+          description: 'Author only: the row version (base64) that an edit sends back.'
           nullable: true
         authorEmail:
           type: string
+          description: 'Staff only: the author''s account email. Personal data.'
           nullable: true
         contactable:
           type: boolean
+          description: 'False when nobody can ask the author for contact (the author''s account is erased); the page then shows no contact button. True does not promise the listing accepts requests: `GET /api/listings/{id}/contact-eligibility` says that.'
           default: true
         chipMatchFound:
           type: boolean
+          description: 'Create and edit only (always present there): true when the saved chip number matches a live listing of the opposite type by another author. One shape for every outcome: false for no chip, a short chip, no match or a failed lookup. Absent in every other response.'
           nullable: true
+      description: "A listing as the caller may see it. The public shape (every visitor and every signed-in user who is not the author) has no member\r\nof the author-only group: those members are absent from the JSON, not null. Never contains the author id or account email, the\r\nexact location (except for the author), a chip number (except for the author) or any contact detail."
     ListingMatchesResponse:
       required:
         - analysisState
         - chipItems
         - moreChipMatches
         - items
+        - shownTier
+        - hiddenCount
       type: object
       properties:
         analysisState:
           type: string
+          description: Pending, Analysing, Analysed, Unusable, Failed, Disabled, NotStartedChipMatch (a chip match is live, so the AI analysis has not started) or Unavailable (the AI result could not be read; the chip entries are still returned).
         notice:
           type: string
+          description: Absent, or DifferentAnimalPhoto.
           nullable: true
         chipItems:
           type: array
           items:
             $ref: '#/components/schemas/MatchCardResponse'
+          description: At most five chip matches.
         moreChipMatches:
           type: integer
+          description: How many more chip matches exist.
           format: int32
         items:
           type: array
           items:
             $ref: '#/components/schemas/MatchCardResponse'
+          description: The AI suggestions that are shown, best first (the tiers asked for, at most 50).
+        shownTier:
+          type: integer
+          description: 'The highest tier included in the items: 0 is the strongest group (30 % and more by default); a higher tier adds the next weaker group. Staff always get the last tier.'
+          format: int32
+        hiddenCount:
+          type: integer
+          description: How many suggestions of 5 % or more are in a weaker tier than shown (0 for staff).
+          format: int32
+        nextTier:
+          type: integer
+          description: The next tier that has a hidden suggestion (an empty tier is skipped); absent when nothing is hidden.
+          format: int32
+          nullable: true
+      description: 'The matches of a listing: chip entries first, the analysis state, then the AI suggestions.'
     ListingPageResponse:
       required:
         - items
@@ -5518,15 +5682,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ListingSummaryResponse'
+          description: The listings of this page.
         page:
           type: integer
+          description: The 1-based page number.
           format: int32
         pageSize:
           type: integer
+          description: The page size.
           format: int32
         total:
           type: integer
+          description: The number of Active listings that match the filters.
           format: int32
+      description: A page of the public search result.
     ListingStatus:
       enum:
         - Active
@@ -5548,31 +5717,40 @@ components:
       properties:
         id:
           type: string
+          description: The listing id.
           format: uuid
         title:
           type: string
+          description: The generated title.
         type:
           $ref: '#/components/schemas/ListingType'
         species:
           $ref: '#/components/schemas/Species'
         areaText:
           type: string
+          description: The free-text area.
         occurredOn:
           type: string
+          description: The day the pet was lost or found.
           format: date
         sightingOnly:
           type: boolean
+          description: A sighting only (the finder does not hold the pet).
         thumbnailPhotoId:
           type: string
+          description: The first photo, for the thumbnail; absent when the listing has none.
           format: uuid
           nullable: true
         approxDistanceKm:
           type: number
+          description: Kilometres from the search origin, one decimal; absent when the search has no origin.
           format: double
           nullable: true
         createdAt:
           type: string
+          description: When the listing was created (UTC).
           format: date-time
+      description: "One listing in the public search result: what a card shows. No description, no author and no coordinates; the\r\ndistance is computed from the approximate (about 300 m) public point."
     ListingType:
       enum:
         - Lost
@@ -5596,36 +5774,46 @@ components:
       properties:
         listingId:
           type: string
+          description: The counterpart listing.
           format: uuid
         kind:
           $ref: '#/components/schemas/MatchKind'
         title:
           type: string
+          description: The counterpart's generated title.
         type:
           $ref: '#/components/schemas/ListingType'
         species:
           $ref: '#/components/schemas/Species'
         occurredOn:
           type: string
+          description: The day the counterpart was lost or found.
           format: date
         areaText:
           type: string
+          description: The counterpart's free-text area.
         thumbnailPhotoId:
           type: string
+          description: The counterpart's first photo (fetch it with the photo endpoint); absent when it has none.
           format: uuid
           nullable: true
         scorePercent:
           type: integer
+          description: 0 to 100; a chip match is 100.
           format: int32
         distanceBand:
           type: string
+          description: Under1Km, From1To5Km, From5To20Km or Over20Km (from the two public points).
         daysApart:
           type: integer
+          description: The difference of the two dates in days (0 or more).
           format: int32
         reasons:
           type: array
           items:
             type: string
+          description: 'Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime. Clients ignore codes they do not know.'
+      description: "One suggested counterpart. Public fields only: never the chip number (also not masked), the exact point, the counterpart's author id, an e-mail, a phone\r\nnumber, traits, model text or raw score components. The counterpart's own public page applies its existing contact rules."
     MatchKind:
       enum:
         - Chip
@@ -5653,9 +5841,11 @@ components:
       properties:
         listingId:
           type: string
+          description: The listing id.
           format: uuid
         title:
           type: string
+          description: The generated title.
         type:
           $ref: '#/components/schemas/ListingType'
         species:
@@ -5664,14 +5854,18 @@ components:
           $ref: '#/components/schemas/ListingStatus'
         openReportCount:
           type: integer
+          description: How many unresolved reports the listing has.
           format: int32
         oldestOpenReportAt:
           type: string
+          description: When the oldest unresolved report was filed (UTC).
           format: date-time
         reasons:
           type: array
           items:
             $ref: '#/components/schemas/ReasonCountResponse'
+          description: The reasons of the unresolved reports with their counts.
+      description: One reported listing in the queue.
     ModerationQueueResponse:
       required:
         - items
@@ -5684,21 +5878,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModerationQueueItemResponse'
+          description: 'The listings of this page: most unresolved reports first, then the oldest unresolved report.'
         page:
           type: integer
+          description: The 1-based page number.
           format: int32
         pageSize:
           type: integer
+          description: The page size.
           format: int32
         total:
           type: integer
+          description: The number of reported listings.
           format: int32
+      description: 'A page of the moderation queue: listings with unresolved reports.'
     ModerationReasonRequest:
       type: object
       properties:
         reason:
           type: string
+          description: 1 to 500 characters; shown to the author for a removal and kept in the audit trail.
           nullable: true
+      description: The body of the three moderator actions.
     MyListingsPageResponse:
       required:
         - items
@@ -5711,15 +5912,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MyListingSummaryResponse'
+          description: The listings of this page, newest first.
         page:
           type: integer
+          description: The 1-based page number.
           format: int32
         pageSize:
           type: integer
+          description: The page size.
           format: int32
         total:
           type: integer
+          description: The number of the caller's listings (deleted ones excluded).
           format: int32
+      description: A page of the caller's own listings.
     MyListingSummaryResponse:
       required:
         - id
@@ -5734,9 +5940,11 @@ components:
       properties:
         id:
           type: string
+          description: The listing id.
           format: uuid
         title:
           type: string
+          description: The generated title.
         type:
           $ref: '#/components/schemas/ListingType'
         species:
@@ -5745,8 +5953,10 @@ components:
           $ref: '#/components/schemas/ListingStatus'
         areaText:
           type: string
+          description: The free-text area.
         occurredOn:
           type: string
+          description: The day the pet was lost or found.
           format: date
         closeReason:
           type: string
@@ -5755,16 +5965,20 @@ components:
           nullable: true
         thumbnailPhotoId:
           type: string
+          description: The first photo, for the thumbnail; absent when the listing has none.
           format: uuid
           nullable: true
         createdAt:
           type: string
+          description: When the listing was created (UTC).
           format: date-time
         removalReason:
           type: string
+          description: The moderator's reason, for a listing that was removed (Removed listings only).
           nullable: true
         sightingOnly:
           type: boolean
+          description: 'Found only: the finder saw the animal but did not take it (the UI label is "Sighting - not in custody").'
           default: false
         whereNowKind:
           type: string
@@ -5773,8 +5987,10 @@ components:
           nullable: true
         newMatchCount:
           type: integer
+          description: How many live, not dismissed chip matches are newer than the last time the author looked at the matches of this listing (0 for a listing that is not Active or has no chip match). AI suggestions are not counted.
           format: int32
           default: 0
+      description: One of the caller's listings.
     PhotoResponse:
       required:
         - id
@@ -5783,10 +5999,13 @@ components:
       properties:
         id:
           type: string
+          description: The photo id, for the photo endpoint.
           format: uuid
         position:
           type: integer
+          description: The 0-based position in the gallery.
           format: int32
+      description: One photo of the gallery.
     ProblemDetails:
       type: object
       properties:
@@ -5824,7 +6043,9 @@ components:
           $ref: '#/components/schemas/ReportReason'
         count:
           type: integer
+          description: The number of reports.
           format: int32
+      description: How many unresolved reports gave one reason.
     RemovalResponse:
       required:
         - reason
@@ -5832,10 +6053,13 @@ components:
       properties:
         reason:
           type: string
+          description: The reason the moderator gave.
         removedAt:
           type: string
+          description: When the listing was removed (UTC).
           format: date-time
           nullable: true
+      description: The reason a moderator removed the listing.
     ReportedResponse:
       required:
         - reported
@@ -5843,15 +6067,20 @@ components:
       properties:
         reported:
           type: boolean
+          description: Always true.
+      description: The answer of a filed report.
     ReportListingRequest:
       type: object
       properties:
         reason:
           type: string
+          description: OffensiveContent, SpamOrScam, WrongOrFake or Other.
           nullable: true
         comment:
           type: string
+          description: An optional comment of up to 500 characters.
           nullable: true
+      description: The body of `POST /api/listings/{id}/reports`.
     ReportReason:
       enum:
         - OffensiveContent
@@ -5891,19 +6120,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffReportResponse'
+          description: The newest 50 reports of the listing, newest first, with the reporter's email.
         audit:
           type: array
           items:
             $ref: '#/components/schemas/AuditEntryResponse'
+          description: The newest 50 audit entries of the listing, newest first.
         totalReports:
           type: integer
+          description: The number of reports in all.
           format: int32
         totalAudit:
           type: integer
+          description: The number of audit entries in all.
           format: int32
         actionNotice:
           type: string
+          description: Set by a restore that ended Closed because the author already had 20 Active listings (`restored-as-closed-active-limit`); not stored, absent otherwise.
           nullable: true
+      description: 'A listing as staff see it: the staff shape of the detail, every report and the audit trail. Personal data (emails): staff only.'
     StaffReportResponse:
       required:
         - id
@@ -5913,20 +6148,25 @@ components:
       properties:
         id:
           type: string
+          description: The report id.
           format: uuid
         reason:
           $ref: '#/components/schemas/ReportReason'
         comment:
           type: string
+          description: The reporter's comment, when given.
           nullable: true
         reporterEmail:
           type: string
+          description: The reporter's account email (staff only, never shown to the author).
           nullable: true
         createdAt:
           type: string
+          description: When the report was filed (UTC).
           format: date-time
         resolvedAt:
           type: string
+          description: When a moderator resolved it (UTC); absent while it is open.
           format: date-time
           nullable: true
         resolution:
@@ -5934,6 +6174,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/ReportResolution'
           nullable: true
+      description: A report as staff see it.
     ViewerResponse:
       required:
         - isAuthor
@@ -5942,8 +6183,11 @@ components:
       properties:
         isAuthor:
           type: boolean
+          description: The caller is the author.
         isStaff:
           type: boolean
+          description: The caller is a Moderator or Admin whom Auth confirmed for this request (then the exact location, the chip number, the removal and the author's email are included).
+      description: Who is looking at the listing.
     WhereNowKind:
       enum:
         - WithFinder
@@ -5960,7 +6204,9 @@ components:
           $ref: '#/components/schemas/WhereNowKind'
         name:
           type: string
+          description: The shelter or clinic name (Shelter and VetClinic only).
           nullable: true
+      description: Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).
   securitySchemes:
     Bearer:
       type: http

@@ -184,6 +184,10 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8772, Level = LogLevel.Warning, Message = "The chip lookup for listing {ListingId} failed ({ExceptionType}).")]
     public static partial void ChipLookupFailed(ILogger logger, Guid listingId, string exceptionType);
 
+    /// <summary>The post-save lookup found a live chip match (the saved listing id and one counterpart id only, never the chip number; FEAT-022).</summary>
+    [LoggerMessage(EventId = 8775, Level = LogLevel.Information, Message = "Listing {ListingId} has a chip match with listing {CounterpartListingId}.")]
+    public static partial void ChipMatchFound(ILogger logger, Guid listingId, Guid counterpartListingId);
+
     /// <summary>A lost chip match refreshed its counterparts (ids and a count only).</summary>
     [LoggerMessage(EventId = 8773, Level = LogLevel.Debug, Message = "Listing {ListingId} lost a chip match; {Count} counterparts were refreshed.")]
     public static partial void ChipFanOutDone(ILogger logger, Guid listingId, int count);

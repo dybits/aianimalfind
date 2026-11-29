@@ -35,6 +35,11 @@ public sealed class ChipMatchStep(
             var found = await queries.FindForRedirectAsync(listing.Id, listing.Type, listing.AuthorId, key, 1, cancellationToken);
             var match = found.Items.Count > 0;
             metrics.ChipLookup(match ? "match" : "none");
+            if (match)
+            {
+                MainLog.ChipMatchFound(logger, listing.Id, found.Items[0].Id);
+            }
+
             return match;
         }
         catch (OperationCanceledException)

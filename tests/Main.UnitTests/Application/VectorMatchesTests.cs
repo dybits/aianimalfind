@@ -59,10 +59,10 @@ public sealed class VectorMatchesTests : IDisposable
             .ReturnsAsync(new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument("Analysed", null, [.. items])));
 
     private GetListingMatchesHandler Handler() => new(
-        _queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
+        _queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Options.Create(new ChipMatchingOptions()), Options.Create(new MatchDisplayOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
 
     private GetStaffMatchesHandler StaffHandler() => new(
-        _queries.Object, _chip.Object, _results.Object, Options.Create(new ChipMatchingOptions()), Metrics, new FakeLogger<GetStaffMatchesHandler>());
+        _queries.Object, _chip.Object, _results.Object, Options.Create(new ChipMatchingOptions()), Options.Create(new MatchDisplayOptions()), Metrics, new FakeLogger<GetStaffMatchesHandler>());
 
     private DismissMatchHandler DismissHandler() => new(
         _queries.Object,
@@ -76,7 +76,7 @@ public sealed class VectorMatchesTests : IDisposable
         Metrics,
         new FakeLogger<DismissMatchHandler>());
 
-    private async Task<ListingMatchesView> Read() => (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, Ct)).Value;
+    private async Task<ListingMatchesView> Read() => (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, 0, Ct)).Value;
 
     [Fact]
     [Trait("AC", "FEAT-017/US-9/S6")]
@@ -123,16 +123,24 @@ public sealed class VectorMatchesTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-017/US-10/S1")]
-    public async Task Vector_MoreThan10_First10ByScore()
+    public async Task Vector_ManyEntries_ShownBestFirst_UpToMaxItems()
     {
         var ids = Enumerable.Range(0, 15).Select(_ => Guid.NewGuid()).ToList();
         Document([.. ids.Select((id, i) => Item(id, 0.5 + (i * 0.02)))]);
 
         var view = await Read();
 
-        view.Items.Count.ShouldBe(10);
+        view.Items.Count.ShouldBe(15);
         view.Items[0].ListingId.ShouldBe(ids[14]);
         view.Items.Select(i => i.ScorePercent).ShouldBe(view.Items.Select(i => i.ScorePercent).OrderByDescending(p => p));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-017/US-10/S1")]
+    public void Vector_DocumentEntries_AreCappedAtTheHighestMaxStored()
+    {
+        // S-1 (FEAT-022): the counterpart lookup never takes more than the highest accepted Matching:MaxStored entries of one document.
+        VectorMatches.MaxDocumentEntries.ShouldBe(100);
     }
 
     [Fact]
@@ -274,6 +282,19 @@ public sealed class VectorMatchesTests : IDisposable
         var view = (await StaffHandler().HandleAsync(_own.Id, Ct)).Value;
 
         view.Items.Select(i => i.ListingId).ShouldBe([dismissedByAuthor]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S12")]
+    public async Task Staff_SeeEveryPairFromFivePercentAtOnce_BestFirst_NoRevealFields()
+    {
+        var ids = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToList();
+        Document(Item(ids[0], 0.07), Item(ids[1], 0.85), Item(ids[2], 0.049), Item(ids[3], 0.15), Item(ids[4], 0.40), Item(ids[5], 0.25));
+
+        var view = (await StaffHandler().HandleAsync(_own.Id, Ct)).Value;
+
+        view.Items.Select(i => i.ScorePercent).ShouldBe([85, 40, 25, 15, 7]);
+        (view.ShownTier, view.HiddenCount, view.NextTier).ShouldBe((3, 0, null));
     }
 
     [Fact]

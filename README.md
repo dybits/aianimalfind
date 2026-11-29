@@ -753,6 +753,32 @@ waits 5 s, then shows "The service is waking up" and reloads itself when ready; 
 `ColdStart:MaxWait`, 120 s). The free monthly allowance is limited: stop
 Main (and Auth) when you are done so the database can pause.
 
+### Match score and tiers (FEAT-022, ADR-0034)
+
+The AI score of a pair is `appearance x distance factor x time factor`, rounded to 3 decimals and stored from 5 %:
+
+- distance factor `0.92^(km / 15)` (8 % lost per 15 km, compounding);
+- time factor `0.93^(days / 14)` when the Found date is on or after the Lost date, `0.5^(|days| / 7)` when it is before;
+- there is no fixed radius or date window. The SQL search bound is derived from these settings and the stored minimum (about 541 km,
+  580 days after the loss, 31 days before with the defaults) and can never exclude a pair of 5 % or more. The SQL ranks by the same
+  formula (`RankScore`), the C# scorer decides what is stored.
+
+AiAnalysis `Matching` keys (no secret, code defaults): `TopK` 60, `MaxStored` 50, `DistanceStepKm` 15, `DistanceLossPerStep` 0.08,
+`LateStepDays` 14, `LateLossPerStep` 0.07, `EarlyHalfLifeDays` 7, `StoredMinScore` 0.05, `SimilarityFloor` 0.30,
+`SimilarityCeiling` 0.90, `MaxCounterpartRewrites` 100. **Removed keys:** `RadiusMetres`, `WindowBeforeLostDays`,
+`WindowAfterLostDays`, `Weights:*`, `GeoDecayKm`, `LateFoundDecayDays`, `EarlyFoundDecayDays`, `MinScore`.
+
+Main `MatchDisplay` section: `TierBordersPercent` (default `[30, 20, 10, 5]`, strictly descending) and `MaxItems` (50).
+`GET /api/listings/{id}/matches?tier=N` returns the tiers 0 to N (best first) plus `shownTier`, `hiddenCount`, `nextTier`; the page
+shows tier 0 and a plain link "Show less likely matches (n more)". Staff see every pair from 5 % at once.
+
+**Release note:** stored pairs are not recomputed in bulk. Old additive scores (50 % and more) coexist with new ones until each
+listing's next run replaces all its pairs together. Main logs one Information event `ChipMatchFound` (EventId 8775, two listing ids,
+never the chip number) when a save finds a chip match.
+
+Manual check M-22.1 (one short read-only session against the dev `ai` database: the new SQL, `RankScore` against the C# score, the
+plan) and the live checks L-22.0 to L-22.6 after the rollout are listed in the feature plan (local only).
+
 ### Main manual checks (Session MA)
 
 Unit tests cover the logic, the endpoints on a `DefaultHttpContext`, the OpenAPI document, the headers and the hygiene rules.

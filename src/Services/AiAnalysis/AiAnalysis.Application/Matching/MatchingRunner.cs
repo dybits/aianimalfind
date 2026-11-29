@@ -56,7 +56,7 @@ public sealed class MatchingRunner(
         {
             var days = listing.ListingType == ListingKind.Lost ? row.OccurredOn.DayNumber - listing.OccurredOn.DayNumber : listing.OccurredOn.DayNumber - row.OccurredOn.DayNumber;
             var parts = HybridScorer.Score(row.CosineDistance, row.DistanceMetres, days, settings);
-            if (parts.Score < settings.MinScore)
+            if (!HybridScorer.IsStored(parts.Score, settings))
             {
                 continue;
             }

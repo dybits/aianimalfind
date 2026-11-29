@@ -99,6 +99,18 @@ public sealed class ChipHygieneTests : IDisposable
             _logs.AddRange(create.ChipLogger.Collector.GetSnapshot());
         }
 
+        // create: the lookup finds a match (FEAT-022: the Information event 8775 must carry the two listing ids and no chip)
+        using (var matching = new CreateListingFixture())
+        {
+            matching.WithQuota().WithIds(0).WithTransaction();
+            matching.ChipQueries.Setup(q => q.FindForRedirectAsync(It.IsAny<Guid>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ChipCounterpartRows([Row()], false));
+            await matching.Handler().HandleAsync(CreateListingFixture.Command(ListingType.Lost, photos: 0, chip: "981020000123456"), Ct);
+            _logs.AddRange(matching.Logger.Collector.GetSnapshot());
+            _logs.AddRange(matching.ChipLogger.Collector.GetSnapshot());
+            matching.ChipLogger.Collector.GetSnapshot().Count(record => record.Id.Id == 8775).ShouldBe(1);
+        }
+
         using (var failing = new CreateListingFixture())
         {
             failing.WithQuota().WithIds(0).WithTransaction(saveFailure: new InvalidOperationException("insert failed " + Sentinel));
@@ -192,8 +204,8 @@ public sealed class ChipHygieneTests : IDisposable
             var chipLogger = new FakeLogger<GetChipMatchesHandler>();
             var dismissLogger = new FakeLogger<DismissMatchHandler>();
             var options = Options.Create(new ChipMatchingOptions());
-            await new GetListingMatchesHandler(queries.Object, chip.Object, Mock.Of<IAiResultsReader>(), Mock.Of<IMatchSeen>(), Mock.Of<IMatchDismissals>(), options, TimeProvider.System, metrics, matchesLogger)
-                .HandleAsync(ListingBuilder.AuthorId, own.Id, Ct);
+            await new GetListingMatchesHandler(queries.Object, chip.Object, Mock.Of<IAiResultsReader>(), Mock.Of<IMatchSeen>(), Mock.Of<IMatchDismissals>(), options, Options.Create(new MatchDisplayOptions()), TimeProvider.System, metrics, matchesLogger)
+                .HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct);
             await new GetChipMatchesHandler(queries.Object, chip.Object, Mock.Of<IMatchSeen>(), options, TimeProvider.System, metrics, chipLogger)
                 .HandleAsync(ListingBuilder.AuthorId, own.Id, Ct);
             await new DismissMatchHandler(queries.Object, chip.Object, dismissals.Object, Mock.Of<IAiResultsReader>(), new ChipFanOut(chip.Object, Mock.Of<IOutbox>(), Mock.Of<IAiSignals>(), options, metrics, new FakeLogger<ChipFanOut>()), Mock.Of<IUnitOfWork>(), Mock.Of<IListingStateSignal>(), TimeProvider.System, metrics, dismissLogger)

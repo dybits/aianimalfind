@@ -9,7 +9,7 @@ namespace Main.Application.Listings.Matches;
 
 /// <summary>
 /// <c>GET /api/moderation/listings/{id}/matches</c> (FEAT-017 US-9): the matches of any listing that is not deleted, for a Moderator or Admin (the
-/// endpoint has already confirmed the role with Auth). The same shape as the author's view, but no dismissal filter, no "seen" mark and no status
+/// endpoint has already confirmed the role with Auth). The same shape as the author's view, but every vector match from the 5 % floor at once (no tiers, best first), no dismissal filter, no "seen" mark and no status
 /// restriction. Unknown and deleted listings answer 404. Never carries a chip number.
 /// </summary>
 public sealed class GetStaffMatchesHandler(
@@ -17,6 +17,7 @@ public sealed class GetStaffMatchesHandler(
     IChipMatchQueries chipQueries,
     IAiResultsReader results,
     IOptions<ChipMatchingOptions> options,
+    IOptions<MatchDisplayOptions> display,
     MainMetrics metrics,
     ILogger<GetStaffMatchesHandler> logger)
 {
@@ -36,13 +37,17 @@ public sealed class GetStaffMatchesHandler(
             var read = await results.ReadMatchesAsync(listingId, cancellationToken);
             var state = MatchStateMapper.Map(read.Document?.AnalysisState, found.Items.Count > 0, read.Status != AiResultsStatus.Unreadable);
 
+            var page = await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals: null, found.Items, tier: null, display.Value, cancellationToken);
             metrics.MatchesRequest("staff");
             return OperationResult<ListingMatchesView>.Ok(new ListingMatchesView(
                 state,
                 read.Status == AiResultsStatus.Read ? read.Document?.Notice : null,
                 [.. found.Items.Select(row => MatchCards.ChipCard(row, own))],
                 more,
-                await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals: null, found.Items, cancellationToken)));
+                page.Items,
+                page.ShownTier,
+                page.HiddenCount,
+                page.NextTier));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

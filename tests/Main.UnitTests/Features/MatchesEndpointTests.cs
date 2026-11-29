@@ -64,7 +64,7 @@ public sealed class MatchesEndpointTests : IDisposable
         new(_queries.Object, _chip.Object, _seen.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetChipMatchesHandler>());
 
     private GetListingMatchesHandler MatchesHandler() =>
-        new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
+        new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Options.Create(new ChipMatchingOptions()), Options.Create(new MatchDisplayOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
 
     private DismissMatchHandler DismissHandler()
     {
@@ -146,7 +146,7 @@ public sealed class MatchesEndpointTests : IDisposable
     private Task<IResult> Call(string route, ClaimsPrincipal principal) => route switch
     {
         "chip" => MatchesEndpoints.ChipMatchesAsync(_own.Id, principal, ChipHandler(), Ct),
-        "matches" => MatchesEndpoints.MatchesAsync(_own.Id, principal, MatchesHandler(), Ct),
+        "matches" => MatchesEndpoints.MatchesAsync(_own.Id, principal, MatchesHandler(), Options.Create(new MatchDisplayOptions()), Ct),
         "dismiss" => MatchesEndpoints.DismissAsync(_own.Id, _counterpart, principal, DismissHandler(), Ct),
         _ => MatchesEndpoints.UndoAsync(_own.Id, _counterpart, principal, UndoHandler(), Ct),
     };
@@ -204,10 +204,10 @@ public sealed class MatchesEndpointTests : IDisposable
     [Trait("AC", "FEAT-017/US-9/S1")]
     public async Task MatchesResponse_HasTheContractedMembers()
     {
-        var result = await MatchesEndpoints.MatchesAsync(_own.Id, Owner(), MatchesHandler(), Ct);
+        var result = await MatchesEndpoints.MatchesAsync(_own.Id, Owner(), MatchesHandler(), Options.Create(new MatchDisplayOptions()), Ct);
 
         var json = JsonSerializer.SerializeToNode(result.ShouldBeOfType<Ok<ListingMatchesResponse>>().Value, JsonForTests.Options)!.AsObject();
-        json.Select(p => p.Key).ShouldBe(["analysisState", "chipItems", "moreChipMatches", "items"], ignoreOrder: true);
+        json.Select(p => p.Key).ShouldBe(["analysisState", "chipItems", "moreChipMatches", "items", "shownTier", "hiddenCount"], ignoreOrder: true);
         json["analysisState"]!.GetValue<string>().ShouldBe("NotStartedChipMatch");
     }
 }

@@ -61,10 +61,16 @@ public sealed record ChipMatchesView(IReadOnlyList<MatchCardView> Items, int Mor
 /// <param name="Notice">null or <c>DifferentAnimalPhoto</c> (from the result document).</param>
 /// <param name="ChipItems">The chip matches.</param>
 /// <param name="MoreChipMatches">How many more chip matches exist.</param>
-/// <param name="Items">The vector matches (filled with the vector part of the feature).</param>
+/// <param name="Items">The shown vector matches, best first (by tier, FEAT-022).</param>
+/// <param name="ShownTier">The highest tier included in <paramref name="Items"/>.</param>
+/// <param name="HiddenCount">How many valid vector matches are hidden because of the tier.</param>
+/// <param name="NextTier">The next tier that has a hidden match; null when none is hidden.</param>
 public sealed record ListingMatchesView(
     string AnalysisState,
     string? Notice,
     IReadOnlyList<MatchCardView> ChipItems,
     int MoreChipMatches,
-    IReadOnlyList<MatchCardView> Items);
+    IReadOnlyList<MatchCardView> Items,
+    int ShownTier = 0,
+    int HiddenCount = 0,
+    int? NextTier = null);

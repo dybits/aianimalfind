@@ -74,18 +74,21 @@ public sealed class EvaluationToolTests
 
     [Fact]
     [Trait("AC", "FEAT-017/US-12/S1")]
-    public void Ranking_FiltersByHardRules()
+    public void Ranking_FiltersByBusinessRules_AndRanksFarAndLateByScore()
     {
         var lost = Listing(ListingKind.Lost, Angle(0), "a");
         var truth = Listing(ListingKind.Found, Angle(0.1), "b");
         var otherSpecies = Listing(ListingKind.Found, Angle(0), "c", species: SpeciesKind.Cat);
         var sameAuthor = Listing(ListingKind.Found, Angle(0), "a");
-        var tooLate = Listing(ListingKind.Found, Angle(0), "d", dayOffset: 90);
-        var tooFar = Listing(ListingKind.Found, Angle(0), "e", lat: 57);
+        var late = Listing(ListingKind.Found, Angle(0), "d", dayOffset: 90);
+        var far = Listing(ListingKind.Found, Angle(0), "e", lat: 57);
+        var beyondTheBound = Listing(ListingKind.Found, Angle(0), "f", dayOffset: 700, lat: 64);
 
-        var ordered = Ranking.Candidates(lost, [truth, otherSpecies, sameAuthor, tooLate, tooFar], new MatchingOptions());
+        var ordered = Ranking.Candidates(lost, [far, truth, otherSpecies, sameAuthor, late, beyondTheBound], new MatchingOptions());
 
-        ordered.Select(entry => entry.ListingId).ShouldBe([truth.Id]);
+        // Nothing is cut at a fixed radius or window any more: the late (90 days) and the far (about 255 km) pair are ranked by their score.
+        ordered.Select(entry => entry.ListingId).ShouldBe([truth.Id, late.Id, far.Id]);
+        ordered.Select(entry => entry.Score).ShouldBe(ordered.Select(entry => entry.Score).OrderByDescending(score => score));
     }
 
     [Fact]
@@ -101,11 +104,11 @@ public sealed class EvaluationToolTests
 
     [Fact]
     [Trait("AC", "FEAT-017/US-12/S1")]
-    public void Ranking_SimilarityOnly_IgnoresPlaceAndTime()
+    public void Ranking_SimilarityOnly_LetsThePictureDecideOverSmallPlaceAndTimeGaps()
     {
         var lost = Listing(ListingKind.Lost, Angle(0), "a");
         var near = Listing(ListingKind.Found, Angle(0.5), "b");
-        var farAndLate = Listing(ListingKind.Found, Angle(0.4), "c", dayOffset: 50, lat: 55.2);
+        var farAndLate = Listing(ListingKind.Found, Angle(0.4), "c", dayOffset: 10, lat: 54.75);
 
         var ordered = Ranking.Candidates(lost, [near, farAndLate], Variants.SimilarityOnly().Options);
 
@@ -118,7 +121,7 @@ public sealed class EvaluationToolTests
     {
         var lost = Listing(ListingKind.Lost, Angle(0), "a");
         var near = Listing(ListingKind.Found, Angle(0.5), "b", dayOffset: 1);
-        var farAndLate = Listing(ListingKind.Found, Angle(0.4), "c", dayOffset: 50, lat: 55.2);
+        var farAndLate = Listing(ListingKind.Found, Angle(0.4), "c", dayOffset: 10, lat: 54.75);
 
         var ordered = Ranking.Candidates(lost, [near, farAndLate], Variants.Full().Options);
 
@@ -139,10 +142,10 @@ public sealed class EvaluationToolTests
     [Trait("AC", "FEAT-017/US-12/S1")]
     public void Synthetic_KnownAnswer_FullBeatsSimilarityOnly()
     {
-        // A constructed set: the decoy's picture is closer than the true counterpart's, but it is 60 km away and 50 days later.
+        // A constructed set: the decoy's picture is closer than the true counterpart's, but it is 15 km away and 20 days later (little for the mildest losses, a lot for the real ones).
         var lost = Listing(ListingKind.Lost, Angle(0), "a");
         var truth = Listing(ListingKind.Found, Angle(0.55), "b", dayOffset: 1, lat: 54.71);
-        var decoy = Listing(ListingKind.Found, Angle(0.35), "c", dayOffset: 50, lat: 55.2);
+        var decoy = Listing(ListingKind.Found, Angle(0.35), "c", dayOffset: 20, lat: 54.835);
         var set = new LabelledSet([lost, truth, decoy], [new EvalPair(lost.Id, truth.Id)]);
 
         var similarity = Metrics.Compute(Ranking.Rank(set, Variants.SimilarityOnly()));
@@ -263,15 +266,15 @@ public sealed class EvaluationToolTests
     public void Variants_BuiltInsAndFileParsing()
     {
         Variants.BuiltIn().Select(v => v.Name).ShouldBe(["similarity-only", "full"]);
-        var weights = Variants.SimilarityOnly().Options.Weights;
-        (weights.Similarity, weights.Geo, weights.Time).ShouldBe((1, 0, 0));
+        var mild = Variants.SimilarityOnly().Options;
+        (mild.DistanceLossPerStep, mild.LateLossPerStep, mild.EarlyHalfLifeDays).ShouldBe((0.02, 0.02, 60));
 
-        var custom = Variants.Parse("mine", """{"weights":{"similarity":0.5,"geo":0.4,"time":0.1},"minScore":0.4}""");
+        var custom = Variants.Parse("mine", """{"distanceLossPerStep":0.05,"storedMinScore":0.1}""");
 
-        custom.Options.Weights.Geo.ShouldBe(0.4);
-        custom.Options.MinScore.ShouldBe(0.4);
-        custom.Options.TopK.ShouldBe(50);
-        Should.Throw<LabelledSetException>(() => Variants.Parse("bad", """{"weights":{"similarity":0.9,"geo":0.9,"time":0.9}}"""));
+        custom.Options.DistanceLossPerStep.ShouldBe(0.05);
+        custom.Options.StoredMinScore.ShouldBe(0.1);
+        custom.Options.TopK.ShouldBe(60);
+        Should.Throw<LabelledSetException>(() => Variants.Parse("bad", """{"distanceLossPerStep":0.9}"""));
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", """{"unknownMember":1}"""));
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", "nope"));
     }

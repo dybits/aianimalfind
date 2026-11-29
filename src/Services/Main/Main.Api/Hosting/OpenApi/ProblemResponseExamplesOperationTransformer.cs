@@ -462,6 +462,10 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["species"] = new JsonArray("species.invalid"),
                     ["pageSize"] = new JsonArray("pageSize.out-of-range"),
                 })),
+        MatchesEndpoints.MatchesName => (
+            "InvalidTier",
+            "The tier is not a whole number or is outside 0 to the number of configured tier borders minus one (0 to 3 by default)",
+            Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject { ["tier"] = new JsonArray("tier.invalid") })),
         GetListingPhotoEndpoint.Name => (
             "InvalidSize",
             "The size is neither thumb nor full",

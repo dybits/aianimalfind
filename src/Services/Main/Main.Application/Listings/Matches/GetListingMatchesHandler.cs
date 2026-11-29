@@ -10,7 +10,8 @@ namespace Main.Application.Listings.Matches;
 /// <summary>
 /// <c>GET /api/listings/{id}/matches</c> (FEAT-017 US-9, US-10): the chip matches first, then the analysis state from the result document of the
 /// AI service. A document that cannot be read is not an error: the state is <c>Unavailable</c> and the chip entries are still returned. The vector
-/// entries arrive with the vector part of the feature (the list is empty until then).
+/// entries follow the tier the caller asks for (0 = the strongest group; each higher tier adds the next weaker group, FEAT-022). The owner and Active
+/// check comes first, so a foreign listing answers the same 404 for every tier.
 /// </summary>
 public sealed class GetListingMatchesHandler(
     IListingQueries queries,
@@ -19,11 +20,12 @@ public sealed class GetListingMatchesHandler(
     IMatchSeen seen,
     IMatchDismissals dismissals,
     IOptions<ChipMatchingOptions> options,
+    IOptions<MatchDisplayOptions> display,
     TimeProvider time,
     MainMetrics metrics,
     ILogger<GetListingMatchesHandler> logger)
 {
-    public async Task<OperationResult<ListingMatchesView>> HandleAsync(Guid userId, Guid listingId, CancellationToken cancellationToken)
+    public async Task<OperationResult<ListingMatchesView>> HandleAsync(Guid userId, Guid listingId, int tier, CancellationToken cancellationToken)
     {
         try
         {
@@ -46,13 +48,17 @@ public sealed class GetListingMatchesHandler(
 
             await seen.MarkSeenAsync(listingId, time.GetUtcNow(), cancellationToken);
 
+            var page = await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals, found.Items, tier, display.Value, cancellationToken);
             metrics.MatchesRequest("matches");
             return OperationResult<ListingMatchesView>.Ok(new ListingMatchesView(
                 state,
                 read.Status == AiResultsStatus.Read ? read.Document?.Notice : null,
                 [.. found.Items.Select(row => MatchCards.ChipCard(row, own))],
                 more,
-                await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals, found.Items, cancellationToken)));
+                page.Items,
+                page.ShownTier,
+                page.HiddenCount,
+                page.NextTier));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

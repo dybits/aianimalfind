@@ -217,7 +217,7 @@ public sealed class MatchingRunnerTests : IDisposable
     public async Task Run_TopKAndMaxStored_Applied()
     {
         var own = Own();
-        for (var i = 0; i < 50; i++)
+        for (var i = 0; i < 60; i++)
         {
             var other = Counterpart();
             _h.MatchQuery.Rows.Add(Row(other.ListingId, distance: 0.05 + (i * 0.002)));
@@ -225,9 +225,9 @@ public sealed class MatchingRunnerTests : IDisposable
 
         var run = await _h.Matcher.RunAsync(own, Ct);
 
-        _h.MatchQuery.Requests.Single().Take.ShouldBe(50);
-        run.Candidates.ShouldBe(50);
-        _h.MatchRepo.Pairs.Count.ShouldBe(20);
+        _h.MatchQuery.Requests.Single().Take.ShouldBe(60);
+        run.Candidates.ShouldBe(60);
+        _h.MatchRepo.Pairs.Count.ShouldBe(50);
         var best = _h.MatchRepo.Pairs.Max(pair => pair.Score);
         best.ShouldBe(_h.MatchRepo.Pairs.First(pair => pair.Score == best).Score);
     }
@@ -247,6 +247,88 @@ public sealed class MatchingRunnerTests : IDisposable
         log.Message.ShouldContain("100");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-022/US-1/S1")]
+    public async Task Run_IdenticalPair120KmAnd2DaysAway_IsStoredAtAboutFiftyOnePercent()
+    {
+        var own = Own();
+        var other = Counterpart();
+        _h.MatchQuery.Rows.Add(Row(other.ListingId, distance: 0.1, metres: 120_000, date: _date.AddDays(2)));
+
+        await _h.Matcher.RunAsync(own, Ct);
+
+        _h.MatchRepo.Pairs.ShouldHaveSingleItem().Score.ShouldBe(0.508m);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-1/S4")]
+    public async Task Run_5000KmAway_IsNotStored()
+    {
+        var own = Own();
+        var other = Counterpart();
+        _h.MatchQuery.Rows.Add(Row(other.ListingId, distance: 0.1, metres: 5_000_000, date: _date.AddDays(2)));
+
+        var run = await _h.Matcher.RunAsync(own, Ct);
+
+        run.Stored.ShouldBe(0);
+        _h.MatchRepo.Pairs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-3/S2")]
+    public async Task Run_StoredMinimum_FourPointNineNotStored_FivePointZeroStored()
+    {
+        var own = Own();
+        var below = Counterpart();
+        var exactly = Counterpart();
+
+        // Score = appearance 1 x distance factor: find the distances that give 0.049 and 0.050 after rounding.
+        double MetresFor(double score) => Math.Log(score) / (Math.Log(0.92) / 15_000);
+        _h.MatchQuery.Rows.Add(Row(below.ListingId, distance: 0.1, metres: MetresFor(0.0494), date: _date));
+        _h.MatchQuery.Rows.Add(Row(exactly.ListingId, distance: 0.1, metres: MetresFor(0.0500), date: _date));
+
+        await _h.Matcher.RunAsync(own, Ct);
+
+        var stored = _h.MatchRepo.Pairs.ShouldHaveSingleItem();
+        stored.CounterpartOf(own.ListingId).ShouldBe(exactly.ListingId);
+        stored.Score.ShouldBe(0.050m);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-4/S5")]
+    public async Task Run_ReplacesAllOldPairsOfTheListingTogether()
+    {
+        var own = Own();
+        var oldCounterpart = Counterpart();
+        var fresh = Counterpart();
+        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, oldCounterpart.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1", ChainHarness.Now));
+        _h.MatchQuery.Rows.Add(Row(fresh.ListingId, distance: 0.1, metres: 50_000, date: _date.AddDays(2)));
+
+        var run = await _h.Matcher.RunAsync(own, Ct);
+
+        _h.MatchRepo.Pairs.ShouldHaveSingleItem().CounterpartOf(own.ListingId).ShouldBe(fresh.ListingId);
+        run.Deleted.ShouldBe(1);
+        run.AffectedCounterparts.ShouldContain(oldCounterpart.ListingId);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-4/S4")]
+    public async Task Run_EqualScores_KeptByCounterpartId_WhenMoreThanMaxStored()
+    {
+        var own = Own();
+        var ids = Enumerable.Range(1, 55).Select(n => new Guid($"00000000-0000-0000-0000-{n:D12}")).ToList();
+        foreach (var id in ids)
+        {
+            Counterpart(id);
+            _h.MatchQuery.Rows.Add(Row(id, distance: 0.1, metres: 500));
+        }
+
+        await _h.Matcher.RunAsync(own, Ct);
+
+        _h.MatchRepo.Pairs.Count.ShouldBe(50);
+        _h.MatchRepo.Pairs.Select(pair => pair.CounterpartOf(own.ListingId)).Order().ShouldBe(ids.Take(50));
+    }
+
     // ---- projector ----
 
     private static MatchCandidate Pair(Guid lost, Guid found, decimal score, int days = 2, int mask = 7, int metres = 500) =>
@@ -254,15 +336,15 @@ public sealed class MatchingRunnerTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-017/US-8/S4")]
-    public void Projector_Top20_BestFirst_TiesById()
+    public void Projector_Top50_BestFirst_TiesById()
     {
         var own = Own();
-        var ids = Enumerable.Range(1, 30).Select(n => new Guid($"00000000-0000-0000-0000-{n:D12}")).ToList();
+        var ids = Enumerable.Range(1, 70).Select(n => new Guid($"00000000-0000-0000-0000-{n:D12}")).ToList();
         var pairs = ids.Select((id, index) => Pair(own.ListingId, id, index < 5 ? 0.9m : 0.6m + (index / 1000m))).ToList();
 
         var document = _h.Projector.Build(own, pairs);
 
-        document.Matches.Count.ShouldBe(20);
+        document.Matches.Count.ShouldBe(50);
         document.Matches.Select(m => m.Score).ShouldBe(document.Matches.Select(m => m.Score).OrderByDescending(s => s));
         document.Matches.Take(5).Select(m => m.CounterpartListingId).ShouldBe(ids.Take(5));
     }

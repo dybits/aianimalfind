@@ -361,8 +361,10 @@ components:
           enum: [DifferentAnimalPhoto]
         matches:
           type: array
-          maxItems: 20
-          description: The best counterparts, best first.
+          maxItems: 100
+          description: >-
+            The best counterparts, best first: at most `Matching:MaxStored` of AiAnalysis (default 50; the setting itself is limited to 100), scores from 0.05
+            (`Matching:StoredMinScore`). Equal scores are ordered by counterpart id.
           items:
             $ref: '#/components/schemas/ListingMatchItemV1'
     ListingMatchItemV1:
@@ -377,6 +379,9 @@ components:
           type: number
           minimum: 0
           maximum: 1
+          description: >-
+            The match score, 3 decimals: appearance x distance factor x time factor (each from 0 to 1; ADR-0034). Never below 0.05 in a
+            stored pair. A chip match (decided live in Main) is not in this document.
         distanceBand:
           type: string
           enum: [Under1Km, From1To5Km, From5To20Km, Over20Km]

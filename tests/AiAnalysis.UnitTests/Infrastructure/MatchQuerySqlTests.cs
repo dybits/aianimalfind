@@ -14,16 +14,30 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// </summary>
 public sealed partial class MatchQuerySqlTests
 {
-    private const string Golden =
-        "SELECT TOP (@take) l.ListingId, l.OccurredOn, VECTOR_DISTANCE('cosine', e.Vector, @q) AS CosineDistance, " +
-        "l.Location.STDistance(geography::Point(@lat, @lon, 4326)) AS DistanceMetres " +
-        "FROM ai.Listings AS l JOIN ai.ListingEmbeddings AS e ON e.ListingId = l.ListingId " +
-        "WHERE l.Status = 1 AND l.ListingType = @oppositeType AND l.Species = @species AND l.OccurredOn BETWEEN @from AND @to " +
-        "AND l.ListingId <> @self AND l.AuthorRef <> @authorRef AND e.ModelId = @modelId " +
-        "AND l.Location.STDistance(geography::Point(@lat, @lon, 4326)) <= @radiusMetres ORDER BY CosineDistance";
+    private const string Golden = """
+        SELECT TOP (@take) c.ListingId, c.OccurredOn, c.CosineDistance, c.DistanceMetres, s.RankScore
+        FROM (SELECT l.ListingId, l.OccurredOn,
+                     VECTOR_DISTANCE('cosine', e.Vector, @q) AS CosineDistance,
+                     l.Location.STDistance(geography::Point(@lat, @lon, 4326)) AS DistanceMetres,
+                     @direction * DATEDIFF(day, @date, l.OccurredOn) AS DaysFoundMinusLost
+              FROM ai.Listings AS l JOIN ai.ListingEmbeddings AS e ON e.ListingId = l.ListingId
+              WHERE l.Status = 1 AND l.ListingType = @oppositeType AND l.Species = @species
+                AND l.OccurredOn BETWEEN @from AND @to AND l.ListingId <> @self AND l.AuthorRef <> @authorRef
+                AND e.ModelId = @modelId
+                AND l.Location.STDistance(geography::Point(@lat, @lon, 4326)) <= @radiusMetres) AS c
+        CROSS APPLY (SELECT GREATEST(0e0, LEAST(1e0, (1e0 - c.CosineDistance - @simFloor) / @simRange))
+                            * EXP(@geoLnPerMetre * c.DistanceMetres)
+                            * EXP(CASE WHEN c.DaysFoundMinusLost >= 0 THEN @lateLnPerDay * c.DaysFoundMinusLost
+                                       ELSE @earlyLnPerDay * -c.DaysFoundMinusLost END) AS RankScore) AS s
+        WHERE s.RankScore >= @minRankScore
+        ORDER BY s.RankScore DESC, c.ListingId
+        """;
 
     private static readonly string[] _expectedParameters =
-        ["@take", "@q", "@lat", "@lon", "@oppositeType", "@species", "@from", "@to", "@self", "@authorRef", "@modelId", "@radiusMetres"];
+    [
+        "@take", "@q", "@lat", "@lon", "@oppositeType", "@species", "@from", "@to", "@self", "@authorRef", "@modelId", "@radiusMetres",
+        "@direction", "@date", "@simFloor", "@simRange", "@geoLnPerMetre", "@lateLnPerDay", "@earlyLnPerDay", "@minRankScore",
+    ];
 
     private static readonly MatchingOptions _options = new();
 
@@ -42,7 +56,18 @@ public sealed partial class MatchQuerySqlTests
 
     [Fact]
     [Trait("AC", "FEAT-017/US-8/S2")]
-    public void Sql_IsExactlyTheReviewedStatement() => Normalised(EfMatchQuery.Sql).ShouldBe(Golden);
+    public void Sql_IsExactlyTheReviewedStatement() => Normalised(EfMatchQuery.Sql).ShouldBe(Normalised(Golden));
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-1/S1")]
+    public void Sql_RanksByTheScore_NotByCosineDistance()
+    {
+        var sql = Normalised(EfMatchQuery.Sql);
+
+        sql.ShouldContain("ORDER BY s.RankScore DESC, c.ListingId");
+        sql.ShouldNotContain("ORDER BY CosineDistance");
+        sql.ShouldContain("WHERE s.RankScore >= @minRankScore");
+    }
 
     [Fact]
     [Trait("AC", "FEAT-017/NFR-Security")]
@@ -76,7 +101,7 @@ public sealed partial class MatchQuerySqlTests
         foreach (var token in new[]
         {
             "TOP (@take)", "VECTOR_DISTANCE('cosine'", "STDistance", "geography::Point(@lat, @lon, 4326)", "ai.Listings", "ai.ListingEmbeddings",
-            "l.Status = 1", "ORDER BY CosineDistance", "AuthorRef <> @authorRef", "ModelId = @modelId", "ListingId <> @self",
+            "l.Status = 1", "ORDER BY s.RankScore DESC", "AuthorRef <> @authorRef", "ModelId = @modelId", "ListingId <> @self",
         })
         {
             Normalised(EfMatchQuery.Sql).ShouldContain(token);
@@ -109,6 +134,13 @@ public sealed partial class MatchQuerySqlTests
         parameters["@from"].SqlDbType.ShouldBe(SqlDbType.Date);
         parameters["@to"].SqlDbType.ShouldBe(SqlDbType.Date);
         parameters["@self"].SqlDbType.ShouldBe(SqlDbType.UniqueIdentifier);
+        parameters["@direction"].SqlDbType.ShouldBe(SqlDbType.Int);
+        parameters["@date"].SqlDbType.ShouldBe(SqlDbType.Date);
+        foreach (var name in new[] { "@simFloor", "@simRange", "@geoLnPerMetre", "@lateLnPerDay", "@earlyLnPerDay", "@minRankScore" })
+        {
+            parameters[name].SqlDbType.ShouldBe(SqlDbType.Float, name);
+        }
+
         parameters.Values.Where(p => p.Value is string).Select(p => p.ParameterName).ShouldBe(["@modelId"]);
     }
 
@@ -124,7 +156,17 @@ public sealed partial class MatchQuerySqlTests
 
         parameters["@from"].ShouldBe(from.ToDateTime(TimeOnly.MinValue));
         parameters["@to"].ShouldBe(to.ToDateTime(TimeOnly.MinValue));
-        parameters["@radiusMetres"].ShouldBe(_options.RadiusMetres);
+        var rank = RankParameters.From(_options);
+        parameters["@radiusMetres"].ShouldBe(MatchBound.For(_options).RadiusMetres);
+        parameters["@radiusMetres"].ShouldBe(541_000d);
+        parameters["@direction"].ShouldBe(kind == ListingKind.Lost ? 1 : -1);
+        parameters["@date"].ShouldBe(new DateOnly(2026, 5, 1).ToDateTime(TimeOnly.MinValue));
+        parameters["@simFloor"].ShouldBe(rank.SimFloor);
+        parameters["@simRange"].ShouldBe(rank.SimRange);
+        parameters["@geoLnPerMetre"].ShouldBe(rank.GeoLnPerMetre);
+        parameters["@lateLnPerDay"].ShouldBe(rank.LateLnPerDay);
+        parameters["@earlyLnPerDay"].ShouldBe(rank.EarlyLnPerDay);
+        parameters["@minRankScore"].ShouldBe(rank.MinRankScore);
         parameters["@take"].ShouldBe(_options.TopK);
         parameters["@oppositeType"].ShouldBe((byte)(kind == ListingKind.Lost ? ListingKind.Found : ListingKind.Lost));
         parameters["@species"].ShouldBe((byte)SpeciesKind.Dog);
@@ -150,5 +192,22 @@ public sealed partial class MatchQuerySqlTests
         listing.ApplyState(1, AiListingStatus.Active, DateTimeOffset.UnixEpoch, ListingKind.Lost, SpeciesKind.Cat, new DateOnly(2026, 5, 1), new GeoPoint(54, 25), new byte[32]);
 
         Should.Throw<InvalidOperationException>(() => MatchQuery.For(listing, _options));
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-022/US-4/S1")]
+    [InlineData(ListingKind.Lost, 1, -31, 580)]
+    [InlineData(ListingKind.Found, -1, -580, 31)]
+    public void MatchQuery_CarriesTheDerivedBoundAndDirection(ListingKind kind, int direction, int fromDays, int toDays)
+    {
+        var query = Query(kind);
+        var date = new DateOnly(2026, 5, 1);
+
+        query.Direction.ShouldBe(direction);
+        query.From.ShouldBe(date.AddDays(fromDays));
+        query.To.ShouldBe(date.AddDays(toDays));
+        query.RadiusMetres.ShouldBe(541_000d);
+        query.Take.ShouldBe(60);
+        query.Rank.ShouldBe(RankParameters.From(_options));
     }
 }

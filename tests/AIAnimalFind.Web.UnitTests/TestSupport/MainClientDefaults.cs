@@ -8,7 +8,7 @@ internal static class MainClientDefaults
 {
     /// <summary>The matches call answers "analysed, nothing found", so a page test of the author view does not need to know about it.</summary>
     public static void NoMatches(Mock<IMainApiClient> main) =>
-        main.Setup(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        main.Setup(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(MainResult<ListingMatchesWire>.Success(new ListingMatchesWire { AnalysisState = "Analysed", ChipItems = [], Items = [] }));
 
     /// <summary>The staff matches call answers "analysed, nothing found".</summary>

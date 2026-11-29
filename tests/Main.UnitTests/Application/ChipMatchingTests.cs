@@ -108,6 +108,53 @@ public sealed class ChipMatchStepTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-022/US-6/S1")]
+    public async Task Lookup_Match_LogsOneInformationEvent_WithTheTwoIdsAndNoChip()
+    {
+        var listing = WithChip("981 020 000 123 456");
+        _queries.Setup(q => q.FindForRedirectAsync(listing.Id, listing.Type, listing.AuthorId, "981020000123456", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChipCounterpartRows([_row], false));
+
+        await Step().LookupAsync(listing, TestContext.Current.CancellationToken);
+
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Id.Id.ShouldBe(8775);
+        record.Level.ShouldBe(Microsoft.Extensions.Logging.LogLevel.Information);
+        record.Message.ShouldBe($"Listing {listing.Id} has a chip match with listing {_row.Id}.");
+        record.Message.ShouldNotContain("981");
+        record.Exception.ShouldBeNull();
+        record.StructuredState!.Select(pair => pair.Key).ShouldBe(["ListingId", "CounterpartListingId", "{OriginalFormat}"], ignoreOrder: true);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-6/S3")]
+    public async Task Lookup_NoMatch_ShortKeyOrNoChip_LogsNothing()
+    {
+        _queries.Setup(q => q.FindForRedirectAsync(It.IsAny<Guid>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ChipCounterpartRows.Empty);
+
+        await Step().LookupAsync(WithChip("981020000123456"), TestContext.Current.CancellationToken);
+        await Step().LookupAsync(WithChip("12345678"), TestContext.Current.CancellationToken);
+        await Step().LookupAsync(WithChip(null), TestContext.Current.CancellationToken);
+
+        _logger.Collector.GetSnapshot().ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-022/US-6/S2")]
+    public void ChipMatchFound_HasAUniqueEventId_AmongTheMainLogIds()
+    {
+        var ids = typeof(MainLog).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Select(method => method.GetCustomAttributes(typeof(Microsoft.Extensions.Logging.LoggerMessageAttribute), false).Cast<Microsoft.Extensions.Logging.LoggerMessageAttribute>().SingleOrDefault())
+            .Where(attribute => attribute is not null)
+            .Select(attribute => attribute!.EventId)
+            .ToList();
+
+        ids.Count(id => id == 8775).ShouldBe(1);
+        ids.Distinct().Count().ShouldBe(ids.Count);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-017/US-2/S8")]
     public async Task Lookup_QueryThrows_ReturnsFalse_AndLogsWithoutChip()
     {

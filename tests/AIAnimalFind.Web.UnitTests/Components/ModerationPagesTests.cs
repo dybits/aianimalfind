@@ -904,6 +904,24 @@ public sealed class ModerationPagesTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-022/US-5/S12")]
+    public void Staff_Section_ShowsEverySuggestionInTheOrderMainGave_WithNoRevealControl()
+    {
+        StaffReturns(Staff());
+        var items = Enumerable.Range(0, 50).Select(i => new MatchCardWire { ListingId = Guid.NewGuid(), Kind = "Vector", Title = "Lost cat - Antakalnis", Type = "Lost", Species = "Cat", OccurredOn = new DateOnly(2026, 10, 15), AreaText = "Vilnius", ScorePercent = 95 - i, DistanceBand = "Under1Km", DaysApart = 1, Reasons = ["SameSpecies"] }).ToList();
+        _main.Setup(m => m.GetStaffMatchesAsync(_listingId, Any)).ReturnsAsync(MainResult<ListingMatchesWire>.Success(
+            new ListingMatchesWire { AnalysisState = "Analysed", ChipItems = [], Items = items, ShownTier = 3, HiddenCount = 0 }));
+
+        var cut = RenderStaff();
+
+        var scores = cut.FindAll("[data-staff-matches] [data-match-card] [data-score]").Select(score => score.TextContent).ToList();
+        scores.Count.ShouldBe(50);
+        scores.ShouldBe([.. Enumerable.Range(0, 50).Select(i => $"{95 - i}%")]);
+        cut.FindAll("[data-show-less-likely], [data-match-counts]").ShouldBeEmpty();
+        _main.Verify(m => m.GetMatchesAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-017/US-10/S4")]
     public void Staff_Section_Failure_DoesNotBreakPage()
     {
