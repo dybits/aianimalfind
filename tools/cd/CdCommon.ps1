@@ -629,6 +629,33 @@ function Compare-PackageSha256 {
     return ([string]$Actual -ceq [string]$Expected)
 }
 
+function Read-BoundedText {
+    <# SEC-023-05: reads at most MaxChars characters from a stream, whatever the stream says about its own length. Returns $null when there is more. #>
+    param([Parameter(Mandatory)][System.IO.Stream]$Stream, [int]$MaxChars = 65536)
+    $reader = [System.IO.StreamReader]::new($Stream)
+    try {
+        $buffer = [char[]]::new($MaxChars + 1)
+        $total = 0
+        while ($total -lt $buffer.Length) {
+            $n = $reader.Read($buffer, $total, $buffer.Length - $total)
+            if ($n -le 0) { break }
+            $total += $n
+        }
+        if ($total -gt $MaxChars) { return $null }
+        return [string]::new($buffer, 0, $total)
+    } finally {
+        $reader.Dispose()
+    }
+}
+
+function Test-PackageSizeAllowed {
+    <# SEC-023-05: a package download is refused when the size is unknown (-1 / empty), zero or above the cap (default 300 MB; the real package is about 38 MB). #>
+    param([AllowNull()]$Length, [long]$MaxBytes = 314572800)
+    $parsed = [long]0
+    if ($null -eq $Length -or -not [long]::TryParse([string]$Length, [ref]$parsed)) { return $false }
+    return ($parsed -gt 0 -and $parsed -le $MaxBytes)
+}
+
 function Test-FunctionPublishRetryable {
     <# 5xx, 429 and 409 "deployment in progress" are retried (twice); everything else is final. #>
     param([int]$StatusCode, [AllowNull()][AllowEmptyString()][string]$Body = '')

@@ -119,6 +119,7 @@ function Invoke-BearerRequest {
     return [pscustomobject]@{
         StatusCode   = [int]$response.StatusCode
         ContentMd5   = (& $header 'Content-MD5')
+        ContentLength = $(if ((& $header 'Content-Length') -match '^[0-9]{1,15}$') { [long](& $header 'Content-Length') } else { [long]-1 })
         Location     = (& $header 'Location')
         DeploymentId = (& $header 'x-ms-deployment-id')
         Body         = if ($OutFile -eq '') { [string]$response.Content } else { '' }

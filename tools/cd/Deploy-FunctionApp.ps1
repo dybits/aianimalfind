@@ -161,6 +161,16 @@ function Get-KuduState {
     return [pscustomobject]@{ BlobNames = $blobNames; StateBlob = $stateBlob; State = $parsed }
 }
 
+# SEC-023-05: a package is downloaded only after a HEAD showed a known size of at most 300 MB, and the file is checked again afterwards.
+function Get-PackageBlob([string]$Name, [string]$OutFile) {
+    $head = Get-Blob $Name '' 'HEAD'
+    if ($head.StatusCode -ne 200) { return $head }
+    if (-not (Test-PackageSizeAllowed -Length $head.ContentLength)) { throw 'the package in the deployment container has an unexpected size and is not downloaded' }
+    $download = Get-Blob $Name $OutFile
+    if ($download.StatusCode -eq 200 -and -not (Test-PackageSizeAllowed -Length (Get-Item -LiteralPath $OutFile).Length)) { Remove-Item -LiteralPath $OutFile -Force; throw 'the downloaded package has an unexpected size' }
+    return $download
+}
+
 function Get-Md5OfFile([string]$Path) { [Convert]::ToBase64String([System.Security.Cryptography.MD5]::HashData([IO.File]::ReadAllBytes($Path))) }
 
 function Get-Sha256OfFile([string]$Path) { ([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($Path))) -replace '-', '').ToLowerInvariant() }
@@ -169,9 +179,10 @@ function Read-MarkerFromZip([string]$ZipPath) {
     $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
         $entry = $archive.GetEntry('aianimalfind-build.json')
-        if ($null -eq $entry -or $entry.Length -gt 4096) { return Get-PackageIdentity -MarkerText '' }
-        $reader = [System.IO.StreamReader]::new($entry.Open())
-        try { return Get-PackageIdentity -MarkerText $reader.ReadToEnd() } finally { $reader.Dispose() }
+        if ($null -eq $entry -or $entry.Length -gt 65536) { return Get-PackageIdentity -MarkerText '' }
+        # bounded read, whatever the entry header says; more than the cap = no marker
+        $text = Read-BoundedText -Stream $entry.Open() -MaxChars 65536
+        return Get-PackageIdentity -MarkerText $(if ($null -eq $text) { '' } else { $text })
     } finally {
         $archive.Dispose()
     }
@@ -233,7 +244,7 @@ function Wait-Function([string]$PreviousDeploymentId, [string]$DeploymentId, [st
                     # No Content-MD5, none to compare, or it differs (the platform may re-pack): download the active package and decide on its build marker.
                     $temp = Join-Path ([IO.Path]::GetTempPath()) ("aaf-active-" + [guid]::NewGuid().ToString('N') + '.zip')
                     try {
-                        $download = Get-Blob "$($kudu.ActiveDeploymentId).zip" $temp
+                        $download = Get-PackageBlob "$($kudu.ActiveDeploymentId).zip" $temp
                         if ($download.StatusCode -eq 200) { $activeMd5 = Get-Md5OfFile $temp; $activeBuild = Read-MarkerFromZip $temp }
                     } finally {
                         if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
@@ -349,7 +360,7 @@ try {
     $activeId = $kuduNow.State.ActiveDeploymentId
     if ($activeId -eq '' -or "$activeId.zip" -cnotin $kuduNow.BlobNames) { Stop-Validation 'no previous package, manual restore needed. Nothing was changed.' }
     $previousZip = Join-Path $recordDir 'function-previous.zip'
-    $download = Get-Blob "$activeId.zip" $previousZip
+    $download = Get-PackageBlob "$activeId.zip" $previousZip
     if ($download.StatusCode -ne 200) { Stop-Validation "no previous package, manual restore needed (download answered HTTP $($download.StatusCode)). Nothing was changed." }
     $previousMd5 = Get-Md5OfFile $previousZip
     $previousSha = Get-Sha256OfFile $previousZip

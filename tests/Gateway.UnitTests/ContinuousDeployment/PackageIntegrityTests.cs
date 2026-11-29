@@ -56,4 +56,60 @@ public sealed class PackageIntegrityTests
         // MD5 is kept only for the Content-MD5 comparison with the blob and as a second check
         text.ShouldContain("Compare-PackageMd5");
     }
+
+    [Fact]
+    [Trait("AC", "SEC-023-05")]
+    public void BoundedRead_ReturnsTextUpToTheCap_AndNullForMore()
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        var cases = new object[]
+        {
+            new { n = 10, max = 64 },
+            new { n = 64, max = 64 },
+            new { n = 65, max = 64 },
+            new { n = 100000, max = 65536 },
+            new { n = 0, max = 64 },
+        };
+        var r = PwshRunner.RunCases(
+            "$bytes = [byte[]]::new($c.n); [Array]::Fill($bytes, [byte]97); $ms = [System.IO.MemoryStream]::new($bytes); $t = Read-BoundedText -Stream $ms -MaxChars $c.max; if ($null -eq $t) { -1 } else { $t.Length }",
+            cases);
+
+        r.Select(x => x.GetProperty("value").GetInt32()).ShouldBe([10, 64, -1, -1, 0]);
+    }
+
+    [Theory]
+    [InlineData("38000000", true)]
+    [InlineData("314572800", true)]
+    [InlineData("314572801", false)]
+    [InlineData("0", false)]
+    [InlineData("-1", false)]
+    [InlineData("", false)]
+    [InlineData("abc", false)]
+    [Trait("AC", "SEC-023-05")]
+    public void PackageSize_MustBeKnownPositiveAndAtMost300Mb(string length, bool expected)
+    {
+        Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
+
+        var r = PwshRunner.RunCases("Test-PackageSizeAllowed -Length $c", [length]);
+
+        r[0].GetProperty("value").GetBoolean().ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "SEC-023-05")]
+    public void Script_DownloadsPackagesOnlyThroughTheSizeCheckedHelper_AndReadsTheMarkerBounded()
+    {
+        var text = Script("Deploy-FunctionApp.ps1");
+
+        // no package (.zip blob) is fetched with a plain Get-Blob: only through Get-PackageBlob (HEAD, size check, download, size check)
+        Regex.IsMatch(text, @"Get-Blob\s+""[^""]*\.zip""\s+\$").ShouldBeFalse();
+        text.ShouldContain("Get-PackageBlob \"$activeId.zip\" $previousZip");
+        text.ShouldContain("Get-PackageBlob \"$($kudu.ActiveDeploymentId).zip\" $temp");
+        var helper = text[text.IndexOf("function Get-PackageBlob", StringComparison.Ordinal)..];
+        helper.IndexOf("Test-PackageSizeAllowed -Length $head.ContentLength", StringComparison.Ordinal).ShouldBeLessThan(helper.IndexOf("$download = Get-Blob $Name $OutFile", StringComparison.Ordinal));
+        helper.ShouldContain("-Length (Get-Item -LiteralPath $OutFile).Length");
+        text.ShouldContain("Read-BoundedText -Stream $entry.Open() -MaxChars 65536");
+        text.ShouldNotContain("ReadToEnd");
+    }
 }
