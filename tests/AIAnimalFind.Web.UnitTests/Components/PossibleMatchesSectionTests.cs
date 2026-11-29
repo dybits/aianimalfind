@@ -458,6 +458,16 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         cut.Find("[data-no-strong-matches]").ShouldNotBeNull();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-022/US-5/S5")]
+    public void Tiers_ChipOnlyWithHiddenSuggestions_CountsTheChipMatch()
+    {
+        ListingReturns(Listing(author: true));
+        TierReturns(0, new ListingMatchesWire { AnalysisState = "NotStartedChipMatch", ChipItems = [Card()], Items = [], ShownTier = 0, HiddenCount = 3, NextTier = 1 });
+
+        RenderDetails().Find("[data-match-counts]").TextContent.ShouldBe("Showing 1 match · 3 less likely hidden");
+    }
+
     [Theory]
     [Trait("AC", "FEAT-022/US-5/S4")]
     [InlineData("abc")]

@@ -25,7 +25,7 @@
 
         @if (_matches is { } counts && (counts.Items is { Count: > 0 } || counts.HiddenCount > 0))
         {
-            <p data-match-counts>@UiText.ShowingMatches(counts.Items?.Count ?? 0, counts.HiddenCount)</p>
+            <p data-match-counts>@UiText.ShowingMatches((counts.ChipItems?.Count ?? 0) + (counts.Items?.Count ?? 0), counts.HiddenCount)</p>
         }
     </div>
 
