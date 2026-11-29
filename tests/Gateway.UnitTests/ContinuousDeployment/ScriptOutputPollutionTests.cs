@@ -46,7 +46,7 @@ public sealed class ScriptOutputPollutionTests
             + "$script:TierTimeout = [TimeSpan]::FromSeconds(5); $script:PollSeconds = 0; "
             + "$states = @{ auth = @{ Verdict = 'Pending' } }; "
             + "$v = Wait-Apps @(@{ Key = 'auth' }) $states; "
-            + "'RESULT=' + (ConvertTo-Json -Compress @{ type = $v.GetType().Name; value = $v })";
+            + "'RESULT=' + (ConvertTo-Json -Compress ([ordered]@{ type = $v.GetType().Name; value = $v }))";
 
         var r = PwshRunner.Run(script);
 
