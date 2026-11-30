@@ -18,7 +18,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     private const string AiHeading = "AI photo matching";
 
     /// <summary>FEAT-025: the only two sentences outside the AI section that name AI (the stored e-mail choice and the AI-match e-mail).</summary>
-    private static readonly string[] MatchEmailPointers =
+    private static readonly string[] _matchEmailPointers =
     [
         "We also store your choice about AI-match e-mails (see \"E-mails we send\"); it is on until you switch it off.",
         "Very likely match suggested by the AI: sent to the owners of the two listings, at most 3 a day for each person. You can switch it off in your account or with the link in the e-mail.",
@@ -227,7 +227,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         var outside = string.Join(" ", nodes.Take(start).Concat(nodes.Skip(end)).Select(n => n.TextContent)).Replace(pointer, string.Empty, StringComparison.Ordinal);
 
         // FEAT-025: the two sentences about the AI-match e-mail choice and e-mail are the only other places that name AI ("What we store about your account", "E-mails we send").
-        foreach (var allowed in MatchEmailPointers)
+        foreach (var allowed in _matchEmailPointers)
         {
             outside = outside.Replace(allowed, string.Empty, StringComparison.Ordinal);
         }
