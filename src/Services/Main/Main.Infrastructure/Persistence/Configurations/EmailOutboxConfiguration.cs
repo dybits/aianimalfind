@@ -1,5 +1,6 @@
 using Main.Domain.ContactRequests;
 using Main.Domain.Email;
+using Main.Domain.MatchNotices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -18,10 +19,16 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
     internal const string RecipientIndex = "IX_EmailOutbox_RecipientUserId";
     internal const string CounterpartIndex = "IX_EmailOutbox_CounterpartUserId";
     internal const string DedupIndex = "UX_EmailOutbox_Dedup";
+    internal const string MatchDedupIndex = "UX_EmailOutbox_MatchDedup";
+    internal const string KindRefsCheck = "CK_EmailOutbox_KindRefs";
 
     public void Configure(EntityTypeBuilder<EmailOutboxItem> builder)
     {
-        builder.ToTable("EmailOutbox");
+        builder.ToTable(
+            "EmailOutbox",
+            table => table.HasCheckConstraint(
+                KindRefsCheck,
+                "([Kind] IN (50, 51) AND [MatchNoticeId] IS NOT NULL AND [ContactRequestId] IS NULL AND [CounterpartUserId] IS NULL) OR ([Kind] NOT IN (50, 51) AND [MatchNoticeId] IS NULL)"));
 
         builder.HasKey(item => item.Id);
         builder.Property(item => item.Id).HasColumnType("bigint").ValueGeneratedOnAdd();
@@ -31,6 +38,7 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
         builder.Property(item => item.RecipientUserId);
         builder.Property(item => item.CounterpartUserId);
         builder.Property(item => item.ContactRequestId);
+        builder.Property(item => item.MatchNoticeId);
         builder.Property(item => item.CreatedAt);
         builder.Property(item => item.Attempts);
         builder.Property(item => item.NextAttemptAt);
@@ -51,6 +59,16 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
         builder.HasIndex(item => new { item.Kind, item.ContactRequestId, item.RecipientUserId }, DedupIndex)
             .IsUnique()
             .HasFilter("[ContactRequestId] IS NOT NULL");
+
+        // FEAT-025: one match e-mail per kind, notice and recipient.
+        builder.HasIndex(item => new { item.Kind, item.MatchNoticeId, item.RecipientUserId }, MatchDedupIndex)
+            .IsUnique()
+            .HasFilter("[MatchNoticeId] IS NOT NULL");
+
+        builder.HasOne<MatchNotice>()
+            .WithMany()
+            .HasForeignKey(item => item.MatchNoticeId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne<ContactRequest>()
             .WithMany()

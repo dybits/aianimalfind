@@ -65,7 +65,7 @@ public sealed class EmailOutboxModelTests
 
         indexes["IX_EmailOutbox_RecipientUserId"].ShouldBe([nameof(EmailOutboxItem.RecipientUserId)]);
         indexes["IX_EmailOutbox_CounterpartUserId"].ShouldBe([nameof(EmailOutboxItem.CounterpartUserId)]);
-        indexes.Count.ShouldBe(6); // + the de-duplication index and the index of the request key (AddContactRequests)
+        indexes.Count.ShouldBe(8); // + the de-duplication index and the index of the request key (AddContactRequests) + the match dedup and notice-key indexes (AddMatchNotices)
     }
 
     [Fact]
@@ -101,9 +101,9 @@ public sealed class EmailOutboxModelTests
         var entity = Entity();
 
         entity.GetProperties().Select(property => property.Name).ShouldBe(
-            ["Id", "MessageId", "Kind", "RecipientUserId", "CounterpartUserId", "ContactRequestId", "CreatedAt", "Attempts", "NextAttemptAt", "LockedUntil", "FailedAt", "LastFailure"],
+            ["Id", "MessageId", "Kind", "RecipientUserId", "CounterpartUserId", "ContactRequestId", "MatchNoticeId", "CreatedAt", "Attempts", "NextAttemptAt", "LockedUntil", "FailedAt", "LastFailure"],
             ignoreOrder: true);
-        var key = entity.GetForeignKeys().Single();
+        var key = entity.GetForeignKeys().Single(foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(Main.Domain.ContactRequests.ContactRequest));
         key.PrincipalEntityType.ClrType.ShouldBe(typeof(Main.Domain.ContactRequests.ContactRequest));
         key.DeleteBehavior.ShouldBe(DeleteBehavior.Cascade);
         key.Properties.Select(property => property.Name).ShouldBe([nameof(EmailOutboxItem.ContactRequestId)]);

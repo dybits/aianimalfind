@@ -66,6 +66,17 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-025/T2")]
+    public void Classify_AddMatchNotices_IsExpand()
+    {
+        var migration = _catalog.GetMigrations("main").Single(m => m.Id.EndsWith("_AddMatchNotices", StringComparison.Ordinal));
+
+        var verdict = MigrationClassifier.Classify(migration.UpOperations);
+
+        verdict.IsDestructive.ShouldBeFalse(string.Join("; ", verdict.Reasons));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-4/S2")]
     public void Classify_TheM4Probe_DropCdProbe_IsDestructive()
     {

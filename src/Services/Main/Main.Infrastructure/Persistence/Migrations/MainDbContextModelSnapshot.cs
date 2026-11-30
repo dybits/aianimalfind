@@ -29,9 +29,22 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AiMatchEmails")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTimeOffset?>("AiMatchEmailsChangedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Email")
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
+
+                    b.Property<bool>("EmailVerified")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTimeOffset?>("ErasedAt")
                         .HasColumnType("datetimeoffset");
@@ -184,6 +197,9 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("MatchNoticeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uniqueidentifier");
 
@@ -197,6 +213,8 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ContactRequestId");
 
+                    b.HasIndex("MatchNoticeId");
+
                     b.HasIndex(new[] { "CounterpartUserId" }, "IX_EmailOutbox_CounterpartUserId");
 
                     b.HasIndex(new[] { "NextAttemptAt" }, "IX_EmailOutbox_NextAttemptAt")
@@ -208,10 +226,17 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[ContactRequestId] IS NOT NULL");
 
+                    b.HasIndex(new[] { "Kind", "MatchNoticeId", "RecipientUserId" }, "UX_EmailOutbox_MatchDedup")
+                        .IsUnique()
+                        .HasFilter("[MatchNoticeId] IS NOT NULL");
+
                     b.HasIndex(new[] { "MessageId" }, "UX_EmailOutbox_MessageId")
                         .IsUnique();
 
-                    b.ToTable("EmailOutbox", "main");
+                    b.ToTable("EmailOutbox", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_EmailOutbox_KindRefs", "([Kind] IN (50, 51) AND [MatchNoticeId] IS NOT NULL AND [ContactRequestId] IS NULL AND [CounterpartUserId] IS NULL) OR ([Kind] NOT IN (50, 51) AND [MatchNoticeId] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
@@ -407,6 +432,89 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.ToTable("ListingPhotos", "main", t =>
                         {
                             t.HasCheckConstraint("CK_ListingPhotos_Position", "[Position] BETWEEN 0 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("Main.Domain.MatchNotices.MatchNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CounterpartListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("DetectedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("QueuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<short?>("ScorePercent")
+                        .HasColumnType("smallint");
+
+                    b.Property<byte?>("SkipReason")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("State")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "CounterpartListingId" }, "IX_MatchNotices_CounterpartListingId");
+
+                    b.HasIndex(new[] { "RecipientUserId", "Source", "DetectedAt" }, "IX_MatchNotices_Pending")
+                        .HasFilter("[State] = 1");
+
+                    b.HasIndex(new[] { "RecipientUserId", "Source", "QueuedAt" }, "IX_MatchNotices_Queued")
+                        .HasFilter("[State] = 2");
+
+                    b.HasIndex(new[] { "ListingId", "CounterpartListingId", "Source" }, "UX_MatchNotices_Listing_Counterpart_Source")
+                        .IsUnique();
+
+                    b.ToTable("MatchNotices", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchNotices_DifferentListings", "[ListingId] <> [CounterpartListingId]");
+
+                            t.HasCheckConstraint("CK_MatchNotices_QueuedAt", "([State] = 2 AND [QueuedAt] IS NOT NULL) OR ([State] <> 2 AND [QueuedAt] IS NULL)");
+
+                            t.HasCheckConstraint("CK_MatchNotices_ScorePercent", "[ScorePercent] IS NULL OR [ScorePercent] BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("CK_MatchNotices_SkipReason", "([State] = 3 AND [SkipReason] IS NOT NULL) OR ([State] <> 3 AND [SkipReason] IS NULL)");
+
+                            t.HasCheckConstraint("CK_MatchNotices_Source", "[Source] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_MatchNotices_State", "[State] IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("Main.Domain.MatchNotices.MatchNoticeCursor", b =>
+                {
+                    b.Property<byte>("Id")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset>("BaselineAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ResultsWatermark")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MatchNoticeCursor", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchNoticeCursor_Single", "[Id] = 1");
                         });
                 });
 
@@ -715,6 +823,11 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ContactRequestId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Main.Domain.MatchNotices.MatchNotice", null)
+                        .WithMany()
+                        .HasForeignKey("MatchNoticeId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("Main.Domain.Listings.Listing", b =>
@@ -732,6 +845,21 @@ namespace Main.Infrastructure.Persistence.Migrations
                         .WithMany("Photos")
                         .HasForeignKey("ListingId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.MatchNotices.MatchNotice", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("CounterpartListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
