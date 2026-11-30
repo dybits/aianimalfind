@@ -50,6 +50,12 @@ internal sealed class EfUnitOfWork(MainDbContext db) : IUnitOfWork
     public Task<bool> AcquireListingContactLockAsync(Guid listingId, CancellationToken cancellationToken) =>
         AcquireAsync(ListingLockResource(listingId), cancellationToken);
 
+    /// <summary>The lock name of the match-mail planner (FEAT-025).</summary>
+    internal const string MatchMailLockResource = "main.match-mail-queue";
+
+    public Task<bool> AcquireMatchMailLockAsync(CancellationToken cancellationToken) =>
+        AcquireAsync(MatchMailLockResource, cancellationToken);
+
     public Task<bool> AcquireUserQuotaLockAsync(Guid userId, CancellationToken cancellationToken) =>
         AcquireAsync(LockResource(userId), cancellationToken);
 

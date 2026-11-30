@@ -19,4 +19,38 @@ internal sealed class EfAuthorDirectory(MainDbContext db) : IAuthorDirectory
 
         author.Refresh(email, now);
     }
+
+    public async Task<AuthorPreferences> GetPreferencesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var row = await db.Authors
+            .AsNoTracking()
+            .Where(author => author.UserId == userId)
+            .Select(author => new { author.ErasedAt, author.AiMatchEmails })
+            .FirstOrDefaultAsync(cancellationToken);
+        return row is null ? AuthorPreferences.Default : new AuthorPreferences(true, row.ErasedAt is not null, row.AiMatchEmails);
+    }
+
+    public async Task SetAiMatchEmailsAsync(Guid userId, string email, bool emailVerified, bool enabled, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var author = await db.Authors.FirstOrDefaultAsync(candidate => candidate.UserId == userId, cancellationToken);
+        if (author is null)
+        {
+            author = Author.Create(userId, email, now);
+            author.Refresh(email, emailVerified, now);
+            db.Authors.Add(author);
+        }
+        else
+        {
+            author.Refresh(email, emailVerified, now);
+        }
+
+        author.SetAiMatchEmails(enabled, now);
+    }
+
+    public Task SyncEmailVerifiedAsync(Guid userId, bool emailVerified, DateTimeOffset now, CancellationToken cancellationToken) =>
+        db.Authors
+            .Where(author => author.UserId == userId && author.ErasedAt == null && author.EmailVerified != emailVerified)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(author => author.EmailVerified, emailVerified).SetProperty(author => author.UpdatedAt, now),
+                cancellationToken);
 }

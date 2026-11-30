@@ -116,4 +116,7 @@ public interface IEmailOutboxWriter
 {
     /// <summary>Adds one row for the next save. <see cref="Main.Domain.Email.EmailKind.ContactAccepted"/> needs a counterpart; no other kind may have one.</summary>
     void Queue(Main.Domain.Email.EmailKind kind, Guid recipientUserId, Guid? counterpartUserId, Guid? contactRequestId, DateTimeOffset now);
+
+    /// <summary>Adds one match e-mail row (<see cref="Main.Domain.Email.EmailKind.MatchChip"/> or <see cref="Main.Domain.Email.EmailKind.MatchAi"/>) for the next save (FEAT-025).</summary>
+    void QueueMatch(Main.Domain.Email.EmailKind kind, Guid matchNoticeId, Guid recipientUserId, DateTimeOffset now);
 }

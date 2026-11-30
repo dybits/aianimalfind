@@ -18,7 +18,7 @@ public sealed record DeleteListingCommand(Guid UserId, Guid ListingId);
 /// <summary>
 /// Soft-deletes the listing in one transaction and, only after the commit, deletes the blobs of all its photos (a listing that cannot
 /// come back has no use for them; a blob that stays behind after a storage failure is never served and is logged by id). Deleting a
-/// listing that is already deleted, unknown or someone else's answers 404.
+/// listing that is already deleted, unknown or someone else's answers 404. The match-mail ledger rows of the listing are deleted in the same transaction (FEAT-025).
 /// </summary>
 public sealed class DeleteListingHandler(
     IUnitOfWork unitOfWork,
@@ -29,7 +29,8 @@ public sealed class DeleteListingHandler(
     IListingStateSignal signal,
     ChipFanOut chipFanOut,
     TimeProvider time,
-    ILogger<DeleteListingHandler> logger)
+    ILogger<DeleteListingHandler> logger,
+    Main.Application.MatchEmails.IMatchNoticeStore? matchNotices = null)
 {
     public async Task<OperationResult<bool>> HandleAsync(DeleteListingCommand command, CancellationToken cancellationToken)
     {
@@ -76,6 +77,12 @@ public sealed class DeleteListingHandler(
 
                     // The requests about the listing end with it, and its Accepted ones (the consent record) are erased (BR-8, FEAT-011).
                     contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: true, token);
+                    // FEAT-025: the match-mail ledger rows of the listing (both sides) and their queued mails go with it.
+                    if (matchNotices is not null)
+                    {
+                        await matchNotices.DeleteForListingAsync(listing.Id, token);
+                    }
+
                     outbox.AddListingStateChanged(listing.Id, now);
                     if (wasActive)
                     {
