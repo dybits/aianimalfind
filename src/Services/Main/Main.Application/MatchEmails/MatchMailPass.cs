@@ -56,7 +56,9 @@ internal sealed class MatchMailPass(
         var scan = await resultsScan.RunAsync(baseline: false, cancellationToken);
         created += scan.Detected.Pending;
 
-        var queueDue = created > 0 || state.QueueDue || (state.QueueWake is { } wake && wake <= now);
+        // New notices make the queue pass due until a queue pass succeeds (a failure leaves it due for the retry).
+        state.QueueDue |= created > 0;
+        var queueDue = state.QueueDue || (state.QueueWake is { } wake && wake <= now);
         var queued = QueuePassResult.Nothing;
         if (queueDue)
         {
