@@ -59,6 +59,7 @@ public sealed class AcceptedAndNotAcceptedMailTests : IDisposable
             _store.Object,
             _addresses.Object,
             _contexts.Object,
+            new Mock<IMatchMailContextLookup>(MockBehavior.Strict).Object,
             new EmailTemplateRenderer(Options.Create(new EmailSenderOptions { WebBaseUrl = "https://web.example" })),
             _sender.Object,
             new EmailSendThrottle(Options.Create(_budget)),

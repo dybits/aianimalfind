@@ -79,7 +79,7 @@ internal sealed class EfEmailOutboxStore(MainDbContext db) : IEmailOutboxStore
 
     /// <summary>
     /// The rows that may be taken now: still retried, due, not leased by another dispatcher. <c>ContactAccepted</c> first (it is what a
-    /// person waits for), then the oldest, then by key so the order is stable.
+    /// person waits for), then the other contact kinds, then the match e-mails (chip before AI, FEAT-025), then the oldest, then by key so the order is stable.
     /// </summary>
     internal IQueryable<DueEmail> Due(DateTimeOffset now, int max) =>
         db.EmailOutbox
@@ -87,7 +87,7 @@ internal sealed class EfEmailOutboxStore(MainDbContext db) : IEmailOutboxStore
             .Where(item => item.FailedAt == null
                 && item.NextAttemptAt <= now
                 && (item.LockedUntil == null || item.LockedUntil <= now))
-            .OrderBy(item => item.Kind == EmailKind.ContactAccepted ? 0 : 1)
+            .OrderBy(item => item.Kind == EmailKind.ContactAccepted ? 0 : item.Kind == EmailKind.MatchChip ? 2 : item.Kind == EmailKind.MatchAi ? 3 : 1)
             .ThenBy(item => item.CreatedAt)
             .ThenBy(item => item.Id)
             .Take(max)
@@ -99,7 +99,9 @@ internal sealed class EfEmailOutboxStore(MainDbContext db) : IEmailOutboxStore
                 item.CounterpartUserId,
                 item.ContactRequestId,
                 item.Attempts,
-                item.CreatedAt));
+                item.CreatedAt,
+                default,
+                item.MatchNoticeId));
 
     /// <summary>The count, the oldest queued row and the earliest time a pending row can be taken (the later of its next attempt and the end of its lease).</summary>
     internal IQueryable<SummaryRow> Summary() =>

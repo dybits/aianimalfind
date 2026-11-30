@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using AIAnimalFind.Email;
 using Main.Domain.Email;
+using Main.Domain.Listings;
 using Microsoft.Extensions.Options;
 
 namespace Main.Application.Email;
@@ -26,6 +27,11 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
     public const string RequestedSubject = "Someone would like to contact you about your listing";
     public const string AcceptedSubject = "Your contact request was accepted";
     public const string NotAcceptedSubject = "Your contact request was not accepted";
+    public const string MatchChipSubject = "A possible match for your listing";
+    public const string MatchAiSubject = "A very likely match for your listing";
+
+    /// <summary>The path of the page that switches AI-match e-mails off (signed in, no token; FEAT-025).</summary>
+    public const string StopPath = "account/match-emails/stop";
 
     /// <summary>The longest title that goes into a body (the listing title limit is shorter; this is a safety cap).</summary>
     private const int MaxTitleLength = 140;
@@ -36,6 +42,8 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
         EmailKind.ContactRequested => RequestedSubject,
         EmailKind.ContactAccepted => AcceptedSubject,
         EmailKind.ContactNotAccepted or EmailKind.ContactNotAcceptedNeutral => NotAcceptedSubject,
+        EmailKind.MatchChip => MatchChipSubject,
+        EmailKind.MatchAi => MatchAiSubject,
         _ => throw new NotSupportedException("This e-mail kind has no template."),
     };
 
@@ -43,10 +51,11 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
     /// <param name="email">The outbox row.</param>
     /// <param name="recipientAddress">The recipient's current address.</param>
     /// <param name="counterpartAddress">For <see cref="EmailKind.ContactAccepted"/>: the other party's address.</param>
-    /// <param name="context">The listing data for the kinds that name a listing.</param>
+    /// <param name="context">The listing data for the kinds that name a contact request.</param>
+    /// <param name="matchContext">The listing data of a match e-mail (FEAT-025).</param>
     /// <exception cref="NotSupportedException">The kind has no template.</exception>
     /// <exception cref="ArgumentException">A piece the kind needs is missing.</exception>
-    public EmailMessage Render(DueEmail email, string recipientAddress, string? counterpartAddress, EmailContext? context)
+    public EmailMessage Render(DueEmail email, string recipientAddress, string? counterpartAddress, EmailContext? context, MatchMailContext? matchContext = null)
     {
         ArgumentNullException.ThrowIfNull(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipientAddress);
@@ -60,6 +69,8 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
             EmailKind.ContactAccepted => Accepted(email, baseUrl, Required(context), RequiredAddress(counterpartAddress)),
             EmailKind.ContactNotAccepted => NotAccepted(baseUrl, Required(context)),
             EmailKind.ContactNotAcceptedNeutral => Neutral(baseUrl),
+            EmailKind.MatchChip => Match(baseUrl, RequiredMatch(matchContext), chip: true),
+            EmailKind.MatchAi => Match(baseUrl, RequiredMatch(matchContext), chip: false),
             _ => throw new NotSupportedException("This e-mail kind has no template."),
         };
 
@@ -167,6 +178,61 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
         return (text, html, null);
     }
 
+    /// <summary>
+    /// A match e-mail (FEAT-025): the recipient's own listing title, the other listing's type, species and approximate area, a link to the own listing.
+    /// Never the other listing's title, id, chip number, coordinates, author or score, never a photo or a tracking link.
+    /// </summary>
+    private static (string Text, string Html, string? ReplyTo) Match(string baseUrl, MatchMailContext context, bool chip)
+    {
+        var title = Clean(context.OwnTitle);
+        var area = Clean(context.AreaText);
+        var type = context.CounterpartType == ListingType.Lost ? "lost" : "found";
+        var species = context.CounterpartSpecies switch
+        {
+            Species.Dog => "dog",
+            Species.Cat => "cat",
+            Species.Bird => "bird",
+            _ => "animal",
+        };
+        var link = baseUrl + "listings/" + context.ListingId.ToString("D", CultureInfo.InvariantCulture);
+        var privacy = baseUrl + "privacy";
+        var stop = baseUrl + StopPath;
+        var other = $"A {type} {species} listing, around {area}.";
+        var headline = chip
+            ? $"Another listing on {ProductName} has the same microchip number as your listing \"{title}\"."
+            : $"Our AI found a very likely match for your listing \"{title}\". It can be wrong, so please look at it yourself.";
+        var reason = chip
+            ? $"You receive this message because another listing carries the same microchip number as yours. It cannot be switched off while your listing is active."
+            : $"You receive this message because you have a listing on {ProductName} and AI matching is switched on. You only get a few such messages a day.";
+
+        var text = Lines(
+            "Hello,",
+            "",
+            headline,
+            other,
+            "",
+            $"Open your listing to see the match and decide what to do: {link}",
+            "",
+            $"{ProductName} never shares your address or the other person's. Use the contact request on the listing if you want to get in touch.",
+            "",
+            reason,
+            chip ? $"More about how we use your data: {privacy}" : $"Stop AI-match e-mails (you sign in first): {stop}",
+            chip ? "" : $"More about how we use your data: {privacy}",
+            "Please do not reply to this message: the sender address is not monitored.");
+
+        var html = Html(
+            "<p>Hello,</p>",
+            $"<p>{Enc(headline)}</p>",
+            $"<p>{Enc(other)}</p>",
+            $"<p><a href=\"{Enc(link)}\">Open your listing</a> to see the match and decide what to do.</p>",
+            $"<p>{Enc(ProductName)} never shares your address or the other person's. Use the contact request on the listing if you want to get in touch.</p>",
+            $"<p>{Enc(reason)}</p>",
+            chip ? string.Empty : $"<p><a href=\"{Enc(stop)}\">Stop AI-match e-mails</a> (you sign in first).</p>",
+            $"<p><a href=\"{Enc(privacy)}\">More about how we use your data</a>. Please do not reply to this message: the sender address is not monitored.</p>");
+
+        return (text, html, null);
+    }
+
     /// <summary>The lines of a plain text body, CRLF separated, with a final line break.</summary>
     private static string Lines(params string[] lines) => string.Join("\r\n", lines) + "\r\n";
 
@@ -187,6 +253,9 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
 
     private static Guid RequestId(DueEmail email) =>
         email.ContactRequestId ?? throw new ArgumentException("This e-mail kind is about a contact request.", nameof(email));
+
+    private static MatchMailContext RequiredMatch(MatchMailContext? context) =>
+        context ?? throw new ArgumentException("This e-mail kind needs the match context.", nameof(context));
 
     private static EmailContext Required(EmailContext? context) =>
         context ?? throw new ArgumentException("This e-mail kind needs the listing context.", nameof(context));
