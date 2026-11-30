@@ -165,6 +165,81 @@ public sealed class MatchMailTests : IDisposable
         names.ShouldBe(["ListingId", "OwnTitle", "CounterpartType", "CounterpartSpecies", "AreaText"]);
     }
 
+    // ---- the counterpart area is another person's free text (security S-1)
+
+    private static string[] RenderedTexts(string area)
+    {
+        var message = Renderer().Render(Row(EmailKind.MatchAi), Address, null, null, Context() with { AreaText = area });
+        return [message.Text!, message.Html!];
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-025/NFR-Security")]
+    [InlineData("Vilnius, https://pets-refund.example/claim")]
+    [InlineData("Vilnius, www.pets-refund.example")]
+    [InlineData("Vilnius, pets-refund.example")]
+    [InlineData("Vilnius, reward@pets-refund.example")]
+    [InlineData("Vilnius, call 370 612 34567")]
+    [InlineData("Vilnius, +370-612-34567")]
+    public void Area_ThatLooksLikeALinkDomainAddressOrPhone_IsDroppedAndTheMailSaysNearby(string area)
+    {
+        foreach (var body in RenderedTexts(area))
+        {
+            body.ShouldContain("found cat listing nearby");
+            body.ShouldNotContain("refund", Case.Insensitive);
+            body.ShouldNotContain("612");
+            body.ShouldNotContain("around");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/NFR-Security")]
+    public void Area_UsesOnlyTheLastSegment_SoTextBeforeTheLastCommaNeverReachesTheMail()
+    {
+        foreach (var body in RenderedTexts("Pay now at pets-refund.example, call 555 123 4567, Antakalnis"))
+        {
+            body.ShouldContain("around Antakalnis");
+            body.ShouldNotContain("refund", Case.Insensitive);
+            body.ShouldNotContain("4567");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/NFR-Security")]
+    public void Area_LongText_IsCutAtFortyCharacters()
+    {
+        var long80 = new string('a', 80);
+
+        foreach (var body in RenderedTexts(long80))
+        {
+            body.ShouldContain("around " + new string('a', 40) + ".");
+            body.ShouldNotContain(new string('a', 41));
+        }
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-025/NFR-Security")]
+    [InlineData("Antakalnis", "Antakalnis")]
+    [InlineData("Vilnius, Zirmunai", "Zirmunai")]
+    [InlineData("Kaunas, Zaliakalnis 2", "Zaliakalnis 2")]
+    public void Area_NormalText_IsKept(string area, string expected)
+    {
+        foreach (var body in RenderedTexts(area))
+        {
+            body.ShouldContain("found cat listing, around " + expected + ".");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/NFR-Security")]
+    public void Area_Markup_IsStillHtmlEncoded()
+    {
+        var html = RenderedTexts("Old <b>town</b>")[1];
+
+        html.ShouldNotContain("<b>");
+        html.ShouldContain("&lt;b&gt;");
+    }
+
     // ---- dispatcher ----
 
     [Theory]

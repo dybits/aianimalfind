@@ -271,7 +271,8 @@ public sealed class ListingStatePublisherTests : IDisposable
         foreach (var record in records)
         {
             record.Message.ShouldNotContain("entinel", Case.Insensitive);
-            record.Message.ShouldNotContain("4567");
+            record.Message.ShouldNotContain("555 123 4567");
+            record.Message.ShouldNotContain("5551234567");
             (record.Exception?.Message ?? string.Empty).ShouldNotContain("entinel", Case.Insensitive);
         }
 

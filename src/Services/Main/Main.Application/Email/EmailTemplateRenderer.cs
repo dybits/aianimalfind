@@ -19,7 +19,7 @@ namespace Main.Application.Email;
 /// <item><see cref="EmailKind.ContactNotAcceptedNeutral"/> has no listing data at all.</item>
 /// </list>
 /// </summary>
-public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
+public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
 {
     /// <summary>The product name used in every e-mail.</summary>
     public const string ProductName = "AIAnimalFind";
@@ -185,7 +185,7 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
     private static (string Text, string Html, string? ReplyTo) Match(string baseUrl, MatchMailContext context, bool chip)
     {
         var title = Clean(context.OwnTitle);
-        var area = Clean(context.AreaText);
+        var area = SafeArea(context.AreaText);
         var type = context.CounterpartType == ListingType.Lost ? "lost" : "found";
         var species = context.CounterpartSpecies switch
         {
@@ -197,7 +197,7 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
         var link = baseUrl + "listings/" + context.ListingId.ToString("D", CultureInfo.InvariantCulture);
         var privacy = baseUrl + "privacy";
         var stop = baseUrl + StopPath;
-        var other = $"A {type} {species} listing, around {area}.";
+        var other = area is null ? $"A {type} {species} listing nearby." : $"A {type} {species} listing, around {area}.";
         var headline = chip
             ? $"Another listing on {ProductName} has the same microchip number as your listing \"{title}\"."
             : $"Our AI found a very likely match for your listing \"{title}\". It can be wrong, so please look at it yourself.";
@@ -232,6 +232,37 @@ public sealed class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
 
         return (text, html, null);
     }
+
+    /// <summary>The longest area text a match mail names.</summary>
+    internal const int MaxAreaLength = 40;
+
+    /// <summary>
+    /// The counterpart area is free text of another person and the mail comes from the platform, so only its last segment (after the last comma, like the listing title)
+    /// is used, capped, and dropped (<see langword="null"/>, the mail says "nearby") when it looks like a link, a domain, an address or a phone number.
+    /// </summary>
+    internal static string? SafeArea(string? areaText)
+    {
+        if (string.IsNullOrWhiteSpace(areaText))
+        {
+            return null;
+        }
+
+        var segment = Clean(areaText[(areaText.LastIndexOf(',') + 1)..]);
+        if (segment.Length == 0)
+        {
+            segment = Clean(areaText);
+        }
+
+        if (segment.Length == 0 || LooksLikeContact().IsMatch(segment))
+        {
+            return null;
+        }
+
+        return segment.Length > MaxAreaLength ? segment[..MaxAreaLength].TrimEnd() : segment;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"://|www\.|@|\b[\p{L}\p{N}-]+\.[a-z]{2,}\b|(\d[\s.()\-]*){6,}", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial System.Text.RegularExpressions.Regex LooksLikeContact();
 
     /// <summary>The lines of a plain text body, CRLF separated, with a final line break.</summary>
     private static string Lines(params string[] lines) => string.Join("\r\n", lines) + "\r\n";

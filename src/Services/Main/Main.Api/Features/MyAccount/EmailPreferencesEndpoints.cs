@@ -28,7 +28,7 @@ internal static class EmailPreferencesEndpoints
     private const string GetDescription =
         "Returns the e-mail choices of the signed-in user: aiMatchEmails (true by default) says whether they get an e-mail about a very likely AI match for one of their " +
         "listings (at most 3 a day, each pair once); chipMatchEmailsAlwaysOn is always true because the e-mail about a listing with the same microchip number is a service " +
-        "notice that cannot be switched off while a listing is active. Reading never creates anything. The account of an erased user answers 401 account-deleted.";
+        "notice that cannot be switched off while a listing is active. Reading never creates a row; it may refresh the stored verified-address flag from the token (and then lets held match e-mails go). The account of an erased user answers 401 account-deleted.";
 
     private const string SetDescription =
         "Switches the AI-match e-mails of the signed-in user on or off. The body has one required member, aiMatchEmails (a boolean); a missing member answers 400 " +
