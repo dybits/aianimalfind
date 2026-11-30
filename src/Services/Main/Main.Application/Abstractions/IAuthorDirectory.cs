@@ -17,9 +17,9 @@ public interface IAuthorDirectory
 
     /// <summary>
     /// Refreshes the verification snapshot of an existing, live author with one conditional update that touches no row when the value is the same. Never
-    /// creates a row. Outside any unit of work.
+    /// creates a row. Outside any unit of work. Returns <see langword="true"/> only when the snapshot changed from not verified to verified (held match e-mails may now go).
     /// </summary>
-    Task SyncEmailVerifiedAsync(Guid userId, bool emailVerified, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<bool> SyncEmailVerifiedAsync(Guid userId, bool emailVerified, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>The e-mail choice of an author as stored. <paramref name="Exists"/> is false when Main has not seen the account (the defaults apply).</summary>

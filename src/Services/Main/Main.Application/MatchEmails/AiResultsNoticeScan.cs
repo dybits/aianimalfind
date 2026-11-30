@@ -57,15 +57,27 @@ internal sealed class AiResultsNoticeScan(
             var fresh = changed.Where(item => !state.WasSeen(item.ListingId, item.LastModified)).ToList();
             if (fresh.Count > 0)
             {
-                var documents = await ReadAsync(fresh, cancellationToken);
-                var detected = await RecordAsync(documents, fresh.Max(item => item.LastModified), baseline, cancellationToken);
-                foreach (var item in fresh)
+                var (documents, retry) = await ReadAsync(fresh, cancellationToken);
+
+                // A document that could not be read is tried again at the next poll (a transient storage error must not lose its pairs): it is not marked as
+                // read and the watermark stays before it - but only for RetryUnreadableFor, so a document that is broken for good cannot pin the watermark.
+                var settled = fresh.Where(item => !retry.Contains(item.ListingId)).ToList();
+                var newest = settled.Count == 0 ? state.Watermark : settled.Max(item => item.LastModified);
+                if (retry.Count > 0)
+                {
+                    var earliest = fresh.Where(item => retry.Contains(item.ListingId)).Min(item => item.LastModified);
+                    var cap = earliest - TimeSpan.FromTicks(1);
+                    newest = newest > cap ? cap : newest;
+                }
+
+                var detected = await RecordAsync(documents, baseline ? newest : (newest > state.Watermark ? newest : state.Watermark), baseline, cancellationToken);
+                foreach (var item in settled)
                 {
                     state.MarkSeen(item.ListingId, item.LastModified);
                 }
 
                 total = total with { Documents = total.Documents + documents.Count, Detected = total.Detected.Plus(detected) };
-                state.Watermark = fresh.Max(item => item.LastModified) > state.Watermark ? fresh.Max(item => item.LastModified) : state.Watermark;
+                state.Watermark = newest > state.Watermark ? newest : state.Watermark;
             }
 
             // A full page of documents that were all read before only moves on to the next page; a page with new documents ends a normal pass (the rest follows at the next poll).
@@ -85,9 +97,14 @@ internal sealed class AiResultsNoticeScan(
     internal static DateTimeOffset Before(DateTimeOffset time, TimeSpan span) =>
         time - DateTimeOffset.MinValue <= span ? DateTimeOffset.MinValue : time - span;
 
-    private async Task<List<(Guid ListingId, AiMatchesDocument Document)>> ReadAsync(IReadOnlyList<ChangedResult> changed, CancellationToken cancellationToken)
+    /// <summary>How long an unreadable document is tried again before the scan moves on without it.</summary>
+    internal static readonly TimeSpan RetryUnreadableFor = TimeSpan.FromHours(1);
+
+    private async Task<(List<(Guid ListingId, AiMatchesDocument Document)> Documents, HashSet<Guid> Retry)> ReadAsync(IReadOnlyList<ChangedResult> changed, CancellationToken cancellationToken)
     {
         var documents = new List<(Guid, AiMatchesDocument)>();
+        var retry = new HashSet<Guid>();
+        var now = time.GetUtcNow();
         foreach (var item in changed)
         {
             var read = await reader.ReadMatchesAsync(item.ListingId, cancellationToken);
@@ -99,13 +116,18 @@ internal sealed class AiResultsNoticeScan(
                     break;
                 case AiResultsStatus.Unreadable:
                     metrics.MatchResultScanned("unreadable");
+                    if (now - item.LastModified < RetryUnreadableFor)
+                    {
+                        retry.Add(item.ListingId);
+                    }
+
                     break;
                 default:
                     break;
             }
         }
 
-        return documents;
+        return (documents, retry);
     }
 
     private async Task<DetectResult> RecordAsync(
@@ -130,8 +152,10 @@ internal sealed class AiResultsNoticeScan(
                 {
                     var strong = document.Matches
                         .Where(match => match.CounterpartListingId != listingId && match.Score is >= 0 and <= 1)
-                        .Take(VectorMatches.MaxDocumentEntries)
                         .DistinctBy(match => match.CounterpartListingId)
+                        .OrderByDescending(match => match.Score)
+                        .ThenBy(match => match.CounterpartListingId)
+                        .Take(VectorMatches.MaxDocumentEntries)
                         .Select(match => (match.CounterpartListingId, Percent: VectorMatches.PercentOf(match.Score)))
                         .Where(match => MatchNoticeRules.IsStrong(match.Percent, line))
                         .ToDictionary(match => match.CounterpartListingId, match => match.Percent);
@@ -139,8 +163,9 @@ internal sealed class AiResultsNoticeScan(
                     var found = new List<FoundPair>();
                     foreach (var (counterpart, percent) in strong)
                     {
+                        // Only the side of the document is created: the recipient is mailed about a pair that their own matches page lists. The other
+                        // side follows from the counterpart's own document, which AiAnalysis writes in the same run.
                         found.Add(new FoundPair(new PairKey(listingId, counterpart), percent));
-                        found.Add(new FoundPair(new PairKey(counterpart, listingId), percent));
                     }
 
                     if (!baseline)

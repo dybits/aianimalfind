@@ -12,7 +12,7 @@ namespace Main.Application.MatchEmails;
 public sealed record EmailPreferences(bool AiMatchEmails, bool ChipMatchEmailsAlwaysOn = true);
 
 /// <summary><c>GET /api/my/email-preferences</c>: the caller's e-mail choices. Never creates a row; no row means the defaults.</summary>
-public sealed class GetEmailPreferencesHandler(IAuthorDirectory authors, TimeProvider time, ILogger<GetEmailPreferencesHandler> logger)
+public sealed class GetEmailPreferencesHandler(IAuthorDirectory authors, TimeProvider time, ILogger<GetEmailPreferencesHandler> logger, IMatchMailSignal? signal = null)
 {
     public async Task<OperationResult<EmailPreferences>> HandleAsync(Guid userId, bool emailVerified, CancellationToken cancellationToken)
     {
@@ -28,7 +28,11 @@ public sealed class GetEmailPreferencesHandler(IAuthorDirectory authors, TimePro
             if (state.Exists)
             {
                 // The snapshot of the verified claim follows every authenticated call of the author (only a differing value writes).
-                await authors.SyncEmailVerifiedAsync(userId, emailVerified, time.GetUtcNow(), cancellationToken);
+                if (await authors.SyncEmailVerifiedAsync(userId, emailVerified, time.GetUtcNow(), cancellationToken))
+                {
+                    // The address just became verified: held match e-mails of this person can go now.
+                    signal?.Notify();
+                }
             }
 
             return OperationResult<EmailPreferences>.Ok(new EmailPreferences(state.AiMatchEmails));

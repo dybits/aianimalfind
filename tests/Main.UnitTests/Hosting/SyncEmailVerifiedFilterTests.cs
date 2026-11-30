@@ -14,6 +14,8 @@ public sealed class SyncEmailVerifiedFilterTests
     private static readonly Guid _user = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000aa");
 
     private readonly Mock<IAuthorDirectory> _authors = new(MockBehavior.Strict);
+    private readonly List<string> _journal = [];
+    private readonly Mock<Main.Application.MatchEmails.IMatchMailSignal> _signal = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -21,6 +23,8 @@ public sealed class SyncEmailVerifiedFilterTests
     {
         var services = new ServiceCollection();
         services.AddSingleton(_authors.Object);
+        services.AddSingleton(_signal.Object);
+        _signal.Setup(s => s.Notify()).Callback(() => _journal.Add("notify"));
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero)));
         var claims = new List<Claim>();
         if (signedIn)
@@ -53,7 +57,7 @@ public sealed class SyncEmailVerifiedFilterTests
     [InlineData(null, false)]
     public async Task AfterASuccess_TheSnapshotFollowsTheClaim_FailClosed(string? claim, bool expected)
     {
-        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, expected, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, expected, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var answer = await RunAsync(TypedResults.Ok(), claim);
 
@@ -88,5 +92,47 @@ public sealed class SyncEmailVerifiedFilterTests
         var answer = await RunAsync(TypedResults.Ok(), "true");
 
         answer.ShouldBeOfType<Microsoft.AspNetCore.Http.HttpResults.Ok>();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-1")]
+    public async Task WhenTheSnapshotBecomesVerified_ThePlannerIsSignalled_AfterTheSync()
+    {
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _journal.Add("sync")).ReturnsAsync(true);
+
+        await RunAsync(TypedResults.Ok(), "true");
+
+        _journal.ShouldBe(["sync", "notify"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-1")]
+    public async Task ASaveThatFoundAChipMatch_SignalsOnlyAfterTheSync_EvenWithoutAFlip()
+    {
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _journal.Add("sync")).ReturnsAsync(false);
+        var created = TypedResults.Created("/x", ChipResponse(found: true));
+
+        await RunAsync(created, "true");
+
+        _journal.ShouldBe(["sync", "notify"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-1")]
+    public async Task NoFlipAndNoChipMatch_NoSignal()
+    {
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        await RunAsync(TypedResults.Created("/x", ChipResponse(found: false)), "true");
+
+        _signal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    private static Main.Api.Features.Listings.ListingDetailsResponse ChipResponse(bool found)
+    {
+        var response = (Main.Api.Features.Listings.ListingDetailsResponse)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Main.Api.Features.Listings.ListingDetailsResponse));
+        return response with { ChipMatchFound = found };
     }
 }

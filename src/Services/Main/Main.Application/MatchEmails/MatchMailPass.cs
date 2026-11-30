@@ -57,7 +57,7 @@ internal sealed class MatchMailPass(
         created += scan.Detected.Pending;
 
         // New notices make the queue pass due until a queue pass succeeds (a failure leaves it due for the retry).
-        state.QueueDue |= created > 0;
+        state.QueueDue |= created > 0 || chipSignalled;
         var queueDue = state.QueueDue || (state.QueueWake is { } wake && wake <= now);
         var queued = QueuePassResult.Nothing;
         if (queueDue)
@@ -108,7 +108,7 @@ internal sealed class MatchMailPass(
         state.ChipSweepDue = false;
         state.QueueDue = false;
         var count = chip.Skipped + scan.Detected.Skipped;
-        metrics.MatchNotice("baseline", "skipped", "baseline", 0);
+        metrics.MatchNotice("baseline", "skipped", "baseline", count);
         MainLog.MatchBaselineRecorded(logger, count);
     }
 }

@@ -47,10 +47,10 @@ internal sealed class EfAuthorDirectory(MainDbContext db) : IAuthorDirectory
         author.SetAiMatchEmails(enabled, now);
     }
 
-    public Task SyncEmailVerifiedAsync(Guid userId, bool emailVerified, DateTimeOffset now, CancellationToken cancellationToken) =>
-        db.Authors
+    public async Task<bool> SyncEmailVerifiedAsync(Guid userId, bool emailVerified, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await db.Authors
             .Where(author => author.UserId == userId && author.ErasedAt == null && author.EmailVerified != emailVerified)
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(author => author.EmailVerified, emailVerified).SetProperty(author => author.UpdatedAt, now),
-                cancellationToken);
+                cancellationToken) > 0 && emailVerified;
 }

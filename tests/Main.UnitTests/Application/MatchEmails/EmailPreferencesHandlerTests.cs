@@ -39,7 +39,7 @@ public sealed class EmailPreferencesHandlerTests
     public async Task Get_ExistingRow_ReturnsTheChoice_AndSyncsTheVerifiedClaim()
     {
         _authors.Setup(a => a.GetPreferencesAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(new AuthorPreferences(true, false, false));
-        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, true, _time.GetUtcNow(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, true, _time.GetUtcNow(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var handler = new GetEmailPreferencesHandler(_authors.Object, _time, new FakeLogger<GetEmailPreferencesHandler>());
 
         var result = await handler.HandleAsync(_user, true, Ct);
@@ -152,5 +152,19 @@ public sealed class EmailPreferencesHandlerTests
         result.IsSuccess.ShouldBeTrue();
         ledger.Verify(l => l.DeleteForListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()), Times.Once);
         fixture.Dispose();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-1")]
+    public async Task Get_WhenTheAddressJustBecameVerified_SignalsThePlanner()
+    {
+        var signal = new Mock<IMatchMailSignal>(MockBehavior.Strict);
+        signal.Setup(s => s.Notify());
+        _authors.Setup(a => a.GetPreferencesAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(new AuthorPreferences(true, false, true));
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_user, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        await new GetEmailPreferencesHandler(_authors.Object, _time, new FakeLogger<GetEmailPreferencesHandler>(), signal.Object).HandleAsync(_user, true, Ct);
+
+        signal.Verify(s => s.Notify(), Times.Once);
     }
 }

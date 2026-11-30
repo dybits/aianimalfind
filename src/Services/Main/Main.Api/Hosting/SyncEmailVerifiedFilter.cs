@@ -27,7 +27,14 @@ internal sealed class SyncEmailVerifiedFilter : IEndpointFilter
             {
                 var authors = http.RequestServices.GetRequiredService<IAuthorDirectory>();
                 var time = http.RequestServices.GetRequiredService<TimeProvider>();
-                await authors.SyncEmailVerifiedAsync(user.Id, user.EmailVerified, time.GetUtcNow(), http.RequestAborted);
+                var flipped = await authors.SyncEmailVerifiedAsync(user.Id, user.EmailVerified, time.GetUtcNow(), http.RequestAborted);
+
+                // After the sync, so the planner sees the verified snapshot: a snapshot that just became verified frees held match e-mails, and a chip match found
+                // by this very save is announced only now (a first-time author is stored as not verified until this point).
+                if (flipped || result is IValueHttpResult { Value: Features.Listings.ListingDetailsResponse { ChipMatchFound: true } })
+                {
+                    http.RequestServices.GetService<Main.Application.MatchEmails.IMatchMailSignal>()?.Notify();
+                }
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

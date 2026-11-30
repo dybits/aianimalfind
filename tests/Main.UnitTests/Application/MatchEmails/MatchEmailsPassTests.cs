@@ -183,7 +183,7 @@ public sealed class MatchEmailsPassTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-025/US-2")]
-    public async Task Scan_Score83_CreatesTwoPendingNotices_WithTheShownPercent()
+    public async Task Scan_Score83_CreatesThePendingNoticeOfTheDocumentsOwnSide_WithTheShownPercent()
     {
         Baselined();
         _world.State.Initialised = true;
@@ -192,16 +192,16 @@ public sealed class MatchEmailsPassTests : IDisposable
 
         var result = await _world.Scan.RunAsync(false, Ct);
 
-        result.Detected.Pending.ShouldBe(2);
-        _world.Store.Notices.ShouldAllBe(n => n.Source == MatchNoticeSource.Ai && n.ScorePercent == 83 && n.State == MatchNoticeState.Pending);
+        result.Detected.Pending.ShouldBe(1);
+        _world.Store.Notices.ShouldAllBe(n => n.Source == MatchNoticeSource.Ai && n.ScorePercent == 83 && n.State == MatchNoticeState.Pending && n.ListingId == _a && n.RecipientUserId == _a);
     }
 
     [Theory]
     [Trait("AC", "FEAT-025/US-2")]
     [InlineData(0.794, 0)]
-    [InlineData(0.795, 2)]
-    [InlineData(0.80, 2)]
-    [InlineData(1.0, 2)]
+    [InlineData(0.795, 1)]
+    [InlineData(0.80, 1)]
+    [InlineData(1.0, 1)]
     public async Task Scan_StrongLine_IsTheShownWholePercentage(double score, int expectedNotices)
     {
         _world.Document(_a, MatchWorld.Start, (_b, score));
@@ -263,7 +263,7 @@ public sealed class MatchEmailsPassTests : IDisposable
 
         var result = await _world.Scan.RunAsync(false, Ct);
 
-        result.Detected.Unknown.ShouldBe(2);
+        result.Detected.Unknown.ShouldBe(1);
         _world.Store.Notices.ShouldBeEmpty();
     }
 
@@ -549,7 +549,7 @@ public sealed class MatchEmailsPassTests : IDisposable
 
         await _world.Pass.RunPassAsync(false, Ct);
 
-        _world.Store.Notices.Count.ShouldBe(4);
+        _world.Store.Notices.Count.ShouldBe(3);
         _world.Store.Notices.ShouldAllBe(n => n.State == MatchNoticeState.Skipped && n.SkipReason == MatchSkipReason.Baseline);
         _world.Outbox.Match.ShouldBeEmpty();
         _world.Store.Cursor.ShouldNotBeNull();
@@ -590,6 +590,7 @@ public sealed class MatchEmailsPassTests : IDisposable
     {
         await _world.Pass.RunPassAsync(false, Ct);
         _world.Document(_a, MatchWorld.Start.AddMinutes(1), (_b, 0.83));
+        _world.Document(_b, MatchWorld.Start.AddMinutes(1), (_a, 0.83));
         _world.Time.Advance(TimeSpan.FromMinutes(2));
 
         await _world.Pass.RunPassAsync(false, Ct);
@@ -646,5 +647,71 @@ public sealed class MatchEmailsPassTests : IDisposable
         var parameters = types.SelectMany(t => t.GetConstructors().SelectMany(c => c.GetParameters())).Select(p => p.ParameterType.Name);
 
         parameters.ShouldNotContain(name => name.Contains("Staff", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-2")]
+    public async Task Scan_TakesTheEntriesInScoreOrderLikeTheCard_NotInDocumentOrder()
+    {
+        // 101 distinct counterparts: only the best 100 count, as on the matches page; the weakest strong one is cut off.
+        var matches = Enumerable.Range(0, 101).Select(i => (MatchWorld.Listing(1000 + i), 0.80 + (i * 0.001))).Reverse().ToArray();
+        _world.Document(_a, MatchWorld.Start, matches);
+
+        await _world.Scan.RunAsync(false, Ct);
+
+        _world.Store.Notices.Count.ShouldBe(100);
+        _world.Store.Notices.ShouldNotContain(n => n.CounterpartListingId == MatchWorld.Listing(1000));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/NFR-Availability")]
+    public async Task Scan_ATransientlyUnreadableDocument_IsNotMarkedSeen_AndIsReadAgainAtTheNextPoll()
+    {
+        _world.Feed.Documents.Add(new ChangedResult(_a, MatchWorld.Start));
+        var reads = 0;
+        _world.Reader.Setup(r => r.ReadMatchesAsync(_a, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++reads == 1
+                ? Main.Application.Listings.Matches.AiResultsRead.Unreadable
+                : new Main.Application.Listings.Matches.AiResultsRead(
+                    Main.Application.Listings.Matches.AiResultsStatus.Read,
+                    new Main.Application.Listings.Matches.AiMatchesDocument("done", null, [new Main.Application.Listings.Matches.AiMatchItem(_b, 0.9, "under-2km", 1, [])])));
+
+        await _world.Scan.RunAsync(false, Ct);
+        _world.Store.Notices.ShouldBeEmpty();
+        _world.State.Watermark.ShouldBeLessThan(MatchWorld.Start);
+        await _world.Scan.RunAsync(false, Ct);
+
+        reads.ShouldBe(2);
+        _world.Store.Notices.ShouldHaveSingleItem().ListingId.ShouldBe(_a);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/NFR-Availability")]
+    public async Task Scan_ADocumentUnreadableForOverAnHour_NoLongerPinsTheWatermark()
+    {
+        _world.Feed.Documents.Add(new ChangedResult(_a, MatchWorld.Start.AddHours(-2)));
+        _world.Reader.Setup(r => r.ReadMatchesAsync(_a, It.IsAny<CancellationToken>())).ReturnsAsync(Main.Application.Listings.Matches.AiResultsRead.Unreadable);
+
+        await _world.Scan.RunAsync(false, Ct);
+
+        _world.State.WasSeen(_a, MatchWorld.Start.AddHours(-2)).ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-1")]
+    public async Task Pass_AHeldChipNotice_IsQueuedOnThePassAfterTheVerifiedSignal()
+    {
+        await _world.Pass.RunPassAsync(false, Ct);
+        _world.Queries.Seeds.Add(_a);
+        _world.ChipCounterparts(_a, _b);
+        _world.Queries.Overrides[Pair(_a, _b)] = f => f with { RecipientVerified = false };
+        await _world.Pass.RunPassAsync(chipSignalled: true, Ct);
+        _world.Outbox.Match.Select(m => m.Recipient).ShouldBe([_b]);
+
+        // The snapshot of the first author turns verified and the planner is signalled: nothing new was found, yet the held notice goes.
+        _world.Queries.Overrides.Clear();
+        await _world.Pass.RunPassAsync(chipSignalled: true, Ct);
+
+        _world.Outbox.Match.Select(m => m.Recipient).ShouldBe([_b, _a], ignoreOrder: true);
     }
 }

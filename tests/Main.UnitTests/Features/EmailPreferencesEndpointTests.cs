@@ -101,7 +101,7 @@ public sealed class EmailPreferencesEndpointTests : IAsyncLifetime
     public async Task Get_UsesOnlyTheTokenSubject_NeverAnotherUser()
     {
         _authors.Setup(a => a.GetPreferencesAsync(_other, It.IsAny<CancellationToken>())).ReturnsAsync(new AuthorPreferences(true, false, false));
-        _authors.Setup(a => a.SyncEmailVerifiedAsync(_other, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _authors.Setup(a => a.SyncEmailVerifiedAsync(_other, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var result = await EmailPreferencesEndpoints.GetAsync(Signed(_other), GetHandler(), Ct);
 
