@@ -15,7 +15,7 @@ namespace AIAnimalFind.Web.UnitTests.Design;
 /// <summary>FEAT-015: the privacy page /privacy (text from 01-story.md section 9), its guards and the "Last updated" revision list.</summary>
 public sealed partial class PrivacyPageTests : WebTestContext
 {
-    private const string AiHeading = "Planned: AI photo matching (not running yet)";
+    private const string AiHeading = "AI photo matching";
     private const string Contact = "20220547@student.ehu.lt";
 
     // Append-only. One entry per change of the page text: (the date written on the page, the hash of the text, see ContentHash).
@@ -31,6 +31,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 11, 28), "D7B91588A15C496B474AFCD000B3F46DAD89974DC5E5436FDD57327F8A2595CE"),
         // Same day, before publication (FEAT-021 security I3): e-mail or account name, and forms or searches.
         (new DateOnly(2026, 11, 28), "025C24A9255BFD732CFAE57DD0B07D3993607D14C6F551A292DDFC75920045B0"),
+        // AI photo matching is live: the "Planned" section rewritten to what happens now (FEAT-007/016/017/022), pointer in "Outside services".
+        (new DateOnly(2026, 11, 30), "269D9D252C13082CCC8CFD61128A4E0CBB2EE79E6A54BE20C7C0FB19880A4A39"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -168,8 +170,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 28 November 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("28 November 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 30 November 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("30 November 2026");
     }
 
     [Fact]
@@ -197,7 +199,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-015/US-1/S4")]
-    public void AiSection_OpensWithNothingIsSentToday_AndNoAiWordAppearsAnywhereElse()
+    public void AiSection_SaysItRunsNow_AndAiWordsAppearOnlyThereAndInTheOutsideServicesPointer()
     {
         var cut = Page();
         var nodes = cut.Nodes.OfType<IElement>().ToList();
@@ -205,33 +207,48 @@ public sealed partial class PrivacyPageTests : WebTestContext
         var end = nodes.FindIndex(start + 1, n => n is IElement { LocalName: "h2" });
         start.ShouldBeGreaterThan(0);
 
-        nodes[start + 1].TextContent.ShouldStartWith("No photo or listing is sent to any AI service today");
-        nodes[start + 1].TextContent.ShouldContain("Nothing on this site analyses your photos or compares listings with artificial intelligence now.");
+        // AI matching runs (live since FEAT-007/016/022): the page no longer says it is planned.
+        nodes[start + 1].TextContent.ShouldStartWith("The site uses artificial intelligence to suggest possible matches between lost and found listings.");
+        cut.Markup.ShouldNotContain("not running yet", Case.Insensitive);
+        cut.Markup.ShouldNotContain("Planned", Case.Insensitive);
 
-        var outside = string.Join(" ", nodes.Take(start).Concat(nodes.Skip(end)).Select(n => n.TextContent));
+        // Outside the AI section only the one pointer in "Outside services" names the providers (BR-4 as revised 2026-11-30).
+        const string pointer = "Anthropic and Microsoft Azure OpenAI: for AI photo matching, see that section below.";
+        cut.FindAll("h2:contains('Outside services') + ul li").Select(li => li.TextContent).ShouldContain(pointer);
+        var outside = string.Join(" ", nodes.Take(start).Concat(nodes.Skip(end)).Select(n => n.TextContent)).Replace(pointer, string.Empty, StringComparison.Ordinal);
         AiWords().Matches(outside).Select(m => m.Value).ShouldBeEmpty("AI is described only in its own section (BR-4)");
         AiWords().IsMatch(string.Join(" ", nodes[start..end].Select(n => n.TextContent))).ShouldBeTrue();
     }
 
     [Fact]
     [Trait("AC", "FEAT-015/US-1/S4")]
-    public void AiSection_BulletsAreInTheFutureTense_AndSayNothingAboutProviderRetention()
+    public void AiSection_NamesWhatIsSentAndNeverSent_WhoSeesMatches_Deletion_AndSaysNothingAboutProviderRetention()
     {
         var cut = Page();
         var heading = cut.FindAll("h2").Single(h => h.TextContent == AiHeading);
         var bullets = new List<string>();
         for (var node = heading.NextElementSibling; node is not null && node.LocalName != "h2"; node = node.NextElementSibling)
         {
-            bullets.AddRange(node.QuerySelectorAll("li").Select(li => li.TextContent));
+            bullets.AddRange(node.QuerySelectorAll("li").Select(li => Collapse(li.TextContent)));
         }
 
-        bullets.Count.ShouldBe(7);
-        foreach (var bullet in bullets.Take(6))
+        bullets.Count.ShouldBe(10);
+        foreach (var bullet in bullets)
         {
-            bullet.ShouldMatch(@"\b(would|could)\b", "each planned point is in the future tense");
+            bullet.ShouldNotMatch(@"\bwould\b", "the section describes what happens now, not a plan");
         }
 
-        bullets[6].ShouldBe("How long Anthropic and Microsoft keep the data they receive is not confirmed yet, so we state nothing about it here.");
+        // Matches ListingStateDocumentBuilder / ADR-0026: the title, place text, chip number, location and account are never in the state document.
+        bullets.ShouldContain("Separately, the species you chose and what you wrote as the description, breed, colour, size and collar are sent to Anthropic as text, so the model can pick out facts about the animal. Before that, e-mail addresses, phone numbers, links and @names are removed from the text. The title, the place text, the chip number, the location, your name, your e-mail address and your account are never sent.");
+        // GET /api/listings/{id}/matches is the owner only; staff have their own endpoint.
+        bullets.ShouldContain(b => b.StartsWith("The suggested matches of a listing are shown only to the person who published it, on that listing's page, and to staff.", StringComparison.Ordinal));
+        // AiListing.Retention (30 days) and the tombstone purge.
+        bullets.ShouldContain("When a listing is closed or removed, its AI data is hidden at once and deleted 30 days later. When you delete a listing, its AI data is deleted shortly after.");
+        // current-state 9.4: account erasure does not reach AiAnalysis yet; the page must not claim otherwise.
+        bullets.ShouldContain(b => b.StartsWith("Deleting your account does not yet delete the AI data of your listings automatically", StringComparison.Ordinal));
+
+        bullets[^1].ShouldBe("How long Anthropic and Microsoft keep the data they receive is set by their own terms, so we state nothing about it here.");
+        cut.Markup.ShouldNotContain("Voyage", Case.Insensitive);
         cut.Markup.ShouldNotContain("no training", Case.Insensitive);
         cut.Markup.ShouldNotContain("not used to train", Case.Insensitive);
     }
@@ -247,7 +264,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         text.ShouldNotContain("]");
         text.ShouldContain("AIAnimalFind is run by Dzianis Lukashevich. You can write to us at " + Contact + ".");
         EmailAddress().Matches(cut.Markup).Select(m => m.Value).Distinct().ShouldBe([Contact], "only the operator address, never the geocoding contact");
-        cut.FindAll("a").Select(a => a.GetAttribute("href")).ShouldBe([$"mailto:{Contact}", $"mailto:{Contact}"]);
+        cut.FindAll("a").Select(a => a.GetAttribute("href")).ShouldBe([$"mailto:{Contact}", $"mailto:{Contact}", $"mailto:{Contact}"]);
         cut.Markup.ShouldNotContain("Geocoding", Case.Insensitive);
         cut.Markup.ShouldNotContain("nominatim", Case.Insensitive);
     }
