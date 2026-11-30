@@ -23,6 +23,7 @@ internal sealed class SpecificationLintTransformer : IOpenApiDocumentTransformer
     {
         ["Listings"] = "Lost and Found listings: publish, read, search, edit, close, reopen and delete; the listing photos.",
         ["My listings"] = "The signed-in author's own listings, with the number of new chip matches.",
+        ["My account"] = "The signed-in user's own account settings in Main: the choice about e-mails for very likely AI matches.",
         ["Reports"] = "Reports of a listing by a signed-in user (spam, wrong information, inappropriate content).",
         ["ContactRequests"] = "Contact requests between the author of a listing and another user: send, accept, decline, withdraw.",
         ["Moderation"] = "Staff only: the report queue, the staff view of a listing, remove, restore and dismiss reports.",

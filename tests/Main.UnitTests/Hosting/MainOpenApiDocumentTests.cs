@@ -19,7 +19,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 {
     private static readonly string[] _apiPaths =
     [
-        "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings",
+        "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings", "/api/my/email-preferences",
         "/api/listings/{id}/close", "/api/listings/{id}/reopen",
         "/api/listings/{id}/reports", "/api/listings/{id}/chip-matches", "/api/listings/{id}/matches", "/api/listings/{id}/matches/{counterpartId}/dismissal",
         "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/matches", "/api/moderation/listings/{id}/remove",
@@ -590,13 +590,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Document_HasTwentyEightOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
+    public void Document_HasThirtyOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
     {
         var operations = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
             .ToList();
 
-        operations.Count.ShouldBe(28);
+        operations.Count.ShouldBe(30);
         operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
         operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
     }
@@ -606,7 +606,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     public void Schemas_HaveNoPhoneOrEmailProperty_ExceptTheStaffAccountEmails()
     {
         // emailDelivery is the state of a mail (Pending, Sent, Failed), not an address (FEAT-011).
-        string[] allowed = ["authorEmail", "reporterEmail", "actorEmail", "emailDelivery"];
+        string[] allowed = ["authorEmail", "reporterEmail", "actorEmail", "emailDelivery", "aiMatchEmails", "chipMatchEmailsAlwaysOn"];
         var names = new List<string>();
         void Walk(JsonNode? node)
         {

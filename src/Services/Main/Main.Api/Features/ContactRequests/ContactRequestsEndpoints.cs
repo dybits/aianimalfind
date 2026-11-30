@@ -138,6 +138,7 @@ internal static class ContactRequestsEndpoints
             .RequireAuthorization(MainPolicies.Authenticated)
             .RequireRateLimiting(RateLimitPolicies.Contact)
             .RequireVerifiedEmail("create")
+            .SyncEmailVerified()
             .WithNoStore();
 
         group.MapGet(ListRoute, ListAsync)
@@ -209,6 +210,7 @@ internal static class ContactRequestsEndpoints
             .RequireAuthorization(MainPolicies.Authenticated)
             .RequireRateLimiting(RateLimitPolicies.Write)
             .RequireVerifiedEmail("accept")
+            .SyncEmailVerified()
             .WithNoStore();
 
         group.MapPost(DeclineRoute, DeclineAsync)

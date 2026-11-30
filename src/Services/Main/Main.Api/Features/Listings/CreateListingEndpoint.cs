@@ -52,6 +52,7 @@ internal static class CreateListingEndpoint
             .RequireRateLimiting(RateLimitPolicies.Upload)
             .DisableAntiforgery() // A bearer-token API without cookies: CSRF does not apply (design section 3.1).
             .WithMetadata(upload)
+            .SyncEmailVerified()
             .WithNoStore();
 
         return group;
@@ -62,7 +63,8 @@ internal static class CreateListingEndpoint
         ClaimsPrincipal principal,
         [FromServices] CreateListingHandler handler,
         [FromServices] IOptions<ListingsOptions> options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromServices] Main.Application.MatchEmails.IMatchMailSignal? matchSignal = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -102,6 +104,12 @@ internal static class CreateListingEndpoint
         }
 
         var result = await handler.HandleAsync(read.Command, cancellationToken);
+
+        // FEAT-025: a chip match was found at the save, so the match-mail planner looks for it now (the ledger decides what is mailed).
+        if (result.IsSuccess && result.Value.ChipMatchFound == true)
+        {
+            matchSignal?.Notify();
+        }
 
         return result.IsSuccess
             ? TypedResults.Created($"{ListingsEndpoints.GroupPrefix}/{result.Value.Id}", ListingResponseMapper.ToResponse(result.Value))
