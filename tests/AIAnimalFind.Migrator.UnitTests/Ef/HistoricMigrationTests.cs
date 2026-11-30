@@ -57,6 +57,15 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-024/US-4/S1")]
+    public void Classify_TheM4Probe_AddCdProbe_IsExpand()
+    {
+        var migration = _catalog.GetMigrations("main").Single(m => m.Id == "20261130120000_AddCdProbe");
+
+        MigrationClassifier.Classify(migration.UpOperations).IsDestructive.ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-5/S4")]
     public void TheTwentyFourKnownMigrations_AreAllPresent()
     {
