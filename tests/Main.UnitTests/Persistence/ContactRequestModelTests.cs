@@ -169,7 +169,7 @@ public sealed class ContactRequestModelTests
         dedup.IsUnique.ShouldBeTrue();
         dedup.Properties.Select(property => property.Name).ShouldBe([nameof(EmailOutboxItem.Kind), nameof(EmailOutboxItem.ContactRequestId), nameof(EmailOutboxItem.RecipientUserId)]);
         dedup.GetFilter().ShouldBe("[ContactRequestId] IS NOT NULL");
-        outbox.GetForeignKeys().Single().DeleteBehavior.ShouldBe(DeleteBehavior.Cascade);
+        outbox.GetForeignKeys().Single(key => key.PrincipalEntityType.ClrType == typeof(Main.Domain.ContactRequests.ContactRequest)).DeleteBehavior.ShouldBe(DeleteBehavior.Cascade);
     }
 
     [Fact]

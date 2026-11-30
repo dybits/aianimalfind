@@ -199,4 +199,36 @@ public static partial class MainLog
     /// <summary>A result document of the AI service could not be used (a cause code only: invalid-json, schema, listing-mismatch, too-large, timeout, storage).</summary>
     [LoggerMessage(EventId = 8781, Level = LogLevel.Warning, Message = "The result document of listing {ListingId} could not be used ({Cause}).")]
     public static partial void ResultDocumentInvalid(ILogger logger, Guid listingId, string cause);
+
+    /// <summary>One pass of the match-mail planner (counts only; FEAT-025).</summary>
+    [LoggerMessage(EventId = 8830, Level = LogLevel.Information, Message = "Match mail pass: {Documents} documents, {Created} notices created, {Queued} queued, {Skipped} skipped, {Carried} carried.")]
+    public static partial void MatchPassDone(ILogger logger, int documents, int created, int queued, int skipped, int carried);
+
+    /// <summary>A match notice was skipped (ids, source and reason code only).</summary>
+    [LoggerMessage(EventId = 8831, Level = LogLevel.Debug, Message = "Match notice for listing {ListingId} and counterpart {CounterpartListingId} skipped ({Source}, code {SkipCode}).")]
+    public static partial void MatchNoticeSkipped(ILogger logger, Guid listingId, Guid counterpartListingId, string source, string skipCode);
+
+    /// <summary>A recipient has notices that stay pending over a cap (recipient id and a count only).</summary>
+    [LoggerMessage(EventId = 8832, Level = LogLevel.Information, Message = "{Count} match notices of user {UserId} stay pending over a limit.")]
+    public static partial void MatchNoticesCarried(ILogger logger, Guid userId, int count);
+
+    /// <summary>A chip match mail was queued (listing ids only, never the chip number; abuse visibility).</summary>
+    [LoggerMessage(EventId = 8833, Level = LogLevel.Information, Message = "Chip match mail queued for listing {ListingId} (counterpart {CounterpartListingId}).")]
+    public static partial void ChipMatchMailQueued(ILogger logger, Guid listingId, Guid counterpartListingId);
+
+    /// <summary>Listing or reading the AI result documents failed (a cause code only).</summary>
+    [LoggerMessage(EventId = 8834, Level = LogLevel.Warning, Message = "The match mail scan failed ({Cause}).")]
+    public static partial void MatchScanFailed(ILogger logger, string cause);
+
+    /// <summary>The go-live baseline was recorded: existing pairs will not be mailed.</summary>
+    [LoggerMessage(EventId = 8835, Level = LogLevel.Information, Message = "Match mail baseline recorded: {Count} existing pairs will not be mailed.")]
+    public static partial void MatchBaselineRecorded(ILogger logger, int count);
+
+    /// <summary>A planner pass failed (the exception type only); it is repeated after the first backoff step.</summary>
+    [LoggerMessage(EventId = 8836, Level = LogLevel.Warning, Message = "The match mail planner pass failed ({ExceptionType}).")]
+    public static partial void MatchPlannerFailed(ILogger logger, string exceptionType);
+
+    /// <summary>A user changed the AI-match e-mail choice (user id and the new value).</summary>
+    [LoggerMessage(EventId = 8837, Level = LogLevel.Information, Message = "User {UserId} set AI-match e-mails to {Enabled}.")]
+    public static partial void AiMatchEmailsChanged(ILogger logger, Guid userId, bool enabled);
 }

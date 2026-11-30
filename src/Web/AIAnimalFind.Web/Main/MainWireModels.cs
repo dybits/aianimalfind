@@ -357,6 +357,14 @@ internal sealed class ContactRequestItemWire
     public string? EmailDelivery { get; init; }
 }
 
+/// <summary><c>GET</c> and <c>PUT /api/my/email-preferences</c> (FEAT-025): the AI-match e-mail choice; the chip-match e-mail is always on.</summary>
+internal sealed class EmailPreferencesWire
+{
+    public bool AiMatchEmails { get; init; } = true;
+
+    public bool ChipMatchEmailsAlwaysOn { get; init; } = true;
+}
+
 /// <summary><c>GET /api/my/contact-requests/summary</c>.</summary>
 internal sealed class ContactSummaryWire
 {

@@ -67,6 +67,8 @@ internal sealed partial class MainApiClient(
     internal const string AcceptContactOperation = "accept-contact-request";
     internal const string DeclineContactOperation = "decline-contact-request";
     internal const string WithdrawContactOperation = "withdraw-contact-request";
+    internal const string GetEmailPreferencesOperation = "get-email-preferences";
+    internal const string SetEmailPreferencesOperation = "set-email-preferences";
 
     /// <summary>The largest JSON answer read from the contact request endpoints (they return a few small cards).</summary>
     internal const long MaxContactResponseBytes = 64 * 1024;
@@ -244,6 +246,18 @@ internal sealed partial class MainApiClient(
 
         var message = new HttpRequestMessage(HttpMethod.Get, $"api/my/contact-requests?box={Uri.EscapeDataString(box)}&page={page}");
         return await SendAsync<ContactRequestPageWire>(message, ContactListOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesAsync(CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/my/email-preferences");
+        return await SendAsync<EmailPreferencesWire>(message, GetEmailPreferencesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+    }
+
+    public async Task<MainResult<EmailPreferencesWire>> SetEmailPreferencesAsync(bool aiMatchEmails, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Put, "api/my/email-preferences") { Content = JsonContent.Create(new { aiMatchEmails }, options: _json) };
+        return await SendAsync<EmailPreferencesWire>(message, SetEmailPreferencesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
     }
 
     public async Task<MainResult<ContactSummaryWire>> GetContactSummaryAsync(CancellationToken cancellationToken)

@@ -2,7 +2,7 @@ namespace Main.Domain.Email;
 
 /// <summary>
 /// What an e-mail in the outbox says (FEAT-011, ADR-0023). The numbers are stored in <c>main.EmailOutbox.Kind</c> and never change.
-/// Values from 50 up are reserved for later features (match e-mails, story 5.1).
+/// Values from 50 up are the match e-mails (FEAT-025, ADR-0037): they are about a match notice, not a contact request.
 /// </summary>
 public enum EmailKind : byte
 {
@@ -17,4 +17,10 @@ public enum EmailKind : byte
 
     /// <summary>To the requester when the author's account was erased: the same message without any listing data, because the listing is gone.</summary>
     ContactNotAcceptedNeutral = 4,
+
+    /// <summary>To the author of one of two listings that share a microchip number: a possible match for their own listing (FEAT-025). Always sent while the listing is active.</summary>
+    MatchChip = 50,
+
+    /// <summary>To the author of a listing that has a very likely AI match (FEAT-025): at most 3 a day, can be switched off.</summary>
+    MatchAi = 51,
 }

@@ -50,6 +50,7 @@ internal static class EditListingEndpoint
             .RequireRateLimiting(RateLimitPolicies.Upload) // New photos are decoded: the same per-user bound as publishing.
             .DisableAntiforgery() // A bearer-token API without cookies: CSRF does not apply (design section 3.1).
             .WithMetadata(upload)
+            .SyncEmailVerified()
             .WithNoStore();
 
         return group;
@@ -61,7 +62,8 @@ internal static class EditListingEndpoint
         ClaimsPrincipal principal,
         [FromServices] EditListingHandler handler,
         [FromServices] IOptions<ListingsOptions> options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromServices] Main.Application.MatchEmails.IMatchMailSignal? matchSignal = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -100,6 +102,12 @@ internal static class EditListingEndpoint
         }
 
         var result = await handler.HandleAsync(read.Command, cancellationToken);
+
+        // FEAT-025: an edit that changed the chip and found a match wakes the match-mail planner (the ledger decides what is mailed).
+        if (result.IsSuccess && result.Value.ChipMatchFound == true)
+        {
+            matchSignal?.Notify();
+        }
 
         return result.IsSuccess
             ? TypedResults.Ok(ListingResponseMapper.ToResponse(result.Value))

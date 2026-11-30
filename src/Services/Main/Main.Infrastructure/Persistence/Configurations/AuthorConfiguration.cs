@@ -23,5 +23,10 @@ internal sealed class AuthorConfiguration : IEntityTypeConfiguration<Author>
         builder.Property(author => author.ErasedAt);
         builder.Property(author => author.FirstSeenAt).IsRequired();
         builder.Property(author => author.UpdatedAt).IsRequired();
+
+        // FEAT-025: the AI-match e-mail choice (on by default) and the snapshot of the verified-address claim (off until the next authenticated call).
+        builder.Property(author => author.AiMatchEmails).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(author => author.AiMatchEmailsChangedAt);
+        builder.Property(author => author.EmailVerified).HasDefaultValue(false);
     }
 }

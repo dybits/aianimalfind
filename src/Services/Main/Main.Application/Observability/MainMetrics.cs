@@ -41,6 +41,10 @@ public sealed class MainMetrics
     private readonly Counter<long> _chipHoldsPublished;
     private readonly Counter<long> _matchesRequests;
     private readonly Counter<long> _matchDismissals;
+    private readonly Counter<long> _matchNotices;
+    private readonly Counter<long> _matchResultsScan;
+    private int _matchNoticesPending;
+    private long _matchNoticeOldestAgeMinutes;
 
     public MainMetrics(IMeterFactory meterFactory)
     {
@@ -89,6 +93,18 @@ public sealed class MainMetrics
         _chipHoldsPublished = meter.CreateCounter<long>("main.chip.holds_published", unit: "{document}", description: "State documents published with the analysis hold.");
         _matchesRequests = meter.CreateCounter<long>("main.matches.requests", unit: "{request}", description: "Match list requests, by kind (chip, matches).");
         _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo).");
+        _matchNotices = meter.CreateCounter<long>("main.match_notices", unit: "{notice}", description: "Match notices, by source (chip, ai), outcome (pending, queued, skipped, carried, lapsed) and skip reason code.");
+        _matchResultsScan = meter.CreateCounter<long>("main.match_results.scan", unit: "{document}", description: "AI result documents scanned for match e-mails, by outcome (ok, unreadable, unknown-listing).");
+        meter.CreateObservableGauge(
+            "main.match_notices.pending",
+            () => Volatile.Read(ref _matchNoticesPending),
+            unit: "{notice}",
+            description: "Match notices waiting over a limit.");
+        meter.CreateObservableGauge(
+            "main.match_notices.oldest_age",
+            () => Interlocked.Read(ref _matchNoticeOldestAgeMinutes),
+            unit: "min",
+            description: "Age of the oldest pending match notice.");
     }
 
     public void ListingCreated(string type) => _listingsCreated.Add(1, new KeyValuePair<string, object?>("type", type));
@@ -166,6 +182,31 @@ public sealed class MainMetrics
     public void ChipHoldPublished() => _chipHoldsPublished.Add(1);
 
     public void MatchesRequest(string kind) => _matchesRequests.Add(1, new KeyValuePair<string, object?>("kind", kind));
+
+    /// <summary>Counts a match notice outcome; <paramref name="reason"/> is the skip reason code or <c>none</c>.</summary>
+    public void MatchNotice(string source, string outcome, string reason = "none", int count = 1)
+    {
+        if (count > 0)
+        {
+            _matchNotices.Add(count, new KeyValuePair<string, object?>("source", source), new KeyValuePair<string, object?>("outcome", outcome), new KeyValuePair<string, object?>("reason", reason));
+        }
+    }
+
+    /// <summary>Counts scanned AI result documents by outcome (ok, unreadable, unknown-listing).</summary>
+    public void MatchResultScanned(string outcome, int count = 1)
+    {
+        if (count > 0)
+        {
+            _matchResultsScan.Add(count, new KeyValuePair<string, object?>("outcome", outcome));
+        }
+    }
+
+    /// <summary>Sets the values the pending match notice gauges report.</summary>
+    public void SetMatchNoticesPending(int pending, TimeSpan oldestAge)
+    {
+        Volatile.Write(ref _matchNoticesPending, pending);
+        Interlocked.Exchange(ref _matchNoticeOldestAgeMinutes, (long)oldestAge.TotalMinutes);
+    }
 
     public void MatchDismissal(string kind) => _matchDismissals.Add(1, new KeyValuePair<string, object?>("kind", kind));
 }

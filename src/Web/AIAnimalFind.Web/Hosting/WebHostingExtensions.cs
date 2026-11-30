@@ -278,6 +278,7 @@ internal static class WebHostingExtensions
         app.MapEmailVerification();
         app.MapListingPhotoProxy();
         app.MapContactAnswers();
+        app.MapMatchEmails();
         app.MapPlaceSearch();
         app.MapWakeStatus();
 

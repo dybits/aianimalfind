@@ -98,6 +98,12 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
             // Dismissals in both directions: the ones the user made and the ones other people made about the erased listings.
             deleted += await db.MatchDismissals.Where(row => batch.Contains(row.ListingId) || batch.Contains(row.CounterpartListingId)).ExecuteDeleteAsync(cancellationToken);
             deleted += await db.MatchSeen.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
+
+            // FEAT-025: the match-mail ledger rows on either side of the erased listings, after the match mails that still wait for them (the outbox row has a key to the notice).
+            await db.EmailOutbox
+                .Where(item => item.MatchNoticeId != null && db.MatchNotices.Any(notice => notice.Id == item.MatchNoticeId && (batch.Contains(notice.ListingId) || batch.Contains(notice.CounterpartListingId))))
+                .ExecuteDeleteAsync(cancellationToken);
+            deleted += await db.MatchNotices.Where(row => batch.Contains(row.ListingId) || batch.Contains(row.CounterpartListingId)).ExecuteDeleteAsync(cancellationToken);
             deleted += await db.ListingAiSignals.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
         }
 

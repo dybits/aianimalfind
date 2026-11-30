@@ -74,6 +74,12 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
     Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/my/email-preferences</c> (FEAT-025): the signed-in person's e-mail choices.</summary>
+    Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesAsync(CancellationToken cancellationToken);
+
+    /// <summary><c>PUT /api/my/email-preferences</c> (FEAT-025) with the AI-match choice; success is 200.</summary>
+    Task<MainResult<EmailPreferencesWire>> SetEmailPreferencesAsync(bool aiMatchEmails, CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/listings/{id}/contact-eligibility</c> (FEAT-011): what the signed-in person may do about this listing. Never 404.</summary>
     Task<MainResult<ContactEligibilityWire>> GetContactEligibilityAsync(Guid listingId, CancellationToken cancellationToken);
 

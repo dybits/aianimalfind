@@ -16,6 +16,13 @@ namespace AIAnimalFind.Web.UnitTests.Design;
 public sealed partial class PrivacyPageTests : WebTestContext
 {
     private const string AiHeading = "AI photo matching";
+
+    /// <summary>FEAT-025: the only two sentences outside the AI section that name AI (the stored e-mail choice and the AI-match e-mail).</summary>
+    private static readonly string[] _matchEmailPointers =
+    [
+        "We also store your choice about AI-match e-mails (see \"E-mails we send\"); it is on until you switch it off.",
+        "Very likely match suggested by the AI: sent to the owners of the two listings, at most 3 a day for each person. You can switch it off in your account or with the link in the e-mail.",
+    ];
     private const string Contact = "20220547@student.ehu.lt";
 
     // Append-only. One entry per change of the page text: (the date written on the page, the hash of the text, see ContentHash).
@@ -33,6 +40,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 11, 28), "025C24A9255BFD732CFAE57DD0B07D3993607D14C6F551A292DDFC75920045B0"),
         // AI photo matching is live: the "Planned" section rewritten to what happens now (FEAT-007/016/017/022), pointer in "Outside services".
         (new DateOnly(2026, 11, 30), "269D9D252C13082CCC8CFD61128A4E0CBB2EE79E6A54BE20C7C0FB19880A4A39"),
+        // FEAT-025: the two match e-mails in "E-mails we send", the stored e-mail choice, the ledger in "How long we keep data", and the AI section no longer says nobody is contacted.
+        (new DateOnly(2026, 11, 30), "8214C3BD45284E3399C67472FD2F21284FCC1AED2CEAC2B3989CEF6F12292704"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -216,6 +225,13 @@ public sealed partial class PrivacyPageTests : WebTestContext
         const string pointer = "Anthropic and Microsoft Azure OpenAI: for AI photo matching, see that section below.";
         cut.FindAll("h2:contains('Outside services') + ul li").Select(li => li.TextContent).ShouldContain(pointer);
         var outside = string.Join(" ", nodes.Take(start).Concat(nodes.Skip(end)).Select(n => n.TextContent)).Replace(pointer, string.Empty, StringComparison.Ordinal);
+
+        // FEAT-025: the two sentences about the AI-match e-mail choice and e-mail are the only other places that name AI ("What we store about your account", "E-mails we send").
+        foreach (var allowed in _matchEmailPointers)
+        {
+            outside = outside.Replace(allowed, string.Empty, StringComparison.Ordinal);
+        }
+
         AiWords().Matches(outside).Select(m => m.Value).ShouldBeEmpty("AI is described only in its own section (BR-4)");
         AiWords().IsMatch(string.Join(" ", nodes[start..end].Select(n => n.TextContent))).ShouldBeTrue();
     }
@@ -338,5 +354,53 @@ public sealed partial class PrivacyPageTests : WebTestContext
         text.ShouldContain("We use two cookies of our own, both needed for the site to work, and no others");
         text.ShouldContain("Backups can keep copies for up to 7 days.");
         text.ShouldContain("nothing expires by itself");
+    }
+
+    // ---- FEAT-025: the match e-mails
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-5")]
+    public void EmailsSection_NamesBothMatchEmails_TheThreeADayLimit_TheSwitchAndWhoGetsThem()
+    {
+        var cut = Page();
+        var items = cut.FindAll("h2:contains('E-mails we send') + p + ul li").Select(li => Collapse(li.TextContent)).ToList();
+
+        items.Count.ShouldBe(2);
+        items[0].ShouldContain("Possible match by microchip number");
+        items[0].ShouldContain("sent to the owner of each of the two listings");
+        items[0].ShouldContain("You always get it while your listing is active; it cannot be switched off.");
+        items[1].ShouldContain("Very likely match suggested by the AI");
+        items[1].ShouldContain("at most 3 a day for each person");
+        items[1].ShouldContain("You can switch it off in your account or with the link in the e-mail.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-5")]
+    public void EmailsSection_PromisesNoAddressNameExactLocationOrChipNumber_AndThatTheOtherPersonIsNeverTold()
+    {
+        var text = Collapse(Page().Find("h2:contains('E-mails we send') + p + ul + p").TextContent);
+
+        text.ShouldBe("Both match e-mails contain only your listing's title, the other listing's type, species and approximate area, and a link; never the other person's address, name, exact location or chip number, and the other person is never told who you are.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-5")]
+    public void AccountAndRetentionSections_NameTheStoredChoiceAndTheLedger()
+    {
+        var account = Collapse(Page().Find("h2:contains('What we store about your account') + p").TextContent);
+        var retention = Collapse(Page().Find("h2:contains('How long we keep data') + p").TextContent);
+
+        account.ShouldContain("your choice about AI-match e-mails");
+        retention.ShouldContain("Which match e-mails were sent for which listings (listing and account ids only, no text) is kept while the listing exists and is deleted with it or with your account.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-025/US-5")]
+    public void AiSection_NoLongerSaysNobodyIsContacted_AndPointsToTheEmails()
+    {
+        var text = Collapse(string.Join(" ", Page().FindAll("h2:contains('" + AiHeading + "') + p + ul li").Select(li => li.TextContent)));
+
+        text.ShouldNotContain("nobody is contacted automatically");
+        text.ShouldContain("Nothing is changed automatically; for very likely matches each listing owner gets a notice by e-mail about their own listing (see \"E-mails we send\"), and nobody is told who the other person is.");
     }
 }

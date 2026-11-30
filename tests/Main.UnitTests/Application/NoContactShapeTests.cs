@@ -7,11 +7,11 @@ namespace Main.UnitTests.Application;
 
 /// <summary>
 /// US-5: no Application view, row, command or domain input has a member for a phone number or a show-email flag. The only email in
-/// the Application layer is the account email: the token snapshot on the commands and the staff <c>AuthorEmail</c>.
+/// the Application layer is the account email: the token snapshot on the commands and the staff <c>AuthorEmail</c>; FEAT-025 adds the two flags of the e-mail choice (<c>EmailVerified</c>, <c>AiMatchEmails</c>), which carry no address.
 /// </summary>
 public sealed class NoContactShapeTests
 {
-    private static readonly string[] _allowed = ["Email", "AuthorEmail", "ReporterEmail", "ActorEmail"];
+    private static readonly string[] _allowed = ["Email", "AuthorEmail", "ReporterEmail", "ActorEmail", "EmailVerified", "AiMatchEmails"];
 
     /// <summary>FEAT-011: a yes/no on the public listing (can the author be asked for contact), never a contact detail.</summary>
     private static readonly string[] _contactRequestMembers = ["Contactable", "AuthorContactable"];

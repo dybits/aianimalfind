@@ -16,8 +16,9 @@ public sealed class EmailOutboxItem
     {
     }
 
-    private EmailOutboxItem(Guid messageId, EmailKind kind, Guid recipientUserId, Guid? counterpartUserId, Guid? contactRequestId, DateTimeOffset now)
+    private EmailOutboxItem(Guid messageId, EmailKind kind, Guid recipientUserId, Guid? counterpartUserId, Guid? contactRequestId, Guid? matchNoticeId, DateTimeOffset now)
     {
+        MatchNoticeId = matchNoticeId;
         MessageId = messageId;
         Kind = kind;
         RecipientUserId = recipientUserId;
@@ -43,6 +44,9 @@ public sealed class EmailOutboxItem
 
     /// <summary>The contact request the mail is about (listing title and link); <see langword="null"/> for a mail without listing data.</summary>
     public Guid? ContactRequestId { get; private set; }
+
+    /// <summary>For the match kinds (<see cref="EmailKind.MatchChip"/>, <see cref="EmailKind.MatchAi"/>): the match notice the mail is about; otherwise <see langword="null"/>.</summary>
+    public Guid? MatchNoticeId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -85,6 +89,11 @@ public sealed class EmailOutboxItem
             throw new ArgumentException("The recipient must not be empty.", nameof(recipientUserId));
         }
 
+        if (IsMatchKind(kind))
+        {
+            throw new ArgumentException("A match e-mail is created with CreateMatch.", nameof(kind));
+        }
+
         if (counterpartUserId == Guid.Empty || contactRequestId == Guid.Empty)
         {
             throw new ArgumentException("An optional id must be null or not empty.");
@@ -100,7 +109,36 @@ public sealed class EmailOutboxItem
             throw new ArgumentException("This e-mail kind is about a contact request.", nameof(contactRequestId));
         }
 
-        return new EmailOutboxItem(messageId, kind, recipientUserId, counterpartUserId, contactRequestId, now);
+        return new EmailOutboxItem(messageId, kind, recipientUserId, counterpartUserId, contactRequestId, null, now);
+    }
+
+    /// <summary><see langword="true"/> for <see cref="EmailKind.MatchChip"/> and <see cref="EmailKind.MatchAi"/>.</summary>
+    public static bool IsMatchKind(EmailKind kind) => kind is EmailKind.MatchChip or EmailKind.MatchAi;
+
+    /// <summary>Queues a match e-mail (FEAT-025): needs a match notice, never has a counterpart user or a contact request.</summary>
+    public static EmailOutboxItem CreateMatch(Guid messageId, EmailKind kind, Guid matchNoticeId, Guid recipientUserId, DateTimeOffset now)
+    {
+        if (messageId == Guid.Empty)
+        {
+            throw new ArgumentException("The message id must not be empty.", nameof(messageId));
+        }
+
+        if (!IsMatchKind(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a match e-mail kind.");
+        }
+
+        if (matchNoticeId == Guid.Empty)
+        {
+            throw new ArgumentException("The match notice id must not be empty.", nameof(matchNoticeId));
+        }
+
+        if (recipientUserId == Guid.Empty)
+        {
+            throw new ArgumentException("The recipient must not be empty.", nameof(recipientUserId));
+        }
+
+        return new EmailOutboxItem(messageId, kind, recipientUserId, null, null, matchNoticeId, now);
     }
 
     /// <summary><see langword="true"/> when a dispatcher may take the row now: not failed for good, due, and not leased by another.</summary>

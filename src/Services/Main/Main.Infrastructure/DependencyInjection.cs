@@ -8,6 +8,7 @@ using Main.Application.Listings;
 using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Matches;
 using Main.Application.Listings.Search;
+using Main.Application.MatchEmails;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Infrastructure.Auth;
@@ -16,6 +17,7 @@ using Main.Infrastructure.Email;
 using Main.Infrastructure.Erasure;
 using Main.Infrastructure.Identity;
 using Main.Infrastructure.Imaging;
+using Main.Infrastructure.MatchEmails;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
 using Main.Infrastructure.Storage;
@@ -24,6 +26,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 
@@ -188,6 +191,28 @@ public static class DependencyInjection
     }
 
     /// <summary>
+    /// The match e-mails (FEAT-025, ADR-0037): the options, the ledger store, the eligibility queries, the blob lister of the AI result documents, the planner state and the
+    /// hosted planner that sleeps between polls. Nothing connects to Azure here.
+    /// </summary>
+    private static IServiceCollection AddMatchEmailPlanner(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<MatchEmailOptions>()
+            .Bind(configuration.GetSection(MatchEmailOptions.SectionName))
+            .ValidateOnStart();
+        services.AddMatchEmails();
+        services.AddScoped<IMatchNoticeStore, EfMatchNoticeStore>();
+        services.AddScoped<IMatchEligibilityQueries, EfMatchEligibilityQueries>();
+        services.AddSingleton<IAiResultsChangeFeed>(provider => BlobPhotoStoreFactory.CreateAiResultsChangeFeed(
+            provider.GetRequiredService<IOptions<StorageOptions>>().Value,
+            provider.GetRequiredService<IHostEnvironment>(),
+            provider.GetRequiredService<ILogger<BlobAiResultsChangeFeed>>()));
+        services.AddSingleton<MatchMailSignal>();
+        services.AddSingleton<IMatchMailSignal>(provider => provider.GetRequiredService<MatchMailSignal>());
+        services.AddHostedService<MatchMailPlanner>();
+        return services;
+    }
+
+    /// <summary>
     /// The outgoing e-mail of Main (FEAT-011, ADR-0023): the sender of the building block (ACS with the ADR-0008 credential chain, or the
     /// Pickup folder in Development - which never touches the credential), the dispatcher options, the outbox store, the address lookup, the
     /// templates, the send budget and the in-process dispatcher that sleeps while the outbox is empty. Nothing connects to Azure here.
@@ -205,6 +230,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailOutboxStore, EfEmailOutboxStore>();
         services.AddScoped<IEmailAddressLookup, EfEmailAddressLookup>();
         services.AddScoped<IEmailContextLookup, EfEmailContextLookup>();
+        services.AddScoped<IMatchMailContextLookup, EfMatchMailContextLookup>();
         services.AddScoped<IEmailOutboxWriter, EfEmailOutboxWriter>();
         services.AddSingleton<EmailTemplateRenderer>();
         services.AddScoped<EmailDispatchService>();
@@ -212,6 +238,7 @@ public static class DependencyInjection
         services.AddSingleton<EmailDispatchSignal>();
         services.AddSingleton<IEmailDispatchSignal>(provider => provider.GetRequiredService<EmailDispatchSignal>());
         services.AddHostedService<EmailDispatcher>();
+        services.AddMatchEmailPlanner(configuration);
 
         return services;
     }

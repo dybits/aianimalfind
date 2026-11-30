@@ -12,6 +12,7 @@ namespace Main.Application.Email;
 /// <param name="Attempts">How many sends failed so far.</param>
 /// <param name="CreatedAt">When the row was queued.</param>
 /// <param name="LeaseUntil">The end of the lease this dispatcher took; the follow-up calls only succeed while this is still the lease on the row.</param>
+/// <param name="MatchNoticeId">For the match kinds: the match notice the e-mail is about (FEAT-025), otherwise <see langword="null"/>.</param>
 public sealed record DueEmail(
     long Id,
     Guid MessageId,
@@ -21,7 +22,8 @@ public sealed record DueEmail(
     Guid? ContactRequestId,
     int Attempts,
     DateTimeOffset CreatedAt,
-    DateTimeOffset LeaseUntil = default);
+    DateTimeOffset LeaseUntil = default,
+    Guid? MatchNoticeId = null);
 
 /// <summary>How much e-mail work is waiting (for the gauges, the log line and the next wake-up).</summary>
 /// <param name="Pending">Rows still being retried (permanently failed rows are not counted).</param>
@@ -93,6 +95,28 @@ public interface IEmailContextLookup
     Task<EmailContext?> FindAsync(Guid contactRequestId, EmailKind kind, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// What a match e-mail says (FEAT-025, read at send time): the recipient's own listing (id for the link, its generated title) and only the public
+/// facts of the counterpart - type, species and the public approximate area. By construction there is no member for the counterpart's title, id, chip
+/// number, coordinates, author or score.
+/// </summary>
+/// <param name="ListingId">The recipient's own listing (the link target).</param>
+/// <param name="OwnTitle">The recipient's own listing title (generated from type, species and area).</param>
+/// <param name="CounterpartType">Lost or Found.</param>
+/// <param name="CounterpartSpecies">The counterpart's species.</param>
+/// <param name="AreaText">The counterpart's approximate area as the public detail shows it.</param>
+public sealed record MatchMailContext(Guid ListingId, string OwnTitle, Main.Domain.Listings.ListingType CounterpartType, Main.Domain.Listings.Species CounterpartSpecies, string AreaText);
+
+/// <summary>The context of a match mail and the facts the eligibility rules need at send time.</summary>
+public sealed record MatchMailLookup(MatchMailContext Context, Main.Application.MatchEmails.PairFacts Facts);
+
+/// <summary>Finds what a match e-mail needs at send time (FEAT-025).</summary>
+public interface IMatchMailContextLookup
+{
+    /// <summary>The context and facts of the notice, or <see langword="null"/> when the notice or a listing is gone (the mail is dropped).</summary>
+    Task<MatchMailLookup?> FindAsync(Guid matchNoticeId, CancellationToken cancellationToken);
+}
+
 /// <summary>One pass of the e-mail dispatcher: sends what is due and allowed, and says when the next pass is due.</summary>
 public interface IEmailDispatchPass
 {
@@ -116,4 +140,7 @@ public interface IEmailOutboxWriter
 {
     /// <summary>Adds one row for the next save. <see cref="Main.Domain.Email.EmailKind.ContactAccepted"/> needs a counterpart; no other kind may have one.</summary>
     void Queue(Main.Domain.Email.EmailKind kind, Guid recipientUserId, Guid? counterpartUserId, Guid? contactRequestId, DateTimeOffset now);
+
+    /// <summary>Adds one match e-mail row (<see cref="Main.Domain.Email.EmailKind.MatchChip"/> or <see cref="Main.Domain.Email.EmailKind.MatchAi"/>) for the next save (FEAT-025).</summary>
+    void QueueMatch(Main.Domain.Email.EmailKind kind, Guid matchNoticeId, Guid recipientUserId, DateTimeOffset now);
 }

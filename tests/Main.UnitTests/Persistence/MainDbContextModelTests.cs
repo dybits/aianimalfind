@@ -23,12 +23,12 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Tables_AreTheThirteenTablesInSchemaMain()
+    public void Model_Tables_AreTheFifteenTablesInSchemaMain()
     {
         var tables = DesignModel.GetRelationalModel().Tables.Where(table => !table.IsExcludedFromMigrations).Select(table => (table.Schema, table.Name)).ToList();
 
         tables.ShouldAllBe(table => table.Schema == "main");
-        tables.Select(table => table.Name).ShouldBe(["Authors", "ContactRequestListings", "ContactRequests", "EmailOutbox", "ListingAiSignals", "ListingPhotos", "ListingReports", "Listings", "MatchDismissals", "MatchSeen", "ModerationActions", "OutboxMessages", "PhotoFolderErasures"], ignoreOrder: true);
+        tables.Select(table => table.Name).ShouldBe(["Authors", "ContactRequestListings", "ContactRequests", "EmailOutbox", "ListingAiSignals", "ListingPhotos", "ListingReports", "Listings", "MatchDismissals", "MatchNoticeCursor", "MatchNotices", "MatchSeen", "ModerationActions", "OutboxMessages", "PhotoFolderErasures"], ignoreOrder: true);
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public sealed class MainDbContextModelTests : IDisposable
     public void Model_Entities_AreTheThirteenTablesAndTheKeylessSearchView()
     {
         DesignModel.GetEntityTypes().Select(type => type.ClrType).ShouldBe(
-            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(Main.Infrastructure.Erasure.PhotoFolderErasure), typeof(Main.Domain.Email.EmailOutboxItem), typeof(Main.Domain.ContactRequests.ContactRequest), typeof(Main.Domain.ContactRequests.ContactRequestListing), typeof(ListingSearchRow), typeof(Main.Domain.Matching.ListingAiSignal), typeof(Main.Domain.Matching.MatchDismissal), typeof(Main.Domain.Matching.MatchSeen)],
+            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(Main.Infrastructure.Erasure.PhotoFolderErasure), typeof(Main.Domain.Email.EmailOutboxItem), typeof(Main.Domain.ContactRequests.ContactRequest), typeof(Main.Domain.ContactRequests.ContactRequestListing), typeof(ListingSearchRow), typeof(Main.Domain.Matching.ListingAiSignal), typeof(Main.Domain.Matching.MatchDismissal), typeof(Main.Domain.Matching.MatchSeen), typeof(Main.Domain.MatchNotices.MatchNotice), typeof(Main.Domain.MatchNotices.MatchNoticeCursor)],
             ignoreOrder: true);
     }
 }

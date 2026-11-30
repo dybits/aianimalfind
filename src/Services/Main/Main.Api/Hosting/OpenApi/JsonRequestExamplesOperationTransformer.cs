@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Moderation;
+using Main.Api.Features.MyAccount;
 using Main.Api.Features.Reports;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -44,6 +45,11 @@ internal sealed class JsonRequestExamplesOperationTransformer : IOpenApiOperatio
                     ["consent"] = true,
                     ["consentVersion"] = 1,
                 });
+                break;
+
+            case EmailPreferencesEndpoints.SetName:
+                AddExample(operation, "SwitchOff", "Stop the e-mails about very likely AI matches", new JsonObject { ["aiMatchEmails"] = false });
+                AddExample(operation, "SwitchOn", "Get the e-mails about very likely AI matches again", new JsonObject { ["aiMatchEmails"] = true });
                 break;
 
             case ModerationEndpoints.RemoveName:

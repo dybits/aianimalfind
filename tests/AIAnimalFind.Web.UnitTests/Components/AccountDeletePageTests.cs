@@ -496,7 +496,8 @@ public sealed class AccountDeletePageTests : WebTestContext
         var link = cut.Find("a[data-delete-account]");
         link.GetAttribute("href").ShouldBe("/account/delete");
         link.TextContent.ShouldBe("Delete my account");
-        cut.FindAll("form").ShouldBeEmpty();
+        // The only form of the page is the match e-mail switch (FEAT-025); the delete link is a plain GET and no form posts to the deletion.
+        cut.FindAll("form").ShouldAllBe(form => form.GetAttribute("action") == "/account/match-emails");
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using Main.Domain.ContactRequests;
 using Main.Domain.Email;
 using Main.Domain.Listings;
 using Main.Domain.Matching;
+using Main.Domain.MatchNotices;
 using Main.Domain.Moderation;
 using Main.Infrastructure.Erasure;
 using Main.Infrastructure.Outbox;
@@ -52,6 +53,12 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
     /// <summary>When the author last looked at the matches of a listing.</summary>
     public DbSet<MatchSeen> MatchSeen => Set<MatchSeen>();
 
+    /// <summary>The match-mail ledger: one row per recipient listing, counterpart and source (FEAT-025, ids only).</summary>
+    public DbSet<MatchNotice> MatchNotices => Set<MatchNotice>();
+
+    /// <summary>The single cursor row of the match-mail planner (FEAT-025).</summary>
+    public DbSet<MatchNoticeCursor> MatchNoticeCursors => Set<MatchNoticeCursor>();
+
     /// <summary>The keyless, read-only public view of listings for the search (a SQL query, not a table).</summary>
     internal DbSet<ListingSearchRow> ListingSearch => Set<ListingSearchRow>();
 
@@ -75,6 +82,8 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new ListingAiSignalConfiguration());
         modelBuilder.ApplyConfiguration(new MatchDismissalConfiguration());
         modelBuilder.ApplyConfiguration(new MatchSeenConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchNoticeConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchNoticeCursorConfiguration());
         modelBuilder.ApplyConfiguration(new ListingSearchRowConfiguration());
     }
 }

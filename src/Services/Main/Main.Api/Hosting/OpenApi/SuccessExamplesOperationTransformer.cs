@@ -3,6 +3,7 @@ using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
+using Main.Api.Features.MyAccount;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
 using Microsoft.AspNetCore.OpenApi;
@@ -179,6 +180,18 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     ("Accepted", "The request was open and is accepted now; both e-mails are on their way", new JsonObject { ["status"] = "Accepted", ["changed"] = true, ["emailDelivery"] = "Pending" }),
                     ("AlreadyAccepted", "Answered already (also by a second tab): nothing changed, nothing is sent again", new JsonObject { ["status"] = "Accepted", ["changed"] = false, ["emailDelivery"] = "Sent" }),
                     ("NoLongerPossible", "The listing is no longer Active: the request was cancelled instead of accepted", new JsonObject { ["status"] = "Cancelled", ["changed"] = false }));
+                break;
+
+            case EmailPreferencesEndpoints.GetName:
+                AddExamples(
+                    operation,
+                    "200",
+                    ("Default", "AI-match e-mails are on (the default); the chip-match e-mail is always on", new JsonObject { ["aiMatchEmails"] = true, ["chipMatchEmailsAlwaysOn"] = true }),
+                    ("SwitchedOff", "The user switched the AI-match e-mails off", new JsonObject { ["aiMatchEmails"] = false, ["chipMatchEmailsAlwaysOn"] = true }));
+                break;
+
+            case EmailPreferencesEndpoints.SetName:
+                AddExamples(operation, "200", ("SwitchedOff", "The stored choice after the update (the same answer for a repeated request)", new JsonObject { ["aiMatchEmails"] = false, ["chipMatchEmailsAlwaysOn"] = true }));
                 break;
 
             case ContactRequestsEndpoints.DeclineName:

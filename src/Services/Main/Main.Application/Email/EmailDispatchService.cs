@@ -1,6 +1,8 @@
 using AIAnimalFind.Email;
+using Main.Application.MatchEmails;
 using Main.Application.Observability;
 using Main.Domain.Email;
+using Main.Domain.MatchNotices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -16,12 +18,13 @@ namespace Main.Application.Email;
 /// <item>a temporary failure: the next attempt follows the backoff table, the last step repeats;</item>
 /// <item>a permanent failure: the row stays with a code and the time and is never retried.</item>
 /// </list>
-/// Order is ContactAccepted first, then oldest first. No address, subject, title or body is ever logged or used as a metric tag.
+/// Order is ContactAccepted first, the other contact kinds next, then the match e-mails (chip before AI), oldest first within a kind (FEAT-025). No address, subject, title or body is ever logged or used as a metric tag.
 /// </summary>
 public sealed class EmailDispatchService(
     IEmailOutboxStore store,
     IEmailAddressLookup addresses,
     IEmailContextLookup contexts,
+    IMatchMailContextLookup matchContexts,
     EmailTemplateRenderer renderer,
     IEmailSender sender,
     EmailSendThrottle throttle,
@@ -110,8 +113,36 @@ public sealed class EmailDispatchService(
             }
         }
 
+        MatchMailContext? matchContext = null;
+        if (EmailOutboxItem.IsMatchKind(email.Kind))
+        {
+            var found = email.MatchNoticeId is { } noticeId ? await matchContexts.FindAsync(noticeId, cancellationToken) : null;
+            if (found is null)
+            {
+                await DropAsync(email, "match-ended", cancellationToken);
+                return null;
+            }
+
+            // Eligibility is asked again just before the send: a listing that was closed, deleted or removed, an account that was erased or a mail that was
+            // switched off after the row was queued stops the mail (the chip mail is a service notice and ignores the choice, as at queue time).
+            var decision = MatchNoticeEligibility.Evaluate(email.Kind == EmailKind.MatchChip ? MatchNoticeSource.Chip : MatchNoticeSource.Ai, found.Facts, atSend: true);
+            if (decision.SkipReason is { } skip)
+            {
+                await DropAsync(email, DropReasonOf(skip), cancellationToken);
+                return null;
+            }
+
+            if (decision.Hold)
+            {
+                await DropAsync(email, "unverified", cancellationToken);
+                return null;
+            }
+
+            matchContext = found.Context;
+        }
+
         EmailContext? context = null;
-        if (email.Kind != EmailKind.ContactNotAcceptedNeutral)
+        if (email.Kind != EmailKind.ContactNotAcceptedNeutral && matchContext is null)
         {
             context = email.ContactRequestId is { } requestId ? await contexts.FindAsync(requestId, email.Kind, cancellationToken) : null;
             if (context is null)
@@ -124,7 +155,7 @@ public sealed class EmailDispatchService(
         EmailMessage message;
         try
         {
-            message = renderer.Render(email, recipient, counterpart, context);
+            message = renderer.Render(email, recipient, counterpart, context, matchContext);
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
@@ -179,6 +210,15 @@ public sealed class EmailDispatchService(
                 return null;
         }
     }
+
+    private static string DropReasonOf(MatchSkipReason reason) => reason switch
+    {
+        MatchSkipReason.NotEligible => "listing-ended",
+        MatchSkipReason.RecipientErased => "author-erased",
+        MatchSkipReason.OptedOut => "opted-out",
+        MatchSkipReason.Dismissed => "dismissed",
+        _ => "not-eligible",
+    };
 
     /// <summary>The sender does not throw for a provider outcome; anything unexpected counts as a temporary failure (the cancellation of the host still stops the pass).</summary>
     private async Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken)

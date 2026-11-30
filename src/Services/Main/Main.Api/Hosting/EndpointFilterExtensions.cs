@@ -41,6 +41,14 @@ internal static class EndpointFilterExtensions
         return builder.AddEndpointFilter<TBuilder, NoStoreFilter>();
     }
 
+    /// <summary>After a successful write, refreshes the <c>email_verified</c> snapshot of the author (FEAT-025); never fails the request.</summary>
+    public static TBuilder SyncEmailVerified<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new SyncEmailVerifiedMetadata());
+        return builder.AddEndpointFilter<TBuilder, SyncEmailVerifiedFilter>();
+    }
+
     public static TBuilder WithProblemTraceId<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder
     {

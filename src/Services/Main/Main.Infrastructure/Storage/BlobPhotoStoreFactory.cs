@@ -43,6 +43,14 @@ internal static class BlobPhotoStoreFactory
         return new BlobAiResultsReader(service.GetBlobContainerClient(storage.AiResultsContainer), time, logger);
     }
 
+    /// <summary>Creates the lister of the AI result documents (FEAT-025). The client does not connect or sign in until the first call.</summary>
+    [ExcludeFromCodeCoverage(Justification = "Constructs the SDK client with the credential chain; verified by the manual session.")]
+    public static Main.Infrastructure.MatchEmails.BlobAiResultsChangeFeed CreateAiResultsChangeFeed(StorageOptions storage, IHostEnvironment environment, ILogger<Main.Infrastructure.MatchEmails.BlobAiResultsChangeFeed> logger)
+    {
+        var service = new BlobServiceClient(new Uri(storage.BlobEndpoint!, UriKind.Absolute), AzureCredentialFactory.Create(environment), ClientOptions());
+        return new Main.Infrastructure.MatchEmails.BlobAiResultsChangeFeed(service.GetBlobContainerClient(storage.AiResultsContainer), logger);
+    }
+
     /// <summary>Creates the store. The client does not connect or sign in until the first call.</summary>
     [ExcludeFromCodeCoverage(Justification = "Constructs the SDK client with the credential chain; verified by the manual session MA.")]
     public static BlobPhotoStore Create(StorageOptions storage, IHostEnvironment environment)

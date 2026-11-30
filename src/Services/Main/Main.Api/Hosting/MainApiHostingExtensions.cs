@@ -5,6 +5,7 @@ using Main.Api.Features.Internal;
 using Main.Api.Features.Listings;
 using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
+using Main.Api.Features.MyAccount;
 using Main.Api.Features.MyListings;
 using Main.Api.Features.Reports;
 using Main.Application.ContactRequests;
@@ -116,6 +117,7 @@ internal static class MainApiHostingExtensions
         endpoints.MapListings();
         endpoints.MapMatches();
         endpoints.MapMyListings();
+        endpoints.MapEmailPreferences();
         endpoints.MapReports();
         endpoints.MapContactRequests();
         endpoints.MapModeration();
@@ -145,6 +147,7 @@ internal static class MainApiHostingExtensions
         _ = services.GetRequiredService<IOptions<ContactRequestsOptions>>().Value;
         _ = services.GetRequiredService<IOptions<Main.Application.Listings.ChipMatching.ChipMatchingOptions>>().Value;
         _ = services.GetRequiredService<IOptions<Main.Application.Listings.Matches.MatchDisplayOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<Main.Application.MatchEmails.MatchEmailOptions>>().Value;
         _ = services.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
     }
 

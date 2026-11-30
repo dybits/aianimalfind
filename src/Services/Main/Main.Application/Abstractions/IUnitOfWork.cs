@@ -28,6 +28,13 @@ public interface IUnitOfWork
     /// <exception cref="InvalidOperationException">No transaction is open.</exception>
     Task<bool> AcquireListingContactLockAsync(Guid listingId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes the application lock of the match-mail planner (<c>main.match-mail-queue</c>, FEAT-025) so that two planners (or a planner and a second
+    /// replica) never exceed a cap together. Held until the transaction ends. <see langword="false"/> when it was not granted within five seconds.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No transaction is open.</exception>
+    Task<bool> AcquireMatchMailLockAsync(CancellationToken cancellationToken);
+
     /// <summary>Writes the tracked changes inside the current transaction.</summary>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
