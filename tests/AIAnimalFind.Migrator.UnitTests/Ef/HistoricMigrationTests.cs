@@ -66,6 +66,15 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-024/US-4/S2")]
+    public void Classify_TheM4Probe_DropCdProbe_IsDestructive()
+    {
+        var migration = _catalog.GetMigrations("main").Single(m => m.Id == "20261130130000_DropCdProbe");
+
+        MigrationClassifier.Classify(migration.UpOperations).IsDestructive.ShouldBeTrue();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-5/S4")]
     public void TheTwentyFourKnownMigrations_AreAllPresent()
     {
@@ -127,7 +136,9 @@ public sealed class HistoricMigrationTests
                 .Select(m => m.Id));
         }
 
-        gated.Count.ShouldBe(9);
+        // 9 historic ones + the M4 probe DropCdProbe (2026-11-30).
+        gated.Count.ShouldBe(10);
+        gated.ShouldContain("20261130130000_DropCdProbe");
         gated.ShouldContain("20261018224826_AddAuthorCalls");
         gated.ShouldNotContain("20261117212139_AddAnalysisHold");
     }
