@@ -24,6 +24,7 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
     public ManagePagesDesignTests()
     {
+        _main.Setup(m => m.GetEmailPreferencesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
@@ -62,7 +63,9 @@ public sealed class ManagePagesDesignTests : WebTestContext
         tiles.Select(a => a.GetAttribute("href")).ShouldBe(["/listings/new", "/my/listings", "/my/contact-requests", "/account/email-verification"]);
         var delete = cut.Find("a.danger-link[data-delete-account]");
         delete.GetAttribute("href").ShouldBe("/account/delete");
-        cut.Find("ul.link-tiles").NextElementSibling!.QuerySelector("a")!.ClassList.ShouldContain("danger-link");
+        // FEAT-025 puts the match e-mail section between the tiles and the destructive link: the delete link stays the last thing on the page.
+        cut.Find("ul.link-tiles").NextElementSibling!.HasAttribute("data-match-emails").ShouldBeTrue();
+        cut.Find("section[data-match-emails]").NextElementSibling!.QuerySelector("a")!.ClassList.ShouldContain("danger-link");
         Css().ShouldContain(".page > h1 {\n  overflow-wrap: anywhere;");
     }
 

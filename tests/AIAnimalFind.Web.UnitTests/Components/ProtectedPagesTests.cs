@@ -130,6 +130,9 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
 
         // FEAT-013: e-mail verification. The status page needs a session; the page the e-mail link opens is public on purpose (any device, signed in or not).
         ["/account/email-verification"] = new(false, true, null),
+
+        // FEAT-025: the stop link of the AI-match e-mails needs a session (the person signs in and comes back); opening it changes nothing.
+        ["/account/match-emails/stop"] = new(false, true, null),
         ["/verify-email"] = new(true, false, null),
 
         // FEAT-015: the privacy page is information for everyone (no sign-in, no personal data).
@@ -198,6 +201,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/my/contact-requests", false, true, true, true },
         { "/my/contact-requests/{id:guid}", false, true, true, true },
         { "/account/email-verification", false, true, true, true },
+        { "/account/match-emails/stop", false, true, true, true },
         { "/verify-email", true, true, true, true },
         { "/privacy", true, true, true, true },
     };

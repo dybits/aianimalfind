@@ -159,7 +159,7 @@ public sealed class QaPr4PrivacyPagesTests : WebTestContext
     [Trait("AC", "FEAT-008/US-5/S1")]
     public void WireModels_HaveNoPhoneOrEmailMember_ExceptTheStaffAccountEmails()
     {
-        var allowed = new[] { "AuthorEmail", "ReporterEmail", "ActorEmail" };
+        var allowed = new[] { "AuthorEmail", "ReporterEmail", "ActorEmail", "AiMatchEmails", "ChipMatchEmailsAlwaysOn" };
 
         // FEAT-011: "EmailDelivery" is the state of an e-mail (Pending, Sent, Failed) on the contact request wires, never an address.
         static bool IsDeliveryState(Type type, string name) => name == "EmailDelivery" && type.Name.StartsWith("Contact", StringComparison.Ordinal);

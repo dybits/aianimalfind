@@ -43,6 +43,10 @@ public abstract class WebTestContext : BunitContext
         var coldStart = Options.Create(new ColdStartOptions());
         Services.AddSingleton(coldStart);
         Services.AddSingleton(Gate = new ColdStartGate(TimeProvider.System, coldStart));
+        // The account page asks Main for the e-mail choice: on by default, and a test that cares registers its own client.
+        var defaultMain = new Mock<IMainApiClient>();
+        defaultMain.Setup(m => m.GetEmailPreferencesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
+        Services.AddSingleton(defaultMain.Object);
         SetGoogle(enabled: false);
         SetMap(enabled: true);
         SetGeocoding(enabled: true);

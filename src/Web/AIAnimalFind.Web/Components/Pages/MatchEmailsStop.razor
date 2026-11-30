@@ -1,0 +1,126 @@
+@page "/account/match-emails/stop"
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@attribute [Authorize]
+@* The link of every AI-match e-mail. Protected: a signed-out visitor is sent to /login first and comes back here (the link has no query and no token, so
+   it can be forwarded without harm and always acts on the signed-in person's own setting). Opening the page never changes anything - a mail scanner or a
+   prefetch can only look; the change is a POST of the form below with the antiforgery token. *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+@if (_state == StopState.Stopped)
+{
+    <PageTitle>@MatchEmailTexts.StoppedHeading</PageTitle>
+    <h1>@MatchEmailTexts.StoppedHeading</h1>
+    <p role="status" data-stopped>@MatchEmailTexts.StoppedText</p>
+    <p><a class="button" href="/account" data-account>@MatchEmailTexts.AccountLink</a></p>
+}
+else if (_state == StopState.AlreadyOff)
+{
+    <PageTitle>@MatchEmailTexts.AlreadyOffHeading</PageTitle>
+    <h1>@MatchEmailTexts.AlreadyOffHeading</h1>
+    <p data-already-off>@MatchEmailTexts.AlreadyOffText</p>
+    <p><a class="button" href="/account" data-account>@MatchEmailTexts.AccountLink</a></p>
+}
+else if (_state == StopState.Unavailable)
+{
+    <PageTitle>@MatchEmailTexts.StopHeading</PageTitle>
+    <h1>@MatchEmailTexts.StopHeading</h1>
+    <p class="notice notice-error" role="alert" data-unavailable>@MatchEmailTexts.StopFailed</p>
+    <p><a class="button secondary" href="/account" data-account>@MatchEmailTexts.AccountLink</a></p>
+}
+
+@if (_state == StopState.Confirm || _formPending)
+{
+    @if (_state == StopState.Confirm)
+    {
+        <PageTitle>@MatchEmailTexts.StopHeading</PageTitle>
+        <h1>@MatchEmailTexts.StopHeading</h1>
+        <p data-stop-text>@MatchEmailTexts.StopText</p>
+    }
+
+    <EditForm Model="_form" FormName="match-emails-stop" OnSubmit="StopAsync" method="post" novalidate data-submit-once>
+        @if (_state == StopState.Confirm)
+        {
+            <div class="form-actions">
+                <button type="submit" class="button" data-stop>@MatchEmailTexts.StopButton</button>
+                <a class="button secondary" href="/account" data-keep>@MatchEmailTexts.StopKeep</a>
+            </div>
+        }
+    </EditForm>
+}
+
+@code {
+    private enum StopState
+    {
+        Confirm,
+        AlreadyOff,
+        Stopped,
+        Unavailable,
+    }
+
+    private sealed class StopForm
+    {
+    }
+
+    private readonly StopForm _form = new();
+    private StopState _state = StopState.Confirm;
+    private bool _formPending;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private CancellationToken Aborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A POST renders before its handler runs: the named form must be in the tree for Blazor to dispatch the submit, and nothing is read from Main for it.
+        if (HttpMethods.IsPost(HttpContext?.Request.Method ?? string.Empty))
+        {
+            _formPending = true;
+            return;
+        }
+
+        var result = await MainApi.GetEmailPreferencesAsync(Aborted);
+        if (!result.IsSuccess)
+        {
+            if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, MatchEmailTexts.StopPath))
+            {
+                return;
+            }
+
+            _state = StopState.Unavailable;
+            SetStatus(StatusCodes.Status503ServiceUnavailable);
+            return;
+        }
+
+        _state = result.Value.AiMatchEmails ? StopState.Confirm : StopState.AlreadyOff;
+    }
+
+    private async Task StopAsync()
+    {
+        _formPending = false;
+        var result = await MainApi.SetEmailPreferencesAsync(false, Aborted);
+        if (result.IsSuccess)
+        {
+            _state = StopState.Stopped;
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, MatchEmailTexts.StopPath))
+        {
+            return;
+        }
+
+        _state = StopState.Unavailable;
+        SetStatus(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private void SetStatus(int status)
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = status;
+        }
+    }
+}

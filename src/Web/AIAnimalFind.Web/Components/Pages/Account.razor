@@ -1,7 +1,9 @@
 @page "/account"
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
 @attribute [Authorize]
 @* Protected placeholder: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. *@
+@inject IMainApiClient MainApi
 
 <PageTitle>Your account</PageTitle>
 
@@ -14,17 +16,54 @@
     <li><a href="/account/email-verification"><Icon Name="mail" />E-mail verification<Icon Name="chev-right" /></a></li>
 </ul>
 
+<section class="match-emails" aria-labelledby="match-emails-heading" data-match-emails>
+    <h2 id="match-emails-heading">@MatchEmailTexts.Heading</h2>
+
+    @if (MatchEmailTexts.NoticeFor(Saved) is { } notice)
+    {
+        <p class="notice@(Saved == MatchEmailTexts.FailedName ? " notice-error" : string.Empty)" role="status" data-saved>@notice</p>
+    }
+
+    @if (_preferences is null)
+    {
+        <p class="hint" data-settings-unavailable>@MatchEmailTexts.Unavailable</p>
+    }
+    else
+    {
+        <form method="post" action="@MatchEmailTexts.SavePath" data-submit-once>
+            <AntiforgeryToken />
+            <div class="field checkbox-field">
+                <input type="checkbox" id="ai-match-emails" name="aiMatchEmails" value="true" checked="@_preferences.AiMatchEmails" aria-describedby="ai-match-emails-help" data-ai-match-emails />
+                <label for="ai-match-emails">@MatchEmailTexts.AiLabel</label>
+            </div>
+            <p class="hint" id="ai-match-emails-help" data-ai-match-help>@MatchEmailTexts.AiHelp</p>
+            <button type="submit" class="button" data-save-match-emails>@MatchEmailTexts.Save</button>
+        </form>
+    }
+</section>
+
 <p><a class="danger-link" href="/account/delete" data-delete-account>@UiText.AccountDeleteLink</a></p>
 
 @code {
     private string _email = string.Empty;
+    private EmailPreferencesWire? _preferences;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "saved")]
+    private string? Saved { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
         _email = user?.FindFirst(SessionCookie.EmailClaim)?.Value ?? string.Empty;
+
+        // The rest of the page works when Main does not answer: the section then says the settings are not available.
+        var result = await MainApi.GetEmailPreferencesAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        _preferences = result.IsSuccess ? result.Value : null;
     }
 }
