@@ -41,6 +41,15 @@ public sealed class Author
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Whether the author wants the AI-match e-mails (FEAT-025); on by default. Chip-match e-mails are not affected (they are a service notice).</summary>
+    public bool AiMatchEmails { get; private set; } = true;
+
+    /// <summary>When the AI-match e-mail choice last changed; <see langword="null"/> while it never did.</summary>
+    public DateTimeOffset? AiMatchEmailsChangedAt { get; private set; }
+
+    /// <summary>The snapshot of the token's <c>email_verified</c> claim (FEAT-025): match e-mails go only to verified addresses.</summary>
+    public bool EmailVerified { get; private set; }
+
     public static Author Create(Guid userId, string email, DateTimeOffset now)
     {
         if (userId == Guid.Empty)
@@ -92,6 +101,45 @@ public sealed class Author
         }
 
         Email = Validated(email);
+        UpdatedAt = now;
+    }
+
+    /// <summary>Takes over the email and the verification state of the latest token; the e-mail choice is kept.</summary>
+    /// <exception cref="AccountErasedException">The account was erased.</exception>
+    public void Refresh(string email, bool emailVerified, DateTimeOffset now)
+    {
+        Refresh(email, now);
+        EmailVerified = emailVerified;
+    }
+
+    /// <summary>Takes over the verification state only; idempotent (the same value changes nothing). An erased account is left alone.</summary>
+    public void SetEmailVerified(bool emailVerified, DateTimeOffset now)
+    {
+        if (IsErased || EmailVerified == emailVerified)
+        {
+            return;
+        }
+
+        EmailVerified = emailVerified;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Switches the AI-match e-mails on or off. The same value changes nothing (the timestamp does not move).</summary>
+    /// <exception cref="AccountErasedException">The account was erased.</exception>
+    public void SetAiMatchEmails(bool enabled, DateTimeOffset now)
+    {
+        if (IsErased)
+        {
+            throw new AccountErasedException();
+        }
+
+        if (AiMatchEmails == enabled)
+        {
+            return;
+        }
+
+        AiMatchEmails = enabled;
+        AiMatchEmailsChangedAt = now;
         UpdatedAt = now;
     }
 
