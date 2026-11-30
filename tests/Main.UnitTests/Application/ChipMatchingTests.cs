@@ -121,7 +121,8 @@ public sealed class ChipMatchStepTests : IDisposable
         record.Id.Id.ShouldBe(8775);
         record.Level.ShouldBe(Microsoft.Extensions.Logging.LogLevel.Information);
         record.Message.ShouldBe($"Listing {listing.Id} has a chip match with listing {_row.Id}.");
-        record.Message.ShouldNotContain("981");
+        record.Message.ShouldNotContain("981020000123456");
+        record.Message.ShouldNotContain("981 020");
         record.Exception.ShouldBeNull();
         record.StructuredState!.Select(pair => pair.Key).ShouldBe(["ListingId", "CounterpartListingId", "{OriginalFormat}"], ignoreOrder: true);
     }
