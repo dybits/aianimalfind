@@ -120,6 +120,7 @@ internal sealed class ListingStatePublisher(
         {
             // The payload cannot be read, so the listing is unknown: close the rows (a loop would never end), say so once, log no payload.
             OutboxLog.UnreadableErasureRow(logger, rows.Count);
+            metrics.ErasureRowUnreadable(rows.Count);
             await store.MarkDispatchedAsync([.. rows.Select(row => row.OutboxId)], now, cancellationToken);
             return;
         }
@@ -176,7 +177,7 @@ internal static partial class OutboxLog
     [LoggerMessage(EventId = 8709, Level = LogLevel.Warning, Message = "Listing state rows are still pending, next attempt in {Delay}.")]
     public static partial void Rearmed(ILogger logger, TimeSpan delay);
 
-    [LoggerMessage(EventId = 8710, Level = LogLevel.Warning, Message = "{Rows} erasure outbox row(s) could not be read and were closed.")]
+    [LoggerMessage(EventId = 8710, Level = LogLevel.Error, Message = "{Rows} erasure outbox row(s) could not be read and were closed; the AI data of those listings is not erased automatically.")]
     public static partial void UnreadableErasureRow(ILogger logger, int rows);
 
     [LoggerMessage(EventId = 8760, Level = LogLevel.Debug, Message = "Author text of {ListingId} prepared: {Fields} fields, removed {Email}/{Phone}/{Link}/{Handle} (e-mail/phone/link/handle).")]

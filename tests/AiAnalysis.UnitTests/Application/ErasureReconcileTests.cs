@@ -102,7 +102,7 @@ public sealed class ErasureReconcileTests : IDisposable
         _h.Repo.AuthorCallDeletes.ShouldBe([Convert.ToHexString(Enumerable.Repeat((byte)7, 32).ToArray())]);
         _journal.ShouldBe(
         [
-            "delete-results:own:row-gone",
+            "delete-results:own:row-present",
             $"write-doc:{_counterpartId:N}",
             "delete-tombstone",
         ]);
@@ -199,6 +199,71 @@ public sealed class ErasureReconcileTests : IDisposable
         await Should.ThrowAsync<TimeoutException>(() => Handler().HandleAsync(_name, Ct));
 
         _h.RemovedTombstones.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-4/S1")]
+    public async Task Erasure_CounterpartRewriteFailsHalfway_SecondDeliveryCompletesTheRemainingCounterparts()
+    {
+        _h.SeedListing(1);
+        var ids = new[] { Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"), Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002"), Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003") };
+        foreach (var id in ids)
+        {
+            SeedCounterpart(id);
+            SeedPairWith(id);
+        }
+
+        ServeErased();
+        var writes = 0;
+        _h.Results.Setup(r => r.WriteMatchesAsync(It.IsAny<ListingMatchesV1>(), It.IsAny<CancellationToken>()))
+            .Callback<ListingMatchesV1, CancellationToken>((document, _) =>
+            {
+                if (++writes == 2)
+                {
+                    throw new TimeoutException();
+                }
+
+                _h.Written.Add(document);
+            })
+            .Returns(Task.CompletedTask);
+        var handler = Handler();
+
+        await Should.ThrowAsync<TimeoutException>(() => handler.HandleAsync(_name, Ct));
+
+        _h.RemovedTombstones.ShouldBeEmpty();
+        _h.Repo.Listings.ContainsKey(ChainHarness.ListingId).ShouldBeTrue("row and pairs stay until every counterpart is rewritten");
+        _h.MatchRepo.Pairs.Count.ShouldBe(3);
+
+        await handler.HandleAsync(_name, Ct);
+
+        _h.Written.Select(d => d.ListingId).Distinct().ShouldBe(ids, ignoreOrder: true);
+        _h.Written.ShouldAllBe(d => d.Matches.Count == 0, "no document keeps the erased id");
+        _h.MatchRepo.Pairs.ShouldBeEmpty();
+        _h.Repo.Listings.ContainsKey(ChainHarness.ListingId).ShouldBeFalse();
+        _h.RemovedTombstones.ShouldBe([(_name, Etag)]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/BR-6")]
+    public async Task Erasure_AuthorCallsDeleteFailsFirst_SecondDeliveryStillKnowsTheAuthorAndDeletesThem()
+    {
+        var listing = _h.SeedListing(1, author: 7);
+        _h.Repo.AuthorCalls.Add((Convert.ToHexString(listing.AuthorRef), ChainHarness.Now));
+        ServeErased();
+        var calls = 0;
+        _results.Setup(r => r.DeleteResultsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns(() => ++calls == 1 ? Task.FromException(new TimeoutException()) : Task.CompletedTask);
+        var handler = Handler();
+
+        await Should.ThrowAsync<TimeoutException>(() => handler.HandleAsync(_name, Ct));
+        _h.Repo.Listings.ContainsKey(ChainHarness.ListingId).ShouldBeTrue("the row (and with it the author reference) stays while a step fails");
+        _h.RemovedTombstones.ShouldBeEmpty();
+
+        await handler.HandleAsync(_name, Ct);
+
+        _h.Repo.AuthorCalls.ShouldBeEmpty();
+        _h.Repo.Listings.ShouldBeEmpty();
+        _h.RemovedTombstones.ShouldBe([(_name, Etag)]);
     }
 
     [Fact]

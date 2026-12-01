@@ -77,17 +77,17 @@ public sealed class ResultProjector(
     /// ADR-0038: no id of an erased listing may stay in another listing's document, so nothing is left to "heal at the next cycle"). Same rules as
     /// <see cref="WriteCounterpartsAsync"/> otherwise.
     /// </summary>
-    public async Task WriteCounterpartsUncappedAsync(IReadOnlyList<Guid> counterparts, CancellationToken cancellationToken)
+    public async Task WriteCounterpartsUncappedAsync(IReadOnlyList<Guid> counterparts, CancellationToken cancellationToken, Guid? excluding = null)
     {
         ArgumentNullException.ThrowIfNull(counterparts);
 
         foreach (var chunk in counterparts.Distinct().Chunk(options.Value.MaxCounterpartRewrites))
         {
-            await RewriteAsync(chunk, cancellationToken);
+            await RewriteAsync(chunk, cancellationToken, excluding);
         }
     }
 
-    private async Task RewriteAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    private async Task RewriteAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken, Guid? excluding = null)
     {
         var settings = options.Value;
         var rows = (await pairs.GetProjectionRowsAsync(ids, cancellationToken)).Where(row => row.Status == AiListingStatus.Active).ToList();
@@ -99,7 +99,14 @@ public sealed class ResultProjector(
         var top = await pairs.GetTopPairsAsync([.. rows.Select(row => row.ListingId)], settings.MaxStored, cancellationToken);
         foreach (var row in rows)
         {
-            var document = Document(row.ListingId, row.SourceVersion, row.EmbeddingModelId, row.AnalysisState, row.Notice, top.TryGetValue(row.ListingId, out var own) ? own : []);
+            IReadOnlyList<MatchCandidate> own = top.TryGetValue(row.ListingId, out var found) ? found : [];
+            if (excluding is { } erased)
+            {
+                // Erasure: the pair with the erased listing still exists (it is deleted last, so a failed run can be repeated), but must not be written.
+                own = [.. own.Where(pair => pair.CounterpartOf(row.ListingId) != erased)];
+            }
+
+            var document = Document(row.ListingId, row.SourceVersion, row.EmbeddingModelId, row.AnalysisState, row.Notice, own);
             await writer.WriteMatchesAsync(document, cancellationToken);
         }
 

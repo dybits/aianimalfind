@@ -124,24 +124,14 @@ internal sealed class BlobListingStateRemover(BlobContainerClient container) : I
     }
 }
 
-/// <summary>Lists the erasure tombstones of <c>listing-state</c> by their <c>version</c> metadata (no download, no database).</summary>
+/// <summary>Lists the erasure tombstones of <c>listing-state</c> by their <c>version</c> metadata (no download, no database). The whole container is paged through (names and metadata only, no cap): a cap would leave the same tail unseen every day.</summary>
 internal sealed class BlobErasureTombstoneLister(BlobContainerClient container) : IErasureTombstoneLister
 {
-    /// <summary>The most blob names looked at per run; the rest is looked at the next day.</summary>
-    internal const int MaxBlobsScanned = 5000;
-
     public async Task<ErasureTombstoneList> ListAsync(CancellationToken cancellationToken)
     {
         var names = new List<string>();
-        var scanned = 0;
         await foreach (var item in container.GetBlobsAsync(BlobTraits.Metadata, BlobStates.None, prefix: null, cancellationToken))
         {
-            if (scanned >= MaxBlobsScanned)
-            {
-                return new ErasureTombstoneList(names, Truncated: true);
-            }
-
-            scanned++;
             if (StateDocumentRules.IsStateBlobName(item.Name) && StateBlobVersion.Of(item.Metadata) == ListingStateV1.ErasedVersion)
             {
                 names.Add(item.Name);

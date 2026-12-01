@@ -8,7 +8,8 @@ namespace AiAnalysis.Application.Reconcile;
 /// The late-result guard (ADR-0038, R1): an analysis or a reconcile that started before the account was erased may write rows, a result document
 /// or counterpart entries after the purge. At the end of every such run one properties request on the state blob tells whether the listing was
 /// erased meanwhile (the blob is an erasure tombstone, or already deleted by a finished erasure); then everything is purged again, including the
-/// counterparts this run touched. A failing request is not caught: the trigger is retried and every step is idempotent.
+/// counterparts this run touched. <b>State blobs in <c>listing-state</c> must never be deleted by hand:</b> a missing blob is taken as proof of an
+/// erasure, so the next run of that listing would purge its live AI data (logged at Error). A failing request is not caught: the trigger is retried and every step is idempotent.
 /// </summary>
 public sealed class ErasureGuard(IListingStateReader reader, ListingEraser eraser, AiMetrics metrics, ILogger<ErasureGuard> logger)
 {

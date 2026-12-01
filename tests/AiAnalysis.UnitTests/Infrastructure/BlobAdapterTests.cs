@@ -203,15 +203,15 @@ public sealed class BlobAdapterTests
 
     [Fact]
     [Trait("AC", "FEAT-026/US-1/S5")]
-    public async Task Lister_StopsAtThePageCapAndSaysSo()
+    public async Task Lister_HasNoCap_SoATombstoneAfterTheFirstFiveThousandNamesIsStillFound()
     {
-        var items = Enumerable.Range(0, BlobErasureTombstoneLister.MaxBlobsScanned + 1)
+        var items = Enumerable.Range(0, 6000)
             .Select(index => Item(index.ToString("x32", System.Globalization.CultureInfo.InvariantCulture) + ".json", "9223372036854775807"));
 
         var list = await new BlobErasureTombstoneLister(Listing(items)).ListAsync(Ct);
 
-        list.Truncated.ShouldBeTrue();
-        list.BlobNames.Count.ShouldBe(BlobErasureTombstoneLister.MaxBlobsScanned);
+        list.Truncated.ShouldBeFalse();
+        list.BlobNames.Count.ShouldBe(6000);
     }
 
     // ---- photo reader ----

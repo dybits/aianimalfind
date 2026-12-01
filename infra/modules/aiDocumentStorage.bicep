@@ -121,7 +121,7 @@ resource fnListingStateDeleter 'Microsoft.Authorization/roleAssignments@2022-04-
   }
 }
 
-resource fnAiResultsContributor'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+resource fnAiResultsContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(aiResults.id, functionResourceId, blobDataContributorRoleId)
   scope: aiResults
   properties: {

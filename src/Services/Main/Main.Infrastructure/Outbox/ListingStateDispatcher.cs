@@ -38,6 +38,7 @@ internal sealed class ListingStateDispatcher(
     });
 
     private CancellationTokenSource? _rearm;
+    // Touched only by the ExecuteAsync loop (one thread), so it needs no synchronisation.
     private int _failedPasses;
 
     public void Notify() => _signals.Writer.TryWrite(true);

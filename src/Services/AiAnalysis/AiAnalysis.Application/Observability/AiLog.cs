@@ -97,10 +97,10 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9213, Level = LogLevel.Warning, Message = "{Count} erasure tombstones are still present at the start of the daily run: an erasure was not finished.")]
     public static partial void ErasureTombstonesPending(ILogger logger, int count);
 
-    [LoggerMessage(EventId = 9214, Level = LogLevel.Warning, Message = "Listing {ListingId} was erased while a run was writing its data (state blob: {State}); everything is purged again.")]
+    [LoggerMessage(EventId = 9214, Level = LogLevel.Error, Message = "Listing {ListingId} was erased while a run was writing its data (state blob: {State}); everything is purged again.")]
     public static partial void LateResultPurged(ILogger logger, Guid listingId, StateExistence state);
 
-    [LoggerMessage(EventId = 9215, Level = LogLevel.Warning, Message = "Daily run: the erasure tombstone list reached its page cap; the rest is looked at tomorrow.")]
+    [LoggerMessage(EventId = 9215, Level = LogLevel.Error, Message = "Daily run: the erasure tombstone list is incomplete; some erasures may not have been looked at.")]
     public static partial void ErasureTombstonesTruncated(ILogger logger);
 
     [LoggerMessage(EventId = 9201, Level = LogLevel.Debug, Message = "Listing {ListingId}: analysis is on hold (live chip match); no call was made.")]

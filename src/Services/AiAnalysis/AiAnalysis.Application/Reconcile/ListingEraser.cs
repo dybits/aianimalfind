@@ -53,19 +53,25 @@ public sealed class ListingEraser(
             var row = await repository.GetListingAsync(listingId, cancellationToken);
             var authorRef = row?.AuthorRef;
 
-            // Pairs of both sides; a second sweep catches a pair a parallel matching run added meanwhile (DeleteListingAsync would delete it unseen).
-            var counterparts = new List<Guid>(await matches.DeletePairsOfAsync(listingId, cancellationToken));
-            var pairs = counterparts.Count;
-            counterparts.AddRange(await matches.DeletePairsOfAsync(listingId, cancellationToken));
-            await repository.DeleteListingAsync(listingId, cancellationToken);
+            // Retry-safe order: everything that is only rediscoverable from the row or the pairs (the author reference, the counterparts) is used
+            // before the row and the pairs are deleted, and they go last. A failure anywhere leaves the tombstone, the row and the pairs, so the next
+            // delivery finds the same work again.
+            var authorCalls = authorRef is { Length: > 0 } ? await repository.DeleteAuthorCallsAsync(authorRef, cancellationToken) : 0;
             await results.DeleteResultsAsync(listingId, cancellationToken);
 
-            var authorCalls = authorRef is { Length: > 0 } ? await repository.DeleteAuthorCallsAsync(authorRef, cancellationToken) : 0;
+            var first = (await matches.GetPairsOfAsync(listingId, cancellationToken)).Select(pair => pair.CounterpartOf(listingId)).ToList();
+            var pairs = first.Count;
+            var rewrite = first.Concat(extraCounterparts).Where(id => id != listingId).Distinct().ToList();
+            await projector.WriteCounterpartsUncappedAsync(rewrite, cancellationToken, excluding: listingId);
 
-            counterparts.AddRange(extraCounterparts);
-            counterparts.Remove(listingId);
-            var rewrite = counterparts.Distinct().ToList();
-            await projector.WriteCounterpartsUncappedAsync(rewrite, cancellationToken);
+            // A pair a parallel matching run added meanwhile: rewrite its counterpart as well (the pairs are still there).
+            var late = (await matches.GetPairsOfAsync(listingId, cancellationToken)).Select(pair => pair.CounterpartOf(listingId)).Where(id => !rewrite.Contains(id)).Distinct().ToList();
+            await projector.WriteCounterpartsUncappedAsync(late, cancellationToken, excluding: listingId);
+            rewrite.AddRange(late);
+
+            // Last: the pairs of both sides and the row (cascades).
+            await matches.DeletePairsOfAsync(listingId, cancellationToken);
+            await repository.DeleteListingAsync(listingId, cancellationToken);
 
             metrics.ErasurePurged();
             AiLog.ListingErased(logger, listingId, pairs, rewrite.Count, authorCalls);

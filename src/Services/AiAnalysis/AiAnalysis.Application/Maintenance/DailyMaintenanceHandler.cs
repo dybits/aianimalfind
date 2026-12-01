@@ -85,6 +85,8 @@ public sealed class DailyMaintenanceHandler(
             }
         }
 
+        metrics.TombstonesPending(erasures.BlobNames.Count - erased);
+
         var resumed = 0;
         if (availability.IsConfiguredOn)
         {
