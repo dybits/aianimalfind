@@ -374,7 +374,7 @@ module aiAnthropicSecretReader 'modules/keyVaultSecretReader.bicep' = {
 
 // ================= AiAnalysis — INFRA-005 (= INFRA-004 phase 2, FEAT-007) =================
 // listing-state/*.json BlobCreated -> ListingStateTrigger (Blob trigger, Event Grid source). Only Main's identity
-// (today the developer, Main runs locally) can write to listing-state; the Function MI has Reader there.
+// (and the developer) can write to listing-state; the Function MI has Reader there, plus delete-only (ABAC, INFRA-018).
 module aiDeadLetterStorage 'modules/deadLetterStorage.bicep' = {
   name: 'stdl-${env}-${suffix}'
   scope: rg

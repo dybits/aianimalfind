@@ -98,7 +98,7 @@ public sealed class MigratorInfraTests
     [Trait("AC", "FEAT-024/US-3/S1")]
     public void ChangeRequestMarker_NamesInfra017_AndTheParameterFileHasAnEmptyDefaultForTheMigratorSubject()
     {
-        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-017");
+        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-018");
         RepositoryFiles.Read("infra/env/dev.pipeline-access.bicepparam")
             .ShouldContain("param federatedSubjectMigrate = readEnvironmentVariable('AAF_ADO_WIF_SUBJECT_MIGRATE', '')");
     }
