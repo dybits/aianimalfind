@@ -1,3 +1,5 @@
+using System.Text.Json;
+using AIAnimalFind.Contracts.Listings;
 using Main.Domain.Listings;
 using Main.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -7,18 +9,26 @@ namespace Main.Infrastructure.Outbox;
 /// <summary>EF Core implementation of <see cref="IListingStateOutboxStore"/>. The SQL is verified by the manual session; the logic around it is unit-tested through the port.</summary>
 internal sealed class EfListingStateOutboxStore(MainDbContext db) : IListingStateOutboxStore
 {
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
     public async Task<IReadOnlyList<PendingListingState>> GetPendingAsync(CancellationToken cancellationToken)
     {
-        var rows = await db.OutboxMessages.AsNoTracking()
-            .Where(message => message.DispatchedAt == null && message.Type == OutboxWriter.ListingStateChangedType)
-            .OrderBy(message => message.OccurredAt)
-            .Take(IListingStateOutboxStore.PageSize)
-            .Select(message => new { message.Id, message.Payload, message.OccurredAt })
+        var rows = await PendingQuery()
+            .Select(message => new { message.Id, message.Type, message.Payload, message.OccurredAt })
             .ToListAsync(cancellationToken);
 
         var result = new List<PendingListingState>(rows.Count);
         foreach (var row in rows)
         {
+            if (row.Type == OutboxWriter.ListingErasedType)
+            {
+                var erased = TryParseErased(row.Payload);
+                result.Add(erased is null
+                    ? new PendingListingState(row.Id, Guid.Empty, null, row.OccurredAt, PendingKind.Unreadable)
+                    : new PendingListingState(row.Id, erased.ListingId, null, row.OccurredAt, PendingKind.Erased));
+                continue;
+            }
+
             var payload = ListingStateChangedV1.TryParse(row.Payload);
             if (payload is not null)
             {
@@ -27,6 +37,26 @@ internal sealed class EfListingStateOutboxStore(MainDbContext db) : IListingStat
         }
 
         return result;
+    }
+
+    /// <summary>The pending rows of both types, oldest first, one page (pinned by a query-shape test).</summary>
+    internal IQueryable<OutboxMessage> PendingQuery() =>
+        db.OutboxMessages.AsNoTracking()
+            .Where(message => message.DispatchedAt == null && (message.Type == OutboxWriter.ListingStateChangedType || message.Type == OutboxWriter.ListingErasedType))
+            .OrderBy(message => message.OccurredAt)
+            .Take(IListingStateOutboxStore.PageSize);
+
+    private static ListingErasedV1? TryParseErased(string payload)
+    {
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<ListingErasedV1>(payload, _json);
+            return parsed is not null && parsed.ListingId != Guid.Empty ? parsed : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public async Task<long?> GetSignalVersionAsync(Guid listingId, CancellationToken cancellationToken)

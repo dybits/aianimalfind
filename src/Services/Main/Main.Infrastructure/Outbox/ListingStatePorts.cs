@@ -9,7 +9,7 @@ internal interface IListingStateOutboxStore
     /// <summary>The most rows <see cref="GetPendingAsync"/> returns; a full page means there may be more.</summary>
     public const int PageSize = 200;
 
-    /// <summary>The pending <c>ListingStateChangedV1</c> rows, oldest first (a bounded batch).</summary>
+    /// <summary>The pending <c>ListingStateChangedV1</c> and <c>ListingErasedV1</c> rows, oldest first (a bounded batch).</summary>
     Task<IReadOnlyList<PendingListingState>> GetPendingAsync(CancellationToken cancellationToken);
 
     /// <summary>The current row of a listing with its photos, also when soft-deleted; <see langword="null"/> when unknown. No tracking.</summary>
@@ -27,7 +27,21 @@ internal interface IListingStateOutboxStore
 /// <param name="ListingId">The listing whose document must be written.</param>
 /// <param name="TraceParent">The trace parent recorded with the change, if any.</param>
 /// <param name="OccurredAt">When the change was committed.</param>
-internal sealed record PendingListingState(Guid OutboxId, Guid ListingId, string? TraceParent, DateTimeOffset OccurredAt);
+/// <param name="Kind">What the row asks for (default: a state document).</param>
+internal sealed record PendingListingState(Guid OutboxId, Guid ListingId, string? TraceParent, DateTimeOffset OccurredAt, PendingKind Kind = PendingKind.State);
+
+/// <summary>The kind of a pending outbox row.</summary>
+internal enum PendingKind
+{
+    /// <summary>A <c>ListingStateChangedV1</c> row: write the state document from the current listing row.</summary>
+    State,
+
+    /// <summary>A <c>ListingErasedV1</c> row (ADR-0038): write the erasure tombstone.</summary>
+    Erased,
+
+    /// <summary>A <c>ListingErasedV1</c> row whose payload cannot be read: the listing id is unknown (<see cref="Guid.Empty"/>); the row is closed with a warning.</summary>
+    Unreadable,
+}
 
 /// <summary>The blob side of the listing state dispatcher: writes the state document with optimistic concurrency.</summary>
 internal interface IListingStateWriter

@@ -21,6 +21,19 @@ internal static class ListingStateDocumentBuilder
     public static ListingStateV1 Build(Listing listing, DateTimeOffset now, string? traceParent) =>
         BuildWithReport(listing, now, traceParent).Document;
 
+    /// <summary>
+    /// The erasure tombstone of an erased listing (ADR-0038): <c>Deleted</c> at <see cref="ListingStateV1.ErasedVersion"/>, nothing else. The listing row
+    /// no longer exists, so nothing is read; the document carries no personal data.
+    /// </summary>
+    public static ListingStateV1 BuildErased(Guid listingId, DateTimeOffset now) => new()
+    {
+        SchemaVersion = ListingStateV1.CurrentSchemaVersion,
+        ListingId = listingId,
+        Version = ListingStateV1.ErasedVersion,
+        ChangedAt = now,
+        Status = ListingStateV1.DeletedStatus,
+    };
+
     /// <summary>Builds the document and reports, as counts and field codes only, what happened to the author text.</summary>
     internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(Listing listing, DateTimeOffset now, string? traceParent) =>
         BuildWithReport(listing, signalVersion: null, analysisHold: false, now, traceParent);

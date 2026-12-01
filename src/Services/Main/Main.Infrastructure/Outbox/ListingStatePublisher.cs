@@ -91,7 +91,7 @@ internal sealed class ListingStatePublisher(
             }
 
             var allDelivered = true;
-            foreach (var group in pending.GroupBy(row => row.ListingId))
+            foreach (var group in pending.GroupBy(row => row.Kind == PendingKind.Unreadable ? row.OutboxId : row.ListingId))
             {
                 try
                 {
@@ -115,6 +115,27 @@ internal sealed class ListingStatePublisher(
     private async Task PublishListingAsync(Guid listingId, List<PendingListingState> rows, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
+
+        if (rows.Any(row => row.Kind == PendingKind.Unreadable))
+        {
+            // The payload cannot be read, so the listing is unknown: close the rows (a loop would never end), say so once, log no payload.
+            OutboxLog.UnreadableErasureRow(logger, rows.Count);
+            await store.MarkDispatchedAsync([.. rows.Select(row => row.OutboxId)], now, cancellationToken);
+            return;
+        }
+
+        if (rows.Any(row => row.Kind == PendingKind.Erased))
+        {
+            // ADR-0038: the listing row is gone; the tombstone is final and always written (a later state write is Stale by version). A failing
+            // write throws and leaves every row pending.
+            var tombstone = ListingStateDocumentBuilder.BuildErased(listingId, now);
+            var written = await writer.WriteAsync(tombstone, cancellationToken);
+            metrics.ErasureTombstoneWritten(written == ListingStateWriteResult.Written ? "written" : "stale");
+            OutboxLog.ErasureTombstone(logger, listingId, written);
+            await store.MarkDispatchedAsync([.. rows.Select(row => row.OutboxId)], now, cancellationToken);
+            return;
+        }
+
         var listing = await store.GetListingAsync(listingId, cancellationToken);
 
         if (listing is not null)
@@ -148,6 +169,15 @@ internal static partial class OutboxLog
 
     [LoggerMessage(EventId = 8707, Level = LogLevel.Error, Message = "Listing state documents could not be delivered after {Attempts} attempts; the rows wait for the next change or start-up.")]
     public static partial void GaveUp(ILogger logger, int attempts);
+
+    [LoggerMessage(EventId = 8708, Level = LogLevel.Information, Message = "Erasure tombstone of {ListingId}: {Result}.")]
+    public static partial void ErasureTombstone(ILogger logger, Guid listingId, ListingStateWriteResult result);
+
+    [LoggerMessage(EventId = 8709, Level = LogLevel.Warning, Message = "{Pending} listing state rows are pending, next attempt in {Delay}.")]
+    public static partial void Rearmed(ILogger logger, int pending, TimeSpan delay);
+
+    [LoggerMessage(EventId = 8710, Level = LogLevel.Warning, Message = "{Rows} erasure outbox row(s) could not be read and were closed.")]
+    public static partial void UnreadableErasureRow(ILogger logger, int rows);
 
     [LoggerMessage(EventId = 8760, Level = LogLevel.Debug, Message = "Author text of {ListingId} prepared: {Fields} fields, removed {Email}/{Phone}/{Link}/{Handle} (e-mail/phone/link/handle).")]
     public static partial void AuthorTextPrepared(ILogger logger, Guid listingId, int fields, int email, int phone, int link, int handle);
