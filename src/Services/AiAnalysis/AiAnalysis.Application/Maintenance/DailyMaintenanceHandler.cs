@@ -17,10 +17,12 @@ namespace AiAnalysis.Application.Maintenance;
 public sealed class DailyMaintenanceHandler(
     IMaintenanceMarker marker,
     IDeadLetterReader deadLetters,
+    IErasureTombstoneLister tombstones,
     IAiRepository repository,
     ReconcileListingHandler reconcile,
     AnalysisChainRunner runner,
     AiAvailability availability,
+    AiMetrics metrics,
     TimeProvider time,
     ILogger<DailyMaintenanceHandler> logger)
 {
@@ -32,10 +34,35 @@ public sealed class DailyMaintenanceHandler(
         var letters = await deadLetters.ListAsync(cancellationToken);
         var markerDue = due is { } at && at <= now;
 
-        if (!markerDue && letters.Count == 0)
+        // Storage only, like the two reads above: an erasure tombstone still present means an erasure was not finished (ADR-0038). It is the only thing
+        // besides the marker and the dead letters that opens the database.
+        var erasures = await tombstones.ListAsync(cancellationToken);
+        metrics.TombstonesPending(erasures.BlobNames.Count);
+        if (erasures.BlobNames.Count > 0)
         {
-            AiLog.MaintenanceIdle(logger, due is null ? "no marker and no dead letters" : "the marker is in the future");
+            AiLog.ErasureTombstonesPending(logger, erasures.BlobNames.Count);
+        }
+
+        if (erasures.Truncated)
+        {
+            AiLog.ErasureTombstonesTruncated(logger);
+        }
+
+        if (!markerDue && letters.Count == 0 && erasures.BlobNames.Count == 0)
+        {
+            AiLog.MaintenanceIdle(logger, due is null ? "no marker, no dead letters and no erasure tombstones" : "the marker is in the future");
             return;
+        }
+
+        // Erasures first: personal data goes before routine work. One failing tombstone does not stop the others (it stays and is tried tomorrow).
+        var erased = 0;
+        foreach (var name in erasures.BlobNames)
+        {
+            var listingId = Guid.ParseExact(name[..^".json".Length], "N");
+            if (await TryAsync(listingId, () => reconcile.HandleAsync(name, cancellationToken)))
+            {
+                erased++;
+            }
         }
 
         var replayed = 0;
@@ -81,7 +108,7 @@ public sealed class DailyMaintenanceHandler(
             await marker.ClearAsync(cancellationToken);
         }
 
-        AiLog.MaintenanceDone(logger, purged, resumed, replayed);
+        AiLog.MaintenanceDone(logger, purged, resumed, replayed, erased);
     }
 
     private async Task<(bool Complete, int Count)> ReplayAsync(DeadLetter letter, CancellationToken cancellationToken)

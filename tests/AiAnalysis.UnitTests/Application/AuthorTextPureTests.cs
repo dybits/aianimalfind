@@ -31,7 +31,7 @@ public sealed class AuthorTextPureTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ReconcileListingHandler Handler() => new(_reader.Object, _h.Repo, _h.Repo, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, _logger);
+    private ReconcileListingHandler Handler() => new(_reader.Object, _h.Repo, _h.Repo, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, _h.EraserFor(_results.Object), _h.ErasureGuard, _logger);
 
     private static ListingStateAuthorTextV1 Wire() =>
         new() { Description = "Limps on the left hind leg", Breed = "Beagle", Colour = "tricolour", Size = "Medium", Collar = "Yes" };

@@ -142,14 +142,14 @@ public interface IListingStateReader
 /// <summary>What the state blob of a listing is right now.</summary>
 public enum StateExistence
 {
+    /// <summary>Any ordinary document (the default: a listing is only ever purged on positive evidence of an erasure).</summary>
+    Present,
+
     /// <summary>No blob: the erasure finished (or the listing never had one).</summary>
     Missing,
 
     /// <summary>An erasure tombstone: the account was erased.</summary>
     Erased,
-
-    /// <summary>Any other document.</summary>
-    Present,
 }
 
 /// <summary>The outcome of removing an erasure tombstone.</summary>

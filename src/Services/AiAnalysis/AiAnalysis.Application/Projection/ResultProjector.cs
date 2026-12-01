@@ -69,6 +69,27 @@ public sealed class ResultProjector(
             ids = [.. ids.Take(settings.MaxCounterpartRewrites)];
         }
 
+        await RewriteAsync(ids, cancellationToken);
+    }
+
+    /// <summary>
+    /// Rewrites the documents of <b>all</b> the counterparts, in chunks of <see cref="MatchingOptions.MaxCounterpartRewrites"/> (account erasure,
+    /// ADR-0038: no id of an erased listing may stay in another listing's document, so nothing is left to "heal at the next cycle"). Same rules as
+    /// <see cref="WriteCounterpartsAsync"/> otherwise.
+    /// </summary>
+    public async Task WriteCounterpartsUncappedAsync(IReadOnlyList<Guid> counterparts, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(counterparts);
+
+        foreach (var chunk in counterparts.Distinct().Chunk(options.Value.MaxCounterpartRewrites))
+        {
+            await RewriteAsync(chunk, cancellationToken);
+        }
+    }
+
+    private async Task RewriteAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
         var rows = (await pairs.GetProjectionRowsAsync(ids, cancellationToken)).Where(row => row.Status == AiListingStatus.Active).ToList();
         if (rows.Count == 0)
         {
