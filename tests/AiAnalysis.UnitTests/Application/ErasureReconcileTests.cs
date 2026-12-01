@@ -432,14 +432,14 @@ public sealed class ErasureReconcileTests : IDisposable
 
     // ---- the daily backstop ----
 
-    private DailyMaintenanceHandler Daily(IErasureTombstoneLister lister, IAiRepository? repository = null)
+    private DailyMaintenanceHandler Daily(IErasureTombstoneLister lister, IAiRepository? repository = null, TimeSpan? budget = null)
     {
         var letters = new Mock<IDeadLetterReader>();
         letters.Setup(l => l.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var marker = new Mock<IMaintenanceMarker>();
         marker.Setup(m => m.GetNextDueAsync(It.IsAny<CancellationToken>())).ReturnsAsync((DateTimeOffset?)null);
         marker.Setup(m => m.ClearAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        return new DailyMaintenanceHandler(marker.Object, letters.Object, lister, repository ?? _h.Repo, Handler(), _h.Runner, _h.Availability, _h.Metrics, _h.Time, _dailyLogger);
+        return new DailyMaintenanceHandler(marker.Object, letters.Object, lister, repository ?? _h.Repo, Handler(), _h.Runner, _h.Availability, _h.Metrics, _h.Time, _dailyLogger, budget is null ? null : Microsoft.Extensions.Options.Options.Create(new AiAnalysis.Application.AiOptions { ErasureSweepBudget = budget.Value }));
     }
 
     private readonly FakeLogger<DailyMaintenanceHandler> _dailyLogger = new();
@@ -493,6 +493,54 @@ public sealed class ErasureReconcileTests : IDisposable
 
         _h.RemovedTombstones.Select(t => t.Name).ShouldBe([otherName]);
         _dailyLogger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9122);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/NFR-Budget")]
+    public async Task Daily_ErasureLoopOverItsBudget_StopsLogsTheErrorAndStillRunsTheRoutineSteps()
+    {
+        var names = Enumerable.Range(1, 3).Select(n => new Guid(n, 0, 0, [0, 0, 0, 0, 0, 0, 0, 9])).ToList();
+        foreach (var id in names)
+        {
+            ServeErased(id);
+        }
+
+        // The first tombstone takes five minutes (a slow database), more than the four-minute budget.
+        _h.StateRemover.Setup(r => r.DeleteIfUnchangedAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string?, CancellationToken>((name, etag, _) =>
+            {
+                _h.RemovedTombstones.Add((name, etag));
+                _h.Time.Advance(TimeSpan.FromMinutes(5));
+            })
+            .ReturnsAsync(StateDeleteResult.Deleted);
+        var repository = new Mock<IAiRepository>();
+        repository.Setup(r => r.GetPurgeDueAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        repository.Setup(r => r.GetResumableAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        repository.Setup(r => r.GetNextDueAsync(It.IsAny<CancellationToken>())).ReturnsAsync((DateTimeOffset?)null);
+        var lister = Lister(false, [.. names.Select(id => id.ToString("N") + ".json")]);
+
+        await Daily(lister, repository.Object, TimeSpan.FromMinutes(4)).RunAsync(Ct);
+
+        _h.RemovedTombstones.Count.ShouldBe(1, "the loop stopped after the budget was used up; the rest stays for the next run");
+        _dailyLogger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9215 && record.Level == Microsoft.Extensions.Logging.LogLevel.Error);
+        repository.Verify(r => r.GetPurgeDueAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(r => r.GetNextDueAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/NFR-Budget")]
+    public async Task Daily_ErasureLoopWithinItsBudget_HandlesEveryTombstoneAndLogsNoTruncation()
+    {
+        var names = Enumerable.Range(1, 3).Select(n => new Guid(n, 0, 0, [0, 0, 0, 0, 0, 0, 0, 9])).ToList();
+        foreach (var id in names)
+        {
+            ServeErased(id);
+        }
+
+        await Daily(Lister(false, [.. names.Select(id => id.ToString("N") + ".json")]), budget: TimeSpan.FromMinutes(4)).RunAsync(Ct);
+
+        _h.RemovedTombstones.Count.ShouldBe(3);
+        _dailyLogger.Collector.GetSnapshot().ShouldNotContain(record => record.Id.Id == 9215);
     }
 
     [Fact]

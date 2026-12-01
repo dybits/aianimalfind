@@ -4,6 +4,7 @@ using AiAnalysis.Application.Guards;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Application.Reconcile;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace AiAnalysis.Application.Maintenance;
 
@@ -24,7 +25,8 @@ public sealed class DailyMaintenanceHandler(
     AiAvailability availability,
     AiMetrics metrics,
     TimeProvider time,
-    ILogger<DailyMaintenanceHandler> logger)
+    ILogger<DailyMaintenanceHandler> logger,
+    IOptions<AiOptions>? options = null)
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -43,11 +45,6 @@ public sealed class DailyMaintenanceHandler(
             AiLog.ErasureTombstonesPending(logger, erasures.BlobNames.Count);
         }
 
-        if (erasures.Truncated)
-        {
-            AiLog.ErasureTombstonesTruncated(logger);
-        }
-
         if (!markerDue && letters.Count == 0 && erasures.BlobNames.Count == 0)
         {
             AiLog.MaintenanceIdle(logger, due is null ? "no marker, no dead letters and no erasure tombstones" : "the marker is in the future");
@@ -56,8 +53,18 @@ public sealed class DailyMaintenanceHandler(
 
         // Erasures first: personal data goes before routine work. One failing tombstone does not stop the others (it stays and is tried tomorrow).
         var erased = 0;
+        var truncated = erasures.Truncated;
+        var started = time.GetTimestamp();
+        var budget = options?.Value.ErasureSweepBudget ?? new AiOptions().ErasureSweepBudget;
         foreach (var name in erasures.BlobNames)
         {
+            // The budget keeps the routine steps below reachable (SEC-F26-04): what is not reached stays and is looked at by the next run.
+            if (time.GetElapsedTime(started) >= budget)
+            {
+                truncated = true;
+                break;
+            }
+
             var listingId = Guid.ParseExact(name[..^".json".Length], "N");
             if (await TryAsync(listingId, () => reconcile.HandleAsync(name, cancellationToken)))
             {
@@ -83,6 +90,11 @@ public sealed class DailyMaintenanceHandler(
             {
                 purged++;
             }
+        }
+
+        if (truncated)
+        {
+            AiLog.ErasureTombstonesTruncated(logger);
         }
 
         metrics.TombstonesPending(erasures.BlobNames.Count - erased);

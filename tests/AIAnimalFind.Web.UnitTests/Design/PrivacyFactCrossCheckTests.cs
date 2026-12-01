@@ -104,7 +104,7 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
         page.ShouldContain("(within 24 hours after your data is erased; if erasure is delayed it can take longer, up to 30 days)");
 
         // The same four things go and the same three stay.
-        page.ShouldContain("It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the AI data of your listings (within 24 hours, see \"AI photo matching\"), the comments of your reports and your contact requests.");
+        page.ShouldContain("It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the AI data of your listings (normally within 24 hours, see \"AI photo matching\"), the comments of your reports and your contact requests.");
         UiText.AccountDeleteDeletedReportTexts.ShouldContain("comments of the reports you filed");
         UiText.AccountDeleteKeptReports.ShouldContain("shown as from a deleted user");
         page.ShouldContain("reports you filed on other people's listings (shown as from a deleted user)");
