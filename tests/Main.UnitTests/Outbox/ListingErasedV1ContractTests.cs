@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using AIAnimalFind.Contracts.Ai;
 using AIAnimalFind.Contracts.Listings;
 
 namespace Main.UnitTests.Outbox;
@@ -49,5 +50,33 @@ public sealed class ListingErasedV1ContractTests
     public void TheContract_TypeNameCarriesTheVersionSuffix()
     {
         typeof(ListingErasedV1).Name.ShouldEndWith("V1");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S2")]
+    public void ErasedVersion_IsLongMaxValue_SoNothingCanSupersedeIt()
+    {
+        ListingStateV1.ErasedVersion.ShouldBe(long.MaxValue);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S4")]
+    public void ErasureTombstone_CarriesOnlyTheFiveMembers_AndTheMaxVersionRoundTrips()
+    {
+        var tombstone = new ListingStateV1
+        {
+            SchemaVersion = ListingStateV1.CurrentSchemaVersion,
+            ListingId = Guid.Parse("11111111-2222-3333-4444-555555555555"),
+            Version = ListingStateV1.ErasedVersion,
+            ChangedAt = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
+            Status = ListingStateV1.DeletedStatus,
+        };
+
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(tombstone, AiContractJson.Options);
+        using var document = JsonDocument.Parse(bytes);
+
+        document.RootElement.EnumerateObject().Select(p => p.Name).ShouldBe(["schemaVersion", "listingId", "version", "changedAt", "status"], ignoreOrder: true);
+        document.RootElement.GetProperty("version").GetInt64().ShouldBe(9223372036854775807);
+        JsonSerializer.Deserialize<ListingStateV1>(bytes, AiContractJson.Options)!.Version.ShouldBe(long.MaxValue);
     }
 }

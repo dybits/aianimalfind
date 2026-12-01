@@ -2,8 +2,8 @@ namespace AIAnimalFind.Contracts.Listings;
 
 /// <summary>
 /// A listing was erased because its author deleted the account (FEAT-010). Written by Main to its outbox in the same transaction
-/// as the hard delete; the AI analysis side turns it into a tombstone and purges everything it holds about the listing (ADR-0016).
-/// Nothing consumes it yet.
+/// as the hard delete; Main's listing-state dispatcher turns it into an erasure tombstone
+/// (<c>ListingStateV1.ErasedVersion</c>, ADR-0038) and the AI analysis side purges everything it holds about the listing.
 /// <para>
 /// It carries the listing id only: no author, email, location or text.
 /// </para>
