@@ -217,6 +217,15 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
         return Task.FromResult(true);
     }
 
+    /// <summary>The author references whose calls were deleted by an account erasure, in order.</summary>
+    public List<string> AuthorCallDeletes { get; } = [];
+
+    public Task<int> DeleteAuthorCallsAsync(byte[] authorRef, CancellationToken cancellationToken)
+    {
+        AuthorCallDeletes.Add(Key(authorRef));
+        return Task.FromResult(AuthorCalls.RemoveAll(call => call.Author == Key(authorRef)));
+    }
+
     public Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken)
     {
         var index = AuthorCalls.FindIndex(call => call.Author == Key(authorRef) && call.At == reservedAt);

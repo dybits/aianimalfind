@@ -68,6 +68,152 @@ public sealed class BlobAdapterTests
         (await reader.ReadAsync("a.json", Ct)).Status.ShouldBe(StateReadStatus.Invalid);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S1")]
+    public async Task StateReader_ReturnsTheEtagOfTheBlobThatWasRead()
+    {
+        var (container, blob) = Container("a.json");
+        var document = new ListingStateV1 { SchemaVersion = 1, ListingId = _id, Version = long.MaxValue, ChangedAt = DateTimeOffset.UnixEpoch, Status = "Deleted" };
+        var response = Response.FromValue(
+            BlobsModelFactory.BlobDownloadStreamingResult(
+                new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(document, AiContractJson.Options)),
+                BlobsModelFactory.BlobDownloadDetails(contentLength: 200, eTag: new ETag("\"0x8DB\""))),
+            Mock.Of<Response>());
+        blob.Setup(b => b.DownloadStreamingAsync(It.IsAny<BlobDownloadOptions>(), It.IsAny<CancellationToken>())).ReturnsAsync(response);
+
+        var read = await new BlobListingStateReader(container).ReadAsync("a.json", Ct);
+
+        read.ETag.ShouldBe("\"0x8DB\"");
+        read.Document!.Version.ShouldBe(long.MaxValue);
+    }
+
+    private static Response<BlobProperties> Properties(string? version) =>
+        Response.FromValue(
+            BlobsModelFactory.BlobProperties(metadata: version is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["version"] = version }),
+            Mock.Of<Response>());
+
+    [Theory]
+    [InlineData("9223372036854775807", StateExistence.Erased)]
+    [InlineData("5", StateExistence.Present)]
+    [InlineData("-1", StateExistence.Present)]
+    [InlineData("abc", StateExistence.Present)]
+    [InlineData(null, StateExistence.Present)]
+    [Trait("AC", "FEAT-026/US-1/S2")]
+    public async Task StateReader_GetState_ClassifiesTheVersionMetadata(string? version, StateExistence expected)
+    {
+        var (container, blob) = Container("a.json");
+        blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>())).ReturnsAsync(Properties(version));
+
+        (await new BlobListingStateReader(container).GetStateAsync("a.json", Ct)).ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S2")]
+    public async Task StateReader_GetState_404IsMissing_AndAnyOtherFailurePropagates()
+    {
+        var (container, blob) = Container("a.json");
+        var reader = new BlobListingStateReader(container);
+
+        blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>())).ThrowsAsync(new RequestFailedException(404, "gone"));
+        (await reader.GetStateAsync("a.json", Ct)).ShouldBe(StateExistence.Missing);
+
+        blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>())).ThrowsAsync(new RequestFailedException(503, "busy"));
+        await Should.ThrowAsync<RequestFailedException>(() => reader.GetStateAsync("a.json", Ct));
+    }
+
+    // ---- tombstone remover ----
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S1")]
+    public async Task Remover_DeletesWithIfMatchOnTheEtag()
+    {
+        var (container, blob) = Container("a.json");
+        BlobRequestConditions? seen = null;
+        blob.Setup(b => b.DeleteIfExistsAsync(It.IsAny<DeleteSnapshotsOption>(), It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()))
+            .Callback<DeleteSnapshotsOption, BlobRequestConditions, CancellationToken>((_, conditions, _) => seen = conditions)
+            .ReturnsAsync(Response.FromValue(true, Mock.Of<Response>()));
+
+        (await new BlobListingStateRemover(container).DeleteIfUnchangedAsync("a.json", "\"0x1\"", Ct)).ShouldBe(StateDeleteResult.Deleted);
+
+        seen!.IfMatch.ShouldBe(new ETag("\"0x1\""));
+    }
+
+    [Theory]
+    [InlineData(404, StateDeleteResult.AlreadyGone)]
+    [InlineData(412, StateDeleteResult.Changed)]
+    [InlineData(403, StateDeleteResult.Forbidden)]
+    [Trait("AC", "FEAT-026/US-4/S1")]
+    public async Task Remover_MapsTheStorageAnswers_AndNeverThrowsForThem(int status, StateDeleteResult expected)
+    {
+        var (container, blob) = Container("a.json");
+        blob.Setup(b => b.DeleteIfExistsAsync(It.IsAny<DeleteSnapshotsOption>(), It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RequestFailedException(status, "x"));
+
+        (await new BlobListingStateRemover(container).DeleteIfUnchangedAsync("a.json", "\"0x1\"", Ct)).ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S4")]
+    public async Task Remover_NothingToDelete_IsAlreadyGone_AndOtherErrorsPropagate()
+    {
+        var (container, blob) = Container("a.json");
+        blob.Setup(b => b.DeleteIfExistsAsync(It.IsAny<DeleteSnapshotsOption>(), It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Response.FromValue(false, Mock.Of<Response>()));
+        var remover = new BlobListingStateRemover(container);
+
+        (await remover.DeleteIfUnchangedAsync("a.json", null, Ct)).ShouldBe(StateDeleteResult.AlreadyGone);
+
+        blob.Setup(b => b.DeleteIfExistsAsync(It.IsAny<DeleteSnapshotsOption>(), It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RequestFailedException(503, "busy"));
+        await Should.ThrowAsync<RequestFailedException>(() => remover.DeleteIfUnchangedAsync("a.json", null, Ct));
+    }
+
+    // ---- tombstone lister ----
+
+    private static BlobItem Item(string name, string? version) =>
+        BlobsModelFactory.BlobItem(name: name, metadata: version is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["version"] = version });
+
+    private static BlobContainerClient Listing(IEnumerable<BlobItem> items)
+    {
+        var container = new Mock<BlobContainerClient>();
+        container.Setup(c => c.GetBlobsAsync(It.IsAny<BlobTraits>(), It.IsAny<BlobStates>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(AsyncPageable<BlobItem>.FromPages([Page<BlobItem>.FromValues([.. items], null, Mock.Of<Response>())]));
+        return container.Object;
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S5")]
+    public async Task Lister_ReturnsOnlyStateBlobsWithTheErasedVersion()
+    {
+        var erased = "11111111222233334444555555555555.json";
+        var container = Listing(
+        [
+            Item(erased, "9223372036854775807"),
+            Item("22222222222233334444555555555555.json", "12"),
+            Item("33333333222233334444555555555555.json", null),
+            Item("../x.json", "9223372036854775807"),
+            Item("AAAAAAAA222233334444555555555555.json", "9223372036854775807"),
+        ]);
+
+        var list = await new BlobErasureTombstoneLister(container).ListAsync(Ct);
+
+        list.BlobNames.ShouldBe([erased]);
+        list.Truncated.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S5")]
+    public async Task Lister_StopsAtThePageCapAndSaysSo()
+    {
+        var items = Enumerable.Range(0, BlobErasureTombstoneLister.MaxBlobsScanned + 1)
+            .Select(index => Item(index.ToString("x32", System.Globalization.CultureInfo.InvariantCulture) + ".json", "9223372036854775807"));
+
+        var list = await new BlobErasureTombstoneLister(Listing(items)).ListAsync(Ct);
+
+        list.Truncated.ShouldBeTrue();
+        list.BlobNames.Count.ShouldBe(BlobErasureTombstoneLister.MaxBlobsScanned);
+    }
+
     // ---- photo reader ----
 
     [Fact]
