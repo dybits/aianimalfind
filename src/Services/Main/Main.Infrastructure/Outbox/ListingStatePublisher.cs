@@ -19,7 +19,7 @@ internal sealed class ListingStatePublisher(
     IOptions<ChipMatchingOptions> chipOptions,
     TimeProvider time,
     MainMetrics metrics,
-    ILogger<ListingStatePublisher> logger)
+    ILogger<ListingStatePublisher> logger) : IListingStatePass
 {
     /// <summary>The waits before the second, third and fourth attempt of a pass.</summary>
     internal static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)];
@@ -173,8 +173,8 @@ internal static partial class OutboxLog
     [LoggerMessage(EventId = 8708, Level = LogLevel.Information, Message = "Erasure tombstone of {ListingId}: {Result}.")]
     public static partial void ErasureTombstone(ILogger logger, Guid listingId, ListingStateWriteResult result);
 
-    [LoggerMessage(EventId = 8709, Level = LogLevel.Warning, Message = "{Pending} listing state rows are pending, next attempt in {Delay}.")]
-    public static partial void Rearmed(ILogger logger, int pending, TimeSpan delay);
+    [LoggerMessage(EventId = 8709, Level = LogLevel.Warning, Message = "Listing state rows are still pending, next attempt in {Delay}.")]
+    public static partial void Rearmed(ILogger logger, TimeSpan delay);
 
     [LoggerMessage(EventId = 8710, Level = LogLevel.Warning, Message = "{Rows} erasure outbox row(s) could not be read and were closed.")]
     public static partial void UnreadableErasureRow(ILogger logger, int rows);

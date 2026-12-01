@@ -26,6 +26,7 @@ public sealed class EraseUserHandler(
     IUnitOfWork unitOfWork,
     IOutbox outbox,
     IPhotoFolderErasureSignal signal,
+    IListingStateSignal listingStateSignal,
     IEmailDispatchSignal emailSignal,
     ChipFanOut chipFanOut,
     TimeProvider time,
@@ -118,6 +119,9 @@ public sealed class EraseUserHandler(
         if (erased.Count > 0)
         {
             signal.Notify();
+
+            // ADR-0038: the ListingErasedV1 rows are stored; the dispatcher turns them into erasure tombstones for the AI side.
+            listingStateSignal.Notify();
         }
 
         if (neutralQueued > 0)

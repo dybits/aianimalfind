@@ -57,6 +57,7 @@ public sealed class UserErasureEndpointTests : IDisposable
         _unitOfWork.Object,
         _outbox.Object,
         _signal.Object,
+        Mock.Of<Main.Application.Abstractions.IListingStateSignal>(),
         _emailSignal.Object,
         new Main.Application.Listings.ChipMatching.ChipFanOut(
             new Mock<Main.Application.Listings.ChipMatching.IChipMatchQueries>().Object,

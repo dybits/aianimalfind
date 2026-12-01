@@ -120,6 +120,7 @@ public static class DependencyInjection
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IListingStateOutboxStore, EfListingStateOutboxStore>();
         services.AddScoped<ListingStatePublisher>();
+        services.AddScoped<IListingStatePass>(provider => provider.GetRequiredService<ListingStatePublisher>());
         services.AddScoped<IQuotaCounter, EfQuotaCounter>();
         services.AddScoped<IContactRequestRepository, EfContactRequestRepository>();
         services.AddScoped<IContactRequestQueries, EfContactRequestQueries>();
