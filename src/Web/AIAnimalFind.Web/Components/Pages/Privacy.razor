@@ -62,7 +62,7 @@
 <p>Listings, photos and accounts stay until they are deleted; nothing expires by itself. Closing a listing hides it from the public but keeps it. Deleting a single listing hides it at once and deletes its photos; its details, including the exact point and chip number, stay in our database, hidden, until you delete your account. Which match e-mails were sent for which listings (listing and account ids only, no text) is kept while the listing exists and is deleted with it or with your account. Two kinds of small records are cleaned up only when you come back: a sign-in session record is removed the next time you sign in after it has been expired for a day, and an e-mail confirmation record older than 30 days is removed the next time a confirmation link is made for you. If you do not come back, they stay until you delete your account.</p>
 
 <h2>Deleting your account</h2>
-<p>Choose "Delete my account" on your account page. It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the comments of your reports and your contact requests. Photo files are deleted by a job that retries until it succeeds, so it can take a short while. What stays: reports you filed on other people's listings (shown as from a deleted user), moderation records with an anonymous id only, and your e-mail address only until one confirmation e-mail has been sent (within 24 hours after your data is erased; if erasure is delayed it can take longer, up to 30 days). Backups can keep copies for up to 7 days. Server logs (account events with a shortened e-mail address and an IP address) are not erased when you delete your account; they age out on their own schedule. There is no data export yet; write to us at <a href="mailto:20220547@student.ehu.lt">20220547@student.ehu.lt</a> if you want a copy of your data.</p>
+<p>Choose "Delete my account" on your account page. It removes your account and sign-in details, all your listings (open, closed or deleted) and photos, the AI data of your listings (within 24 hours, see "AI photo matching"), the comments of your reports and your contact requests. Photo files are deleted by a job that retries until it succeeds, so it can take a short while. What stays: reports you filed on other people's listings (shown as from a deleted user), moderation records with an anonymous id only, and your e-mail address only until one confirmation e-mail has been sent (within 24 hours after your data is erased; if erasure is delayed it can take longer, up to 30 days). Backups can keep copies for up to 7 days. Server logs (account events with a shortened e-mail address and an IP address) are not erased when you delete your account; they age out on their own schedule. There is no data export yet; write to us at <a href="mailto:20220547@student.ehu.lt">20220547@student.ehu.lt</a> if you want a copy of your data.</p>
 
 <h2>AI photo matching</h2>
 <p>The site uses artificial intelligence to suggest possible matches between lost and found listings. This is what happens:</p>
@@ -75,7 +75,7 @@
     <li>We compare lost with found listings by how similar the texts are, the distance between the approximate locations (never the exact point), the dates and the species, and suggest possible matches with a score. Listings with the same chip number are shown first; chip numbers are compared only inside our own database and are never sent to an AI service.</li>
     <li>The suggested matches of a listing are shown only to the person who published it, on that listing's page, and to staff. Suggestions can be wrong. Nothing is changed automatically; for very likely matches each listing owner gets a notice by e-mail about their own listing (see "E-mails we send"), and nobody is told who the other person is.</li>
     <li>When a listing is closed or removed, its AI data is hidden at once and deleted 30 days later. When you delete a listing, its AI data is deleted shortly after.</li>
-    <li>Deleting your account does not yet delete the AI data of your listings automatically: the findings, the text and the vector stay in our database, hidden from everyone. Write to us at <a href="mailto:20220547@student.ehu.lt">20220547@student.ehu.lt</a> if you want them removed.</li>
+    <li>When you delete your account, the AI data of all your listings (the findings, the cleaned copy of your text, the vector and the match suggestions, including where your listings appeared in other people's suggestions) is deleted within 24 hours after your listings are erased.</li>
     <li>How long Anthropic and Microsoft keep the data they receive is set by their own terms, so we state nothing about it here.</li>
 </ul>
 
@@ -84,5 +84,5 @@
 
 @code {
     /// <summary>Changed by hand together with a new revision in PrivacyPageTests (Q3).</summary>
-    internal static readonly DateOnly LastUpdated = new(2026, 11, 30);
+    internal static readonly DateOnly LastUpdated = new(2026, 12, 1);
 }
