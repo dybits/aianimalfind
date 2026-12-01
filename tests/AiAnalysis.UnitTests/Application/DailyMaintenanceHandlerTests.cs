@@ -15,6 +15,7 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
     private readonly ChainHarness _h;
     private readonly Mock<IMaintenanceMarker> _marker = new();
     private readonly Mock<IDeadLetterReader> _letters = new();
+    private readonly Mock<IErasureTombstoneLister> _tombstones = new();
     private readonly Mock<IListingStateReader> _reader = new();
     private readonly Mock<IAiResultsWriter> _results = new();
     private readonly Mock<IAiRepository> _strictRepository = new(MockBehavior.Strict);
@@ -34,6 +35,7 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
         _marker.Setup(m => m.ReplaceAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Callback<DateTimeOffset, CancellationToken>((due, _) => _due = due).Returns(Task.CompletedTask);
         _marker.Setup(m => m.ClearAsync(It.IsAny<CancellationToken>())).Callback(() => _due = null).Returns(Task.CompletedTask);
         _letters.Setup(l => l.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _tombstones.Setup(t => t.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new ErasureTombstoneList([], false));
         _results.Setup(r => r.DeleteResultsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
     }
 
@@ -41,14 +43,14 @@ public sealed class DailyMaintenanceHandlerTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ReconcileListingHandler Reconcile(IAiRepository repository, IUnitOfWork unitOfWork) =>
-        new(_reader.Object, repository, unitOfWork, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, new FakeLogger<ReconcileListingHandler>());
+    private ReconcileListingHandler Reconcile(IAiRepository repository, IUnitOfWork unitOfWork, ChainHarness harness) =>
+        new(_reader.Object, repository, unitOfWork, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, harness.EraserFor(_results.Object), _h.ErasureGuard, new FakeLogger<ReconcileListingHandler>());
 
     private DailyMaintenanceHandler Handler(IAiRepository? repository = null, ChainHarness? configured = null)
     {
         var harness = configured ?? _h;
         repository ??= _h.Repo;
-        return new DailyMaintenanceHandler(_marker.Object, _letters.Object, repository, Reconcile(repository, _h.Repo), harness.Runner, harness.Availability, harness.Time, _logger);
+        return new DailyMaintenanceHandler(_marker.Object, _letters.Object, _tombstones.Object, repository, Reconcile(repository, _h.Repo, harness), harness.Runner, harness.Availability, harness.Metrics, harness.Time, _logger);
     }
 
     [Fact]

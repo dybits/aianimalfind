@@ -265,7 +265,7 @@ public sealed class AnalysisHoldTests : IDisposable
         results.Setup(r => r.DeleteResultsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var marker = new Mock<IMaintenanceMarker>();
         marker.Setup(m => m.SetNextDueAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        return new ReconcileListingHandler(reader.Object, _h.Repo, _h.Repo, results.Object, marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, new FakeLogger<ReconcileListingHandler>());
+        return new ReconcileListingHandler(reader.Object, _h.Repo, _h.Repo, results.Object, marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, _h.EraserFor(results.Object), _h.ErasureGuard, new FakeLogger<ReconcileListingHandler>());
     }
 
     [Fact]

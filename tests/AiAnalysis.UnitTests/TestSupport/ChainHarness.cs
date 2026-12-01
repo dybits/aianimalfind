@@ -6,6 +6,7 @@ using AiAnalysis.Application.Guards;
 using AiAnalysis.Application.Matching;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Application.Projection;
+using AiAnalysis.Application.Reconcile;
 using AiAnalysis.Domain;
 using AIAnimalFind.Contracts.Ai;
 using Microsoft.Extensions.Logging.Testing;
@@ -85,9 +86,15 @@ internal sealed class ChainHarness : IDisposable
             .Callback<DateTimeOffset, CancellationToken>((due, _) => MarkerDue.Add(due))
             .Returns(Task.CompletedTask);
 
+        StateRemover.Setup(r => r.DeleteIfUnchangedAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string?, CancellationToken>((name, etag, _) => RemovedTombstones.Add((name, etag)))
+            .ReturnsAsync(StateDeleteResult.Deleted);
+
         Metrics = new AiMetrics(_meters);
         MatchRepo = new FakeMatchRepository(Repo);
         Projector = new ResultProjector(Results.Object, MatchRepo, Options.Create(Matching), Time, Metrics, ProjectorLogger);
+        Eraser = EraserFor(Results.Object);
+        ErasureGuard = new ErasureGuard(StateReader.Object, Eraser, Metrics, ErasureGuardLogger);
         Matcher = new MatchingRunner(MatchQuery, MatchRepo, Embeddings.Object, Options.Create(Matching), Time, Metrics, MatcherLogger);
         Availability = new AiAvailability(Options.Create(Ai), Options.Create(Key), AvailabilityLogger);
         Guard = new UsageGuard(Availability, Repo, Options.Create(Ai), Time, Metrics);
@@ -101,6 +108,7 @@ internal sealed class ChainHarness : IDisposable
             Guard,
             Availability,
             Projector,
+            ErasureGuard,
             Matcher,
             Marker.Object,
             Options.Create(Ai),
@@ -147,6 +155,26 @@ internal sealed class ChainHarness : IDisposable
     public Mock<IAiResultsWriter> Results { get; } = new();
 
     public Mock<IMaintenanceMarker> Marker { get; } = new();
+
+    /// <summary>The state blob reader of the late-result guard; it answers <see cref="StateExistence.Present"/> unless a test says otherwise.</summary>
+    public Mock<IListingStateReader> StateReader { get; } = new();
+
+    public Mock<IListingStateRemover> StateRemover { get; } = new();
+
+    /// <summary>The tombstones the remover was asked to delete (name, ETag).</summary>
+    public List<(string Name, string? ETag)> RemovedTombstones { get; } = [];
+
+    public ListingEraser Eraser { get; }
+
+    public ErasureGuard ErasureGuard { get; }
+
+    public FakeLogger<ErasureGuard> ErasureGuardLogger { get; } = new();
+
+    public FakeLogger<ListingEraser> EraserLogger { get; } = new();
+
+    /// <summary>An eraser that writes to the given results port (tests that watch their own mock) but shares the harness repositories and projector.</summary>
+    public ListingEraser EraserFor(IAiResultsWriter results) =>
+        new(Repo, MatchRepo, results, Projector, StateRemover.Object, Metrics, EraserLogger);
 
     public FakeLogger<AiAvailability> AvailabilityLogger { get; } = new();
 

@@ -27,6 +27,12 @@ public sealed class AiOptions
 
     /// <summary>How long a lease lasts; renewed after every step.</summary>
     public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// The longest the daily run spends on account-erasure tombstones before it goes on with the routine maintenance (default 4 minutes, well under the
+    /// 10-minute function timeout). Tombstones not reached stay and are looked at by the next run.
+    /// </summary>
+    public TimeSpan ErasureSweepBudget { get; set; } = TimeSpan.FromMinutes(4);
 }
 
 /// <summary>Validates <see cref="AiOptions"/> at start-up. Messages name only the configuration key.</summary>
@@ -42,6 +48,7 @@ public sealed class AiOptionsValidator : IValidateOptions<AiOptions>
         Require(options.MaxCyclesPerListingPerDay is >= 1 and <= 200, "Ai:MaxCyclesPerListingPerDay must be between 1 and 200.", failures);
         Require(options.MaxCallsPerCycle is >= 1 and <= 5, "Ai:MaxCallsPerCycle must be between 1 and 5.", failures);
         Require(options.MaxImageBytes is >= 100_000 and <= 5_000_000, "Ai:MaxImageBytes must be between 100000 and 5000000.", failures);
+        Require(options.ErasureSweepBudget >= TimeSpan.FromSeconds(10) && options.ErasureSweepBudget <= TimeSpan.FromMinutes(8), "Ai:ErasureSweepBudget must be between 10 seconds and 8 minutes.", failures);
         Require(options.LeaseDuration >= TimeSpan.FromSeconds(30) && options.LeaseDuration <= TimeSpan.FromMinutes(30), "Ai:LeaseDuration must be between 30 seconds and 30 minutes.", failures);
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

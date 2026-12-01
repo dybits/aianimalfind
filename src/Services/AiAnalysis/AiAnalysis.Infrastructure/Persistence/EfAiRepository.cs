@@ -171,6 +171,15 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
         return rows == 1;
     }
 
+    public async Task<int> DeleteAuthorCallsAsync(byte[] authorRef, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(authorRef);
+
+        return await db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM [ai].[AuthorCalls] WHERE [AuthorRef] = {authorRef}",
+            cancellationToken);
+    }
+
     public Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(authorRef);

@@ -24,6 +24,8 @@ public sealed class ReconcileListingHandler(
     AnalysisChainRunner runner,
     IMatchRepository matches,
     ResultProjector projector,
+    ListingEraser eraser,
+    ErasureGuard erasureGuard,
     ILogger<ReconcileListingHandler> logger)
 {
     public async Task HandleAsync(string blobName, CancellationToken cancellationToken)
@@ -49,6 +51,14 @@ public sealed class ReconcileListingHandler(
             return;
         }
 
+        // An account erasure (ADR-0038): final, newer than anything, so it is decided before the version comparison. The purge comes first, the tombstone
+        // blob is deleted last; any failure throws and leaves the tombstone for the retry or the daily sweep.
+        if (document.Status == ListingStateV1.DeletedStatus && document.Version == ListingStateV1.ErasedVersion)
+        {
+            await eraser.EraseAsync(document.ListingId, blobName, read.ETag, removeTombstone: true, [], cancellationToken);
+            return;
+        }
+
         // Nothing is pending in this scope yet; read the row as it is now (a daily run handles many listings with one repository).
         repository.ResetTracking();
         var listing = await repository.GetListingAsync(document.ListingId, cancellationToken);
@@ -70,6 +80,11 @@ public sealed class ReconcileListingHandler(
         {
             await repository.RequestVersionAsync(document.ListingId, document.Version, cancellationToken);
             await runner.RunAsync(document.ListingId, cancellationToken);
+        }
+        else
+        {
+            // The Active run guards itself at its end; a Closed or Removed document stored after an erasure would otherwise leave a row behind.
+            await erasureGuard.EnsureNotErasedAsync(document.ListingId, [], cancellationToken);
         }
     }
 
@@ -107,15 +122,8 @@ public sealed class ReconcileListingHandler(
     }
 
     /// <summary>Deletes every AI row of the listing and its result documents.</summary>
-    public async Task PurgeAsync(Guid listingId, string reason, CancellationToken cancellationToken)
-    {
-        // The pairs first (they point at the listing), then the rows, then the documents; the counterparts of the deleted pairs are rewritten last.
-        var counterparts = await matches.DeletePairsOfAsync(listingId, cancellationToken);
-        await repository.DeleteListingAsync(listingId, cancellationToken);
-        await results.DeleteResultsAsync(listingId, cancellationToken);
-        await projector.WriteCounterpartsAsync(counterparts, cancellationToken);
-        AiLog.ListingPurged(logger, listingId, reason);
-    }
+    public Task PurgeAsync(Guid listingId, string reason, CancellationToken cancellationToken) =>
+        eraser.PurgeAsync(listingId, reason, cancellationToken);
 
     private async Task StoreAsync(ListingStateV1 document, AiListing? existing, CancellationToken cancellationToken)
     {

@@ -80,6 +80,18 @@ public sealed class ListingStateDocumentBuilderTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-026/BR-8")]
+    public void BuildErased_IsADeletedDocumentAtTheErasedVersionWithNothingElse()
+    {
+        var id = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+        var document = ListingStateDocumentBuilder.BuildErased(id, ListingBuilder.Now);
+        var json = JsonSerializer.Serialize(document, AiContractJson.Options);
+
+        json.ShouldBe("{\"schemaVersion\":1,\"listingId\":\"11111111-2222-3333-4444-555555555555\",\"version\":9223372036854775807,\"changedAt\":\"2026-10-14T12:00:00+00:00\",\"status\":\"Deleted\"}");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-007/US-5/S2")]
     public void Build_DeletedListing_IsATombstoneWithoutPointPhotosOrAuthor()
     {

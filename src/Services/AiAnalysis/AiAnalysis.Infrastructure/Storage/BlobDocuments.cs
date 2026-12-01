@@ -55,7 +55,7 @@ internal sealed class BlobListingStateReader(BlobContainerClient container) : IL
             var document = JsonSerializer.Deserialize<ListingStateV1>(buffer.ToArray(), AiContractJson.Options);
             return document is null
                 ? new StateDocumentRead(StateReadStatus.Invalid, null)
-                : new StateDocumentRead(StateReadStatus.Read, document);
+                : new StateDocumentRead(StateReadStatus.Read, document, response.Value.Details.ETag.ToString());
         }
         catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
         {
@@ -65,6 +65,80 @@ internal sealed class BlobListingStateReader(BlobContainerClient container) : IL
         {
             return new StateDocumentRead(StateReadStatus.Invalid, null);
         }
+    }
+
+    public async Task<StateExistence> GetStateAsync(string blobName, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(blobName);
+
+        try
+        {
+            var properties = (await container.GetBlobClient(blobName).GetPropertiesAsync(cancellationToken: cancellationToken)).Value;
+            return StateBlobVersion.Of(properties.Metadata) == ListingStateV1.ErasedVersion ? StateExistence.Erased : StateExistence.Present;
+        }
+        catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
+        {
+            return StateExistence.Missing;
+        }
+    }
+}
+
+/// <summary>The <c>version</c> metadata of a state blob as a number (Main writes it with the document).</summary>
+internal static class StateBlobVersion
+{
+    internal const string MetadataKey = "version";
+
+    public static long? Of(IDictionary<string, string>? metadata) =>
+        metadata is not null
+        && metadata.TryGetValue(MetadataKey, out var text)
+        && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var version)
+            ? version
+            : null;
+}
+
+/// <summary>Deletes processed erasure tombstones (ADR-0038) with <c>If-Match</c>. Needs the delete-only role of INFRA-018; a refusal (403) is reported, never thrown.</summary>
+internal sealed class BlobListingStateRemover(BlobContainerClient container) : IListingStateRemover
+{
+    public async Task<StateDeleteResult> DeleteIfUnchangedAsync(string blobName, string? etag, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(blobName);
+
+        var conditions = etag is null ? null : new BlobRequestConditions { IfMatch = new ETag(etag) };
+        try
+        {
+            var deleted = await container.GetBlobClient(blobName).DeleteIfExistsAsync(DeleteSnapshotsOption.None, conditions, cancellationToken);
+            return deleted.Value ? StateDeleteResult.Deleted : StateDeleteResult.AlreadyGone;
+        }
+        catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
+        {
+            return StateDeleteResult.AlreadyGone;
+        }
+        catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.PreconditionFailed)
+        {
+            return StateDeleteResult.Changed;
+        }
+        catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.Forbidden)
+        {
+            return StateDeleteResult.Forbidden;
+        }
+    }
+}
+
+/// <summary>Lists the erasure tombstones of <c>listing-state</c> by their <c>version</c> metadata (no download, no database). The whole container is paged through (names and metadata only, no cap): a cap would leave the same tail unseen every day.</summary>
+internal sealed class BlobErasureTombstoneLister(BlobContainerClient container) : IErasureTombstoneLister
+{
+    public async Task<ErasureTombstoneList> ListAsync(CancellationToken cancellationToken)
+    {
+        var names = new List<string>();
+        await foreach (var item in container.GetBlobsAsync(BlobTraits.Metadata, BlobStates.None, prefix: null, cancellationToken))
+        {
+            if (StateDocumentRules.IsStateBlobName(item.Name) && StateBlobVersion.Of(item.Metadata) == ListingStateV1.ErasedVersion)
+            {
+                names.Add(item.Name);
+            }
+        }
+
+        return new ErasureTombstoneList(names, Truncated: false);
     }
 }
 

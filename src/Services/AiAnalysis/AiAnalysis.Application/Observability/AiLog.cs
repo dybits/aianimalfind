@@ -67,8 +67,8 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9120, Level = LogLevel.Information, Message = "Daily run: nothing is due ({Reason}); the database was not opened.")]
     public static partial void MaintenanceIdle(ILogger logger, string reason);
 
-    [LoggerMessage(EventId = 9121, Level = LogLevel.Information, Message = "Daily run: {Purged} purged, {Resumed} resumed, {Replayed} dead-lettered documents replayed.")]
-    public static partial void MaintenanceDone(ILogger logger, int purged, int resumed, int replayed);
+    [LoggerMessage(EventId = 9121, Level = LogLevel.Information, Message = "Daily run: {Purged} purged, {Resumed} resumed, {Replayed} dead-lettered documents replayed, {Erased} erasure tombstones handled.")]
+    public static partial void MaintenanceDone(ILogger logger, int purged, int resumed, int replayed, int erased);
 
     [LoggerMessage(EventId = 9122, Level = LogLevel.Warning, Message = "Daily run: listing {ListingId} could not be processed ({ExceptionType}).")]
     public static partial void MaintenanceItemFailed(ILogger logger, Guid listingId, string exceptionType);
@@ -84,6 +84,24 @@ public static partial class AiLog
 
     [LoggerMessage(EventId = 9140, Level = LogLevel.Information, Message = "Usage today ({Day}): {ClaudeCalls} model calls, estimated {CostMicroUsd} micro-USD.")]
     public static partial void DailyUsageLogged(ILogger logger, DateOnly day, int claudeCalls, long costMicroUsd);
+
+    [LoggerMessage(EventId = 9210, Level = LogLevel.Information, Message = "Listing {ListingId} erased: {Pairs} pairs, {Counterparts} counterparts rewritten, {AuthorCalls} author calls removed.")]
+    public static partial void ListingErased(ILogger logger, Guid listingId, int pairs, int counterparts, int authorCalls);
+
+    [LoggerMessage(EventId = 9211, Level = LogLevel.Error, Message = "Erasure of listing {ListingId} failed ({ExceptionType}); the tombstone stays and the erasure is retried.")]
+    public static partial void ErasureFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    [LoggerMessage(EventId = 9212, Level = LogLevel.Error, Message = "Listing {ListingId} was erased, but its tombstone could not be removed: the identity may not delete in listing-state (INFRA-018). The data is gone; the tombstone holds no personal data.")]
+    public static partial void ErasureTombstoneNotRemoved(ILogger logger, Guid listingId);
+
+    [LoggerMessage(EventId = 9213, Level = LogLevel.Warning, Message = "{Count} erasure tombstones are still present at the start of the daily run: an erasure was not finished.")]
+    public static partial void ErasureTombstonesPending(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 9214, Level = LogLevel.Error, Message = "Listing {ListingId} was erased while a run was writing its data (state blob: {State}); everything is purged again.")]
+    public static partial void LateResultPurged(ILogger logger, Guid listingId, StateExistence state);
+
+    [LoggerMessage(EventId = 9215, Level = LogLevel.Error, Message = "Daily run: the erasure tombstone list is incomplete; some erasures may not have been looked at.")]
+    public static partial void ErasureTombstonesTruncated(ILogger logger);
 
     [LoggerMessage(EventId = 9201, Level = LogLevel.Debug, Message = "Listing {ListingId}: analysis is on hold (live chip match); no call was made.")]
     public static partial void AnalysisHeld(ILogger logger, Guid listingId);

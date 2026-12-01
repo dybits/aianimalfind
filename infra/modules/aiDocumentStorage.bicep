@@ -1,5 +1,5 @@
 // AI document containers + data roles on the EXISTING photos storage account (INFRA-003) — INFRA-004 (FEAT-007, ADR-0016).
-//   listing-state : Main (developer identity while Main runs locally) writes ListingStateV1 documents; AiAnalysis reads (trigger).
+//   listing-state : Main writes ListingStateV1 documents; AiAnalysis reads (trigger) and deletes erasure tombstones (INFRA-018, no write).
 //   ai-results    : AiAnalysis writes matches/ + flags/ documents; Main (developer identity) reads.
 //   queue webjobs-blobtrigger-poison : poison queue of the Blob trigger (the trigger writes it in the trigger's own account).
 // Least privilege: every role is scoped to ONE container / ONE queue, never to the account.
@@ -96,6 +96,28 @@ resource fnListingStateReader 'Microsoft.Authorization/roleAssignments@2022-04-0
     principalId: functionPrincipalId
     principalType: 'ServicePrincipal'
     description: 'AiAnalysis Blob trigger (Event Grid source) reads listing state documents (INFRA-004). Read only.'
+  }
+}
+
+// FEAT-026 / INFRA-018 (ADR-0038): AiAnalysis deletes processed erasure tombstones in listing-state. Storage Blob Data
+// Contributor at container scope with an ABAC condition that denies every blob write action (write, add, move), so the only
+// capability added to the Reader assignment above is blob DELETE; Main stays the only writer (ADR-0016). The Reader assignment
+// is kept on purpose: incremental deployments never remove it, rollback = drop this one resource.
+// The condition's expression is always false at this scope (the container IS listing-state), i.e. write/add/move are never allowed.
+// Not coverable by ABAC (control-plane "actions" of the role, accepted risk in INFRA-018): containers/delete|write|read and
+// generateUserDelegationKey/action — same as the existing ai-results Contributor assignment.
+var listingStateDeleteOnlyCondition = '((!(ActionMatches{\'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write\'}) AND !(ActionMatches{\'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action\'}) AND !(ActionMatches{\'Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action\'})) OR (@Resource[Microsoft.Storage/storageAccounts/blobServices/containers:name] StringNotEquals \'${listingStateContainerName}\'))'
+
+resource fnListingStateDeleter 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(listingState.id, functionResourceId, blobDataContributorRoleId)
+  scope: listingState
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRoleId)
+    principalId: functionPrincipalId
+    principalType: 'ServicePrincipal'
+    description: 'AiAnalysis deletes processed erasure tombstones (INFRA-018, FEAT-026). ABAC: blob write/add/move denied, read + delete only.'
+    condition: listingStateDeleteOnlyCondition
+    conditionVersion: '2.0'
   }
 }
 

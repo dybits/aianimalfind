@@ -39,6 +39,8 @@ public sealed class MainMetrics
     private readonly Counter<long> _chipLookups;
     private readonly Counter<long> _chipFanOutListings;
     private readonly Counter<long> _chipHoldsPublished;
+    private readonly Counter<long> _erasureTombstones;
+    private readonly Counter<long> _erasureUnreadable;
     private readonly Counter<long> _matchesRequests;
     private readonly Counter<long> _matchDismissals;
     private readonly Counter<long> _matchNotices;
@@ -90,6 +92,8 @@ public sealed class MainMetrics
         _aiTextRemoved = meter.CreateCounter<long>("main.ai_text.removed", unit: "{item}", description: "E-mails, phones, links and handles cut out of the author text, by category.");
         _chipLookups = meter.CreateCounter<long>("main.chip.lookups", unit: "{lookup}", description: "Chip lookups after a save, by outcome (match, none, failed).");
         _chipFanOutListings = meter.CreateCounter<long>("main.chip.fanout_listings", unit: "{listing}", description: "Listings refreshed because a chip match was lost.");
+        _erasureTombstones = meter.CreateCounter<long>("main.erasure.tombstones_written", unit: "{document}", description: "Erasure tombstones delivered to listing-state, by result (written, stale).");
+        _erasureUnreadable = meter.CreateCounter<long>("main.erasure.unreadable_rows", unit: "{row}", description: "ListingErasedV1 outbox rows that could not be read and were closed without a tombstone.");
         _chipHoldsPublished = meter.CreateCounter<long>("main.chip.holds_published", unit: "{document}", description: "State documents published with the analysis hold.");
         _matchesRequests = meter.CreateCounter<long>("main.matches.requests", unit: "{request}", description: "Match list requests, by kind (chip, matches).");
         _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo).");
@@ -180,6 +184,12 @@ public sealed class MainMetrics
     }
 
     public void ChipHoldPublished() => _chipHoldsPublished.Add(1);
+
+    /// <summary>Unreadable erasure rows were closed without a tombstone (alert-able).</summary>
+    public void ErasureRowUnreadable(int rows) => _erasureUnreadable.Add(rows);
+
+    /// <summary>An erasure tombstone was delivered (<c>written</c>) or was already there (<c>stale</c>).</summary>
+    public void ErasureTombstoneWritten(string result) => _erasureTombstones.Add(1, new KeyValuePair<string, object?>("result", result));
 
     public void MatchesRequest(string kind) => _matchesRequests.Add(1, new KeyValuePair<string, object?>("kind", kind));
 

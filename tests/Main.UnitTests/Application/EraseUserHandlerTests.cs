@@ -23,6 +23,7 @@ public sealed class EraseUserHandlerTests : IDisposable
     private readonly Mock<IUnitOfWork> _unitOfWork = new(MockBehavior.Strict);
     private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
     private readonly Mock<IPhotoFolderErasureSignal> _signal = new(MockBehavior.Strict);
+    private readonly Mock<IListingStateSignal> _listingStateSignal = new();
     private readonly Mock<IEmailDispatchSignal> _emailSignal = new(MockBehavior.Strict);
     private readonly Mock<IChipMatchQueries> _chipQueries = new();
     private readonly Mock<IAiSignals> _aiSignals = new();
@@ -46,6 +47,7 @@ public sealed class EraseUserHandlerTests : IDisposable
         _unitOfWork.Object,
         _outbox.Object,
         _signal.Object,
+        _listingStateSignal.Object,
         _emailSignal.Object,
         new ChipFanOut(
             _chipQueries.Object,
@@ -253,6 +255,45 @@ public sealed class EraseUserHandlerTests : IDisposable
         result.Status.ShouldBe(ResultStatus.Ok);
         result.Value.ShouldBe(new EraseUserResult(2, 2));
         _signal.Verify(s => s.Notify(), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S1")]
+    public async Task Erase_SignalsTheListingStateDispatcherOnceAfterTheCommit()
+    {
+        SetupTransaction();
+        SetupStore(_listing1, _listing2);
+        _signal.Setup(s => s.Notify());
+        var commitsWhenSignalled = -1;
+        _listingStateSignal.Setup(s => s.Notify()).Callback(() => commitsWhenSignalled = _commits);
+
+        await Handler().HandleAsync(_user, Ct);
+
+        commitsWhenSignalled.ShouldBe(1);
+        _listingStateSignal.Verify(s => s.Notify(), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S5")]
+    public async Task Erase_WithNothingToErase_DoesNotSignalTheListingStateDispatcher()
+    {
+        SetupTransaction();
+        SetupStore();
+
+        await Handler().HandleAsync(_user, Ct);
+
+        _listingStateSignal.Verify(s => s.Notify(), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-4/S1")]
+    public async Task Erase_LockNotGranted_DoesNotSignalTheListingStateDispatcher()
+    {
+        SetupTransaction(lockGranted: false);
+
+        await Handler().HandleAsync(_user, Ct);
+
+        _listingStateSignal.Verify(s => s.Notify(), Times.Never);
     }
 
     [Fact]

@@ -143,6 +143,14 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-026/", StringComparison.Ordinal))
+        {
+            tag.ShouldMatch(
+                @"^FEAT-026/(US-[1-4](/S\d+)?|BR-\d+|NFR-[A-Za-z]+|T\d+)$",
+                "FEAT-026 tags are FEAT-026/US-n(/Sk), FEAT-026/BR-n, FEAT-026/NFR-x or FEAT-026/Tn");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-013/", StringComparison.Ordinal))
         {
             // FEAT-013 (01-story.md): US-1 6, US-2 6, US-3 6, US-4 7, US-5 2 scenarios; Main covers only the contact restriction of US-4.

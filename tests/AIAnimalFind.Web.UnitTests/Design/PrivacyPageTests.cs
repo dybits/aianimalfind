@@ -22,6 +22,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [
         "We also store your choice about AI-match e-mails (see \"E-mails we send\"); it is on until you switch it off.",
         "Very likely match suggested by the AI: sent to the owners of the two listings, at most 3 a day for each person. You can switch it off in your account or with the link in the e-mail.",
+        // FEAT-026: "Deleting your account" points at the AI section for the 24-hour erasure of the AI data.
+        "the AI data of your listings (normally within 24 hours, see \"AI photo matching\")",
     ];
     private const string Contact = "20220547@student.ehu.lt";
 
@@ -42,6 +44,10 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 11, 30), "269D9D252C13082CCC8CFD61128A4E0CBB2EE79E6A54BE20C7C0FB19880A4A39"),
         // FEAT-025: the two match e-mails in "E-mails we send", the stored e-mail choice, the ledger in "How long we keep data", and the AI section no longer says nobody is contacted.
         (new DateOnly(2026, 11, 30), "8214C3BD45284E3399C67472FD2F21284FCC1AED2CEAC2B3989CEF6F12292704"),
+        // FEAT-026: account erasure reaches the AI data: the "does not yet delete" bullet (and its mailto) replaced by the 24-hour promise, and "Deleting your account" names the AI data.
+        (new DateOnly(2026, 12, 1), "D3D3FA96203A89095F9BB477D05FD8F9CEC275D7F31790C0F14FB1DC465E8448"),
+        // Same day (FEAT-026 security SEC-F26-03): the 24-hour promise is "normally"; if one of our services is down, as soon as it runs again.
+        (new DateOnly(2026, 12, 1), "A5BFE379E1AD3B27F608959ECE31E36C5B16D21A358F186539B8A19525CEB439"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -179,8 +185,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 30 November 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("30 November 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 1 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("1 December 2026");
     }
 
     [Fact]
@@ -226,7 +232,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         cut.FindAll("h2:contains('Outside services') + ul li").Select(li => li.TextContent).ShouldContain(pointer);
         var outside = string.Join(" ", nodes.Take(start).Concat(nodes.Skip(end)).Select(n => n.TextContent)).Replace(pointer, string.Empty, StringComparison.Ordinal);
 
-        // FEAT-025: the two sentences about the AI-match e-mail choice and e-mail are the only other places that name AI ("What we store about your account", "E-mails we send").
+        // FEAT-025: the two sentences about the AI-match e-mail choice and e-mail, and the erasure pointer (FEAT-026), are the only other places that name AI ("What we store about your account", "E-mails we send").
         foreach (var allowed in _matchEmailPointers)
         {
             outside = outside.Replace(allowed, string.Empty, StringComparison.Ordinal);
@@ -260,8 +266,10 @@ public sealed partial class PrivacyPageTests : WebTestContext
         bullets.ShouldContain(b => b.StartsWith("The suggested matches of a listing are shown only to the person who published it, on that listing's page, and to staff.", StringComparison.Ordinal));
         // AiListing.Retention (30 days) and the tombstone purge.
         bullets.ShouldContain("When a listing is closed or removed, its AI data is hidden at once and deleted 30 days later. When you delete a listing, its AI data is deleted shortly after.");
-        // current-state 9.4: account erasure does not reach AiAnalysis yet; the page must not claim otherwise.
-        bullets.ShouldContain(b => b.StartsWith("Deleting your account does not yet delete the AI data of your listings automatically", StringComparison.Ordinal));
+        // FEAT-026 / ADR-0038: account erasure reaches AiAnalysis (24 hours); the page says so and no longer asks users to write to us.
+        bullets.ShouldContain("When you delete your account, the AI data of all your listings (the findings, the cleaned copy of your text, the vector and the match suggestions, including where your listings appeared in other people's suggestions) is normally deleted within 24 hours after your listings are erased; if one of our services is down, as soon as it runs again.");
+        bullets.ShouldNotContain(b => b.Contains("does not yet delete", StringComparison.OrdinalIgnoreCase));
+        bullets.ShouldNotContain(b => b.Contains("mailto", StringComparison.OrdinalIgnoreCase) || b.Contains("Write to us", StringComparison.OrdinalIgnoreCase), "no manual removal by e-mail any more");
 
         bullets[^1].ShouldBe("How long Anthropic and Microsoft keep the data they receive is set by their own terms, so we state nothing about it here.");
         cut.Markup.ShouldNotContain("Voyage", Case.Insensitive);
@@ -280,7 +288,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         text.ShouldNotContain("]");
         text.ShouldContain("AIAnimalFind is run by Dzianis Lukashevich. You can write to us at " + Contact + ".");
         EmailAddress().Matches(cut.Markup).Select(m => m.Value).Distinct().ShouldBe([Contact], "only the operator address, never the geocoding contact");
-        cut.FindAll("a").Select(a => a.GetAttribute("href")).ShouldBe([$"mailto:{Contact}", $"mailto:{Contact}", $"mailto:{Contact}"]);
+        cut.FindAll("a").Select(a => a.GetAttribute("href")).ShouldBe([$"mailto:{Contact}", $"mailto:{Contact}"]);
         cut.Markup.ShouldNotContain("Geocoding", Case.Insensitive);
         cut.Markup.ShouldNotContain("nominatim", Case.Insensitive);
     }

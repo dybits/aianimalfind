@@ -31,6 +31,7 @@ public sealed class AnalysisChainRunner(
     UsageGuard guard,
     AiAvailability availability,
     ResultProjector projector,
+    ErasureGuard erasureGuard,
     MatchingRunner matcher,
     IMaintenanceMarker marker,
     IOptions<AiOptions> options,
@@ -51,6 +52,8 @@ public sealed class AnalysisChainRunner(
             return;
         }
 
+        // The counterparts whose documents this run wrote: the erasure guard rewrites them again if the account was erased meanwhile.
+        var touched = new HashSet<Guid>();
         try
         {
             while (true)
@@ -61,10 +64,11 @@ public sealed class AnalysisChainRunner(
                 var elapsed = Stopwatch.GetElapsedTime(started);
                 metrics.ChainRun(elapsed.TotalMilliseconds);
                 AiLog.ChainFinished(logger, listingId, summary.Calls, summary.Reused, summary.Embedded, (long)elapsed.TotalMilliseconds);
+                touched.UnionWith(summary.Touched ?? []);
 
                 if (await repository.TryReleaseLeaseAsync(listingId, owner, requested, cancellationToken))
                 {
-                    return;
+                    break;
                 }
 
                 // A newer version was requested while this cycle ran: the owner runs again before it lets go.
@@ -77,6 +81,9 @@ public sealed class AnalysisChainRunner(
             await repository.AbandonLeaseAsync(listingId, owner, CancellationToken.None);
             throw;
         }
+
+        // ADR-0038: was the account erased while this run wrote? One properties request; a failure propagates (the trigger is retried).
+        await erasureGuard.EnsureNotErasedAsync(listingId, touched, cancellationToken);
     }
 
     private async Task<CycleSummary> RunCycleAsync(Guid listingId, Guid owner, CancellationToken cancellationToken)
@@ -102,10 +109,10 @@ public sealed class AnalysisChainRunner(
             // photo loop, so the analysis and the context row are never cleared for a held listing.
             listing.SetAnalysisState(listing.Embedding is null ? AnalysisState.Held : AnalysisState.Analysed, listing.Notice);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            await FinishAsync(listing, cancellationToken);
+            var heldTouched = await FinishAsync(listing, cancellationToken);
             metrics.AnalysisHeld();
             AiLog.AnalysisHeld(logger, listingId);
-            return default;
+            return new CycleSummary(0, 0, false, heldTouched);
         }
 
         foreach (var photo in listing.Photos.Where(photo => photo.IsDue(now)))
@@ -327,9 +334,9 @@ public sealed class AnalysisChainRunner(
         var embedded = await UpdateAnalysisAsync(listing, included, merged, facts, cancellationToken);
         listing.SetAnalysisState(StateOf(listing, included.Count, disabled), notice);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await FinishAsync(listing, cancellationToken);
+        var touched = await FinishAsync(listing, cancellationToken);
 
-        return new CycleSummary(calls, reused, embedded);
+        return new CycleSummary(calls, reused, embedded, touched);
 
         // The context step (ADR-0026, 02-architecture 5.1). Returns the facts the embedding text may use; null means "traits only".
         async Task<string?> RunContextStepAsync()
@@ -456,11 +463,12 @@ public sealed class AnalysisChainRunner(
     /// The end of a cycle (a held listing too): the vector matching (SQL only), then the listing's own result document, then the documents of the
     /// counterparts whose pairs changed. A failure propagates, the trigger is retried and every step is idempotent.
     /// </summary>
-    private async Task FinishAsync(AiListing listing, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Guid>> FinishAsync(AiListing listing, CancellationToken cancellationToken)
     {
         var run = await matcher.RunAsync(listing, cancellationToken);
         await projector.WriteAsync(listing, cancellationToken);
         await projector.WriteCounterpartsAsync(run.AffectedCounterparts, cancellationToken);
+        return run.AffectedCounterparts;
     }
 
     private async Task DeferContextAsync(AiListing listing, DateTimeOffset until, string reason, CancellationToken cancellationToken)
@@ -524,5 +532,5 @@ public sealed class AnalysisChainRunner(
         return photos.Any(photo => photo.State == PhotoState.Failed) ? AnalysisState.Failed : AnalysisState.Unusable;
     }
 
-    private readonly record struct CycleSummary(int Calls, int Reused, bool Embedded);
+    private readonly record struct CycleSummary(int Calls, int Reused, bool Embedded, IReadOnlyList<Guid>? Touched = null);
 }

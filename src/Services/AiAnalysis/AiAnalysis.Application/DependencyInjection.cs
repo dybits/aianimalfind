@@ -29,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<MatchingRunner>();
         services.AddScoped<ResultProjector>();
         services.AddScoped<AnalysisChainRunner>();
+        services.AddScoped<ListingEraser>();
+        services.AddScoped<ErasureGuard>();
         services.AddScoped<ReconcileListingHandler>();
         services.AddScoped<DailyMaintenanceHandler>();
 

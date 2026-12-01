@@ -71,6 +71,10 @@ public static class DependencyInjection
 
         services.AddSingleton<IListingStateReader>(provider => new BlobListingStateReader(
             ServiceClient(provider, StateStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.ListingStateContainer)));
+        services.AddSingleton<IListingStateRemover>(provider => new BlobListingStateRemover(
+            ServiceClient(provider, StateStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.ListingStateContainer)));
+        services.AddSingleton<IErasureTombstoneLister>(provider => new BlobErasureTombstoneLister(
+            ServiceClient(provider, StateStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.ListingStateContainer)));
         services.AddSingleton<IPhotoReader>(provider => new BlobPhotoReader(
             ServiceClient(provider, StateStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.PhotosContainer)));
         services.AddSingleton<IAiResultsWriter>(provider => new BlobAiResultsWriter(

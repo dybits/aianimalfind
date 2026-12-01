@@ -41,7 +41,7 @@ public sealed class HideAndPurgeMatchingTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ReconcileListingHandler Handler() => new(_reader.Object, _h.Repo, _h.Repo, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, new FakeLogger<ReconcileListingHandler>());
+    private ReconcileListingHandler Handler() => new(_reader.Object, _h.Repo, _h.Repo, _results.Object, _marker.Object, _h.Runner, _h.MatchRepo, _h.Projector, _h.EraserFor(_results.Object), _h.ErasureGuard, new FakeLogger<ReconcileListingHandler>());
 
     private static ListingStateV1 Document(long version, string status) => new()
     {
@@ -129,10 +129,12 @@ public sealed class HideAndPurgeMatchingTests : IDisposable
         var handler = new DailyMaintenanceHandler(
             Mock.Of<IMaintenanceMarker>(m => m.GetNextDueAsync(It.IsAny<CancellationToken>()) == Task.FromResult<DateTimeOffset?>(ChainHarness.Now.AddHours(-1))),
             Mock.Of<IDeadLetterReader>(l => l.ListAsync(It.IsAny<CancellationToken>()) == Task.FromResult<IReadOnlyList<DeadLetter>>(new List<DeadLetter>())),
+            Mock.Of<IErasureTombstoneLister>(l => l.ListAsync(It.IsAny<CancellationToken>()) == Task.FromResult(new ErasureTombstoneList(new List<string>(), false))),
             _h.Repo,
             Handler(),
             _h.Runner,
             _h.Availability,
+            _h.Metrics,
             _h.Time,
             new FakeLogger<DailyMaintenanceHandler>());
 

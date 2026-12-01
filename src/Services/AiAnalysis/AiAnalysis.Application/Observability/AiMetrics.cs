@@ -29,6 +29,10 @@ public sealed class AiMetrics : IDisposable
     private readonly Counter<long> _pairsStored;
     private readonly Counter<long> _pairsDeleted;
     private readonly Counter<long> _documentsRewritten;
+    private readonly Counter<long> _erasurePurged;
+    private readonly Counter<long> _erasureFailed;
+    private readonly Counter<long> _erasureLate;
+    private int _erasurePending;
     private readonly Histogram<double> _matchDuration;
     private readonly Histogram<double> _chainDuration;
     private readonly Histogram<double> _claudeDuration;
@@ -58,6 +62,10 @@ public sealed class AiMetrics : IDisposable
         _matchRuns = _meter.CreateCounter<long>("ai.match.runs", description: "Vector matching runs of a listing.");
         _pairsStored = _meter.CreateCounter<long>("ai.match.pairs_stored", description: "Pairs inserted or changed.");
         _pairsDeleted = _meter.CreateCounter<long>("ai.match.pairs_deleted", description: "Pairs deleted (no longer suggested, or the listing went away).");
+        _erasurePurged = _meter.CreateCounter<long>("ai.erasure.purged", description: "Listings purged because their account was erased.");
+        _erasureFailed = _meter.CreateCounter<long>("ai.erasure.failed", description: "Erasures that failed or could not remove the tombstone, by reason.");
+        _erasureLate = _meter.CreateCounter<long>("ai.erasure.late_result_purged", description: "Runs that wrote data after the account was erased and purged it again.");
+        _meter.CreateObservableGauge("ai.erasure.tombstones_pending", () => Volatile.Read(ref _erasurePending), description: "Erasure tombstones found at the start of the last daily run.");
         _documentsRewritten = _meter.CreateCounter<long>("ai.match.documents_rewritten", description: "Counterpart result documents rewritten because a pair changed.");
         _matchDuration = _meter.CreateHistogram<double>("ai.match.duration", unit: "ms", description: "Duration of one matching run.");
         _chainDuration = _meter.CreateHistogram<double>("ai.chain.duration", unit: "ms", description: "Duration of one chain run.");
@@ -144,6 +152,15 @@ public sealed class AiMetrics : IDisposable
             _documentsRewritten.Add(count);
         }
     }
+
+    public void ErasurePurged() => _erasurePurged.Add(1);
+
+    public void ErasureFailed(string reason) => _erasureFailed.Add(1, new KeyValuePair<string, object?>("reason", reason));
+
+    public void LateResultPurged() => _erasureLate.Add(1);
+
+    /// <summary>Records how many erasure tombstones the daily run found at its start.</summary>
+    public void TombstonesPending(int count) => Volatile.Write(ref _erasurePending, count);
 
     public void ChainRun(double durationMs) => _chainDuration.Record(durationMs);
 

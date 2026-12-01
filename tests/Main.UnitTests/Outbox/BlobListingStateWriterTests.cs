@@ -160,4 +160,40 @@ public sealed class BlobListingStateWriterTests
     {
         BlobListingStateWriter.BlobName(_listingId).ShouldBe("11111111222233334444555555555555.json");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S2")]
+    public async Task Write_ErasureTombstone_StoresLongMaxValueAndOverwritesALowerStoredVersion()
+    {
+        SetupProperties(Properties("\"abc\"", "5"));
+        Capture();
+
+        var result = await Writer().WriteAsync(Document(ListingStateV1.ErasedVersion), Ct);
+
+        result.ShouldBe(ListingStateWriteResult.Written);
+        _uploads.ShouldHaveSingleItem().Metadata["version"].ShouldBe("9223372036854775807");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/BR-5")]
+    public async Task Write_AfterTheErasureTombstone_AnyLowerVersionIsStale()
+    {
+        SetupProperties(Properties("\"abc\"", "9223372036854775807"));
+        Capture();
+
+        var result = await Writer().WriteAsync(Document(long.MaxValue - 1), Ct);
+
+        result.ShouldBe(ListingStateWriteResult.Stale);
+        _uploads.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-026/US-1/S4")]
+    public async Task Write_ErasureTombstoneAgain_IsStale()
+    {
+        SetupProperties(Properties("\"abc\"", "9223372036854775807"));
+        Capture();
+
+        (await Writer().WriteAsync(Document(ListingStateV1.ErasedVersion), Ct)).ShouldBe(ListingStateWriteResult.Stale);
+    }
 }

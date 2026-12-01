@@ -131,7 +131,64 @@ public interface IListingStateReader
 {
     /// <summary>Reads and parses the current document with the given blob name (at most 64 KB).</summary>
     Task<StateDocumentRead> ReadAsync(string blobName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks only for the properties of the blob (no download): whether it exists and whether it is an erasure tombstone (metadata <c>version</c> equals
+    /// <see cref="ListingStateV1.ErasedVersion"/>). Used by the late-result guard (ADR-0038). Throws for any storage error except "not found".
+    /// </summary>
+    Task<StateExistence> GetStateAsync(string blobName, CancellationToken cancellationToken);
 }
+
+/// <summary>What the state blob of a listing is right now.</summary>
+public enum StateExistence
+{
+    /// <summary>Any ordinary document (the default: a listing is only ever purged on positive evidence of an erasure).</summary>
+    Present,
+
+    /// <summary>No blob: the erasure finished (or the listing never had one).</summary>
+    Missing,
+
+    /// <summary>An erasure tombstone: the account was erased.</summary>
+    Erased,
+}
+
+/// <summary>The outcome of removing an erasure tombstone.</summary>
+public enum StateDeleteResult
+{
+    /// <summary>The blob was deleted.</summary>
+    Deleted,
+
+    /// <summary>There was no such blob (a repeated delivery, or another run finished first).</summary>
+    AlreadyGone,
+
+    /// <summary>The blob changed since it was read (a newer document replaced it); it was left alone.</summary>
+    Changed,
+
+    /// <summary>The identity may not delete in this container (the role of INFRA-018 is not applied yet); the blob stays. Never throws.</summary>
+    Forbidden,
+}
+
+/// <summary>Deletes a processed erasure tombstone from <c>listing-state</c> (ADR-0038). The only deletion this service does in that container.</summary>
+public interface IListingStateRemover
+{
+    /// <summary>
+    /// Deletes the blob when its ETag still equals <paramref name="etag"/> (<c>If-Match</c>; any when <see langword="null"/>). 404 is
+    /// <see cref="StateDeleteResult.AlreadyGone"/>, 412 <see cref="StateDeleteResult.Changed"/>, 403 <see cref="StateDeleteResult.Forbidden"/>; other errors throw.
+    /// </summary>
+    Task<StateDeleteResult> DeleteIfUnchangedAsync(string blobName, string? etag, CancellationToken cancellationToken);
+}
+
+/// <summary>Lists the erasure tombstones still present in <c>listing-state</c> (storage only, never the database).</summary>
+public interface IErasureTombstoneLister
+{
+    /// <summary>The blob names whose metadata <c>version</c> is <see cref="ListingStateV1.ErasedVersion"/>; at most a bounded page.</summary>
+    Task<ErasureTombstoneList> ListAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The erasure tombstones found.</summary>
+/// <param name="BlobNames">The blob names (<c>{32 hex}.json</c>).</param>
+/// <param name="Truncated"><see langword="true"/> when the page cap was reached before the listing ended; the rest is picked up the next day.</param>
+public sealed record ErasureTombstoneList(IReadOnlyList<string> BlobNames, bool Truncated);
 
 /// <summary>How a state document read ended.</summary>
 public enum StateReadStatus
@@ -144,7 +201,8 @@ public enum StateReadStatus
 /// <summary>The result of reading a state document.</summary>
 /// <param name="Status">Read, not found, or invalid (too large, not JSON).</param>
 /// <param name="Document">The document, for <see cref="StateReadStatus.Read"/>.</param>
-public sealed record StateDocumentRead(StateReadStatus Status, ListingStateV1? Document);
+/// <param name="ETag">The ETag of the blob that was read (for a conditional delete of an erasure tombstone), when known.</param>
+public sealed record StateDocumentRead(StateReadStatus Status, ListingStateV1? Document, string? ETag = null);
 
 /// <summary>Reads photo bytes from the private <c>photos</c> container.</summary>
 public interface IPhotoReader
@@ -279,6 +337,11 @@ public interface IAiRepository
     /// One atomic statement (check and insert under a range lock), so parallel invocations cannot overshoot; the rows outlive the listing.
     /// </summary>
     Task<bool> TryReserveAuthorCallAsync(byte[] authorRef, DateTimeOffset now, int cap, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes every call row of the author reference (account erasure, ADR-0038). Returns the number of rows removed; nothing happens when there are none.
+    /// </summary>
+    Task<int> DeleteAuthorCallsAsync(byte[] authorRef, CancellationToken cancellationToken);
 
     /// <summary>Takes back the author's call reserved at <paramref name="reservedAt"/> (a later cap refused the call, so none was made).</summary>
     Task ReleaseAuthorCallAsync(byte[] authorRef, DateTimeOffset reservedAt, CancellationToken cancellationToken);

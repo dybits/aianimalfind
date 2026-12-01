@@ -19,6 +19,12 @@ public sealed record ListingStateV1
     /// <summary>The status value of a tombstone.</summary>
     public const string DeletedStatus = "Deleted";
 
+    /// <summary>
+    /// The version of an <b>erasure tombstone</b> (ADR-0038): a <c>Deleted</c> document with this version is final, written only by account erasure
+    /// and carries no personal data (id, version, time, status only). No later document can be newer, so nothing supersedes it.
+    /// </summary>
+    public const long ErasedVersion = long.MaxValue;
+
     /// <summary>The contract version; readers ignore any value other than <see cref="CurrentSchemaVersion"/>.</summary>
     public required int SchemaVersion { get; init; }
 

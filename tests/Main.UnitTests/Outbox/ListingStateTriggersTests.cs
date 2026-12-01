@@ -152,8 +152,10 @@ public sealed class ListingStateTriggersTests : IDisposable
         services.AddSingleton<System.Diagnostics.Metrics.IMeterFactory>(new TestMeterFactory());
         services.AddSingleton<Main.Application.Observability.MainMetrics>();
         services.AddScoped<ListingStatePublisher>();
+        services.AddScoped<IListingStatePass>(p => p.GetRequiredService<ListingStatePublisher>());
+        services.AddOptions<Main.Infrastructure.Erasure.ErasureOptions>().Configure(o => o.RetryBackoff = [TimeSpan.FromMinutes(1)]);
         using var provider = services.BuildServiceProvider();
-        var dispatcher = new ListingStateDispatcher(provider.GetRequiredService<IServiceScopeFactory>(), new FakeLogger<ListingStateDispatcher>());
+        var dispatcher = new ListingStateDispatcher(provider.GetRequiredService<IServiceScopeFactory>(), new FakeLogger<ListingStateDispatcher>(), TimeProvider.System, provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Main.Infrastructure.Erasure.ErasureOptions>>());
 
         await dispatcher.StartAsync(Ct);
         await WaitUntilAsync(() => Volatile.Read(ref publisherRuns) >= 1);
