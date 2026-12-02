@@ -456,7 +456,7 @@ public sealed class ManagePagesTests : WebTestContext
     [Trait("AC", "FEAT-028/US-4/S2")]
     public void DeleteWarning_SaysItIsFinal_AndWhatStays()
     {
-        UiText.DeleteWarning.ShouldBe("This cannot be undone. Your listing and photos are deleted; some records (reports, moderation log) stay without your data.");
+        UiText.DeleteWarning.ShouldBe("This cannot be undone. Your listing and photos are deleted; reports keep only ids and a reason code, and moderators' own records of their actions stay.");
         UiText.DeleteWarning.ShouldNotContain("stay hidden");
         UiText.DeleteWarning.ShouldNotContain("until you delete your account");
     }

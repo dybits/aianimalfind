@@ -50,6 +50,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 1), "A5BFE379E1AD3B27F608959ECE31E36C5B16D21A358F186539B8A19525CEB439"),
         // FEAT-028 revision 1: a deleted listing is purged within 24 hours (no more "stays hidden"), report comments go with it, publishing needs a verified address.
         (new DateOnly(2026, 12, 2), "5D5937A65579EB8EC2DFD22F704AA22E0BC556E01145980FABEC238650A32637"),
+        // FEAT-028 security fix (SEC-F28-02, SEC-F28-04): moderators' own records (who, when, why) are kept, not "ids only"; the 48-hour creation record is named.
+        (new DateOnly(2026, 12, 2), "9B2E4C0066B4CE81828B4694445FEB3AB7614E8E17D31F0977B792631FFC8A09"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>

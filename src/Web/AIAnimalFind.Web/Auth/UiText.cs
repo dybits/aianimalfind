@@ -250,7 +250,7 @@ internal static class UiText
     public const string OnlyClosedCanBeReopened = "Only a closed listing can be reopened.";
     public const string ManageUnavailable = "This is temporarily unavailable. Please try again in a moment.";
     public const string CloseReasonRequired = "Choose a reason.";
-    public const string DeleteWarning = "This cannot be undone. Your listing and photos are deleted; some records (reports, moderation log) stay without your data.";
+    public const string DeleteWarning = "This cannot be undone. Your listing and photos are deleted; reports keep only ids and a reason code, and moderators' own records of their actions stay.";
 
     // Publishing needs a verified e-mail address (FEAT-028, US-6): the same notice style and link as the contact form.
     public const string PublishNeedsVerifiedEmail = "Verify your e-mail address to publish a listing";

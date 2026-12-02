@@ -125,9 +125,9 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
         // The warning promises what the page promises (FEAT-028): final, listing and photos deleted, reports and moderation records stay without the author's data.
         UiText.DeleteWarning.ShouldContain("This cannot be undone");
         UiText.DeleteWarning.ShouldContain("Your listing and photos are deleted");
-        UiText.DeleteWarning.ShouldContain("some records (reports, moderation log) stay without your data");
+        UiText.DeleteWarning.ShouldContain("reports keep only ids and a reason code, and moderators' own records of their actions stay");
         PageText().ShouldContain("Deleting a single listing hides it at once and cannot be undone: its details, including the exact point and chip number, its photos and the matching data about it are deleted, normally within 24 hours (at most 30 days if one of our services is down; it finishes by itself as soon as the service runs again).");
-        PageText().ShouldContain("the report records (who reported, the reason, the times, how they ended) and the moderation records keep only ids");
+        PageText().ShouldContain("the report records keep only ids, a reason code and the times, and the records moderators made of their own actions (who acted, when and why) are kept");
     }
 
     [Fact]
