@@ -175,6 +175,14 @@ components:
             version: 48390
             changedAt: '2026-11-09T18:02:11.0000000+00:00'
             status: Deleted
+        - name: purgedListing
+          summary: Written once after Main hard-deleted the listing (ADR-0039).
+          payload:
+            schemaVersion: 1
+            listingId: 0d34057f-697f-48f8-e49d-08df3ae06a82
+            version: 9223372036854775806
+            changedAt: '2026-11-09T18:05:00.0000000+00:00'
+            status: Deleted
     ListingMatches:
       name: ListingMatchesV1
       title: The analysis state and the suggested counterparts of a listing
@@ -261,7 +269,11 @@ components:
     ListingTombstoneV1:
       type: object
       additionalProperties: false
-      description: The same document for a deleted listing; every member that is not listed here is absent.
+      description: >-
+        The same document for a deleted listing; every member that is not listed here is absent. A tombstone with `version` 9223372036854775806
+        (`long.MaxValue - 1`, the purge tombstone, ADR-0039) means "Main has hard-deleted this listing: purge every AI datum of it, rewrite the
+        counterparts' documents, keep the author's AI call counters, then delete this document". A tombstone with `version` 9223372036854775807
+        (`long.MaxValue`) is the account-erasure tombstone (ADR-0038) and outranks the purge tombstone.
       required: [schemaVersion, listingId, version, changedAt, status]
       properties:
         schemaVersion:
