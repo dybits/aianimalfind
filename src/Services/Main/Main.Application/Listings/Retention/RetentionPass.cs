@@ -50,8 +50,8 @@ public sealed class RetentionPass(
         var limits = options.Value;
         var startedAt = time.GetTimestamp();
 
-        var initialised = await Safely(() => InitialiseDatesAsync(limits, startedAt, cancellationToken));
-        var warned = await Safely(() => QueueWarningsAsync(limits, cancellationToken));
+        var initialised = await SafelyAsync(() => InitialiseDatesAsync(limits, startedAt, cancellationToken));
+        var warned = await SafelyAsync(() => QueueWarningsAsync(limits, cancellationToken));
         var (deleted, failed) = await DeleteDueAsync(limits, startedAt, cancellationToken);
 
         // The purge always runs: it also finishes what the author deleted and what waited while the service was down.
@@ -63,7 +63,7 @@ public sealed class RetentionPass(
         return new RetentionPassResult(initialised, warned, deleted, failed, purged);
     }
 
-    private async Task<int> Safely(Func<Task<int>> phase)
+    private async Task<int> SafelyAsync(Func<Task<int>> phase)
     {
         try
         {
