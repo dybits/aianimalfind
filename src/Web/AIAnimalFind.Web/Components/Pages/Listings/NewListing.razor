@@ -16,22 +16,31 @@
 
 <h1>@Heading</h1>
 
-<EditForm Model="_input" FormName="new-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
-    @* First submit button = the one Enter uses in any field (with or without JavaScript): it publishes, never searches. *@
-    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Publish listing</button>
+@if (_unverified)
+{
+    @* FEAT-028 (US-6): publishing needs a verified e-mail address. The same notice style and link as the contact form; Main's answer is the authority (the claim is checked there too). *@
+    <p class="notice" role="status" data-verify-email>@UiText.PublishNeedsVerifiedEmail</p>
+    <p><a class="button" href="/account/email-verification" data-verify-link>@UiText.PublishVerifyLinkText</a></p>
+}
+else
+{
+    <EditForm Model="_input" FormName="new-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+        @* First submit button = the one Enter uses in any field (with or without JavaScript): it publishes, never searches. *@
+        <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Publish listing</button>
 
-    <ErrorSummary Id="listing-errors" Messages="_summary" />
+        <ErrorSummary Id="listing-errors" Messages="_summary" />
 
-    <div class="form-step">
-        <h2 class="step-title">@UiText.StepPhotos</h2>
-        <PhotoPicker Errors="_errors" Required="_input.IsFound" FocusField="@_focus" />
-    </div>
+        <div class="form-step">
+            <h2 class="step-title">@UiText.StepPhotos</h2>
+            <PhotoPicker Errors="_errors" Required="_input.IsFound" FocusField="@_focus" />
+        </div>
 
-    <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" TypeFromLink="@TypeFromLink" />
+        <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" TypeFromLink="@TypeFromLink" />
 
-    <SubmitButton Label="Publish listing" WaitLabel="@UiText.Publishing" RetryAfter="_errors.RetryAfter" />
-    <WaitNotice />
-</EditForm>
+        <SubmitButton Label="Publish listing" WaitLabel="@UiText.Publishing" RetryAfter="_errors.RetryAfter" />
+        <WaitNotice />
+    </EditForm>
+}
 
 @code {
     // The order of the page: photos, the pet, where, then the found-only part.
@@ -47,6 +56,7 @@
     private string? _focus;
     private IReadOnlyList<PlaceSuggestion> _suggestions = [];
     private string? _placeMessage;
+    private bool _unverified;
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -70,6 +80,9 @@
     protected override void OnInitialized()
     {
         _input = Input ??= NewInput();
+
+        // The session carries the claim (refreshed after the address was verified); a missing claim counts as not verified.
+        _unverified = HttpContext is not null && !SessionVerificationRefresh.IsVerified(HttpContext.User);
     }
 
     private ListingFormInput NewInput() => new()
@@ -84,7 +97,7 @@
 
     private async Task HandleSubmitAsync()
     {
-        if (HttpContext is null)
+        if (HttpContext is null || _unverified)
         {
             return;
         }
@@ -118,6 +131,14 @@
 
         if (await Navigation.TryHandleAsync(HttpContext, result.Failure, "/listings/new"))
         {
+            return;
+        }
+
+        if (result.Failure.StatusCode == StatusCodes.Status403Forbidden && result.Failure.Code == MainProblemMapper.EmailNotVerifiedCode && !result.Failure.IsUnavailable)
+        {
+            // Main refused because the address is not verified (an old page, or the session was stale): the same notice as the page for an unverified session; nothing was stored.
+            _unverified = true;
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
 

@@ -236,6 +236,9 @@ public sealed class MarkupHygieneTests : WebTestContext
             }));
         AssertClean(RenderAt<AIAnimalFind.Web.Components.Pages.My.MyListings>("/my/listings"), "my listings");
 
+        // Publishing needs a verified address (FEAT-028): the unverified notice is checked first, then the form itself with a verified session.
+        AssertClean(RenderAt<AIAnimalFind.Web.Components.Pages.Listings.NewListing>("/listings/new?type=found"), "new listing, unverified");
+        _http.User = VerifiedUser();
         var form = RenderAt<AIAnimalFind.Web.Components.Pages.Listings.NewListing>("/listings/new?type=found");
         AssertClean(form, "new listing");
         await form.Find("form").SubmitAsync();

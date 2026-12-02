@@ -55,7 +55,7 @@ public sealed class EmailVerificationPagesTests : WebTestContext
 
         var banner = cut.Find("[data-unverified-banner]");
         banner.GetAttribute("role").ShouldBe("status");
-        banner.TextContent.ShouldContain("Verify your e-mail to contact other users");
+        banner.TextContent.ShouldContain("Verify your e-mail to publish listings and contact other users");
         cut.Find("a").GetAttribute("href").ShouldBe("/account/email-verification");
         cut.FindAll("button").ShouldBeEmpty("it cannot be dismissed");
         cut.FindAll("[aria-hidden=true]:not(svg.i)").ShouldBeEmpty("only the decorative mail icon is hidden from assistive technology");

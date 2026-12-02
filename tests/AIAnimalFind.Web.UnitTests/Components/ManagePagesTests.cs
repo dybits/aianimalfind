@@ -453,13 +453,22 @@ public sealed class ManagePagesTests : WebTestContext
     }
 
     [Fact]
-    [Trait("AC", "FEAT-015/Q-B")]
-    public void DeleteWarning_SaysWhatTheCodeDoes_NotForGood()
+    [Trait("AC", "FEAT-028/US-4/S2")]
+    public void DeleteWarning_SaysItIsFinal_AndWhatStays()
     {
-        UiText.DeleteWarning.ShouldBe("Deleting removes the listing from the site and deletes its photo files. Its details, including the exact point and chip number, stay hidden until you delete your account. This cannot be undone.");
-        UiText.DeleteWarning.ShouldNotContain("for good");
-        UiText.DeleteWarning.ShouldContain("deletes its photo files");
-        UiText.DeleteWarning.ShouldContain("removes the listing from the site");
+        UiText.DeleteWarning.ShouldBe("This cannot be undone. Your listing and photos are deleted; some records (reports, moderation log) stay without your data.");
+        UiText.DeleteWarning.ShouldNotContain("stay hidden");
+        UiText.DeleteWarning.ShouldNotContain("until you delete your account");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-4/S2")]
+    public void NoUiText_StillSaysADeletedListingStaysHidden()
+    {
+        typeof(UiText).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ShouldNotContain(text => text.Contains("stay hidden until you delete your account", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
