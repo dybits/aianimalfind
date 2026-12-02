@@ -32,6 +32,7 @@ Every run creates a fresh account (`e2e-<id>@example.test`) and listing, so the 
 | Variable | Meaning |
 |---|---|
 | `E2E_BASE_URL` | The address of the running Web app. Not set: the tests are skipped |
+| `E2E_OWNER_EMAIL`, `E2E_OWNER_PASSWORD` | A **pre-verified** test account for the publishing journey (publishing needs a verified e-mail address, FEAT-028; a fresh account cannot click the link of its e-mail). Read at run time, never stored in the repository or the logs. Not set: the journey is skipped |
 | `E2E_HEADED=1` | Show the browser window and slow the steps down |
 | `E2E_SCREENSHOTS` | Folder for the screenshots of the important steps (default: `screenshots` in the output folder) |
 

@@ -12,7 +12,7 @@ public sealed class PhoneFormValidationTests(BrowserFixture browser) : IClassFix
     public async Task PublishForm_OnAPhone_ShowsTheFieldErrors_AndNoPageScrollsSideways()
     {
         Assert.SkipUnless(E2ESettings.BaseUrl is not null, E2ESettings.SkipReason);
-        var runId = WebJourneys.NewRunId();
+        Assert.SkipUnless(E2ESettings.OwnerEmail is not null && E2ESettings.OwnerPassword is not null, E2ESettings.OwnerSkipReason);
 
         await using var context = await browser.NewContextAsync(Viewport.Phone);
         var page = await context.NewPageAsync();
@@ -26,7 +26,8 @@ public sealed class PhoneFormValidationTests(BrowserFixture browser) : IClassFix
         await Assertions.Expect(page.Locator("details.menu")).ToHaveAttributeAsync("open", string.Empty);
         await WebJourneys.ScreenshotAsync(page, "phone-1-home-menu-open");
 
-        await WebJourneys.RegisterAndSignInAsync(page, runId);
+        // The publish form needs a verified e-mail address (FEAT-028): the pre-verified test owner signs in.
+        await WebJourneys.SignInAsync(page, E2ESettings.OwnerEmail!, E2ESettings.OwnerPassword!);
         await AssertFitsTheScreenAsync(page);
 
         // Send the publish form with only the type chosen.
