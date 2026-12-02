@@ -70,6 +70,7 @@ public sealed class ErasedAccountWriteRefusalTests
         var logger = new Microsoft.Extensions.Logging.Testing.FakeLogger<Main.Application.Reports.ReportListingHandler>();
         using var meters = new TestMeterFactory();
         listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
+        reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, reporter, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         reports.Setup(r => r.GetActivityAsync(reporter, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(0, null));
         unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);

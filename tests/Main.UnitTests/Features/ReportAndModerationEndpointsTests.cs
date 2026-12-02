@@ -125,6 +125,7 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
     public async Task Report_AgainByTheSameUser_Is409AlreadyReported()
     {
         _listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
@@ -141,6 +142,7 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
     public async Task Report_OverTheHourlyLimit_Is429ReportLimitWithRetryAfter()
     {
         _listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _reports.Setup(r => r.GetActivityAsync(_reporter, ListingBuilder.Now.AddHours(-1), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReporterActivity(10, ListingBuilder.Now.AddMinutes(-30)));
@@ -160,6 +162,7 @@ public sealed class ReportAndModerationEndpointsTests : IDisposable
     public async Task Report_Success_Is201AndReportedTrue()
     {
         _listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _reports.Setup(r => r.GetActivityAsync(_reporter, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(0, null));
         _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);

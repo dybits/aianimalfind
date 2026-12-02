@@ -257,6 +257,18 @@ public sealed class ReportsAndModerationPersistenceTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-028/US-1/S3")]
+    public void ListingStatusLock_TakesAnUpdateLockOnTheListingRow_AndAnswersWhetherItIsStillActive()
+    {
+        var sql = new EfReportRepository(_db).ListingStatusLock(Guid.Parse("11111111-2222-3333-4444-555555555555")).ToQueryString();
+
+        sql.ShouldContain("WITH (UPDLOCK, ROWLOCK)");
+        sql.ShouldContain("[Status] = 1 AND [IsDeleted] = 0");
+        sql.ShouldContain("WHERE [Id] = @p0");
+        sql.ShouldContain("'11111111-2222-3333-4444-555555555555'");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-6/S4")]
     public void RecentTimes_CountTheReportersOwnReportsInsideTheWindowOnly()
     {

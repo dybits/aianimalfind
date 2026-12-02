@@ -55,6 +55,7 @@ public sealed class ReportListingHandlerTests : IDisposable
 
     private void SetupChecks(bool alreadyReported = false, int recent = 0, DateTimeOffset? oldest = null)
     {
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _reports.Setup(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>())).ReturnsAsync(alreadyReported);
         _reports.Setup(r => r.GetActivityAsync(_reporter, ListingBuilder.Now.AddHours(-1), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(recent, oldest));
     }
@@ -170,6 +171,7 @@ public sealed class ReportListingHandlerTests : IDisposable
     public async Task Report_WhenTheUniqueIndexRefusesTheRow_Is409AlreadyReported()
     {
         SetupListing(RowBuilder.Public());
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _reports.SetupSequence(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false)
             .ReturnsAsync(true);
@@ -352,6 +354,7 @@ public sealed class ReportListingHandlerTests : IDisposable
     public async Task Report_RetriedAfterALostCommitAnswer_IsSuccessWithoutASecondReport()
     {
         SetupListing(RowBuilder.Public());
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _reports.SetupSequence(r => r.ExistsAsync(ListingBuilder.ListingId, _reporter, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false)
             .ReturnsAsync(true);
@@ -385,5 +388,40 @@ public sealed class ReportListingHandlerTests : IDisposable
         new ListingsOptionsValidator().Validate(null, new ListingsOptions { ReportsPerHour = 0 }).Failed.ShouldBeTrue();
         new ListingsOptionsValidator().Validate(null, new ListingsOptions { ReportsPerHour = 1001 }).Failed.ShouldBeTrue();
         new ListingsOptionsValidator().Validate(null, new ListingsOptions { ReportsPerHour = 10 }).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-1/S3")]
+    public async Task Report_ListingDeletedBetweenTheFirstLookAndTheInsert_Is404_NothingIsWritten()
+    {
+        SetupListing(RowBuilder.Public());
+        SetupTransaction();
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await Handler().HandleAsync(Command(), Ct);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        _added.ShouldBeEmpty();
+        _journal.ShouldBe(["lock"]);
+        _commits.ShouldBe(0);
+        _reports.Verify(r => r.Add(It.IsAny<ListingReport>()), Times.Never);
+        _authors.Verify(a => a.UpsertAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-1/S3")]
+    public async Task Report_TheListingRowIsLockedBeforeAnythingIsWritten()
+    {
+        SetupListing(RowBuilder.Public());
+        SetupChecks();
+        SetupTransaction();
+        _reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>()))
+            .Callback(() => _journal.Add("listing-lock"))
+            .ReturnsAsync(true);
+
+        var result = await Handler().HandleAsync(Command(), Ct);
+
+        result.Status.ShouldBe(ResultStatus.Created);
+        _journal.ShouldBe(["lock", "listing-lock", "author", "add", "save"]);
     }
 }

@@ -139,6 +139,16 @@ public sealed class StaffReadEndpointsTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-028/US-1/S3")]
+    public async Task GetListing_AStaffMemberOfAPurgedListing_Is404_NothingThrows()
+    {
+        SetupAuth(StaffRoleCheck.Staff);
+        _queries.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync((PublicListingRow?)null);
+
+        (await GetListing(Token("Admin"))).ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(404);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-5/S5")]
     public async Task GetPhoto_AConfirmedModerator_ReadsAPhotoOfARemovedListing_NeverCached()
     {

@@ -45,6 +45,7 @@ public sealed class ModerationLogHygieneTests : IDisposable
             var listings = new Mock<IListingQueries>();
             listings.Setup(q => q.GetPublicAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(RowBuilder.Public());
             var reports = new Mock<IReportRepository>();
+            reports.Setup(r => r.LockActiveListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
             reports.Setup(r => r.GetActivityAsync(_reporter, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ReporterActivity(0, null));
             var unitOfWork = new Mock<IUnitOfWork>();
             unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(_reporter, It.IsAny<CancellationToken>())).ReturnsAsync(true);

@@ -101,6 +101,14 @@ public sealed class ReportListingHandler(
                         return false;
                     }
 
+                    // The listing may have been deleted, closed or removed since the first look (FEAT-028: reports outlive their listing, so the database no longer refuses
+                    // a report about a purged one). The row stays locked until the commit, so the purge cannot delete it between this check and the insert.
+                    if (!await reports.LockActiveListingAsync(command.ListingId, token))
+                    {
+                        denied = OperationResult<bool>.NotFound();
+                        return false;
+                    }
+
                     if (await reports.ExistsAsync(command.ListingId, command.UserId, token))
                     {
                         // On a retry after a lost commit answer the report is already stored, which is what was asked for.
