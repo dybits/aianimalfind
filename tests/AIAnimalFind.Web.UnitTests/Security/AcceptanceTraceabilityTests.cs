@@ -232,9 +232,9 @@ public sealed partial class AcceptanceTraceabilityTests
     {
         if (tag.StartsWith("FEAT-028/", StringComparison.Ordinal))
         {
-            // FEAT-028 (01-story.md): US-1 7, US-4 3 and US-6 5 scenarios have Web parts.
+            // FEAT-028 (01-story.md): US-1 7, US-2 7, US-3 7, US-4 3 and US-6 5 scenarios have Web parts.
             tag.ShouldMatch(
-                @"^FEAT-028/(US-1/S[1-7]|US-4/S[1-3]|US-6/S[1-5]|BR-\d+|NFR-[A-Za-z]+)$",
+                @"^FEAT-028/(US-1/S[1-7]|US-2/S[1-7]|US-3/S[1-7]|US-4/S[1-3]|US-6/S[1-5]|BR-\d+|NFR-[A-Za-z]+)$",
                 "FEAT-028 tags are FEAT-028/US-n/Sk, FEAT-028/BR-n or FEAT-028/NFR-x");
             return;
         }
