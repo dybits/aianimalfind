@@ -30,6 +30,7 @@ public sealed class MainMetrics
     private readonly Counter<long> _contactRequestsDeclined;
     private readonly Counter<long> _contactRequestsExpired;
     private readonly Counter<long> _contactRefusedUnverified;
+    private readonly Counter<long> _listingsRefusedUnverified;
     private int _photoFoldersPending;
     private int _emailsPending;
     private long _emailOldestAgeSeconds;
@@ -72,6 +73,7 @@ public sealed class MainMetrics
         _contactRequestsDeclined = meter.CreateCounter<long>("main.contact_requests.declined", unit: "{request}", description: "Contact requests declined by their author.");
         _contactRequestsExpired = meter.CreateCounter<long>("main.contact_requests.expired", unit: "{request}", description: "Contact requests stored as expired.");
         _contactRefusedUnverified = meter.CreateCounter<long>("main.contact.refused_unverified", unit: "{request}", description: "Contact calls refused because the caller's e-mail address is not verified, by action (create, accept).");
+        _listingsRefusedUnverified = meter.CreateCounter<long>("main.listings.refused_unverified", unit: "{request}", description: "Listing creations refused because the caller's e-mail address is not verified (FEAT-028).");
         meter.CreateObservableGauge(
             "main.emails.pending",
             () => Volatile.Read(ref _emailsPending),
@@ -137,6 +139,9 @@ public sealed class MainMetrics
 
     /// <summary>A contact call was refused because the caller's address is not verified; <paramref name="action"/> is <c>create</c> or <c>accept</c>.</summary>
     public void ContactRefusedUnverified(string action) => _contactRefusedUnverified.Add(1, new KeyValuePair<string, object?>("action", action));
+
+    /// <summary>A listing creation was refused because the caller's address is not verified (FEAT-028, US-6).</summary>
+    public void ListingCreateRefusedUnverified() => _listingsRefusedUnverified.Add(1);
 
     public void ContactRequestRefused(string code) => _contactRequestsRefused.Add(1, new KeyValuePair<string, object?>("code", code));
 

@@ -170,7 +170,7 @@ public sealed class ReportsAndModerationPersistenceTests : IDisposable
         var checks = Entity<ListingReport>().GetCheckConstraints().ToDictionary(check => check.Name!, check => check.Sql);
 
         checks["CK_ListingReports_Reason"].ShouldBe("[Reason] IN (1, 2, 3, 4)");
-        checks["CK_ListingReports_Resolution"].ShouldBe("[Resolution] IS NULL OR [Resolution] IN (1, 2, 3)");
+        checks["CK_ListingReports_Resolution"].ShouldBe("[Resolution] IS NULL OR [Resolution] IN (1, 2, 3, 4)");
         checks["CK_ListingReports_Resolved"].ShouldContain("[ResolvedAt] IS NULL AND [Resolution] IS NULL");
         var auditChecks = Entity<ModerationAction>().GetCheckConstraints().ToDictionary(check => check.Name!, check => check.Sql);
         auditChecks["CK_ModerationActions_Action"].ShouldBe("[Action] IN (1, 2, 3)");
@@ -184,7 +184,8 @@ public sealed class ReportsAndModerationPersistenceTests : IDisposable
     {
         Entity<ListingReport>().GetForeignKeys().ShouldAllBe(key => key.DeleteBehavior == DeleteBehavior.NoAction);
 
-        Entity<ListingReport>().GetForeignKeys().Select(key => key.PrincipalEntityType.ClrType).ShouldBe([typeof(Listing), typeof(Main.Domain.Authors.Author)], ignoreOrder: true);
+        // FEAT-028: a report outlives its listing (the listing is deleted for good, the report keeps ids only), so only the reporter has a foreign key.
+        Entity<ListingReport>().GetForeignKeys().Select(key => key.PrincipalEntityType.ClrType).ShouldBe([typeof(Main.Domain.Authors.Author)]);
         // FEAT-010: the audit trail outlives a hard-deleted listing, so it has no foreign key at all.
         Entity<ModerationAction>().GetForeignKeys().ShouldBeEmpty();
     }

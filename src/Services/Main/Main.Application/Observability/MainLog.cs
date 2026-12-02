@@ -231,4 +231,8 @@ public static partial class MainLog
     /// <summary>A user changed the AI-match e-mail choice (user id and the new value).</summary>
     [LoggerMessage(EventId = 8837, Level = LogLevel.Information, Message = "User {UserId} set AI-match e-mails to {Enabled}.")]
     public static partial void AiMatchEmailsChanged(ILogger logger, Guid userId, bool enabled);
+
+    /// <summary>Publishing a listing was refused because the caller's e-mail address is not verified (user id only; FEAT-028, US-6).</summary>
+    [LoggerMessage(EventId = 8838, Level = LogLevel.Information, Message = "Listing create by {UserId} refused: the e-mail address is not verified.")]
+    public static partial void ListingCreateRefusedEmailNotVerified(ILogger logger, Guid userId);
 }

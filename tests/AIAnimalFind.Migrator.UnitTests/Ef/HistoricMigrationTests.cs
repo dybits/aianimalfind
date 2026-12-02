@@ -88,7 +88,7 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-1/S5")]
+    [Trait("AC", "FEAT-028/US-1/S3")]
     public void Classify_DropListingReportsListingForeignKey_IsDestructive_AndNeedsSchemaApproval()
     {
         var migration = _catalog.GetMigrations("main").Single(m => m.Id.EndsWith("_DropListingReportsListingForeignKey", StringComparison.Ordinal));

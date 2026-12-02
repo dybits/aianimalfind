@@ -82,6 +82,13 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "The listing belongs to the caller; nobody reports their own listing",
                         Problem(403, "Forbidden", MainProblems.TypeOf("own-listing")));
                 }
+                else if (operationId == CreateListingEndpoint.Name)
+                {
+                    yield return (
+                        "EmailNotVerified",
+                        "The caller's e-mail address is not verified; nothing was read from the request and nothing was stored",
+                        Problem(403, "Verify your e-mail first", MainProblems.TypeOf(MainProblems.EmailNotVerifiedCode), "Verify your e-mail address to publish a listing."));
+                }
                 else if (operationId is ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.AcceptName)
                 {
                     yield return (

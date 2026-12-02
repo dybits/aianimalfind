@@ -64,7 +64,7 @@ public sealed class ListingRetentionTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-2/S3")]
+    [Trait("AC", "FEAT-028/US-2/S4")]
     public void Remove_LeavesTheDates_SoTheClockIsOnlySuspendedByTheStatus()
     {
         var listing = ClosedListing();
@@ -77,7 +77,7 @@ public sealed class ListingRetentionTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-2/S3")]
+    [Trait("AC", "FEAT-028/US-2/S4")]
     public void Restore_ToClosed_KeepsTheOriginalDate_WhenItIsFarAway()
     {
         var listing = ClosedListing();
@@ -91,7 +91,7 @@ public sealed class ListingRetentionTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-2/S3")]
+    [Trait("AC", "FEAT-028/US-2/S4")]
     public void Restore_ToClosed_NeverEndsLessThanSevenDaysAfterTheRestore()
     {
         var listing = ClosedListing();
@@ -104,7 +104,7 @@ public sealed class ListingRetentionTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-2/S3")]
+    [Trait("AC", "FEAT-028/US-2/S4")]
     public void Restore_ToActive_ClearsBothDates()
     {
         var listing = ListingBuilder.Created();
@@ -188,7 +188,7 @@ public sealed class ListingRetentionTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-3/S5")]
+    [Trait("AC", "FEAT-028/US-3/S4")]
     public void MarkRetentionNoticeFailed_NeverAllowsADeletionEarlierThanSevenDaysAfterTheRejection()
     {
         var listing = ClosedListing();
@@ -244,7 +244,7 @@ public sealed class ListingRetentionTests
     }
 
     [Fact]
-    [Trait("AC", "FEAT-028/US-1/S5")]
+    [Trait("AC", "FEAT-028/US-1/S3")]
     public void ScrubForPurge_ErasesTheComment_AndResolvesAnOpenReportAsListingDeleted()
     {
         var report = ListingReport.Create(Guid.NewGuid(), ListingBuilder.ListingId, Guid.NewGuid(), ReportReason.SpamOrScam, "this is my neighbour's dog", ListingBuilder.Now);

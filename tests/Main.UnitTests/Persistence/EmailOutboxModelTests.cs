@@ -65,7 +65,9 @@ public sealed class EmailOutboxModelTests
 
         indexes["IX_EmailOutbox_RecipientUserId"].ShouldBe([nameof(EmailOutboxItem.RecipientUserId)]);
         indexes["IX_EmailOutbox_CounterpartUserId"].ShouldBe([nameof(EmailOutboxItem.CounterpartUserId)]);
-        indexes.Count.ShouldBe(8); // + the de-duplication index and the index of the request key (AddContactRequests) + the match dedup and notice-key indexes (AddMatchNotices)
+        indexes.Count.ShouldBe(9); // + the de-duplication index and the index of the request key (AddContactRequests) + the match dedup and notice-key indexes (AddMatchNotices) + one pending retention warning per author (AddListingRetention)
+        indexes["UX_EmailOutbox_RetentionPerRecipient"].ShouldBe([nameof(EmailOutboxItem.RecipientUserId)]);
+        Entity().GetIndexes().Single(index => index.GetDatabaseName() == "UX_EmailOutbox_RetentionPerRecipient").GetFilter().ShouldBe("[Kind] = 60 AND [FailedAt] IS NULL");
     }
 
     [Fact]
