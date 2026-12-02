@@ -21,6 +21,8 @@ public sealed class RetentionOptionsTests
         options.MaxPurgesPerPass.ShouldBe(200);
         options.MaxPassDuration.ShouldBe(TimeSpan.FromMinutes(4));
         options.CreationLedgerKeep.ShouldBe(TimeSpan.FromHours(48));
+        options.MaxWarningsQueuedPerPass.ShouldBe(200);
+        options.LegacyFloor.ShouldBe(TimeSpan.FromDays(30));
     }
 
     [Fact]
@@ -39,6 +41,8 @@ public sealed class RetentionOptionsTests
         options.MaxPurgesPerPass.ShouldBe(new RetentionOptions().MaxPurgesPerPass);
         options.MaxPassDuration.ShouldBe(new RetentionOptions().MaxPassDuration);
         options.CreationLedgerKeep.ShouldBe(new RetentionOptions().CreationLedgerKeep);
+        options.MaxWarningsQueuedPerPass.ShouldBe(new RetentionOptions().MaxWarningsQueuedPerPass);
+        options.LegacyFloor.ShouldBe(new RetentionOptions().LegacyFloor);
     }
 
     [Theory]
@@ -51,6 +55,9 @@ public sealed class RetentionOptionsTests
     [InlineData("MaxPurgesPerPass", "10001", RetentionOptions.MaxPurgesPerPassKey)]
     [InlineData("MaxPassDuration", "00:00:01", RetentionOptions.MaxPassDurationKey)]
     [InlineData("MaxPassDuration", "01:00:00", RetentionOptions.MaxPassDurationKey)]
+    [InlineData("MaxWarningsQueuedPerPass", "0", RetentionOptions.MaxWarningsQueuedPerPassKey)]
+    [InlineData("LegacyFloor", "3.00:00:00", RetentionOptions.LegacyFloorKey)]
+    [InlineData("LegacyFloor", "400.00:00:00", RetentionOptions.LegacyFloorKey)]
     [InlineData("CreationLedgerKeep", "12:00:00", RetentionOptions.CreationLedgerKeepKey)]
     [InlineData("CreationLedgerKeep", "60.00:00:00", RetentionOptions.CreationLedgerKeepKey)]
     public void BadValue_FailsNamingOnlyTheKey_NeverTheValue(string property, string value, string key)

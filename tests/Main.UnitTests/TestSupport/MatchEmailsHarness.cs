@@ -137,6 +137,10 @@ internal sealed class RecordingOutbox : IEmailOutboxWriter
         throw new NotSupportedException();
 
     public void QueueMatch(EmailKind kind, Guid matchNoticeId, Guid recipientUserId, DateTimeOffset now) => Match.Add((kind, matchNoticeId, recipientUserId));
+
+    public List<Guid> RetentionWarnings { get; } = [];
+
+    public void QueueRetentionWarning(Guid recipientUserId, DateTimeOffset now) => RetentionWarnings.Add(recipientUserId);
 }
 
 internal sealed class CountingSequentialIds : ISequentialIdGenerator

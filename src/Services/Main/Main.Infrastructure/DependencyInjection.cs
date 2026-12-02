@@ -6,6 +6,7 @@ using Main.Application.Email;
 using Main.Application.Erasure;
 using Main.Application.Listings;
 using Main.Application.Listings.ChipMatching;
+using Main.Application.Listings.Delete;
 using Main.Application.Listings.Matches;
 using Main.Application.Listings.Retention;
 using Main.Application.Listings.Search;
@@ -147,6 +148,12 @@ public static class DependencyInjection
         services.AddScoped<IListingPurgeStore, EfListingPurgeStore>();
         services.AddScoped<ListingPurgePass>();
         services.AddScoped<IListingPurgePass>(provider => provider.GetRequiredService<ListingPurgePass>());
+
+        // Retention (FEAT-028): the same worker also dates old Closed listings, queues the warning e-mail and soft-deletes what is due before the purge.
+        services.AddScoped<IRetentionStore, EfRetentionStore>();
+        services.AddScoped<ListingDeletion>();
+        services.AddScoped<RetentionPass>();
+        services.AddScoped<IListingRetentionPass>(provider => provider.GetRequiredService<RetentionPass>());
         services.AddSingleton<ListingRetentionSignal>();
         services.AddSingleton<IListingRetentionSignal>(provider => provider.GetRequiredService<ListingRetentionSignal>());
         services.AddHostedService<ListingRetentionWorker>();

@@ -280,4 +280,33 @@ public sealed class ListingRetentionTests
         creation.AuthorId.ShouldBe(ListingBuilder.AuthorId);
         creation.CreatedAt.ShouldBe(_closedAt);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-5/S2")]
+    public void InitRetention_GivesALegacyClosedListingTheFloor_NeverTheOriginalPastDate()
+    {
+        var listing = ClosedListing(_closedAt.AddMonths(-9));
+        typeof(Listing).GetProperty(nameof(Listing.RetentionDueAt))!.SetValue(listing, null);
+
+        listing.InitRetention(_closedAt, TimeSpan.FromDays(30)).ShouldBeTrue();
+
+        listing.RetentionDueAt.ShouldBe(_closedAt.AddDays(30));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-5/S2")]
+    public void InitRetention_KeepsAnExistingDate_AndIgnoresActiveRemovedAndDeleted()
+    {
+        var dated = ClosedListing();
+        var due = dated.RetentionDueAt;
+        dated.InitRetention(_closedAt.AddYears(2), TimeSpan.FromDays(30)).ShouldBeFalse();
+        dated.RetentionDueAt.ShouldBe(due);
+
+        ListingBuilder.Created().InitRetention(_closedAt, TimeSpan.FromDays(30)).ShouldBeFalse();
+
+        var deleted = ClosedListing();
+        typeof(Listing).GetProperty(nameof(Listing.RetentionDueAt))!.SetValue(deleted, null);
+        deleted.Delete(_closedAt.AddDays(1));
+        deleted.InitRetention(_closedAt, TimeSpan.FromDays(30)).ShouldBeFalse();
+    }
 }

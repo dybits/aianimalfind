@@ -94,6 +94,11 @@ public sealed class EmailOutboxItem
             throw new ArgumentException("A match e-mail is created with CreateMatch.", nameof(kind));
         }
 
+        if (kind == EmailKind.ListingRetentionWarning)
+        {
+            throw new ArgumentException("A retention warning is created with CreateRetentionWarning.", nameof(kind));
+        }
+
         if (counterpartUserId == Guid.Empty || contactRequestId == Guid.Empty)
         {
             throw new ArgumentException("An optional id must be null or not empty.");
@@ -139,6 +144,25 @@ public sealed class EmailOutboxItem
         }
 
         return new EmailOutboxItem(messageId, kind, recipientUserId, null, null, matchNoticeId, now);
+    }
+
+    /// <summary>
+    /// Queues the retention warning of one author (FEAT-028): no counterpart, no contact request, no match notice - the row names only the recipient. The database allows one pending
+    /// warning per author (filtered unique index), so a second one is refused until the first was sent or failed for good.
+    /// </summary>
+    public static EmailOutboxItem CreateRetentionWarning(Guid messageId, Guid recipientUserId, DateTimeOffset now)
+    {
+        if (messageId == Guid.Empty)
+        {
+            throw new ArgumentException("The message id must not be empty.", nameof(messageId));
+        }
+
+        if (recipientUserId == Guid.Empty)
+        {
+            throw new ArgumentException("The recipient must not be empty.", nameof(recipientUserId));
+        }
+
+        return new EmailOutboxItem(messageId, EmailKind.ListingRetentionWarning, recipientUserId, null, null, null, now);
     }
 
     /// <summary><see langword="true"/> when a dispatcher may take the row now: not failed for good, due, and not leased by another.</summary>

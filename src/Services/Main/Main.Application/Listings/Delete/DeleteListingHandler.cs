@@ -33,6 +33,8 @@ public sealed class DeleteListingHandler(
     Main.Application.MatchEmails.IMatchNoticeStore? matchNotices = null,
     IListingRetentionSignal? retentionSignal = null)
 {
+    private readonly ListingDeletion _deletion = new(contactRequests, outbox, chipFanOut, matchNotices);
+
     public async Task<OperationResult<bool>> HandleAsync(DeleteListingCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -67,25 +69,8 @@ public sealed class DeleteListingHandler(
                         return false;
                     }
 
-                    // Delete() erases the chip: the old key and the old status are needed for the fan-out of an Active listing.
-                    var chipBefore = listing.ChipNumber;
-                    var wasActive = listing.Status == ListingStatus.Active;
-
-                    listing.Delete(now);
-
-                    // The requests about the listing end with it, and its Accepted ones (the consent record) are erased (BR-8, FEAT-011).
-                    contactOutcome = await contactRequests.OnListingLeftActiveAsync(listing.Id, now, ownerDeleted: true, token);
-                    // FEAT-025: the match-mail ledger rows of the listing (both sides) and their queued mails go with it.
-                    if (matchNotices is not null)
-                    {
-                        await matchNotices.DeleteForListingAsync(listing.Id, token);
-                    }
-
-                    outbox.AddListingStateChanged(listing.Id, now);
-                    if (wasActive)
-                    {
-                        await chipFanOut.OnLossAsync(listing.Id, listing.Type, listing.AuthorId, chipBefore, now, token);
-                    }
+                    // The one soft delete shared with the retention rule (FEAT-028).
+                    contactOutcome = await _deletion.DeleteAsync(listing, now, token);
 
                     await unitOfWork.SaveChangesAsync(token);
                     deleted = true;
@@ -112,7 +97,7 @@ public sealed class DeleteListingHandler(
             return denied ?? OperationResult<bool>.Unavailable(ResultCodes.DatabaseUnavailable);
         }
 
-        contactRequests.Committed(contactOutcome);
+        _deletion.Committed(contactOutcome);
         signal.Notify();
 
         // Committed: the purge worker deletes the row, the photo folder and the AI data (it also finds the row after a restart or an outage).
