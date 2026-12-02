@@ -81,7 +81,7 @@ public sealed class ListingStateTriggersTests : IDisposable
     {
         _manage.WithTransaction(ManageListingFixture.StoredListing(photos: 1)).WithDeletes();
         var handler = new DeleteListingHandler(
-            _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Store.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<DeleteListingHandler>());
+            _manage.UnitOfWork.Object, _manage.Listings.Object, _manage.Lifecycle.Object, _manage.Outbox.Object, _manage.Signal.Object, _manage.FanOut(), _manage.Time, new FakeLogger<DeleteListingHandler>());
 
         var result = await handler.HandleAsync(new DeleteListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId), Ct);
 

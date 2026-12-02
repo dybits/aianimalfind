@@ -26,12 +26,14 @@ public sealed partial class EfQueryShapeTests : IDisposable
     [Fact]
     [Trait("AC", "FEAT-005/US-1/S7")]
     [Trait("AC", "FEAT-005/US-8/S1")]
-    public void Window_CountsTheUsersListingsInTheWindowIncludingDeletedOnes()
+    [Trait("AC", "FEAT-028/NFR-Data")]
+    public void Window_CountsTheUsersCreationLedgerRowsInTheWindow_SoDeletedListingsStayCounted()
     {
         var sql = new EfQuotaCounter(_db).Window(_user, new DateTimeOffset(2026, 10, 13, 12, 0, 0, TimeSpan.Zero)).ToQueryString();
 
         sql.ShouldContain("DECLARE @userId uniqueIdentifier = '11111111-1111-1111-1111-111111111111'");
-        sql.ShouldContain("[main].[Listings]");
+        sql.ShouldContain("[main].[ListingCreations]");
+        sql.ShouldNotContain("[main].[Listings]", customMessage: "the listing row may be gone; the ledger outlives it");
         sql.ShouldContain("SELECT COUNT(*), MIN([l0].[CreatedAt])");
         sql.ShouldContain("WHERE [l].[AuthorId] = @userId AND [l].[CreatedAt] > @createdSince");
         sql.ShouldNotContain("IsDeleted", customMessage: "deleted listings count towards the daily cap");

@@ -83,6 +83,15 @@ public sealed class Listing
 
     public DateTimeOffset? ClosedAt { get; private set; }
 
+    /// <summary>
+    /// When the retention job deletes this Closed listing (<see cref="ListingRetention.DueDateFor"/>): set by <see cref="Close"/>, cleared by <see cref="Reopen"/>,
+    /// kept while Removed. <see langword="null"/> for an Active listing, and for a legacy Closed one until the retention job gives it a date (FEAT-028).
+    /// </summary>
+    public DateTimeOffset? RetentionDueAt { get; private set; }
+
+    /// <summary>When the warning e-mail was sent (or failed for good); <see langword="null"/> until then. Only set together with <see cref="RetentionDueAt"/>.</summary>
+    public DateTimeOffset? RetentionNoticeAt { get; private set; }
+
     /// <summary>The status (Active or Closed) the listing had when a moderator removed it; <see langword="null"/> for a listing removed before this was recorded, or one that is not Removed.</summary>
     public ListingStatus? StatusBeforeRemoval { get; private set; }
 
@@ -254,6 +263,8 @@ public sealed class Listing
         Status = ListingStatus.Closed;
         CloseReason = reason;
         ClosedAt = now;
+        RetentionDueAt = ListingRetention.DueDateFor(now);
+        RetentionNoticeAt = null;
         UpdatedAt = now;
     }
 
@@ -266,6 +277,8 @@ public sealed class Listing
         Status = ListingStatus.Active;
         CloseReason = null;
         ClosedAt = null;
+        RetentionDueAt = null;
+        RetentionNoticeAt = null;
         UpdatedAt = now;
     }
 
@@ -312,12 +325,19 @@ public sealed class Listing
             Status = ListingStatus.Active;
             CloseReason = null;
             ClosedAt = null;
+            RetentionDueAt = null;
+            RetentionNoticeAt = null;
         }
         else
         {
             Status = ListingStatus.Closed;
             // A Closed listing (or a legacy row that may have been) keeps its close reason and time; otherwise the close time is now.
             ClosedAt ??= now;
+
+            // The retention clock continues from the original close date, but never ends less than a week after the restore (FEAT-028, US-2).
+            var floor = now + ListingRetention.RestoreFloor;
+            var original = RetentionDueAt ?? ListingRetention.DueDateFor(ClosedAt.Value);
+            RetentionDueAt = original > floor ? original : floor;
         }
 
         StatusBeforeRemoval = null;
@@ -343,6 +363,30 @@ public sealed class Listing
         IsDeleted = true;
         DeletedAt = now;
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// The retention warning e-mail was sent at <paramref name="sentAt"/>: the date moves to at least seven days after the mail, so the author always has the
+    /// full lead time. Nothing changes unless the listing is Closed, has a date and has not been warned yet.
+    /// </summary>
+    public void MarkRetentionNotice(DateTimeOffset sentAt) => StampRetentionNotice(sentAt);
+
+    /// <summary>
+    /// The warning e-mail failed for good at <paramref name="failedAt"/> (the provider rejected the address): the listing is treated like one of an author who cannot
+    /// be mailed, but is never deleted earlier than seven days after the rejection.
+    /// </summary>
+    public void MarkRetentionNoticeFailed(DateTimeOffset failedAt) => StampRetentionNotice(failedAt);
+
+    private void StampRetentionNotice(DateTimeOffset at)
+    {
+        if (Status != ListingStatus.Closed || IsDeleted || RetentionDueAt is not { } due || RetentionNoticeAt is not null)
+        {
+            return;
+        }
+
+        var earliest = at + ListingRetention.WarningLead;
+        RetentionNoticeAt = at;
+        RetentionDueAt = due > earliest ? due : earliest;
     }
 
     /// <summary>The raw (untrimmed) texts must not hide control or format characters, so a leading one cannot be trimmed away first.</summary>

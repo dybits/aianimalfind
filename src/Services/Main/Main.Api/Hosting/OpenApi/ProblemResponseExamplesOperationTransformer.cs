@@ -82,6 +82,13 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "The listing belongs to the caller; nobody reports their own listing",
                         Problem(403, "Forbidden", MainProblems.TypeOf("own-listing")));
                 }
+                else if (operationId == CreateListingEndpoint.Name)
+                {
+                    yield return (
+                        "EmailNotVerified",
+                        "The caller's e-mail address is not verified; nothing was read from the request and nothing was stored",
+                        Problem(403, "Verify your e-mail first", MainProblems.TypeOf(MainProblems.EmailNotVerifiedCode), "Verify your e-mail address to publish a listing."));
+                }
                 else if (operationId is ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.AcceptName)
                 {
                     yield return (
@@ -123,6 +130,10 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "ContactRequestNotFound",
                         "Unknown, or the caller is not a party of the request (also a Moderator or an Admin): one answer for all",
                         Problem(404, "Not Found", MainProblems.TypeOf("contact-request-not-found")));
+                }
+                else if (operationId == ManageListingEndpoints.DeleteName)
+                {
+                    yield return ("NotFound", "Unknown, someone else's or already deleted: one answer for all three (a repeat delete never reveals that the listing existed)", Problem(404, "Not Found", Rfc9110 + "15.5.5"));
                 }
                 else
                 {

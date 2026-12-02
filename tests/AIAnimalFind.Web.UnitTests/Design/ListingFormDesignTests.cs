@@ -21,7 +21,7 @@ public sealed class ListingFormDesignTests : WebTestContext
         ["photos", "type", "species", "occurredOn", "description", "breed", "collar", "chipNumber", "placeQuery", "latitude", "radiusMetres", "areaText", "sightingOnly", "whereNowName"];
 
     private readonly Mock<IMainApiClient> _main = new();
-    private readonly DefaultHttpContext _http = new();
+    private readonly DefaultHttpContext _http = new() { User = VerifiedUser() };
 
     public ListingFormDesignTests()
     {

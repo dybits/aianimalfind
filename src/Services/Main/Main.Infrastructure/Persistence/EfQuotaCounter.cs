@@ -15,15 +15,15 @@ internal sealed class EfQuotaCounter(MainDbContext db) : IQuotaCounter
     }
 
     /// <summary>
-    /// The count and the oldest creation time of the listings the user created since the given time. Soft-deleted ones are included
-    /// on purpose (deleting and re-creating is no way around the daily cap).
+    /// The count and the oldest creation time of the listings the user created since the given time, read from the creation ledger (FEAT-028): deleted
+    /// listings stay counted on purpose (deleting for good and re-creating is no way around the daily cap).
     /// </summary>
     internal IQueryable<QuotaWindow> Window(Guid userId, DateTimeOffset createdSince) =>
-        db.Listings
+        db.ListingCreations
             .AsNoTracking()
-            .Where(listing => listing.AuthorId == userId && listing.CreatedAt > createdSince)
+            .Where(creation => creation.AuthorId == userId && creation.CreatedAt > createdSince)
             .GroupBy(_ => 1)
-            .Select(group => new QuotaWindow(group.Count(), group.Min(listing => (DateTimeOffset?)listing.CreatedAt)));
+            .Select(group => new QuotaWindow(group.Count(), group.Min(creation => (DateTimeOffset?)creation.CreatedAt)));
 
     /// <summary>The user's Active listings that are not deleted.</summary>
     internal IQueryable<Listing> ActiveOf(Guid userId) =>

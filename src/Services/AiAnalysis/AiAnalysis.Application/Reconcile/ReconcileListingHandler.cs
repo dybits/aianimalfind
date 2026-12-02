@@ -51,11 +51,13 @@ public sealed class ReconcileListingHandler(
             return;
         }
 
-        // An account erasure (ADR-0038): final, newer than anything, so it is decided before the version comparison. The purge comes first, the tombstone
-        // blob is deleted last; any failure throws and leaves the tombstone for the retry or the daily sweep.
-        if (document.Status == ListingStateV1.DeletedStatus && document.Version == ListingStateV1.ErasedVersion)
+        // An account erasure (ADR-0038, version ErasedVersion) or the purge of one listing that Main deleted for good (ADR-0039, version PurgedVersion): final,
+        // newer than anything, so it is decided before the version comparison. The purge comes first, the tombstone blob is deleted last; any failure throws and leaves
+        // the tombstone for the retry or the daily sweep. Only the account erasure removes the author's call counters: deleting a listing must not reset the AI call limit.
+        if (document.Status == ListingStateV1.DeletedStatus && document.Version >= ListingStateV1.PurgedVersion)
         {
-            await eraser.EraseAsync(document.ListingId, blobName, read.ETag, removeTombstone: true, [], cancellationToken);
+            var accountErasure = document.Version == ListingStateV1.ErasedVersion;
+            await eraser.EraseAsync(document.ListingId, blobName, read.ETag, removeTombstone: true, [], cancellationToken, eraseAuthorCalls: accountErasure);
             return;
         }
 

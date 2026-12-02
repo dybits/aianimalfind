@@ -8,6 +8,12 @@ public interface IReportRepository
     /// <summary>Starts tracking a new report. Nothing is written before <see cref="IUnitOfWork.SaveChangesAsync"/>.</summary>
     void Add(ListingReport report);
 
+    /// <summary>
+    /// Locks the listing row for the rest of the transaction and tells whether the listing still exists, is Active and is not deleted (FEAT-028). A report row has no foreign key to the
+    /// listing any more, so this is what keeps a report from being filed against a listing the purge is deleting: the purge locks the same row first, so one of the two waits for the other.
+    /// </summary>
+    Task<bool> LockActiveListingAsync(Guid listingId, CancellationToken cancellationToken);
+
     /// <summary>True when this user already reported this listing (the unique index is the real guard; this makes the common case cheap).</summary>
     Task<bool> ExistsAsync(Guid listingId, Guid reporterId, CancellationToken cancellationToken);
 

@@ -7,6 +7,7 @@ using Main.Application.Erasure;
 using Main.Application.Listings;
 using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Matches;
+using Main.Application.Listings.Retention;
 using Main.Application.Listings.Search;
 using Main.Application.MatchEmails;
 using Main.Application.Observability;
@@ -20,6 +21,7 @@ using Main.Infrastructure.Imaging;
 using Main.Infrastructure.MatchEmails;
 using Main.Infrastructure.Outbox;
 using Main.Infrastructure.Persistence;
+using Main.Infrastructure.Retention;
 using Main.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -93,6 +95,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ErasureOptions>, ErasureOptionsValidator>());
 
+        services.AddOptions<RetentionOptions>()
+            .Bind(configuration.GetSection(RetentionOptions.SectionName))
+            .ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RetentionOptions>, RetentionOptionsValidator>());
+
         services.AddOptions<ContactRequestsOptions>()
             .Bind(configuration.GetSection(ContactRequestsOptions.SectionName))
             .ValidateOnStart();
@@ -117,7 +124,8 @@ public static class DependencyInjection
         services.AddScoped<IReportRepository, EfReportRepository>();
         services.AddScoped<IModerationQueries, EfModerationQueries>();
         services.AddScoped<IModerationAuditWriter, EfModerationAuditWriter>();
-        services.AddScoped<IOutbox, OutboxWriter>();
+        services.AddScoped<OutboxWriter>();
+        services.AddScoped<IOutbox>(provider => provider.GetRequiredService<OutboxWriter>());
         services.AddScoped<IListingStateOutboxStore, EfListingStateOutboxStore>();
         services.AddScoped<ListingStatePublisher>();
         services.AddScoped<IListingStatePass>(provider => provider.GetRequiredService<ListingStatePublisher>());
@@ -134,6 +142,14 @@ public static class DependencyInjection
         services.AddSingleton<IPhotoFolderErasureSignal>(provider => provider.GetRequiredService<PhotoFolderErasureSignal>());
         services.AddHostedService<PhotoFolderErasureRetrier>();
         services.AddEmailDispatch(configuration, environment);
+
+        // Listing purge (FEAT-028, ADR-0039): deletes soft-deleted listings for good while Main is awake; no timer wakes a sleeping service.
+        services.AddScoped<IListingPurgeStore, EfListingPurgeStore>();
+        services.AddScoped<ListingPurgePass>();
+        services.AddScoped<IListingPurgePass>(provider => provider.GetRequiredService<ListingPurgePass>());
+        services.AddSingleton<ListingRetentionSignal>();
+        services.AddSingleton<IListingRetentionSignal>(provider => provider.GetRequiredService<ListingRetentionSignal>());
+        services.AddHostedService<ListingRetentionWorker>();
 
         // Contact request expiry (FEAT-011): stores overdue requests, purges old ones, sleeps without a timer while nothing is open.
         services.AddScoped<IContactRequestExpiryStore, EfContactRequestExpiryStore>();

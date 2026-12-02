@@ -8,7 +8,8 @@ namespace AiAnalysis.Application.Reconcile;
 /// <summary>
 /// Removes what the AI service holds about a listing. <see cref="PurgeAsync"/> is the ordinary purge (a tombstone, an ended retention);
 /// <see cref="EraseAsync"/> is the account erasure of ADR-0038: the same purge, plus the author's call counters, <b>every</b> counterpart document
-/// rewritten (no cap) and the erasure tombstone blob removed last. The order is load-bearing: any failure throws before the tombstone is deleted,
+/// rewritten (no cap) and the erasure tombstone blob removed last. The same path serves the purge tombstone of a listing Main deleted for good (ADR-0039):
+/// with <c>eraseAuthorCalls</c> <see langword="false"/> the author's call counters stay, so deleting listings can never reset the per-author AI call limit. The order is load-bearing: any failure throws before the tombstone is deleted,
 /// so "tombstone present" always means "erasure not finished" and the trigger retry or the daily sweep finishes it. Every step is safe to repeat.
 /// </summary>
 public sealed class ListingEraser(
@@ -35,6 +36,8 @@ public sealed class ListingEraser(
     /// The account erasure of one listing (ADR-0038). <paramref name="removeTombstone"/> deletes the tombstone blob <paramref name="blobName"/> at the end
     /// (with <paramref name="etag"/> as <c>If-Match</c>); the late-result guard of a run that finds the blob already gone passes <see langword="false"/>.
     /// <paramref name="extraCounterparts"/> are listings whose documents this run just wrote and that must be rewritten as well.
+    /// <paramref name="eraseAuthorCalls"/> is <see langword="true"/> for an account erasure and <see langword="false"/> for the purge of one listing (ADR-0039): the author's
+    /// counters then stay untouched. A row that is already gone (the soft delete purged it) is fine.
     /// </summary>
     public async Task EraseAsync(
         Guid listingId,
@@ -42,7 +45,8 @@ public sealed class ListingEraser(
         string? etag,
         bool removeTombstone,
         IReadOnlyCollection<Guid> extraCounterparts,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool eraseAuthorCalls = true)
     {
         ArgumentNullException.ThrowIfNull(extraCounterparts);
 
@@ -56,7 +60,7 @@ public sealed class ListingEraser(
             // Retry-safe order: everything that is only rediscoverable from the row or the pairs (the author reference, the counterparts) is used
             // before the row and the pairs are deleted, and they go last. A failure anywhere leaves the tombstone, the row and the pairs, so the next
             // delivery finds the same work again.
-            var authorCalls = authorRef is { Length: > 0 } ? await repository.DeleteAuthorCallsAsync(authorRef, cancellationToken) : 0;
+            var authorCalls = eraseAuthorCalls && authorRef is { Length: > 0 } ? await repository.DeleteAuthorCallsAsync(authorRef, cancellationToken) : 0;
             await results.DeleteResultsAsync(listingId, cancellationToken);
 
             var first = (await matches.GetPairsOfAsync(listingId, cancellationToken)).Select(pair => pair.CounterpartOf(listingId)).ToList();
@@ -73,7 +77,7 @@ public sealed class ListingEraser(
             await matches.DeletePairsOfAsync(listingId, cancellationToken);
             await repository.DeleteListingAsync(listingId, cancellationToken);
 
-            metrics.ErasurePurged();
+            metrics.ErasurePurged(eraseAuthorCalls ? "account" : "listing");
             AiLog.ListingErased(logger, listingId, pairs, rewrite.Count, authorCalls);
 
             if (removeTombstone)

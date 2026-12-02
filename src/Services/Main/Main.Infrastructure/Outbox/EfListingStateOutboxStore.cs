@@ -29,6 +29,17 @@ internal sealed class EfListingStateOutboxStore(MainDbContext db) : IListingStat
                 continue;
             }
 
+            if (row.Type == OutboxWriter.ListingPurgedType)
+            {
+                var purged = ListingPurgedV1.TryParse(row.Payload);
+                if (purged is not null)
+                {
+                    result.Add(new PendingListingState(row.Id, purged.ListingId, null, row.OccurredAt, PendingKind.Purged));
+                }
+
+                continue;
+            }
+
             var payload = ListingStateChangedV1.TryParse(row.Payload);
             if (payload is not null)
             {
@@ -39,10 +50,10 @@ internal sealed class EfListingStateOutboxStore(MainDbContext db) : IListingStat
         return result;
     }
 
-    /// <summary>The pending rows of both types, oldest first, one page (pinned by a query-shape test).</summary>
+    /// <summary>The pending rows of the three types, oldest first, one page (pinned by a query-shape test).</summary>
     internal IQueryable<OutboxMessage> PendingQuery() =>
         db.OutboxMessages.AsNoTracking()
-            .Where(message => message.DispatchedAt == null && (message.Type == OutboxWriter.ListingStateChangedType || message.Type == OutboxWriter.ListingErasedType))
+            .Where(message => message.DispatchedAt == null && (message.Type == OutboxWriter.ListingStateChangedType || message.Type == OutboxWriter.ListingErasedType || message.Type == OutboxWriter.ListingPurgedType))
             .OrderBy(message => message.OccurredAt)
             .Take(IListingStateOutboxStore.PageSize);
 

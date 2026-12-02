@@ -23,12 +23,12 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Tables_AreTheFifteenTablesInSchemaMain()
+    public void Model_Tables_AreTheSixteenTablesInSchemaMain()
     {
         var tables = DesignModel.GetRelationalModel().Tables.Where(table => !table.IsExcludedFromMigrations).Select(table => (table.Schema, table.Name)).ToList();
 
         tables.ShouldAllBe(table => table.Schema == "main");
-        tables.Select(table => table.Name).ShouldBe(["Authors", "ContactRequestListings", "ContactRequests", "EmailOutbox", "ListingAiSignals", "ListingPhotos", "ListingReports", "Listings", "MatchDismissals", "MatchNoticeCursor", "MatchNotices", "MatchSeen", "ModerationActions", "OutboxMessages", "PhotoFolderErasures"], ignoreOrder: true);
+        tables.Select(table => table.Name).ShouldBe(["Authors", "ContactRequestListings", "ContactRequests", "EmailOutbox", "ListingAiSignals", "ListingCreations", "ListingPhotos", "ListingReports", "Listings", "MatchDismissals", "MatchNoticeCursor", "MatchNotices", "MatchSeen", "ModerationActions", "OutboxMessages", "PhotoFolderErasures"], ignoreOrder: true);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class MainDbContextModelTests : IDisposable
             [
                 "CK_Listings_Type", "CK_Listings_Species", "CK_Listings_Status", "CK_Listings_Size", "CK_Listings_Collar",
                 "CK_Listings_CloseReason", "CK_Listings_StatusBeforeRemoval", "CK_Listings_RadiusMetres", "CK_Listings_SightingOnly",
-                "CK_Listings_WhereNow", "CK_Listings_WhereNowConsistency", "CK_Listings_ChipMatchSince",
+                "CK_Listings_WhereNow", "CK_Listings_WhereNowConsistency", "CK_Listings_ChipMatchSince", "CK_Listings_RetentionNotice",
             ],
             ignoreOrder: true);
         checks["CK_Listings_RadiusMetres"].ShouldBe("[RadiusMetres] BETWEEN 50 AND 10000");
@@ -240,10 +240,40 @@ public sealed class MainDbContextModelTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Data")]
-    public void Model_Entities_AreTheThirteenTablesAndTheKeylessSearchView()
+    public void Model_Entities_AreTheSixteenTablesAndTheKeylessSearchView()
     {
         DesignModel.GetEntityTypes().Select(type => type.ClrType).ShouldBe(
-            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(Main.Infrastructure.Erasure.PhotoFolderErasure), typeof(Main.Domain.Email.EmailOutboxItem), typeof(Main.Domain.ContactRequests.ContactRequest), typeof(Main.Domain.ContactRequests.ContactRequestListing), typeof(ListingSearchRow), typeof(Main.Domain.Matching.ListingAiSignal), typeof(Main.Domain.Matching.MatchDismissal), typeof(Main.Domain.Matching.MatchSeen), typeof(Main.Domain.MatchNotices.MatchNotice), typeof(Main.Domain.MatchNotices.MatchNoticeCursor)],
+            [typeof(Author), typeof(Listing), typeof(ListingPhoto), typeof(OutboxMessage), typeof(ListingReport), typeof(ModerationAction), typeof(Main.Infrastructure.Erasure.PhotoFolderErasure), typeof(Main.Domain.Email.EmailOutboxItem), typeof(Main.Domain.ContactRequests.ContactRequest), typeof(Main.Domain.ContactRequests.ContactRequestListing), typeof(ListingSearchRow), typeof(Main.Domain.Matching.ListingAiSignal), typeof(Main.Domain.Matching.MatchDismissal), typeof(Main.Domain.Matching.MatchSeen), typeof(Main.Domain.MatchNotices.MatchNotice), typeof(Main.Domain.MatchNotices.MatchNoticeCursor), typeof(ListingCreation)],
             ignoreOrder: true);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-5/S1")]
+    public void Model_RetentionColumnsAndIndexes_AreFilteredToTheRowsTheWorkerReads()
+    {
+        var retention = Entity<Listing>().GetIndexes().Single(i => i.GetDatabaseName() == "IX_Listings_RetentionDue");
+        retention.Properties.Select(p => p.Name).ShouldBe([nameof(Listing.RetentionDueAt)]);
+        retention.GetIncludeProperties().ShouldBe([nameof(Listing.AuthorId), nameof(Listing.RetentionNoticeAt)]);
+        retention.GetFilter().ShouldBe("[Status] = 2 AND [IsDeleted] = 0 AND [RetentionDueAt] IS NOT NULL");
+
+        var purge = Entity<Listing>().GetIndexes().Single(i => i.GetDatabaseName() == "IX_Listings_PurgeQueue");
+        purge.Properties.Select(p => p.Name).ShouldBe([nameof(Listing.DeletedAt)]);
+        purge.GetFilter().ShouldBe("[IsDeleted] = 1");
+
+        Entity<Listing>().FindProperty(nameof(Listing.RetentionDueAt)).ShouldNotBeNull().IsNullable.ShouldBeTrue();
+        Entity<Listing>().FindProperty(nameof(Listing.RetentionNoticeAt)).ShouldNotBeNull().IsNullable.ShouldBeTrue();
+        Entity<Listing>().GetCheckConstraints().Single(c => c.Name == "CK_Listings_RetentionNotice").Sql
+            .ShouldBe("[RetentionNoticeAt] IS NULL OR [RetentionDueAt] IS NOT NULL");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/NFR-Data")]
+    public void Model_ListingCreations_HasNoForeignKey_AndAnAuthorTimeIndex()
+    {
+        var ledger = Entity<ListingCreation>();
+
+        ledger.GetForeignKeys().ShouldBeEmpty("the ledger row must outlive the listing");
+        ledger.FindPrimaryKey().ShouldNotBeNull().Properties.Select(p => p.Name).ShouldBe([nameof(ListingCreation.ListingId)]);
+        ledger.GetIndexes().Single().Properties.Select(p => p.Name).ShouldBe([nameof(ListingCreation.AuthorId), nameof(ListingCreation.CreatedAt)]);
     }
 }

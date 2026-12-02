@@ -23,7 +23,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     private readonly Mock<IMainApiClient> _main = new();
     private readonly Mock<IAuthenticationService> _authentication = new();
-    private readonly DefaultHttpContext _http = new();
+    private readonly DefaultHttpContext _http = new() { User = VerifiedUser() };
 
     public ListingPagesTests()
     {
@@ -456,6 +456,67 @@ public sealed class ListingPagesTests : WebTestContext
 
         cut.Find("h1").TextContent.ShouldBe(heading);
         cut.Find("#type option[selected]").GetAttribute("value").ShouldBe(selected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-6/S2")]
+    public void New_UnverifiedSession_ShowsTheNoticeAndTheLink_InsteadOfTheForm()
+    {
+        _http.User = User();
+
+        var cut = RenderNew();
+
+        cut.Find("[data-verify-email]").TextContent.ShouldBe("Verify your e-mail address to publish a listing");
+        cut.Find("a[data-verify-link]").GetAttribute("href").ShouldBe("/account/email-verification");
+        cut.FindAll("form").ShouldBeEmpty();
+        cut.FindAll("button[type=submit]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-6/S2")]
+    public void New_SessionWithoutTheClaim_CountsAsNotVerified()
+    {
+        _http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], "test"));
+
+        RenderNew().FindAll("form").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-6/S1")]
+    public void New_VerifiedSession_ShowsTheForm_AndNoNotice()
+    {
+        var cut = RenderNew();
+
+        cut.FindAll("form").ShouldNotBeEmpty();
+        cut.FindAll("[data-verify-email]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-6/S2")]
+    public async Task New_MainAnswers403EmailNotVerified_ShowsTheSameNotice_AndKeepsNothingSent()
+    {
+        _main.Setup(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Failed(Failure(403, "email-not-verified")));
+        var cut = RenderNew();
+        Fill(InputOf(cut));
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("[data-verify-email]").TextContent.ShouldBe(UiText.PublishNeedsVerifiedEmail);
+        cut.Find("a[data-verify-link]").GetAttribute("href").ShouldBe("/account/email-verification");
+        _http.Response.StatusCode.ShouldBe(403);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-6/S3")]
+    public void New_AfterVerifying_TheRefreshedClaimShowsTheForm()
+    {
+        _http.User = User();
+        RenderNew().FindAll("form").ShouldBeEmpty();
+
+        _http.User = VerifiedUser();
+
+        RenderNew().FindAll("form").ShouldNotBeEmpty();
     }
 
     [Fact]

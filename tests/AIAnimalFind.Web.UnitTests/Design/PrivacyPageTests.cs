@@ -48,6 +48,10 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 1), "D3D3FA96203A89095F9BB477D05FD8F9CEC275D7F31790C0F14FB1DC465E8448"),
         // Same day (FEAT-026 security SEC-F26-03): the 24-hour promise is "normally"; if one of our services is down, as soon as it runs again.
         (new DateOnly(2026, 12, 1), "A5BFE379E1AD3B27F608959ECE31E36C5B16D21A358F186539B8A19525CEB439"),
+        // FEAT-028 revision 1: a deleted listing is purged within 24 hours (no more "stays hidden"), report comments go with it, publishing needs a verified address.
+        (new DateOnly(2026, 12, 2), "5D5937A65579EB8EC2DFD22F704AA22E0BC556E01145980FABEC238650A32637"),
+        // FEAT-028 security fix (SEC-F28-02, SEC-F28-04): moderators' own records (who, when, why) are kept, not "ids only"; the 48-hour creation record is named.
+        (new DateOnly(2026, 12, 2), "9B2E4C0066B4CE81828B4694445FEB3AB7614E8E17D31F0977B792631FFC8A09"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -185,8 +189,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 1 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("1 December 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 2 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("2 December 2026");
     }
 
     [Fact]
@@ -265,7 +269,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         // GET /api/listings/{id}/matches is the owner only; staff have their own endpoint.
         bullets.ShouldContain(b => b.StartsWith("The suggested matches of a listing are shown only to the person who published it, on that listing's page, and to staff.", StringComparison.Ordinal));
         // AiListing.Retention (30 days) and the tombstone purge.
-        bullets.ShouldContain("When a listing is closed or removed, its AI data is hidden at once and deleted 30 days later. When you delete a listing, its AI data is deleted shortly after.");
+        bullets.ShouldContain("When a listing is closed or removed, its AI data is hidden at once and deleted 30 days later. When you delete a listing, its AI data is normally deleted within 24 hours (as soon as our services run again if one is down).");
         // FEAT-026 / ADR-0038: account erasure reaches AiAnalysis (24 hours); the page says so and no longer asks users to write to us.
         bullets.ShouldContain("When you delete your account, the AI data of all your listings (the findings, the cleaned copy of your text, the vector and the match suggestions, including where your listings appeared in other people's suggestions) is normally deleted within 24 hours after your listings are erased; if one of our services is down, as soon as it runs again.");
         bullets.ShouldNotContain(b => b.Contains("does not yet delete", StringComparison.OrdinalIgnoreCase));
@@ -358,7 +362,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
         text.ShouldContain("They cannot see your e-mail address, the exact location or the chip number.");
         text.ShouldContain("Staff (Moderators and Admins) can also see the exact location, the chip number and your account e-mail address, and the e-mail addresses of people who reported a listing.");
-        text.ShouldContain("Deleting a single listing hides it at once and deletes its photos; its details, including the exact point and chip number, stay in our database, hidden, until you delete your account.");
+        text.ShouldContain("Deleting a single listing hides it at once and cannot be undone: its details, including the exact point and chip number, its photos and the matching data about it are deleted, normally within 24 hours (at most 30 days if one of our services is down; it finishes by itself as soon as the service runs again).");
+        text.ShouldNotContain("stay in our database, hidden, until you delete your account");
         text.ShouldContain("We use two cookies of our own, both needed for the site to work, and no others");
         text.ShouldContain("Backups can keep copies for up to 7 days.");
         text.ShouldContain("nothing expires by itself");

@@ -54,7 +54,7 @@ public interface IUserErasureStore
     /// <summary>Deletes the match data of the listings (FEAT-017): the dismissals made on them or about them, the seen markers and the AI signal rows. Returns the number of rows.</summary>
     Task<int> DeleteMatchDataAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
 
-    /// <summary>Hard-deletes every listing of the author (the photo rows go with them). Returns the number of rows.</summary>
+    /// <summary>Hard-deletes every listing of the author (the photo rows go with them) and the author's rows of the creation ledger (FEAT-028). Returns the number of listing rows.</summary>
     Task<int> DeleteListingsAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Removes the free-text comment of the reports the user filed on other listings.</summary>

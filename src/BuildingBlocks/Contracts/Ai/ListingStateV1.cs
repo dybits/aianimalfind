@@ -25,6 +25,13 @@ public sealed record ListingStateV1
     /// </summary>
     public const long ErasedVersion = long.MaxValue;
 
+    /// <summary>
+    /// The version of a <b>listing purge tombstone</b> (ADR-0039): a <c>Deleted</c> document with this version is written once, after Main has hard-deleted a
+    /// listing, and means "purge every AI datum of this listing without touching the author's call counters, then remove this document". It carries no
+    /// personal data. It is lower than <see cref="ErasedVersion"/>, so an account-erasure tombstone always outranks it.
+    /// </summary>
+    public const long PurgedVersion = long.MaxValue - 1;
+
     /// <summary>The contract version; readers ignore any value other than <see cref="CurrentSchemaVersion"/>.</summary>
     public required int SchemaVersion { get; init; }
 

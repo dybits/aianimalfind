@@ -285,7 +285,7 @@ public sealed class EmailVerificationClientTests
         UiText.VerificationAlreadyVerified.ShouldBe("Already verified");
         UiText.VerifyContactFirst.ShouldBe("Verify your e-mail first");
         UiText.VerifyContactToContact.ShouldBe("Verify your e-mail to contact other users");
-        UiText.VerificationBannerText.ShouldBe("Verify your e-mail to contact other users");
+        UiText.VerificationBannerText.ShouldBe("Verify your e-mail to publish listings and contact other users");
     }
 
     [Fact]

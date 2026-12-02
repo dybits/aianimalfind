@@ -11,4 +11,7 @@ public enum ReportResolution
 
     /// <summary>A moderator dismissed the reports; the listing stayed.</summary>
     Dismissed = 3,
+
+    /// <summary>The listing was deleted for good (FEAT-028) while the report was open; nothing was decided about the report itself.</summary>
+    ListingDeleted = 4,
 }

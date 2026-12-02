@@ -233,6 +233,10 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "MessageId" }, "UX_EmailOutbox_MessageId")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "RecipientUserId" }, "UX_EmailOutbox_RetentionPerRecipient")
+                        .IsUnique()
+                        .HasFilter("[Kind] = 60 AND [FailedAt] IS NULL");
+
                     b.ToTable("EmailOutbox", "main", t =>
                         {
                             t.HasCheckConstraint("CK_EmailOutbox_KindRefs", "([Kind] IN (50, 51) AND [MatchNoticeId] IS NOT NULL AND [ContactRequestId] IS NULL AND [CounterpartUserId] IS NULL) OR ([Kind] NOT IN (50, 51) AND [MatchNoticeId] IS NULL)");
@@ -311,6 +315,12 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RemovedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("RetentionDueAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("RetentionNoticeAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<bool>("SightingOnly")
                         .HasColumnType("bit");
 
@@ -370,6 +380,14 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "Type", "Species", "OccurredOn" }, "IX_Listings_Public_Type_Species_OccurredOn")
                         .HasFilter("[Status] = 1 AND [IsDeleted] = 0");
 
+                    b.HasIndex(new[] { "DeletedAt" }, "IX_Listings_PurgeQueue")
+                        .HasFilter("[IsDeleted] = 1");
+
+                    b.HasIndex(new[] { "RetentionDueAt" }, "IX_Listings_RetentionDue")
+                        .HasFilter("[Status] = 2 AND [IsDeleted] = 0 AND [RetentionDueAt] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "RetentionDueAt" }, "IX_Listings_RetentionDue"), new[] { "AuthorId", "RetentionNoticeAt" });
+
                     b.ToTable("Listings", "main", t =>
                         {
                             t.HasCheckConstraint("CK_Listings_ChipMatchSince", "[ChipMatchSince] IS NULL OR [ChipNumber] IS NOT NULL");
@@ -379,6 +397,8 @@ namespace Main.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Listings_Collar", "[Collar] IN (1, 2, 3)");
 
                             t.HasCheckConstraint("CK_Listings_RadiusMetres", "[RadiusMetres] BETWEEN 50 AND 10000");
+
+                            t.HasCheckConstraint("CK_Listings_RetentionNotice", "[RetentionNoticeAt] IS NULL OR [RetentionDueAt] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Listings_SightingOnly", "[SightingOnly] = 0 OR [Type] = 2");
 
@@ -396,6 +416,24 @@ namespace Main.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Listings_WhereNowConsistency", "([WhereNow] IS NULL AND [WhereNowName] IS NULL AND ([Type] = 1 OR [SightingOnly] = 1)) OR ([Type] = 2 AND [SightingOnly] = 0 AND (([WhereNow] = 1 AND [WhereNowName] IS NULL) OR ([WhereNow] IN (2, 3) AND [WhereNowName] IS NOT NULL AND LEN([WhereNowName]) BETWEEN 2 AND 100)))");
                         });
+                });
+
+            modelBuilder.Entity("Main.Domain.Listings.ListingCreation", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("ListingId");
+
+                    b.HasIndex(new[] { "AuthorId", "CreatedAt" }, "IX_ListingCreations_Author_CreatedAt");
+
+                    b.ToTable("ListingCreations", "main");
                 });
 
             modelBuilder.Entity("Main.Domain.Listings.ListingPhoto", b =>
@@ -609,7 +647,7 @@ namespace Main.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ListingReports_Reason", "[Reason] IN (1, 2, 3, 4)");
 
-                            t.HasCheckConstraint("CK_ListingReports_Resolution", "[Resolution] IS NULL OR [Resolution] IN (1, 2, 3)");
+                            t.HasCheckConstraint("CK_ListingReports_Resolution", "[Resolution] IS NULL OR [Resolution] IN (1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_ListingReports_Resolved", "([ResolvedAt] IS NULL AND [Resolution] IS NULL) OR ([ResolvedAt] IS NOT NULL AND [Resolution] IS NOT NULL)");
                         });
@@ -892,12 +930,6 @@ namespace Main.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Main.Domain.Moderation.ListingReport", b =>
                 {
-                    b.HasOne("Main.Domain.Listings.Listing", null)
-                        .WithMany()
-                        .HasForeignKey("ListingId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
                     b.HasOne("Main.Domain.Authors.Author", null)
                         .WithMany()
                         .HasForeignKey("ReporterId")

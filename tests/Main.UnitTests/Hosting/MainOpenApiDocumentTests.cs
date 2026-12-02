@@ -282,7 +282,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     {
         var statuses = Operation("/api/listings", "post")["responses"]!.AsObject().Select(pair => pair.Key).ToList();
 
-        statuses.ShouldBe(["201", "400", "401", "409", "413", "415", "429", "503"], ignoreOrder: true);
+        statuses.ShouldBe(["201", "400", "401", "403", "409", "413", "415", "429", "503"], ignoreOrder: true);
         Operation("/api/listings", "post")["responses"]!["409"]!["content"]!["application/problem+json"]!["examples"]!.AsObject()
             .Select(pair => pair.Key).ShouldBe(["ActiveListingLimit", "TryAgain"], ignoreOrder: true);
         Operation("/api/listings", "post")["responses"]!["429"]!["content"]!["application/problem+json"]!["examples"]!.AsObject()

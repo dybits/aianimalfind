@@ -12,6 +12,13 @@ internal sealed class EfReportRepository(MainDbContext db) : IReportRepository
         db.ListingReports.Add(report);
     }
 
+    public async Task<bool> LockActiveListingAsync(Guid listingId, CancellationToken cancellationToken) =>
+        (await ListingStatusLock(listingId).ToListAsync(cancellationToken)).Contains(true);
+
+    /// <summary>The row lock and the answer in one statement: 1 for an Active listing that is not deleted, 0 for any other; no row, no result. The id is a parameter.</summary>
+    internal IQueryable<bool> ListingStatusLock(Guid listingId) =>
+        db.Database.SqlQuery<bool>($"SELECT CAST(CASE WHEN [Status] = 1 AND [IsDeleted] = 0 THEN 1 ELSE 0 END AS bit) AS [Value] FROM [main].[Listings] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {listingId}");
+
     public Task<bool> ExistsAsync(Guid listingId, Guid reporterId, CancellationToken cancellationToken) =>
         db.ListingReports.AsNoTracking().AnyAsync(report => report.ListingId == listingId && report.ReporterId == reporterId, cancellationToken);
 

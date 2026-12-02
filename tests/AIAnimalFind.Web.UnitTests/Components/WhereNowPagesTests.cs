@@ -26,7 +26,7 @@ public sealed class WhereNowPagesTests : WebTestContext
 
     private readonly Mock<IMainApiClient> _main = new();
     private readonly Mock<IAuthenticationService> _authentication = new();
-    private readonly DefaultHttpContext _http = new();
+    private readonly DefaultHttpContext _http = new() { User = VerifiedUser() };
 
     public WhereNowPagesTests()
     {

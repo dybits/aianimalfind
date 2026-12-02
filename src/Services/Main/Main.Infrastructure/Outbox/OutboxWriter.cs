@@ -15,6 +15,9 @@ internal sealed class OutboxWriter(MainDbContext db) : IOutbox
     internal const string ListingStateChangedType = "ListingStateChangedV1";
     internal const string ListingErasedType = nameof(ListingErasedV1);
 
+    /// <summary>The outbox type of the purge tombstone request (FEAT-028): Main-internal, the payload names the listing only.</summary>
+    internal const string ListingPurgedType = "ListingPurgedV1";
+
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
     public void AddListingStateChanged(Guid listingId, DateTimeOffset occurredAt)
@@ -30,12 +33,49 @@ internal sealed class OutboxWriter(MainDbContext db) : IOutbox
         db.OutboxMessages.Add(new OutboxMessage(Guid.CreateVersion7(occurredAt), ListingStateChangedType, JsonSerializer.Serialize(payload, _json), occurredAt));
     }
 
+    /// <summary>
+    /// Adds the request for the purge tombstone of a listing that was just deleted for good (FEAT-028, ADR-0039). Saved by the same <c>SaveChanges</c> as the purge; the
+    /// dispatcher turns it into a <c>Deleted</c> document at <c>PurgedVersion</c>. It carries the listing id only.
+    /// </summary>
+    public void AddListingPurged(Guid listingId, DateTimeOffset occurredAt)
+    {
+        if (listingId == Guid.Empty)
+        {
+            throw new ArgumentException("The listing id must not be empty.", nameof(listingId));
+        }
+
+        var payload = new ListingPurgedV1(listingId, occurredAt);
+        db.OutboxMessages.Add(new OutboxMessage(Guid.CreateVersion7(occurredAt), ListingPurgedType, JsonSerializer.Serialize(payload, _json), occurredAt));
+    }
+
     public void AddListingErased(Guid listingId, DateTimeOffset occurredAt)
     {
         // Carries the listing id only (FEAT-010): no author, location or text.
         var message = new ListingErasedV1(Guid.CreateVersion7(occurredAt), occurredAt, listingId);
 
         db.OutboxMessages.Add(new OutboxMessage(message.MessageId, ListingErasedType, JsonSerializer.Serialize(message, _json), occurredAt));
+    }
+}
+
+/// <summary>The payload of an outbox row of type <c>ListingPurgedV1</c> (internal to Main, FEAT-028): the listing id and the time only.</summary>
+/// <param name="ListingId">The listing that was deleted for good.</param>
+/// <param name="OccurredAt">When it was purged.</param>
+internal sealed record ListingPurgedV1(Guid ListingId, DateTimeOffset OccurredAt)
+{
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Reads a payload; <see langword="null"/> when it is not a valid <c>ListingPurgedV1</c>.</summary>
+    public static ListingPurgedV1? TryParse(string payload)
+    {
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<ListingPurgedV1>(payload, _json);
+            return parsed is not null && parsed.ListingId != Guid.Empty ? parsed : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }
 

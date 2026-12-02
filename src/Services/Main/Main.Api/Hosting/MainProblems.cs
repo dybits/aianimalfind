@@ -91,6 +91,13 @@ internal static class MainProblems
         detail: "Verify your e-mail address to contact other users.",
         type: TypeOf(EmailNotVerifiedCode));
 
+    /// <summary>Publishing a listing needs a verified e-mail address (FEAT-028, US-6): the same code and title, a detail that names the action.</summary>
+    public static ProblemHttpResult EmailNotVerifiedForPublishing() => TypedResults.Problem(
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "Verify your e-mail first",
+        detail: "Verify your e-mail address to publish a listing.",
+        type: TypeOf(EmailNotVerifiedCode));
+
     /// <summary>The 404 of a resource that is hidden by a stable code (<c>contact-request-not-found</c>); the same body for unknown and foreign.</summary>
     public static ProblemHttpResult NotFound(string code) => TypedResults.Problem(
         statusCode: StatusCodes.Status404NotFound,

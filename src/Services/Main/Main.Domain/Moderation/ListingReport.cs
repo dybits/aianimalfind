@@ -2,7 +2,7 @@ namespace Main.Domain.Moderation;
 
 /// <summary>
 /// A report of one listing by one signed-in user (US-6). One user can report a listing once. The reporter is visible to staff only.
-/// A report is open until a moderator removes, restores or dismisses; it is never deleted.
+/// A report is open until a moderator removes, restores or dismisses it, or the listing is deleted for good; the row itself is never deleted.
 /// </summary>
 public sealed class ListingReport
 {
@@ -68,6 +68,16 @@ public sealed class ListingReport
         }
 
         return new ListingReport(id, listingId, reporterId, reason, trimmed, now);
+    }
+
+    /// <summary>
+    /// The listing was deleted for good (FEAT-028): the reporter's comment is erased and an open report ends as <see cref="ReportResolution.ListingDeleted"/>.
+    /// The row itself stays (ids, reason code and times only). Calling it again changes nothing.
+    /// </summary>
+    public void ScrubForPurge(DateTimeOffset now)
+    {
+        Comment = null;
+        Resolve(ReportResolution.ListingDeleted, now);
     }
 
     /// <summary>Resolves an open report. Resolving a report that is already resolved changes nothing (the first resolution stands).</summary>

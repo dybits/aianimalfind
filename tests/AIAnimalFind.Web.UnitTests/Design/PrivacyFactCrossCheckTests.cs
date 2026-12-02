@@ -122,11 +122,12 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
     [Trait("AC", "FEAT-015/Q-B")]
     public void DeleteListingWarning_AndPrivacyPage_AgreeOnWhatASingleDeleteDoes()
     {
-        // The warning promises exactly what the page promises: hidden at once, photo files deleted, text stays hidden until the account goes.
-        UiText.DeleteWarning.ShouldContain("removes the listing from the site");
-        UiText.DeleteWarning.ShouldContain("deletes its photo files");
-        UiText.DeleteWarning.ShouldContain("details, including the exact point and chip number, stay hidden until you delete your account");
-        PageText().ShouldContain("Deleting a single listing hides it at once and deletes its photos; its details, including the exact point and chip number, stay in our database, hidden, until you delete your account.");
+        // The warning promises what the page promises (FEAT-028): final, listing and photos deleted, reports and moderation records stay without the author's data.
+        UiText.DeleteWarning.ShouldContain("This cannot be undone");
+        UiText.DeleteWarning.ShouldContain("Your listing and photos are deleted");
+        UiText.DeleteWarning.ShouldContain("reports keep only ids and a reason code, and moderators' own records of their actions stay");
+        PageText().ShouldContain("Deleting a single listing hides it at once and cannot be undone: its details, including the exact point and chip number, its photos and the matching data about it are deleted, normally within 24 hours (at most 30 days if one of our services is down; it finishes by itself as soon as the service runs again).");
+        PageText().ShouldContain("the report records keep only ids, a reason code and the times, and the records moderators made of their own actions (who acted, when and why) are kept");
     }
 
     [Fact]

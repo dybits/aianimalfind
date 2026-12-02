@@ -145,7 +145,7 @@ public sealed class EmailPreferencesHandlerTests
         var ledger = new Mock<IMatchNoticeStore>(MockBehavior.Strict);
         ledger.Setup(l => l.DeleteForListingAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync(2);
         var handler = new DeleteListingHandler(
-            fixture.UnitOfWork.Object, fixture.Listings.Object, fixture.Lifecycle.Object, fixture.Store.Object, fixture.Outbox.Object, fixture.Signal.Object, fixture.FanOut(), fixture.Time, new FakeLogger<DeleteListingHandler>(), ledger.Object);
+            fixture.UnitOfWork.Object, fixture.Listings.Object, fixture.Lifecycle.Object, fixture.Outbox.Object, fixture.Signal.Object, fixture.FanOut(), fixture.Time, new FakeLogger<DeleteListingHandler>(), ledger.Object);
 
         var result = await handler.HandleAsync(new DeleteListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId), Ct);
 

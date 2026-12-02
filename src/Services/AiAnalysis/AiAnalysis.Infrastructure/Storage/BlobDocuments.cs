@@ -74,7 +74,10 @@ internal sealed class BlobListingStateReader(BlobContainerClient container) : IL
         try
         {
             var properties = (await container.GetBlobClient(blobName).GetPropertiesAsync(cancellationToken: cancellationToken)).Value;
-            return StateBlobVersion.Of(properties.Metadata) == ListingStateV1.ErasedVersion ? StateExistence.Erased : StateExistence.Present;
+            var version = StateBlobVersion.Of(properties.Metadata);
+            return version == ListingStateV1.ErasedVersion ? StateExistence.Erased
+                : version >= ListingStateV1.PurgedVersion ? StateExistence.Purged
+                : StateExistence.Present;
         }
         catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
         {
@@ -124,7 +127,7 @@ internal sealed class BlobListingStateRemover(BlobContainerClient container) : I
     }
 }
 
-/// <summary>Lists the erasure tombstones of <c>listing-state</c> by their <c>version</c> metadata (no download, no database). The whole container is paged through (names and metadata only, no cap): a cap would leave the same tail unseen every day.</summary>
+/// <summary>Lists the erasure and purge tombstones (<c>version</c> at least <see cref="ListingStateV1.PurgedVersion"/>) of <c>listing-state</c> by their <c>version</c> metadata (no download, no database). The whole container is paged through (names and metadata only, no cap): a cap would leave the same tail unseen every day.</summary>
 internal sealed class BlobErasureTombstoneLister(BlobContainerClient container) : IErasureTombstoneLister
 {
     public async Task<ErasureTombstoneList> ListAsync(CancellationToken cancellationToken)
@@ -132,7 +135,7 @@ internal sealed class BlobErasureTombstoneLister(BlobContainerClient container) 
         var names = new List<string>();
         await foreach (var item in container.GetBlobsAsync(BlobTraits.Metadata, BlobStates.None, prefix: null, cancellationToken))
         {
-            if (StateDocumentRules.IsStateBlobName(item.Name) && StateBlobVersion.Of(item.Metadata) == ListingStateV1.ErasedVersion)
+            if (StateDocumentRules.IsStateBlobName(item.Name) && StateBlobVersion.Of(item.Metadata) >= ListingStateV1.PurgedVersion)
             {
                 names.Add(item.Name);
             }

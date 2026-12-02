@@ -12,6 +12,9 @@ internal sealed class EfListingRepository(MainDbContext db) : IListingRepository
 
         // The photos are reached through the aggregate: adding the root tracks them as new rows too.
         db.Listings.Add(listing);
+
+        // FEAT-028: the creation ledger the daily cap counts is written by the same save, so a deleted listing still counts for 24 hours.
+        db.ListingCreations.Add(ListingCreation.Record(listing.Id, listing.AuthorId, listing.CreatedAt));
     }
 
     public Task<Listing?> GetForUpdateAsync(Guid listingId, CancellationToken cancellationToken) =>

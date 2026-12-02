@@ -22,6 +22,14 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
     internal const string ChipMatchIndex = "IX_Listings_ChipMatch";
     internal const string ChipMatchFilter = "[ChipNumber] IS NOT NULL";
 
+    /// <summary>The retention job's lookup (FEAT-028): Closed, not deleted listings that have a deletion date.</summary>
+    internal const string RetentionDueIndex = "IX_Listings_RetentionDue";
+    internal const string RetentionDueFilter = "[Status] = 2 AND [IsDeleted] = 0 AND [RetentionDueAt] IS NOT NULL";
+
+    /// <summary>The purge queue (FEAT-028): the soft-deleted rows waiting to be deleted for good, oldest first.</summary>
+    internal const string PurgeQueueIndex = "IX_Listings_PurgeQueue";
+    internal const string PurgeQueueFilter = "[IsDeleted] = 1";
+
     /// <summary>The spatial index on the public point; created by raw SQL in the migration because EF Core cannot create spatial indexes.</summary>
     internal const string PublicLocationSpatialIndex = "SIX_Listings_PublicLocation";
 
@@ -52,6 +60,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
                 table.HasCheckConstraint("CK_Listings_WhereNow", "[WhereNow] IS NULL OR [WhereNow] IN (1, 2, 3)");
                 table.HasCheckConstraint("CK_Listings_WhereNowConsistency", WhereNowConsistency);
                 table.HasCheckConstraint("CK_Listings_ChipMatchSince", "[ChipMatchSince] IS NULL OR [ChipNumber] IS NOT NULL");
+                table.HasCheckConstraint("CK_Listings_RetentionNotice", "[RetentionNoticeAt] IS NULL OR [RetentionDueAt] IS NOT NULL");
             });
 
         builder.HasKey(listing => listing.Id);
@@ -85,6 +94,8 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
 
         builder.Property(listing => listing.CloseReason).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.ClosedAt);
+        builder.Property(listing => listing.RetentionDueAt);
+        builder.Property(listing => listing.RetentionNoticeAt);
         builder.Property(listing => listing.StatusBeforeRemoval).HasConversion<byte?>().HasColumnType("tinyint");
         builder.Property(listing => listing.RemovalReason).HasMaxLength(500);
         builder.Property(listing => listing.RemovedAt);
@@ -93,7 +104,7 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         builder.Property(listing => listing.UpdatedAt);
         builder.Property(listing => listing.Version).IsRowVersion();
 
-        // Soft delete only: a listing is never removed with its author or photos.
+        // A listing is soft-deleted first and deleted for good by the purge worker (FEAT-028); its photo rows go with it. The author link never cascades.
         builder.HasOne<Author>()
             .WithMany()
             .HasForeignKey(listing => listing.AuthorId)
@@ -117,6 +128,14 @@ internal sealed class ListingConfiguration : IEntityTypeConfiguration<Listing>
         // My listings, and the daily and active caps.
         builder.HasIndex(listing => new { listing.AuthorId, listing.CreatedAt }, AuthorCreatedAtIndex)
             .IncludeProperties(listing => new { listing.Status, listing.IsDeleted });
+
+        // FEAT-028: the retention job reads only Closed listings with a date; the purge worker reads only the soft-deleted rows.
+        builder.HasIndex(listing => listing.RetentionDueAt, RetentionDueIndex)
+            .IncludeProperties(listing => new { listing.AuthorId, listing.RetentionNoticeAt })
+            .HasFilter(RetentionDueFilter);
+
+        builder.HasIndex(listing => listing.DeletedAt, PurgeQueueIndex)
+            .HasFilter(PurgeQueueFilter);
 
         // The chip lookup, the hold check, the fan-out and the badge: one seek on (chip, type), everything else covered.
         builder.HasIndex(listing => new { listing.ChipNumber, listing.Type }, ChipMatchIndex)

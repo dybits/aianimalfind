@@ -240,7 +240,7 @@ public sealed class ManageEndpointsTests : IDisposable
     {
         var stored = ManageListingFixture.StoredListing(photos: 1);
         _fixture.WithTransaction(stored).WithDeletes();
-        var handler = new DeleteListingHandler(_fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Store.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.FanOut(), _fixture.Time, new FakeLogger<DeleteListingHandler>());
+        var handler = new DeleteListingHandler(_fixture.UnitOfWork.Object, _fixture.Listings.Object, _fixture.Lifecycle.Object, _fixture.Outbox.Object, _fixture.Signal.Object, _fixture.FanOut(), _fixture.Time, new FakeLogger<DeleteListingHandler>());
 
         var first = await ManageListingEndpoints.DeleteAsync(ListingBuilder.ListingId, MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);
         var second = await ManageListingEndpoints.DeleteAsync(ListingBuilder.ListingId, MultipartRequest.Principal(), handler, TestContext.Current.CancellationToken);

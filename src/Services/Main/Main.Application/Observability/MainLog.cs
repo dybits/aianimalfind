@@ -1,3 +1,4 @@
+using Main.Application.Listings.Retention;
 using Microsoft.Extensions.Logging;
 
 namespace Main.Application.Observability;
@@ -231,4 +232,34 @@ public static partial class MainLog
     /// <summary>A user changed the AI-match e-mail choice (user id and the new value).</summary>
     [LoggerMessage(EventId = 8837, Level = LogLevel.Information, Message = "User {UserId} set AI-match e-mails to {Enabled}.")]
     public static partial void AiMatchEmailsChanged(ILogger logger, Guid userId, bool enabled);
+
+    /// <summary>Publishing a listing was refused because the caller's e-mail address is not verified (user id only; FEAT-028, US-6).</summary>
+    [LoggerMessage(EventId = 8838, Level = LogLevel.Information, Message = "Listing create by {UserId} refused: the e-mail address is not verified.")]
+    public static partial void ListingCreateRefusedEmailNotVerified(ILogger logger, Guid userId);
+
+    // Listing purge and retention (FEAT-028, EventIds 8840-8849). Ids, counts and codes only: never a title, a text, an address or a coordinate.
+
+    /// <summary>A soft-deleted listing was deleted for good (id and a reason label).</summary>
+    [LoggerMessage(EventId = 8840, Level = LogLevel.Information, Message = "Listing {ListingId} purged ({Reason}).")]
+    public static partial void ListingPurged(ILogger logger, Guid listingId, DeletionReason reason);
+
+    /// <summary>The purge of one listing failed; it stays in the queue (id and exception type only).</summary>
+    [LoggerMessage(EventId = 8841, Level = LogLevel.Error, Message = "Purging listing {ListingId} failed ({ExceptionType}).")]
+    public static partial void ListingPurgeFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    /// <summary>A purge pass finished (counts and duration only).</summary>
+    [LoggerMessage(EventId = 8846, Level = LogLevel.Information, Message = "Purge pass: {Purged} purged, {Failed} failed, {DurationMs} ms.")]
+    public static partial void PurgePassDone(ILogger logger, int purged, int failed, long durationMs);
+
+    /// <summary>A pass stopped before the queue was empty because its time budget was used up.</summary>
+    [LoggerMessage(EventId = 8847, Level = LogLevel.Warning, Message = "The purge pass reached its time budget of {BudgetSeconds} s; the rest waits for the next pass.")]
+    public static partial void PurgePassCutOff(ILogger logger, double budgetSeconds);
+
+    /// <summary>Report rows of listings that no longer exist were scrubbed on the way (the report/delete race backstop; a count only).</summary>
+    [LoggerMessage(EventId = 8848, Level = LogLevel.Information, Message = "{Count} orphan reports scrubbed of their comments.")]
+    public static partial void OrphanReportsScrubbed(ILogger logger, int count);
+
+    /// <summary>Rows of the creation ledger older than the keep time were deleted (a count only).</summary>
+    [LoggerMessage(EventId = 8849, Level = LogLevel.Information, Message = "{Count} creation ledger rows pruned.")]
+    public static partial void CreationLedgerPruned(ILogger logger, int count);
 }

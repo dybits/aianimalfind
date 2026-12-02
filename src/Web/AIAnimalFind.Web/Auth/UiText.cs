@@ -250,7 +250,11 @@ internal static class UiText
     public const string OnlyClosedCanBeReopened = "Only a closed listing can be reopened.";
     public const string ManageUnavailable = "This is temporarily unavailable. Please try again in a moment.";
     public const string CloseReasonRequired = "Choose a reason.";
-    public const string DeleteWarning = "Deleting removes the listing from the site and deletes its photo files. Its details, including the exact point and chip number, stay hidden until you delete your account. This cannot be undone.";
+    public const string DeleteWarning = "This cannot be undone. Your listing and photos are deleted; reports keep only ids and a reason code, and moderators' own records of their actions stay.";
+
+    // Publishing needs a verified e-mail address (FEAT-028, US-6): the same notice style and link as the contact form.
+    public const string PublishNeedsVerifiedEmail = "Verify your e-mail address to publish a listing";
+    public const string PublishVerifyLinkText = "Verify your e-mail";
 
     // Reports (US-6).
     public const string ReportThanks = "Thank you, a moderator will review this";
@@ -446,7 +450,7 @@ internal static class UiText
     public const string DeletedUser = "deleted user";
 
     // FEAT-013 e-mail verification (wording of the approved story). The address is only ever shown masked.
-    public const string VerificationBannerText = "Verify your e-mail to contact other users";
+    public const string VerificationBannerText = "Verify your e-mail to publish listings and contact other users";
     public const string VerificationBannerLink = "Verify now";
     public const string VerificationHeading = "Verify your e-mail";
     public const string VerificationAlreadyVerified = "Already verified";
