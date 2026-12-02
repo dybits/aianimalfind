@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Main.Api.Features.Listings;
 using Main.Application.Listings.Mine;
 using Main.Domain.Listings;
 
@@ -17,7 +18,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 
         return new MyListingsPageResponse(
             [.. view.Items.Select(item => new MyListingSummaryResponse(
-                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason, item.SightingOnly, item.WhereNowKind, item.NewMatchCount))],
+                item.Id, item.Title, item.Type, item.Species, item.Status, item.AreaText, item.OccurredOn, item.CloseReason, item.ThumbnailPhotoId, item.CreatedAt, item.RemovalReason, item.SightingOnly, item.WhereNowKind, item.NewMatchCount, RetentionResponse.Of(item.Status, item.RetentionDueAt, item.RetentionNoticeAt)))],
             view.Page,
             view.PageSize,
             view.Total);
@@ -39,6 +40,7 @@ internal sealed record MyListingsPageResponse(IReadOnlyList<MyListingSummaryResp
 /// <param name="SightingOnly">Found only: the finder saw the animal but did not take it (the UI label is "Sighting - not in custody").</param>
 /// <param name="WhereNowKind">Found listings that are not a sighting: WithFinder, Shelter or VetClinic. Absent for Lost listings and sightings.</param>
 /// <param name="NewMatchCount">How many live, not dismissed chip matches are newer than the last time the author looked at the matches of this listing (0 for a listing that is not Active or has no chip match). AI suggestions are not counted.</param>
+/// <param name="Retention">Closed listings with a deletion date only (FEAT-028): when the listing is deleted automatically and whether the warning e-mail was sent.</param>
 internal sealed record MyListingSummaryResponse(
     Guid Id,
     string Title,
@@ -53,4 +55,5 @@ internal sealed record MyListingSummaryResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RemovalReason = null,
     bool SightingOnly = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WhereNowKind? WhereNowKind = null,
-    int NewMatchCount = 0);
+    int NewMatchCount = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RetentionResponse? Retention = null);

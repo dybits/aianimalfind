@@ -51,6 +51,7 @@ internal static class ListingResponseMapper
             author is null ? null : Convert.ToBase64String(author.Version),
             staff?.AuthorEmail,
             view.Contactable,
-            view.ChipMatchFound);
+            view.ChipMatchFound,
+            author is null ? null : RetentionResponse.Of(view.Status, author.RetentionDueAt, author.RetentionNoticeAt));
     }
 }

@@ -69,7 +69,9 @@ public sealed record AuthorOnlyRow(
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
     byte[] Version,
-    int RadiusMetres = 0);
+    int RadiusMetres = 0,
+    DateTimeOffset? RetentionDueAt = null,
+    DateTimeOffset? RetentionNoticeAt = null);
 
 /// <summary>What decides whether a photo may be served.</summary>
 public sealed record PhotoAccessRow(Guid AuthorId, ListingStatus Status, bool IsDeleted);
@@ -89,7 +91,9 @@ public sealed record MyListingRow(
     string? RemovalReason = null,
     bool SightingOnly = false,
     WhereNowKind? WhereNowKind = null,
-    int NewMatchCount = 0);
+    int NewMatchCount = 0,
+    DateTimeOffset? RetentionDueAt = null,
+    DateTimeOffset? RetentionNoticeAt = null);
 
 /// <summary>A page of <see cref="MyListingRow"/> and the total number of the author's listings.</summary>
 public sealed record MyListingsPage(IReadOnlyList<MyListingRow> Items, int Total);

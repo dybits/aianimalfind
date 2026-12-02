@@ -48,7 +48,9 @@ public sealed record AuthorOnlyView(
     string? RemovalReason,
     DateTimeOffset? RemovedAt,
     byte[] Version,
-    int RadiusMetres = 0);
+    int RadiusMetres = 0,
+    DateTimeOffset? RetentionDueAt = null,
+    DateTimeOffset? RetentionNoticeAt = null);
 
 /// <summary>What only staff see of a listing (never the version: that is the author's). The author's email is personal data: never logged.</summary>
 public sealed record StaffOnlyView(
@@ -93,7 +95,9 @@ public static class ListingViews
                 authorOnly.RemovalReason,
                 authorOnly.RemovedAt,
                 authorOnly.Version,
-                authorOnly.RadiusMetres));
+                authorOnly.RadiusMetres,
+                authorOnly.RetentionDueAt,
+                authorOnly.RetentionNoticeAt));
     }
 
     /// <summary>The staff view: the public row plus the exact location, the chip number, the removal and the author's email.</summary>
@@ -154,7 +158,9 @@ public static class ListingViews
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.RadiusMetres),
+                listing.RadiusMetres,
+                listing.RetentionDueAt,
+                listing.RetentionNoticeAt),
             WhereNow: listing.WhereNow,
             WhereNowName: listing.WhereNowName);
     }

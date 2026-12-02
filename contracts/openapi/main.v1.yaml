@@ -5639,6 +5639,11 @@ components:
           type: boolean
           description: 'Create and edit only (always present there): true when the saved chip number matches a live listing of the opposite type by another author. One shape for every outcome: false for no chip, a short chip, no match or a failed lookup. Absent in every other response.'
           nullable: true
+        retention:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/RetentionResponse'
+          nullable: true
       description: "A listing as the caller may see it. The public shape (every visitor and every signed-in user who is not the author) has no member\r\nof the author-only group: those members are absent from the JSON, not null. Never contains the author id or account email, the\r\nexact location (except for the author), a chip number (except for the author) or any contact detail."
     ListingMatchesResponse:
       required:
@@ -6005,6 +6010,11 @@ components:
           description: How many live, not dismissed chip matches are newer than the last time the author looked at the matches of this listing (0 for a listing that is not Active or has no chip match). AI suggestions are not counted.
           format: int32
           default: 0
+        retention:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/RetentionResponse'
+          nullable: true
       description: One of the caller's listings.
     PhotoResponse:
       required:
@@ -6112,6 +6122,20 @@ components:
         - null
       type: string
       nullable: true
+    RetentionResponse:
+      required:
+        - deleteOn
+        - noticeSent
+      type: object
+      properties:
+        deleteOn:
+          type: string
+          description: The day (UTC) the listing is deleted at the earliest; after the warning e-mail it is at least seven days after the e-mail.
+          format: date
+        noticeSent:
+          type: boolean
+          description: 'True once the warning e-mail was sent (or could not be sent): the page then also says how to keep the listing.'
+      description: When a Closed listing is deleted automatically (FEAT-028, US-2). Author only.
     Species:
       enum:
         - Dog

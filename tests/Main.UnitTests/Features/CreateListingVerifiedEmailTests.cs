@@ -262,4 +262,22 @@ public sealed class CreateListingVerifiedEmailTests : IAsyncLifetime
         committed["paths"]![path]![method]!["responses"]!.AsObject().Select(pair => pair.Key)
             .ShouldBe(_document["paths"]![path]![method]!["responses"]!.AsObject().Select(pair => pair.Key), ignoreOrder: true);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/NFR-OpenApi")]
+    public void OpenApi_TheRetentionBlock_IsDocumentedOnTheDetailsAndOnMyListings_AndInTheCommittedContract()
+    {
+        var committed = JsonNode.Parse(File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "contracts", "openapi", "main.v1.json"))))!;
+
+        foreach (var document in new[] { _document, committed })
+        {
+            var schemas = document["components"]!["schemas"]!;
+            schemas["ListingDetailsResponse"]!["properties"]!["retention"].ShouldNotBeNull();
+            schemas["MyListingSummaryResponse"]!["properties"]!["retention"].ShouldNotBeNull();
+            var block = schemas["RetentionResponse"]!;
+            block["required"]!.AsArray().Select(node => node!.GetValue<string>()).ShouldBe(["deleteOn", "noticeSent"], ignoreOrder: true);
+            block["properties"]!["deleteOn"]!["format"]!.GetValue<string>().ShouldBe("date");
+            block["description"]!.GetValue<string>().ShouldContain("Author only");
+        }
+    }
 }
