@@ -259,7 +259,7 @@
           "Listings"
         ],
         "summary": "Publish a listing",
-        "description": "Creates a listing for the signed-in user. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species (Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed (60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23 after spaces and dashes are removed; at most 64 characters as typed), collar (Yes, No, Unknown) and sightingOnly (true for a Found listing where the animal was only seen), whereNow (WithFinder, Shelter or VetClinic; required for a Found listing that is not a sighting, refused for Lost and for a sighting) and whereNowName (the public shelter or clinic name), plus up to 5 files in the field photos (JPEG, PNG or WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones count) and have 20 Active listings. Listings carry no contact details (the old showEmail, showPhone and phone fields are ignored). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...). The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo. The response member chipMatchFound is always present on this operation: true means the saved chip number (9 or more characters) matches a live listing of the opposite type by another author, so the client may show the possible-match page; it is false for no chip, a short chip, no match and a failed lookup (one shape for every case). The chip number is normalised (spaces and dashes removed, upper case; other characters answer 400 chipNumber.characters, a longer number 400 chipNumber.invalid) and is never returned to anyone but the author.",
+        "description": "Creates a listing for the signed-in user. Publishing needs a verified e-mail address (the email_verified claim of the access token; a missing claim counts as not verified; Moderators and Admins are not exempt): an unverified caller gets 403 email-not-verified before the body is read. Editing, closing, reopening and deleting existing listings stay open to every signed-in author. The text fields areaText, description, breed and colour must not contain control or format characters (bidi overrides, zero-width characters and joiners, tag characters, lone surrogates); only the description may hold line breaks. A violation answers 400 with <field>.unsafe-characters. The body is multipart/form-data with the fields type (Lost or Found), species (Dog, Cat, Bird or Other), occurredOn (yyyy-MM-dd, not in the future, not older than a year), areaText (3 to 100 characters), latitude, longitude (at most 6 decimals), radiusMetres (50 to 10000), and optionally description (up to 2000 characters), breed (60), colour (100), size (Small, Medium, Large), chipNumber (letters and digits, up to 23 after spaces and dashes are removed; at most 64 characters as typed), collar (Yes, No, Unknown) and sightingOnly (true for a Found listing where the animal was only seen), whereNow (WithFinder, Shelter or VetClinic; required for a Found listing that is not a sighting, refused for Lost and for a sighting) and whereNowName (the public shelter or clinic name), plus up to 5 files in the field photos (JPEG, PNG or WebP, each up to 5 MB, the whole request up to 30 MB). A Found listing needs at least one photo. Every photo is checked by its content, re-encoded and stripped of all metadata (EXIF, GPS). A user may create 5 listings per rolling 24 hours (deleted ones count) and have 20 Active listings. Listings carry no contact details (the old showEmail, showPhone and phone fields are ignored). The error codes are stable strings (photo.too-large, photos.found-needs-one, ...). The description, breed, colour, size and collar are passed, after e-mail addresses, phone numbers, links and @handles are removed, to the AI analysis (Claude) while the listing is Active and has a photo. The response member chipMatchFound is always present on this operation: true means the saved chip number (9 or more characters) matches a live listing of the opposite type by another author, so the client may show the possible-match page; it is false for no chip, a short chip, no match and a failed lookup (one shape for every case). The chip number is normalised (spaces and dashes removed, upper case; other characters answer 400 chipNumber.characters, a longer number 400 chipNumber.invalid) and is never returned to anyone but the author.",
         "operationId": "CreateListing",
         "requestBody": {
           "description": "multipart/form-data, at most 30 MB in total. Text fields as listed; the field `photos` may be repeated up to 5 times (JPEG, PNG or WebP, each up to 5 MB). Unknown fields are ignored.",
@@ -591,6 +591,28 @@
                       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
                       "title": "Unauthorized",
                       "status": 401,
+                      "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "EmailNotVerified": {
+                    "summary": "The caller's e-mail address is not verified; nothing was read from the request and nothing was stored",
+                    "value": {
+                      "type": "https://aianimalfind.dev/problems/email-not-verified",
+                      "title": "Verify your e-mail first",
+                      "status": 403,
+                      "detail": "Verify your e-mail address to publish a listing.",
                       "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00"
                     }
                   }
@@ -1555,7 +1577,7 @@
           "Listings"
         ],
         "summary": "Delete a listing",
-        "description": "Deletes the signed-in user's own listing. The listing is hidden everywhere and cannot be restored; its photos are deleted from storage. Deleting a listing that is already deleted answers 404.",
+        "description": "Deletes the signed-in user's own listing. The listing is hidden at once and cannot be restored (no undo). Within 24 hours the listing, its photos, its AI data and its links are deleted for good (at most 30 days if a service is down); report and moderation records keep only ids. Deleting a listing that is already deleted, unknown, someone else's (also as a Moderator or Admin) answers 404: a repeat is indistinguishable from an unknown id.",
         "operationId": "DeleteListing",
         "parameters": [
           {
@@ -1610,7 +1632,7 @@
                 },
                 "examples": {
                   "NotFound": {
-                    "summary": "Unknown, deleted or hidden: one answer for all three",
+                    "summary": "Unknown, someone else's or already deleted: one answer for all three (a repeat delete never reveals that the listing existed)",
                     "value": {
                       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
                       "title": "Not Found",

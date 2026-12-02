@@ -231,4 +231,35 @@ public sealed class CreateListingVerifiedEmailTests : IAsyncLifetime
         examples["EmailNotVerified"]!["value"]!["detail"]!.GetValue<string>().ShouldBe("Verify your e-mail address to publish a listing.");
         operation["description"]!.GetValue<string>().ShouldContain("email-not-verified");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/NFR-OpenApi")]
+    public void OpenApi_DeleteListing_DescribesTheRealDeletion_AndTheRepeatDelete404Example()
+    {
+        var operation = _document["paths"]!["/api/listings/{id}"]!["delete"]!;
+
+        var description = operation["description"]!.GetValue<string>();
+        description.ShouldContain("within 24 hours", Case.Insensitive);
+        description.ShouldContain("no undo");
+        description.ShouldContain("already deleted");
+        description.ShouldNotContain("hidden everywhere");
+        var example = operation["responses"]!["404"]!["content"]!["application/problem+json"]!["examples"]!["NotFound"]!;
+        example["summary"]!.GetValue<string>().ShouldContain("already deleted");
+        example["value"]!["status"]!.GetValue<int>().ShouldBe(404);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-028/NFR-OpenApi")]
+    [InlineData("/api/listings", "post")]
+    [InlineData("/api/listings/{id}", "delete")]
+    public void CommittedContract_MatchesTheGeneratedDescription_ForTheChangedOperations(string path, string method)
+    {
+        var file = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "contracts", "openapi", "main.v1.json"));
+        var committed = JsonNode.Parse(File.ReadAllText(file))!;
+
+        committed["paths"]![path]![method]!["description"]!.GetValue<string>()
+            .ShouldBe(_document["paths"]![path]![method]!["description"]!.GetValue<string>(), "run contracts/update-openapi.ps1 after changing the endpoint text");
+        committed["paths"]![path]![method]!["responses"]!.AsObject().Select(pair => pair.Key)
+            .ShouldBe(_document["paths"]![path]![method]!["responses"]!.AsObject().Select(pair => pair.Key), ignoreOrder: true);
+    }
 }

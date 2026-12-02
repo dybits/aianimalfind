@@ -67,8 +67,9 @@ internal static class ManageListingEndpoints
             .WithName(DeleteName)
             .WithSummary("Delete a listing")
             .WithDescription(
-                "Deletes the signed-in user's own listing. The listing is hidden everywhere and cannot be restored; its photos are deleted " +
-                "from storage. Deleting a listing that is already deleted answers 404.")
+                "Deletes the signed-in user's own listing. The listing is hidden at once and cannot be restored (no undo). Within 24 hours the listing, its photos, its AI data and its links are deleted for good " +
+                "(at most 30 days if a service is down); report and moderation records keep only ids. Deleting a listing that is already deleted, unknown, someone else's (also as a Moderator or Admin) answers 404: " +
+                "a repeat is indistinguishable from an unknown id.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)

@@ -131,6 +131,10 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "Unknown, or the caller is not a party of the request (also a Moderator or an Admin): one answer for all",
                         Problem(404, "Not Found", MainProblems.TypeOf("contact-request-not-found")));
                 }
+                else if (operationId == ManageListingEndpoints.DeleteName)
+                {
+                    yield return ("NotFound", "Unknown, someone else's or already deleted: one answer for all three (a repeat delete never reveals that the listing existed)", Problem(404, "Not Found", Rfc9110 + "15.5.5"));
+                }
                 else
                 {
                     yield return ("NotFound", "Unknown, deleted or hidden: one answer for all three", Problem(404, "Not Found", Rfc9110 + "15.5.5"));
