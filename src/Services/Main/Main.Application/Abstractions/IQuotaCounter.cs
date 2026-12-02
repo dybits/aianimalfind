@@ -4,8 +4,8 @@ namespace Main.Application.Abstractions;
 public interface IQuotaCounter
 {
     /// <summary>
-    /// The listings the user created since <paramref name="createdSince"/> (soft-deleted ones included, so deleting and re-creating
-    /// is no way around the daily cap) and the user's Active listings that are not deleted.
+    /// The listings the user created since <paramref name="createdSince"/> (counted from the creation ledger, so deleted ones - even deleted for good -
+    /// still count and deleting and re-creating is no way around the daily cap) and the user's Active listings that are not deleted.
     /// </summary>
     Task<ListingQuota> GetAsync(Guid userId, DateTimeOffset createdSince, CancellationToken cancellationToken);
 }

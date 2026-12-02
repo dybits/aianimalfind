@@ -110,8 +110,12 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
         return deleted;
     }
 
-    public Task<int> DeleteListingsAsync(Guid userId, CancellationToken cancellationToken) =>
-        db.Listings.Where(listing => listing.AuthorId == userId).ExecuteDeleteAsync(cancellationToken);
+    public async Task<int> DeleteListingsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        // FEAT-028: the quota ledger holds the user's id, so it goes with the user's listings.
+        await CreationLedgerOf(userId).ExecuteDeleteAsync(cancellationToken);
+        return await db.Listings.Where(listing => listing.AuthorId == userId).ExecuteDeleteAsync(cancellationToken);
+    }
 
     public Task NullReporterCommentsAsync(Guid userId, CancellationToken cancellationToken) =>
         db.ListingReports
@@ -174,6 +178,10 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
     /// <summary>The queued e-mails that name the user as recipient or counterpart, failed ones included.</summary>
     internal IQueryable<EmailOutboxItem> EmailRowsOf(Guid userId) =>
         db.EmailOutbox.Where(item => item.RecipientUserId == userId || item.CounterpartUserId == userId);
+
+    /// <summary>The user's rows of the creation ledger (FEAT-028): ids and time only, but it names the user, so the erasure removes it.</summary>
+    internal IQueryable<ListingCreation> CreationLedgerOf(Guid userId) =>
+        db.ListingCreations.Where(creation => creation.AuthorId == userId);
 
     /// <summary>The reports (by anyone) about the author's listings.</summary>
     internal IQueryable<Main.Domain.Moderation.ListingReport> ReportsAboutListingsOf(Guid userId) =>
