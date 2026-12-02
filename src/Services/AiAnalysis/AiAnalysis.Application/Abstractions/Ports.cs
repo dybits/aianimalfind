@@ -134,7 +134,7 @@ public interface IListingStateReader
 
     /// <summary>
     /// Asks only for the properties of the blob (no download): whether it exists and whether it is an erasure tombstone (metadata <c>version</c> equals
-    /// <see cref="ListingStateV1.ErasedVersion"/>). Used by the late-result guard (ADR-0038). Throws for any storage error except "not found".
+    /// <see cref="ListingStateV1.ErasedVersion"/>) or a purge tombstone (<see cref="ListingStateV1.PurgedVersion"/>). Used by the late-result guard (ADR-0038, ADR-0039). Throws for any storage error except "not found".
     /// </summary>
     Task<StateExistence> GetStateAsync(string blobName, CancellationToken cancellationToken);
 }
@@ -150,6 +150,9 @@ public enum StateExistence
 
     /// <summary>An erasure tombstone: the account was erased.</summary>
     Erased,
+
+    /// <summary>A purge tombstone: Main deleted the listing for good (ADR-0039); the author's call counters stay.</summary>
+    Purged,
 }
 
 /// <summary>The outcome of removing an erasure tombstone.</summary>
@@ -181,7 +184,7 @@ public interface IListingStateRemover
 /// <summary>Lists the erasure tombstones still present in <c>listing-state</c> (storage only, never the database).</summary>
 public interface IErasureTombstoneLister
 {
-    /// <summary>The blob names whose metadata <c>version</c> is <see cref="ListingStateV1.ErasedVersion"/>; at most a bounded page.</summary>
+    /// <summary>The blob names whose metadata <c>version</c> is at least <see cref="ListingStateV1.PurgedVersion"/> (an erasure or a purge tombstone).</summary>
     Task<ErasureTombstoneList> ListAsync(CancellationToken cancellationToken);
 }
 

@@ -317,7 +317,7 @@ public sealed class ErasureReconcileTests : IDisposable
     public async Task OrdinaryDeletedTombstone_KeepsTheOldBehaviour_NoAuthorCallsNoTombstoneDelete()
     {
         _h.SeedListing(1);
-        _reader.Setup(r => r.ReadAsync(_name, It.IsAny<CancellationToken>())).ReturnsAsync(new StateDocumentRead(StateReadStatus.Read, Tombstone(ListingStateV1.ErasedVersion - 1), Etag));
+        _reader.Setup(r => r.ReadAsync(_name, It.IsAny<CancellationToken>())).ReturnsAsync(new StateDocumentRead(StateReadStatus.Read, Tombstone(ListingStateV1.PurgedVersion - 1), Etag));
 
         await Handler().HandleAsync(_name, Ct);
 
@@ -477,6 +477,22 @@ public sealed class ErasureReconcileTests : IDisposable
         _h.RemovedTombstones.Select(t => t.Name).ShouldBe([_name, otherName], ignoreOrder: true);
         _dailyLogger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9213);
         _dailyLogger.Collector.GetSnapshot().Single(record => record.Id.Id == 9121).Message.ShouldContain("2 erasure tombstones handled");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-1/S5")]
+    public async Task Daily_PurgeTombstonePending_IsFinishedByTheSweep_KeepingTheAuthorCounters()
+    {
+        var listing = _h.SeedListing(1, author: 7);
+        _h.Repo.AuthorCalls.Add((Convert.ToHexString(listing.AuthorRef), ChainHarness.Now));
+        _reader.Setup(r => r.ReadAsync(_name, It.IsAny<CancellationToken>())).ReturnsAsync(new StateDocumentRead(StateReadStatus.Read, Tombstone(ListingStateV1.PurgedVersion), Etag));
+
+        await Daily(Lister(false, _name)).RunAsync(Ct);
+
+        _h.Repo.Listings.ShouldBeEmpty();
+        _h.RemovedTombstones.ShouldBe([(_name, Etag)]);
+        _h.Repo.AuthorCallDeletes.ShouldBeEmpty();
+        _h.Repo.AuthorCalls.ShouldHaveSingleItem();
     }
 
     [Fact]

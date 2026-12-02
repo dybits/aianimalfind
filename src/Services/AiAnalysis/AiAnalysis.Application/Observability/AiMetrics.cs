@@ -62,7 +62,7 @@ public sealed class AiMetrics : IDisposable
         _matchRuns = _meter.CreateCounter<long>("ai.match.runs", description: "Vector matching runs of a listing.");
         _pairsStored = _meter.CreateCounter<long>("ai.match.pairs_stored", description: "Pairs inserted or changed.");
         _pairsDeleted = _meter.CreateCounter<long>("ai.match.pairs_deleted", description: "Pairs deleted (no longer suggested, or the listing went away).");
-        _erasurePurged = _meter.CreateCounter<long>("ai.erasure.purged", description: "Listings purged because their account was erased.");
+        _erasurePurged = _meter.CreateCounter<long>("ai.erasure.purged", description: "Listings purged because their account was erased (scope account) or because Main deleted the listing for good (scope listing).");
         _erasureFailed = _meter.CreateCounter<long>("ai.erasure.failed", description: "Erasures that failed or could not remove the tombstone, by reason.");
         _erasureLate = _meter.CreateCounter<long>("ai.erasure.late_result_purged", description: "Runs that wrote data after the account was erased and purged it again.");
         _meter.CreateObservableGauge("ai.erasure.tombstones_pending", () => Volatile.Read(ref _erasurePending), description: "Erasure tombstones found at the start of the last daily run.");
@@ -153,7 +153,8 @@ public sealed class AiMetrics : IDisposable
         }
     }
 
-    public void ErasurePurged() => _erasurePurged.Add(1);
+    /// <summary>A listing was erased; <paramref name="scope"/> is <c>account</c> (ADR-0038) or <c>listing</c> (the purge tombstone, ADR-0039).</summary>
+    public void ErasurePurged(string scope) => _erasurePurged.Add(1, new KeyValuePair<string, object?>("scope", scope));
 
     public void ErasureFailed(string reason) => _erasureFailed.Add(1, new KeyValuePair<string, object?>("reason", reason));
 

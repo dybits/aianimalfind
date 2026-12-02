@@ -43,6 +43,9 @@ internal sealed class ChainHarness : IDisposable
     public static readonly Guid ListingId = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     private readonly TestMeterFactory _meters = new();
+
+    /// <summary>The meter factory the harness metrics are created from (to collect measurements in a test).</summary>
+    public TestMeterFactory Meters => _meters;
     private readonly Queue<ExtractionResult> _script = new();
     private readonly Queue<ContextExtractionResult> _contextScript = new();
 

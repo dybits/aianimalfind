@@ -94,6 +94,8 @@ public sealed class BlobAdapterTests
 
     [Theory]
     [InlineData("9223372036854775807", StateExistence.Erased)]
+    [InlineData("9223372036854775806", StateExistence.Purged)]
+    [InlineData("9223372036854775805", StateExistence.Present)]
     [InlineData("5", StateExistence.Present)]
     [InlineData("-1", StateExistence.Present)]
     [InlineData("abc", StateExistence.Present)]
@@ -183,12 +185,15 @@ public sealed class BlobAdapterTests
 
     [Fact]
     [Trait("AC", "FEAT-026/US-1/S5")]
-    public async Task Lister_ReturnsOnlyStateBlobsWithTheErasedVersion()
+    public async Task Lister_ReturnsOnlyStateBlobsWithTheErasedOrThePurgedVersion()
     {
         var erased = "11111111222233334444555555555555.json";
+        var purged = "44444444222233334444555555555555.json";
         var container = Listing(
         [
             Item(erased, "9223372036854775807"),
+            Item(purged, "9223372036854775806"),
+            Item("55555555222233334444555555555555.json", "9223372036854775805"),
             Item("22222222222233334444555555555555.json", "12"),
             Item("33333333222233334444555555555555.json", null),
             Item("../x.json", "9223372036854775807"),
@@ -197,7 +202,7 @@ public sealed class BlobAdapterTests
 
         var list = await new BlobErasureTombstoneLister(container).ListAsync(Ct);
 
-        list.BlobNames.ShouldBe([erased]);
+        list.BlobNames.ShouldBe([erased, purged]);
         list.Truncated.ShouldBeFalse();
     }
 
