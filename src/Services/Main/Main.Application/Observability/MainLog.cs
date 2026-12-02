@@ -276,6 +276,10 @@ public static partial class MainLog
     [LoggerMessage(EventId = 8852, Level = LogLevel.Warning, Message = "The retention warning for author {AuthorId} could not be recorded as sent ({ExceptionType}); the e-mail row was removed.")]
     public static partial void RetentionNoticeNotRecorded(ILogger logger, Guid authorId, string exceptionType);
 
+    /// <summary>A retention warning could not be built (a code only): its listings are stamped as warned so the pass does not queue it again every hour.</summary>
+    [LoggerMessage(EventId = 8853, Level = LogLevel.Warning, Message = "The retention warning for author {AuthorId} could not be built ({Code}); its listings are stamped as warned.")]
+    public static partial void RetentionWarningUnbuildable(ILogger logger, Guid authorId, string code);
+
     /// <summary>A purge pass finished (counts and duration only).</summary>
     [LoggerMessage(EventId = 8846, Level = LogLevel.Information, Message = "Purge pass: {Purged} purged, {Failed} failed, {DurationMs} ms.")]
     public static partial void PurgePassDone(ILogger logger, int purged, int failed, long durationMs);

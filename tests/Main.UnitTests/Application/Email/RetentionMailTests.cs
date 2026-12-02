@@ -309,6 +309,23 @@ public sealed class RetentionMailTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-028/US-3/S4")]
+    public async Task AWarningThatCannotBeBuilt_StampsTheListingsAsWarned_SoTheNextPassDoesNotQueueItAgain_AndLogsAWarningWithIdsOnly()
+    {
+        _notices.Setup(n => n.MarkFailedAsync(_author, _now, It.IsAny<CancellationToken>())).ReturnsAsync(3);
+        _store.Setup(s => s.MarkPermanentlyFailedAsync(1, It.IsAny<DateTimeOffset>(), _now, "invalid-message", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        await RunAsync(new RetentionMailContext([], 0, [], true));
+
+        _sent.ShouldBeEmpty();
+        _notices.Verify(n => n.MarkFailedAsync(_author, _now, It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.MarkPermanentlyFailedAsync(1, It.IsAny<DateTimeOffset>(), _now, "invalid-message", It.IsAny<CancellationToken>()), Times.Once);
+        var warning = _logger.Collector.GetSnapshot().Single(r => r.Id.Id == 8853);
+        warning.Level.ShouldBe(Microsoft.Extensions.Logging.LogLevel.Warning);
+        warning.Message.ShouldBe($"The retention warning for author {_author} could not be built (invalid-message); its listings are stamped as warned.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-3/S4")]
     public async Task WithoutTheRetentionServices_TheRowFailsAsUnsupported_AndNothingIsStamped()
     {
         _store.Setup(s => s.MarkPermanentlyFailedAsync(1, It.IsAny<DateTimeOffset>(), _now, "unsupported-kind", It.IsAny<CancellationToken>())).ReturnsAsync(true);

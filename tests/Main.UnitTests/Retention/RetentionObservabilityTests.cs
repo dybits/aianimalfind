@@ -8,7 +8,7 @@ namespace Main.UnitTests.Retention;
 /// <summary>Logs and metrics of the purge and retention work (FEAT-028, NFR Observability and Privacy): ids, counts, enums and exception types only; the documented names exist.</summary>
 public sealed class RetentionObservabilityTests
 {
-    private static readonly int[] _eventIds = [8838, 8840, 8841, 8842, 8843, 8844, 8845, 8846, 8847, 8848, 8849, 8850, 8851, 8852];
+    private static readonly int[] _eventIds = [8838, 8840, 8841, 8842, 8843, 8844, 8845, 8846, 8847, 8848, 8849, 8850, 8851, 8852, 8853];
 
     private static List<(MethodInfo Method, LoggerMessageAttribute Attribute)> Methods() =>
         [.. typeof(MainLog).GetMethods(BindingFlags.Public | BindingFlags.Static)
@@ -33,7 +33,7 @@ public sealed class RetentionObservabilityTests
                 var name = parameter.Name!.ToLowerInvariant();
                 var type = parameter.ParameterType;
                 var allowedType = type == typeof(Guid) || type == typeof(int) || type == typeof(long) || type == typeof(double) || type.IsEnum
-                    || (type == typeof(string) && name == "exceptiontype");
+                    || (type == typeof(string) && name is "exceptiontype" or "code");
                 allowedType.ShouldBeTrue($"{method.Name}.{parameter.Name} must be an id, a count, an enum or the exception type");
                 foreach (var forbidden in new[] { "title", "text", "email", "address", "comment", "phone", "latitude", "longitude", "description", "message", "area", "name" })
                 {

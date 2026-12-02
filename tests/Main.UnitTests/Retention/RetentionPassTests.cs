@@ -392,4 +392,36 @@ public sealed class RetentionPassTests : IDisposable
 
         listing.IsDeleted.ShouldBeFalse();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-3/S3")]
+    public async Task VerifiedFlagFlipsAfterTheWarningWasQueued_TheAuthorIsUnmailable_TheDateAloneDecides()
+    {
+        var listing = Closed(1, warned: false);
+        var author = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000009");
+        _store.Setup(s => s.GetAuthorsToWarnAsync(It.IsAny<DateTimeOffset>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([new AuthorToWarn(author, 1)]);
+        _store.Setup(s => s.IsAuthorMailableAsync(listing.AuthorId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        DueIs(listing);
+
+        var onTheDate = await Pass().RunAsync(Ct);
+
+        onTheDate.Warned.ShouldBe(1, "queued while the snapshot said verified");
+        onTheDate.Deleted.ShouldBe(1, "no notice will ever be stamped (the dispatcher drops the row as unverified), so the date decides");
+        listing.IsDeleted.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-3/S3")]
+    public async Task UnmailableAuthor_IsNotDeletedBeforeTheDate()
+    {
+        var listing = Closed(1, warned: false);
+        typeof(Listing).GetProperty(nameof(Listing.RetentionDueAt))!.SetValue(listing, _due.AddTicks(1));
+        _store.Setup(s => s.IsAuthorMailableAsync(listing.AuthorId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        DueIs(listing);
+
+        var result = await Pass().RunAsync(Ct);
+
+        result.Deleted.ShouldBe(0);
+        listing.IsDeleted.ShouldBeFalse();
+    }
 }

@@ -187,7 +187,15 @@ public sealed class EmailDispatchService(
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
-            await FailPermanentlyAsync(email, exception is NotSupportedException ? "unsupported-kind" : "invalid-message", cancellationToken, recordRetentionNotice: false);
+            var code = exception is NotSupportedException ? "unsupported-kind" : "invalid-message";
+            if (email.Kind == EmailKind.ListingRetentionWarning)
+            {
+                // A warning that cannot be built would be queued again by every hourly pass and fail the same way: the listings are stamped like after a refused address
+                // (date at least a week away, out of the window), so the loop is bounded.
+                MainLog.RetentionWarningUnbuildable(logger, email.RecipientUserId, code);
+            }
+
+            await FailPermanentlyAsync(email, code, cancellationToken, recordRetentionNotice: true);
             return null;
         }
 
