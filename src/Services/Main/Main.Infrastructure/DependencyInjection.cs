@@ -255,6 +255,8 @@ public static class DependencyInjection
         services.AddScoped<IEmailAddressLookup, EfEmailAddressLookup>();
         services.AddScoped<IEmailContextLookup, EfEmailContextLookup>();
         services.AddScoped<IMatchMailContextLookup, EfMatchMailContextLookup>();
+        services.AddScoped<IRetentionMailContextLookup, EfRetentionMailContextLookup>();
+        services.AddScoped<IRetentionNoticeStore, EfRetentionNoticeStore>();
         services.AddScoped<IEmailOutboxWriter, EfEmailOutboxWriter>();
         services.AddSingleton<EmailTemplateRenderer>();
         services.AddScoped<EmailDispatchService>();
