@@ -14,7 +14,7 @@ public sealed class ListingRetentionWorkerTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeLogger<ListingRetentionWorker> _logger = new();
     private readonly ListingRetentionSignal _signal = new();
-    private readonly Mock<IListingPurgePass> _pass = new(MockBehavior.Strict);
+    private readonly Mock<IListingRetentionPass> _pass = new(MockBehavior.Strict);
     private readonly RetentionOptions _options = new();
     private int _runs;
 
@@ -30,7 +30,7 @@ public sealed class ListingRetentionWorkerTests
         _pass.Setup(p => p.RunAsync(It.IsAny<CancellationToken>())).Returns(() =>
         {
             Interlocked.Increment(ref _runs);
-            return Task.FromResult(new PurgePassResult(0, 0, false, 0, TimeSpan.Zero));
+            return Task.FromResult(new RetentionPassResult(0, 0, 0, 0, new PurgePassResult(0, 0, false, 0, TimeSpan.Zero)));
         });
 
     /// <summary>Lets the loop reach its next wait: a bounded real-time poll until <paramref name="done"/> holds, then a short pause for the timer to be registered. Never used to move the fake clock.</summary>

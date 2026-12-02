@@ -18,7 +18,9 @@ namespace Main.Application.Email;
 /// <item>a temporary failure: the next attempt follows the backoff table, the last step repeats;</item>
 /// <item>a permanent failure: the row stays with a code and the time and is never retried.</item>
 /// </list>
-/// Order is ContactAccepted first, the other contact kinds next, then the match e-mails (chip before AI), oldest first within a kind (FEAT-025). No address, subject, title or body is ever logged or used as a metric tag.
+/// Order is ContactAccepted first, the other contact kinds next, then the retention warning (FEAT-028), then the match e-mails (chip before AI), oldest first within a kind (FEAT-025).
+/// The retention warning is read at send time like the others (the author's Closed listings in the seven-day window) and is dropped as <c>listing-ended</c> (nothing left in the window),
+/// <c>author-erased</c> or <c>unverified</c>; after the send the listings are stamped and the row deleted in one transaction, and a refusal by the provider stamps them as warned-for-good (never deleted earlier than a week later). No address, subject, title or body is ever logged or used as a metric tag.
 /// </summary>
 public sealed class EmailDispatchService(
     IEmailOutboxStore store,
@@ -31,7 +33,9 @@ public sealed class EmailDispatchService(
     IOptions<EmailOptions> options,
     TimeProvider time,
     MainMetrics metrics,
-    ILogger<EmailDispatchService> logger) : IEmailDispatchPass
+    ILogger<EmailDispatchService> logger,
+    IRetentionMailContextLookup? retentionContexts = null,
+    IRetentionNoticeStore? retentionNotices = null) : IEmailDispatchPass
 {
     /// <summary>How many rows one pass takes at most (the send budget is usually lower).</summary>
     internal const int BatchSize = 10;
@@ -141,8 +145,32 @@ public sealed class EmailDispatchService(
             matchContext = found.Context;
         }
 
+        RetentionMailContext? retentionContext = null;
+        if (email.Kind == EmailKind.ListingRetentionWarning)
+        {
+            if (retentionContexts is null || retentionNotices is null)
+            {
+                await FailPermanentlyAsync(email, "unsupported-kind", cancellationToken, recordRetentionNotice: false);
+                return null;
+            }
+
+            retentionContext = await retentionContexts.FindAsync(email.RecipientUserId, time.GetUtcNow(), cancellationToken);
+            if (retentionContext is null)
+            {
+                // Everything in the window was reopened, deleted or warned already: nothing to say.
+                await DropAsync(email, "listing-ended", cancellationToken);
+                return null;
+            }
+
+            if (!retentionContext.Verified)
+            {
+                await DropAsync(email, "unverified", cancellationToken);
+                return null;
+            }
+        }
+
         EmailContext? context = null;
-        if (email.Kind != EmailKind.ContactNotAcceptedNeutral && matchContext is null)
+        if (email.Kind != EmailKind.ContactNotAcceptedNeutral && matchContext is null && retentionContext is null)
         {
             context = email.ContactRequestId is { } requestId ? await contexts.FindAsync(requestId, email.Kind, cancellationToken) : null;
             if (context is null)
@@ -155,11 +183,19 @@ public sealed class EmailDispatchService(
         EmailMessage message;
         try
         {
-            message = renderer.Render(email, recipient, counterpart, context, matchContext);
+            message = renderer.Render(email, recipient, counterpart, context, matchContext, retentionContext);
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
-            await FailPermanentlyAsync(email, exception is NotSupportedException ? "unsupported-kind" : "invalid-message", cancellationToken);
+            var code = exception is NotSupportedException ? "unsupported-kind" : "invalid-message";
+            if (email.Kind == EmailKind.ListingRetentionWarning)
+            {
+                // A warning that cannot be built would be queued again by every hourly pass and fail the same way: the listings are stamped like after a refused address
+                // (date at least a week away, out of the window), so the loop is bounded.
+                MainLog.RetentionWarningUnbuildable(logger, email.RecipientUserId, code);
+            }
+
+            await FailPermanentlyAsync(email, code, cancellationToken, recordRetentionNotice: true);
             return null;
         }
 
@@ -179,7 +215,15 @@ public sealed class EmailDispatchService(
         {
             case EmailSendOutcome.Sent:
                 throttle.Record(sentAt);
-                await CompleteAsync(email, cancellationToken);
+                if (retentionContext is not null)
+                {
+                    await CompleteRetentionWarningAsync(email, retentionContext, sentAt, cancellationToken);
+                }
+                else
+                {
+                    await CompleteAsync(email, cancellationToken);
+                }
+
                 metrics.EmailSent(kind);
                 MainLog.EmailSent(logger, email.MessageId, kind, attempt);
                 return null;
@@ -196,7 +240,7 @@ public sealed class EmailDispatchService(
 
             case EmailSendOutcome.PermanentFailure:
                 throttle.Record(sentAt);
-                await FailPermanentlyAsync(email, result.Code ?? "permanent", cancellationToken);
+                await FailPermanentlyAsync(email, result.Code ?? "permanent", cancellationToken, recordRetentionNotice: true);
                 return null;
 
             default:
@@ -258,9 +302,36 @@ public sealed class EmailDispatchService(
         MainLog.EmailDropped(logger, email.MessageId, kind, reason);
     }
 
-    private async Task FailPermanentlyAsync(DueEmail email, string code, CancellationToken cancellationToken)
+    /// <summary>
+    /// The warning was sent: stamps the listings it covered and deletes the row in one transaction. If the stamp cannot be written (a listing kept changing, the database failed) the row is
+    /// still removed, so the author is not mailed twice for the same send; the listings are then warned again by the next retention pass.
+    /// </summary>
+    private async Task CompleteRetentionWarningAsync(DueEmail email, RetentionMailContext context, DateTimeOffset sentAt, CancellationToken cancellationToken)
+    {
+        try
+        {
+            NoteLease(email, await retentionNotices!.CompleteSentAsync(email, context.AllListingIds, sentAt, cancellationToken));
+            metrics.RetentionNoticeRecorded(RetentionNoticeResult.Sent);
+            MainLog.RetentionNoticeRecorded(logger, email.RecipientUserId, context.AllListingIds.Count, RetentionNoticeResult.Sent);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            MainLog.RetentionNoticeNotRecorded(logger, email.RecipientUserId, exception.GetType().Name);
+            await CompleteAsync(email, cancellationToken);
+        }
+    }
+
+    private async Task FailPermanentlyAsync(DueEmail email, string code, CancellationToken cancellationToken, bool recordRetentionNotice = false)
     {
         var kind = email.Kind.ToString();
+        if (recordRetentionNotice && email.Kind == EmailKind.ListingRetentionWarning && retentionNotices is not null)
+        {
+            // The provider refused the address for good: the listings count as warned (deleted no earlier than a week from now), like those of an author who cannot be mailed.
+            var stamped = await retentionNotices.MarkFailedAsync(email.RecipientUserId, time.GetUtcNow(), cancellationToken);
+            metrics.RetentionNoticeRecorded(RetentionNoticeResult.Failed);
+            MainLog.RetentionNoticeRecorded(logger, email.RecipientUserId, stamped, RetentionNoticeResult.Failed);
+        }
+
         NoteLease(email, await store.MarkPermanentlyFailedAsync(email.Id, email.LeaseUntil, time.GetUtcNow(), code, cancellationToken));
         metrics.EmailFailed(kind, permanent: true);
         MainLog.EmailFailedPermanently(logger, email.MessageId, kind, code);

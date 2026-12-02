@@ -279,8 +279,11 @@ public sealed class MatchMailPlannerTests : IDisposable
 
         // The listing delete takes the ledger store as an optional argument: the real composition must inject it, or the ledger rows of a deleted listing would stay.
         var handler = scope.ServiceProvider.GetRequiredService<Main.Application.Listings.Delete.DeleteListingHandler>();
-        var field = typeof(Main.Application.Listings.Delete.DeleteListingHandler).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SingleOrDefault(candidate => candidate.FieldType == typeof(IMatchNoticeStore));
+        // Since FEAT-028 the handler passes it to the shared soft delete (ListingDeletion), which holds it.
+        var deletion = typeof(Main.Application.Listings.Delete.DeleteListingHandler).GetField("_deletion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        deletion.ShouldNotBeNull();
+        var field = typeof(Main.Application.Listings.Delete.ListingDeletion).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SingleOrDefault(candidate => candidate.FieldType == typeof(IMatchNoticeStore));
         field.ShouldNotBeNull();
-        field.GetValue(handler).ShouldBeOfType<EfMatchNoticeStore>();
+        field.GetValue(deletion.GetValue(handler)).ShouldBeOfType<EfMatchNoticeStore>();
     }
 }

@@ -16,7 +16,9 @@ namespace Main.Application.Email;
 /// <item>the only link is <c>Email:WebBaseUrl</c> + a fixed path; no tracking pixel, no image, no other link;</item>
 /// <item><c>Reply-To</c> exists only on <see cref="EmailKind.ContactAccepted"/> and is the counterpart's address (BR-13);</item>
 /// <item><see cref="EmailKind.ContactRequested"/> names the listing and the deadline but nothing of the requester (BR-7);</item>
-/// <item><see cref="EmailKind.ContactNotAcceptedNeutral"/> has no listing data at all.</item>
+/// <item><see cref="EmailKind.ContactNotAcceptedNeutral"/> has no listing data at all;</item>
+/// <item>the retention warning (FEAT-028) is the one subject that carries the own listing title and the date (one listing) or a count (several) - the title is the author's own, cleaned and capped;
+/// the body has titles, dates and one link, never coordinates, a chip number or a phone number.</item>
 /// </list>
 /// </summary>
 public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> options)
@@ -53,14 +55,16 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
     /// <param name="counterpartAddress">For <see cref="EmailKind.ContactAccepted"/>: the other party's address.</param>
     /// <param name="context">The listing data for the kinds that name a contact request.</param>
     /// <param name="matchContext">The listing data of a match e-mail (FEAT-025).</param>
+    /// <param name="retentionContext">The listings of a retention warning (FEAT-028).</param>
     /// <exception cref="NotSupportedException">The kind has no template.</exception>
     /// <exception cref="ArgumentException">A piece the kind needs is missing.</exception>
-    public EmailMessage Render(DueEmail email, string recipientAddress, string? counterpartAddress, EmailContext? context, MatchMailContext? matchContext = null)
+    public EmailMessage Render(DueEmail email, string recipientAddress, string? counterpartAddress, EmailContext? context, MatchMailContext? matchContext = null, RetentionMailContext? retentionContext = null)
     {
         ArgumentNullException.ThrowIfNull(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipientAddress);
 
-        var subject = SubjectOf(email.Kind);
+        var retention = email.Kind == EmailKind.ListingRetentionWarning ? RequiredRetention(retentionContext) : null;
+        var subject = retention is null ? SubjectOf(email.Kind) : RetentionSubject(retention);
         var baseUrl = WebBase();
 
         var (text, html, replyTo) = email.Kind switch
@@ -71,6 +75,7 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
             EmailKind.ContactNotAcceptedNeutral => Neutral(baseUrl),
             EmailKind.MatchChip => Match(baseUrl, RequiredMatch(matchContext), chip: true),
             EmailKind.MatchAi => Match(baseUrl, RequiredMatch(matchContext), chip: false),
+            EmailKind.ListingRetentionWarning => RetentionWarning(baseUrl, retention!),
             _ => throw new NotSupportedException("This e-mail kind has no template."),
         };
 
@@ -232,6 +237,81 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
 
         return (text, html, null);
     }
+
+    /// <summary>The longest title that goes into a subject.</summary>
+    private const int MaxSubjectTitleLength = 80;
+
+    /// <summary>The date format of the retention e-mail and the site: <c>d MMMM yyyy</c>.</summary>
+    internal const string DateFormat = "d MMMM yyyy";
+
+    /// <summary>The subject of a retention warning: the title and the date for one listing, a count for several.</summary>
+    internal static string RetentionSubject(RetentionMailContext context)
+    {
+        if (context.Total == 1)
+        {
+            var only = context.Listings[0];
+            var title = Clean(only.Title);
+            if (title.Length > MaxSubjectTitleLength)
+            {
+                title = title[..MaxSubjectTitleLength].TrimEnd();
+            }
+
+            return $"Your listing \"{title}\" will be deleted on {only.DeleteOn.ToString(DateFormat, CultureInfo.InvariantCulture)}";
+        }
+
+        return $"{context.Total.ToString(CultureInfo.InvariantCulture)} of your listings will be deleted soon";
+    }
+
+    /// <summary>
+    /// The retention warning (FEAT-028): which closed listings are deleted when, and how to keep them (reopen). One listing links to it, several link to "My listings"; both need the author to sign in.
+    /// At most 20 titles, then "and N more". No coordinates, chip number or phone number, no other person, no tracking link.
+    /// </summary>
+    private static (string Text, string Html, string? ReplyTo) RetentionWarning(string baseUrl, RetentionMailContext context)
+    {
+        var single = context.Total == 1;
+        var link = single
+            ? baseUrl + "listings/" + context.Listings[0].Id.ToString("D", CultureInfo.InvariantCulture)
+            : baseUrl + "my/listings";
+        var privacy = baseUrl + "privacy";
+        var lines = context.Listings
+            .Select(listing => $"\"{Clean(listing.Title)}\" - deleted on {listing.DeleteOn.ToString(DateFormat, CultureInfo.InvariantCulture)}")
+            .ToList();
+        var more = context.More > 0 ? $"and {context.More.ToString(CultureInfo.InvariantCulture)} more" : null;
+
+        var intro = single
+            ? $"Your listing \"{Clean(context.Listings[0].Title)}\" on {ProductName} has been closed for almost six months. Closed listings are deleted automatically six months after they were closed, so it will be deleted on {context.Listings[0].DeleteOn.ToString(DateFormat, CultureInfo.InvariantCulture)}, with its photos and details."
+            : $"{context.Total.ToString(CultureInfo.InvariantCulture)} of your closed listings on {ProductName} are about to be deleted. Closed listings are deleted automatically six months after they were closed, with their photos and details.";
+        var keep = single
+            ? "If you still need it, open it and choose \"Reopen\": the six months start again."
+            : "If you still need one, open it and choose \"Reopen\": the six months start again.";
+
+        var textLines = new List<string> { "Hello,", string.Empty, intro };
+        if (!single)
+        {
+            textLines.Add(string.Empty);
+            textLines.AddRange(lines.Select(line => "- " + line));
+            if (more is not null)
+            {
+                textLines.Add("- " + more);
+            }
+        }
+
+        textLines.AddRange([string.Empty, keep, $"{(single ? "Your listing" : "Your listings")} (you sign in first): {link}", string.Empty, $"This is a service message about your data and cannot be switched off. More about how we use your data: {privacy}", "Please do not reply to this message: the sender address is not monitored."]);
+
+        var htmlParagraphs = new List<string> { "<p>Hello,</p>", $"<p>{Enc(intro)}</p>" };
+        if (!single)
+        {
+            htmlParagraphs.Add("<ul>" + string.Concat(lines.Select(line => $"<li>{Enc(line)}</li>")) + (more is null ? string.Empty : $"<li>{Enc(more)}</li>") + "</ul>");
+        }
+
+        htmlParagraphs.Add($"<p>{Enc(keep)} <a href=\"{Enc(link)}\">{(single ? "Open your listing" : "Open your listings")}</a> (you sign in first).</p>");
+        htmlParagraphs.Add($"<p>This is a service message about your data and cannot be switched off. <a href=\"{Enc(privacy)}\">More about how we use your data</a>. Please do not reply to this message: the sender address is not monitored.</p>");
+
+        return (Lines([.. textLines]), Html([.. htmlParagraphs]), null);
+    }
+
+    private static RetentionMailContext RequiredRetention(RetentionMailContext? context) =>
+        context is { Total: > 0 } ? context : throw new ArgumentException("This e-mail kind needs the retention context.", nameof(context));
 
     /// <summary>The longest area text a match mail names.</summary>
     internal const int MaxAreaLength = 40;

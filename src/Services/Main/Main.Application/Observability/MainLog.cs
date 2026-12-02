@@ -1,3 +1,4 @@
+using Main.Application.Email;
 using Main.Application.Listings.Retention;
 using Microsoft.Extensions.Logging;
 
@@ -246,6 +247,38 @@ public static partial class MainLog
     /// <summary>The purge of one listing failed; it stays in the queue (id and exception type only).</summary>
     [LoggerMessage(EventId = 8841, Level = LogLevel.Error, Message = "Purging listing {ListingId} failed ({ExceptionType}).")]
     public static partial void ListingPurgeFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    /// <summary>A retention warning e-mail was queued for an author (ids and a count only; the author's e-mail address and the listing titles are never logged).</summary>
+    [LoggerMessage(EventId = 8842, Level = LogLevel.Information, Message = "Retention warning queued for author {AuthorId}: {Listings} listings.")]
+    public static partial void RetentionWarningQueued(ILogger logger, Guid authorId, int listings);
+
+    /// <summary>The warning e-mail was sent (or failed for good) and the deletion dates were stamped (ids and a count only).</summary>
+    [LoggerMessage(EventId = 8843, Level = LogLevel.Information, Message = "Retention notice for author {AuthorId} recorded on {Listings} listings ({Result}).")]
+    public static partial void RetentionNoticeRecorded(ILogger logger, Guid authorId, int listings, RetentionNoticeResult result);
+
+    /// <summary>The retention rule soft-deleted a Closed listing (id and the path only).</summary>
+    [LoggerMessage(EventId = 8844, Level = LogLevel.Information, Message = "Listing {ListingId} deleted by the retention rule ({Path}).")]
+    public static partial void RetentionDeleted(ILogger logger, Guid listingId, RetentionDeletePath path);
+
+    /// <summary>Closed listings without a date got one (a count only).</summary>
+    [LoggerMessage(EventId = 8845, Level = LogLevel.Information, Message = "{Count} Closed listings got a retention date.")]
+    public static partial void RetentionDatesInitialised(ILogger logger, int count);
+
+    /// <summary>The retention delete of one listing failed; it is tried again by the next pass (id and exception type only).</summary>
+    [LoggerMessage(EventId = 8851, Level = LogLevel.Error, Message = "Retention delete of listing {ListingId} failed ({ExceptionType}).")]
+    public static partial void RetentionDeleteFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    /// <summary>A retention pass finished (counts and duration only).</summary>
+    [LoggerMessage(EventId = 8850, Level = LogLevel.Information, Message = "Retention pass: {Dated} dated, {Warned} warned, {Deleted} deleted, {Failed} failed, {DurationMs} ms.")]
+    public static partial void RetentionPassDone(ILogger logger, int dated, int warned, int deleted, int failed, long durationMs);
+
+    /// <summary>A permanently failed warning e-mail: the listings in it are treated like those of an author who cannot be mailed (ids and a count only).</summary>
+    [LoggerMessage(EventId = 8852, Level = LogLevel.Warning, Message = "The retention warning for author {AuthorId} could not be recorded as sent ({ExceptionType}); the e-mail row was removed.")]
+    public static partial void RetentionNoticeNotRecorded(ILogger logger, Guid authorId, string exceptionType);
+
+    /// <summary>A retention warning could not be built (a code only): its listings are stamped as warned so the pass does not queue it again every hour.</summary>
+    [LoggerMessage(EventId = 8853, Level = LogLevel.Warning, Message = "The retention warning for author {AuthorId} could not be built ({Code}); its listings are stamped as warned.")]
+    public static partial void RetentionWarningUnbuildable(ILogger logger, Guid authorId, string code);
 
     /// <summary>A purge pass finished (counts and duration only).</summary>
     [LoggerMessage(EventId = 8846, Level = LogLevel.Information, Message = "Purge pass: {Purged} purged, {Failed} failed, {DurationMs} ms.")]

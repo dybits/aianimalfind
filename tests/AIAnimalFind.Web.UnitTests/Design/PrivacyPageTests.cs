@@ -52,6 +52,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 2), "5D5937A65579EB8EC2DFD22F704AA22E0BC556E01145980FABEC238650A32637"),
         // FEAT-028 security fix (SEC-F28-02, SEC-F28-04): moderators' own records (who, when, why) are kept, not "ids only"; the 48-hour creation record is named.
         (new DateOnly(2026, 12, 2), "9B2E4C0066B4CE81828B4694445FEB3AB7614E8E17D31F0977B792631FFC8A09"),
+        // FEAT-028 revision 2 (retention): closed listings are deleted automatically after six months, the warning e-mail, reopening, removed listings; the warning is listed in "E-mails we send".
+        (new DateOnly(2026, 12, 2), "3EA174768D15774AA8B17F00AC50C191DFEEF35AA1201D7EE88393FED3C4BAF3"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -415,5 +417,44 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
         text.ShouldNotContain("nobody is contacted automatically");
         text.ShouldContain("Nothing is changed automatically; for very likely matches each listing owner gets a notice by e-mail about their own listing (see \"E-mails we send\"), and nobody is told who the other person is.");
+    }
+
+    // ---- FEAT-028 revision 2: automatic deletion of closed listings
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-4/S1")]
+    public void HowLongWeKeepData_StatesTheSixMonths_TheWarning_TheReopenAndTheRemovedRule()
+    {
+        var text = Collapse(Page().Find("h2:contains('How long we keep data') + p").TextContent);
+
+        text.ShouldContain("a listing that has been closed for six months is deleted automatically");
+        text.ShouldContain("About seven days before, we send one warning e-mail to your verified address");
+        text.ShouldContain("without a verified address no e-mail is sent and the date is shown on the listing page");
+        text.ShouldContain("Reopening a closed listing restarts the six months.");
+        text.ShouldContain("A listing a moderator removed is not deleted automatically while it is removed");
+        text.ShouldContain("never earlier than seven days after the restore");
+        text.ShouldNotContain("Closing a listing hides it from the public but keeps it.");
+        text.ShouldNotContain("stay in our database, hidden, until you delete your account");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-4/S1")]
+    public void EmailsSection_ListsTheWarning_ItCannotBeSwitchedOff_AndHasNoUnsubscribe()
+    {
+        var cut = Page();
+        var intro = Collapse(cut.Find("h2:contains('E-mails we send') + p").TextContent);
+        var warning = Collapse(cut.Find("h2:contains('E-mails we send') + p + ul + p + p").TextContent);
+
+        intro.ShouldContain("one warning before a closed listing is deleted");
+        warning.ShouldContain("about seven days before a closed listing is deleted automatically");
+        warning.ShouldContain("It cannot be switched off and has no unsubscribe link");
+        warning.ShouldContain("If your address is not verified, no e-mail is sent; the deletion date is shown on the listing page instead.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-4/S3")]
+    public void TheRetentionText_IsTheSameForASignedInAndAnAnonymousVisitor()
+    {
+        Collapse(Page(signedIn: true).Markup).ShouldBe(Collapse(Page(signedIn: false).Markup));
     }
 }

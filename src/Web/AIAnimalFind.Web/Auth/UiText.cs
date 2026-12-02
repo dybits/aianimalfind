@@ -252,6 +252,11 @@ internal static class UiText
     public const string CloseReasonRequired = "Choose a reason.";
     public const string DeleteWarning = "This cannot be undone. Your listing and photos are deleted; reports keep only ids and a reason code, and moderators' own records of their actions stay.";
 
+    // Automatic deletion of closed listings (FEAT-028): the date is shown to the author from the day the listing is closed; after the warning e-mail also how to keep it.
+    public static string RetentionDeleteNotice(DateOnly day) => $"Will be deleted on {day.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    public const string RetentionKeepHint = "Reopen to keep it";
+
     // Publishing needs a verified e-mail address (FEAT-028, US-6): the same notice style and link as the contact form.
     public const string PublishNeedsVerifiedEmail = "Verify your e-mail address to publish a listing";
     public const string PublishVerifyLinkText = "Verify your e-mail";

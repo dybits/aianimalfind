@@ -71,7 +71,7 @@ public sealed class ListingRetentionWorker(
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IListingPurgePass>().RunAsync(cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<IListingRetentionPass>().RunAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

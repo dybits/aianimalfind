@@ -377,6 +377,24 @@ public sealed class Listing
     /// </summary>
     public void MarkRetentionNoticeFailed(DateTimeOffset failedAt) => StampRetentionNotice(failedAt);
 
+    /// <summary>
+    /// Gives a legacy Closed listing that has no deletion date one (FEAT-028, US-5): six months after it was closed, but never earlier than <paramref name="legacyFloor"/> after
+    /// <paramref name="now"/>, so nothing is deleted at the release and the author sees the date first. Nothing changes for a listing that has a date or is not Closed.
+    /// </summary>
+    /// <returns><see langword="true"/> when a date was set.</returns>
+    public bool InitRetention(DateTimeOffset now, TimeSpan legacyFloor)
+    {
+        if (Status != ListingStatus.Closed || IsDeleted || RetentionDueAt is not null)
+        {
+            return false;
+        }
+
+        var original = ListingRetention.DueDateFor(ClosedAt ?? UpdatedAt);
+        var floor = now + legacyFloor;
+        RetentionDueAt = original > floor ? original : floor;
+        return true;
+    }
+
     private void StampRetentionNotice(DateTimeOffset at)
     {
         if (Status != ListingStatus.Closed || IsDeleted || RetentionDueAt is not { } due || RetentionNoticeAt is not null)

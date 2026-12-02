@@ -328,7 +328,7 @@ public sealed class MatchMailTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-025/BR-12")]
-    public void Due_OrdersContactAcceptedThenContactKindsThenChipThenAi()
+    public void Due_OrdersContactAcceptedThenContactKindsThenChipThenAiThenRetention()
     {
         var sql = new EfEmailOutboxStore(_db).Due(_now, 5).ToQueryString();
 
@@ -336,6 +336,7 @@ public sealed class MatchMailTests : IDisposable
         order.ShouldContain("[Kind] = CAST(2 AS tinyint) THEN 0");
         order.ShouldContain("[Kind] = CAST(50 AS tinyint) THEN 2");
         order.ShouldContain("[Kind] = CAST(51 AS tinyint) THEN 3");
+        order.ShouldContain("[Kind] = CAST(60 AS tinyint) THEN 4");
         order.ShouldContain("ELSE 1");
         sql.ShouldContain("[MatchNoticeId]");
     }

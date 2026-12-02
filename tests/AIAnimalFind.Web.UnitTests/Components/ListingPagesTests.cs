@@ -261,7 +261,7 @@ public sealed class ListingPagesTests : WebTestContext
 
     private static MyListingsWire Mine(int total, params MyListingWire[] items) => new() { Items = [.. items], Page = 1, PageSize = 20, Total = total };
 
-    private static MyListingWire Row(string status = "Active", string? reason = null, Guid? thumbnail = null) => new()
+    private static MyListingWire Row(string status = "Active", string? reason = null, Guid? thumbnail = null, RetentionWire? retention = null) => new()
     {
         Id = _listingId,
         Title = "Lost dog - Zverynas",
@@ -272,6 +272,7 @@ public sealed class ListingPagesTests : WebTestContext
         OccurredOn = new DateOnly(2026, 10, 12),
         CloseReason = reason,
         ThumbnailPhotoId = thumbnail,
+        Retention = retention,
     };
 
     private IRenderedComponent<MyListings> RenderMine(string uri = "/my/listings")
@@ -282,6 +283,81 @@ public sealed class ListingPagesTests : WebTestContext
 
     private void MineReturns(MyListingsWire list) =>
         _main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), 20, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(list));
+
+    // ---- FEAT-028: the deletion date of a closed listing ----
+
+    private static ListingDetailsWire ClosedByAuthor(RetentionWire? retention) => new()
+    {
+        Id = _listingId,
+        Title = "Lost dog - Zverynas",
+        Type = "Lost",
+        Species = "Dog",
+        Status = "Closed",
+        AreaText = "Vilnius, Zverynas",
+        ApproximateLocation = new ApproximateLocationWire(54.7233, 25.3327, 500),
+        OccurredOn = new DateOnly(2026, 10, 14),
+        Description = "x",
+        Photos = [],
+        Viewer = new ViewerWire(true, false),
+        ExactLocation = new ExactLocationWire(54.723412, 25.332198, 500),
+        CloseReason = "Reunited",
+        Retention = retention,
+    };
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-2/S1")]
+    public void Details_AuthorOfAClosedListing_SeesTheDeletionDate_InWords()
+    {
+        ListingReturns(ClosedByAuthor(new RetentionWire(new DateOnly(2027, 6, 2), false)));
+
+        var cut = RenderDetails();
+
+        cut.Find("[data-retention]").TextContent.ShouldBe("Will be deleted on 2 June 2027");
+        cut.Markup.ShouldNotContain("Reopen to keep it");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-3/S1")]
+    public void Details_AfterTheWarning_AlsoSaysHowToKeepIt()
+    {
+        ListingReturns(ClosedByAuthor(new RetentionWire(new DateOnly(2027, 6, 9), true)));
+
+        var cut = RenderDetails();
+
+        cut.Find("[data-retention]").TextContent.ShouldBe("Will be deleted on 9 June 2027. Reopen to keep it");
+        cut.Find("[data-author-actions] button").TextContent.ShouldBe("Reopen");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-2/S4")]
+    public void Details_ActiveRemovedPublicOrNoDate_ShowNoDeletionDate()
+    {
+        ListingReturns(Listing(author: true, status: "Active"));
+        RenderDetails().FindAll("[data-retention]").ShouldBeEmpty();
+
+        ListingReturns(Listing(author: false, status: "Closed"));
+        RenderDetails().Markup.ShouldNotContain("Will be deleted");
+
+        ListingReturns(ClosedByAuthor(null));
+        RenderDetails().FindAll("[data-retention]").ShouldBeEmpty();
+
+        ListingReturns(Listing(author: true, status: "Removed"));
+        RenderDetails().FindAll("[data-retention]").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-2/S1")]
+    public void Mine_ClosedListings_ShowTheDate_AfterTheWarningAlsoTheHint_OthersNothing()
+    {
+        MineReturns(Mine(4, Row("Closed", "Reunited", retention: new RetentionWire(new DateOnly(2027, 6, 2), false)), Row("Closed", "Other", retention: new RetentionWire(new DateOnly(2027, 6, 9), true)), Row("Active"), Row("Removed")));
+
+        var cut = RenderMine();
+
+        var notes = cut.FindAll("[data-retention]");
+        notes.Count.ShouldBe(2);
+        notes[0].TextContent.ShouldBe("Will be deleted on 2 June 2027");
+        notes[1].TextContent.ShouldBe("Will be deleted on 9 June 2027. Reopen to keep it");
+    }
 
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S9")]

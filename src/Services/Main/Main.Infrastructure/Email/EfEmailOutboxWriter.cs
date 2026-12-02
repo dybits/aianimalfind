@@ -14,6 +14,9 @@ internal sealed class EfEmailOutboxWriter(MainDbContext db, ISequentialIdGenerat
     public void Queue(EmailKind kind, Guid recipientUserId, Guid? counterpartUserId, Guid? contactRequestId, DateTimeOffset now) =>
         db.EmailOutbox.Add(EmailOutboxItem.Create(ids.NewId(), kind, recipientUserId, counterpartUserId, contactRequestId, now));
 
+    public void QueueRetentionWarning(Guid recipientUserId, DateTimeOffset now) =>
+        db.EmailOutbox.Add(EmailOutboxItem.CreateRetentionWarning(ids.NewId(), recipientUserId, now));
+
     public void QueueMatch(EmailKind kind, Guid matchNoticeId, Guid recipientUserId, DateTimeOffset now) =>
         db.EmailOutbox.Add(EmailOutboxItem.CreateMatch(ids.NewId(), kind, matchNoticeId, recipientUserId, now));
 }

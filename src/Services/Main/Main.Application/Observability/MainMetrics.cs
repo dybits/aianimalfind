@@ -34,6 +34,11 @@ public sealed class MainMetrics
     private readonly Counter<long> _listingsPurged;
     private readonly Counter<long> _listingsPurgeFailed;
     private readonly Counter<long> _purgeTombstones;
+    private readonly Counter<long> _retentionWarnings;
+    private readonly Counter<long> _retentionNotices;
+    private readonly Counter<long> _retentionDeleted;
+    private int _retentionDue;
+    private long _retentionOverdueSeconds;
     private int _purgePending;
     private long _purgeOldestAgeSeconds;
     private int _photoFoldersPending;
@@ -82,6 +87,19 @@ public sealed class MainMetrics
         _listingsPurged = meter.CreateCounter<long>("main.listings.purged", unit: "{listing}", description: "Listings deleted for good by the purge worker, by reason label (FEAT-028).");
         _listingsPurgeFailed = meter.CreateCounter<long>("main.listings.purge_failed", unit: "{listing}", description: "Listing purges that failed and stay in the queue (FEAT-028).");
         _purgeTombstones = meter.CreateCounter<long>("main.purge.tombstones_written", unit: "{document}", description: "Purge tombstones delivered to listing-state, by result (written, stale) (FEAT-028).");
+        _retentionWarnings = meter.CreateCounter<long>("main.retention.warnings_queued", unit: "{email}", description: "Retention warning e-mails queued (one per author, FEAT-028).");
+        _retentionNotices = meter.CreateCounter<long>("main.retention.notices", unit: "{email}", description: "Retention warning e-mails recorded, by result (sent, failed).");
+        _retentionDeleted = meter.CreateCounter<long>("main.retention.deleted", unit: "{listing}", description: "Closed listings soft-deleted by the retention rule, by path (notice, unverified).");
+        meter.CreateObservableGauge(
+            "main.retention.due",
+            () => Volatile.Read(ref _retentionDue),
+            unit: "{listing}",
+            description: "Closed listings past their deletion date and not deleted yet.");
+        meter.CreateObservableGauge(
+            "main.retention.overdue_oldest_age",
+            () => Interlocked.Read(ref _retentionOverdueSeconds),
+            unit: "s",
+            description: "How long the oldest Closed listing has been past its deletion date.");
         meter.CreateObservableGauge(
             "main.listings.purge_pending",
             () => Volatile.Read(ref _purgePending),
@@ -167,6 +185,24 @@ public sealed class MainMetrics
 
     /// <summary>A purge tombstone was handed to listing-state; <paramref name="result"/> is <c>written</c> or <c>stale</c> (an erasure tombstone was already there).</summary>
     public void PurgeTombstoneWritten(string result) => _purgeTombstones.Add(1, new KeyValuePair<string, object?>("result", result));
+
+    /// <summary>A retention warning e-mail was queued.</summary>
+    public void RetentionWarningQueued() => _retentionWarnings.Add(1);
+
+    /// <summary>A warning e-mail was recorded: <paramref name="result"/> is <c>sent</c> or <c>failed</c>.</summary>
+    public void RetentionNoticeRecorded(Main.Application.Email.RetentionNoticeResult result) =>
+        _retentionNotices.Add(1, new KeyValuePair<string, object?>("result", result.ToString().ToLowerInvariant()));
+
+    /// <summary>The retention rule soft-deleted a listing; the tag is the lower-case name of <paramref name="path"/>.</summary>
+    public void RetentionDeleted(Main.Application.Listings.Retention.RetentionDeletePath path) =>
+        _retentionDeleted.Add(1, new KeyValuePair<string, object?>("path", path.ToString().ToLowerInvariant()));
+
+    /// <summary>Sets the values of the retention gauges (set by the retention pass).</summary>
+    public void SetRetentionBacklog(int due, TimeSpan oldestOverdue)
+    {
+        Volatile.Write(ref _retentionDue, due);
+        Interlocked.Exchange(ref _retentionOverdueSeconds, (long)Math.Max(0, oldestOverdue.TotalSeconds));
+    }
 
     /// <summary>The purge of one listing failed.</summary>
     public void ListingPurgeFailed() => _listingsPurgeFailed.Add(1);

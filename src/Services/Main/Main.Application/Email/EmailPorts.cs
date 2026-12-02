@@ -143,4 +143,7 @@ public interface IEmailOutboxWriter
 
     /// <summary>Adds one match e-mail row (<see cref="Main.Domain.Email.EmailKind.MatchChip"/> or <see cref="Main.Domain.Email.EmailKind.MatchAi"/>) for the next save (FEAT-025).</summary>
     void QueueMatch(Main.Domain.Email.EmailKind kind, Guid matchNoticeId, Guid recipientUserId, DateTimeOffset now);
+
+    /// <summary>Adds the retention warning row of one author for the next save (FEAT-028): ids only, one pending row per author (a second one violates the unique index).</summary>
+    void QueueRetentionWarning(Guid recipientUserId, DateTimeOffset now);
 }

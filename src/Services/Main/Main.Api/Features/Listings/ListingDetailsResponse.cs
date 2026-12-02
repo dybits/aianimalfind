@@ -36,6 +36,7 @@ namespace Main.Api.Features.Listings;
 /// <param name="Version">Author only: the row version (base64) that an edit sends back.</param>
 /// <param name="AuthorEmail">Staff only: the author's account email. Personal data.</param>
 /// <param name="Contactable">False when nobody can ask the author for contact (the author's account is erased); the page then shows no contact button. True does not promise the listing accepts requests: <c>GET /api/listings/{id}/contact-eligibility</c> says that.</param>
+/// <param name="Retention">Author only, only while the listing is Closed and has a deletion date (FEAT-028): when the listing is deleted automatically and whether the warning e-mail was sent. Absent for everyone else, for Active and Removed listings.</param>
 /// <param name="ChipMatchFound">Create and edit only (always present there): true when the saved chip number matches a live listing of the opposite type by another author. One shape for every outcome: false for no chip, a short chip, no match or a failed lookup. Absent in every other response.</param>
 internal sealed record ListingDetailsResponse(
     Guid Id,
@@ -66,7 +67,18 @@ internal sealed record ListingDetailsResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Version = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuthorEmail = null,
     bool Contactable = true,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ChipMatchFound = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ChipMatchFound = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RetentionResponse? Retention = null);
+
+/// <summary>When a Closed listing is deleted automatically (FEAT-028, US-2). Author only.</summary>
+/// <param name="DeleteOn">The day (UTC) the listing is deleted at the earliest; after the warning e-mail it is at least seven days after the e-mail.</param>
+/// <param name="NoticeSent">True once the warning e-mail was sent (or could not be sent): the page then also says how to keep the listing.</param>
+internal sealed record RetentionResponse(DateOnly DeleteOn, bool NoticeSent)
+{
+    /// <summary>The block of a listing, or <see langword="null"/> unless it is Closed and has a date.</summary>
+    public static RetentionResponse? Of(ListingStatus status, DateTimeOffset? dueAt, DateTimeOffset? noticeAt) =>
+        status == ListingStatus.Closed && dueAt is { } due ? new RetentionResponse(DateOnly.FromDateTime(due.UtcDateTime), noticeAt is not null) : null;
+}
 
 /// <summary>Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).</summary>
 /// <param name="Kind">WithFinder, Shelter or VetClinic.</param>

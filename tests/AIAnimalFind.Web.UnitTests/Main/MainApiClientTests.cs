@@ -129,6 +129,20 @@ public sealed class MainApiClientTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-028/US-2/S1")]
+    public async Task GetListing_ReadsTheAuthorOnlyRetentionBlock_AndItsAbsenceForEveryoneElse()
+    {
+        var withBlock = ListingJson.Replace("\"viewer\":", "\"retention\":{\"deleteOn\":\"2027-06-02\",\"noticeSent\":true},\"viewer\":", StringComparison.Ordinal);
+        var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
+
+        var author = await Create(StubHttpMessageHandler.Responding(HttpStatusCode.OK, withBlock)).GetListingAsync(id, TestContext.Current.CancellationToken);
+        var visitor = await Create(StubHttpMessageHandler.Responding(HttpStatusCode.OK, ListingJson), token: null).GetListingAsync(id, TestContext.Current.CancellationToken);
+
+        author.Value.Retention.ShouldBe(new RetentionWire(new DateOnly(2027, 6, 2), true));
+        visitor.Value.Retention.ShouldBeNull();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-5/S1")]
     public async Task GetListing_Visitor_SendsNoAuthorization()
     {

@@ -78,6 +78,11 @@
                         @if (_listing.Status is "Closed")
                         {
                             <p class="notice">Status: Closed@(_closeReason is { Length: > 0 } ? " - " + _closeReason : string.Empty)</p>
+                            @if (_listing.Retention is { } retention)
+                            {
+                                @* FEAT-028: words, not colour alone; only the author gets the block from Main. *@
+                                <p class="notice" role="status" data-retention>@UiText.RetentionDeleteNotice(retention.DeleteOn)@(retention.NoticeSent ? ". " + UiText.RetentionKeepHint : string.Empty)</p>
+                            }
                         }
                         else if (_listing.Status is "Removed")
                         {

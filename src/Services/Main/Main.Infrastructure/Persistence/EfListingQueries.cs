@@ -96,7 +96,9 @@ internal sealed class EfListingQueries(MainDbContext db, IOptions<ChipMatchingOp
                 listing.RemovalReason,
                 listing.RemovedAt,
                 listing.Version,
-                listing.RadiusMetres));
+                listing.RadiusMetres,
+                listing.RetentionDueAt,
+                listing.RetentionNoticeAt));
 
     /// <summary>The account email snapshot of an author (staff view only).</summary>
     internal IQueryable<string?> AuthorEmail(Guid authorId) =>
@@ -133,7 +135,10 @@ internal sealed class EfListingQueries(MainDbContext db, IOptions<ChipMatchingOp
                 listing.CreatedAt,
                 listing.RemovalReason,
                 listing.SightingOnly,
-                listing.WhereNow));
+                listing.WhereNow,
+                0,
+                listing.RetentionDueAt,
+                listing.RetentionNoticeAt));
 
     /// <summary>
     /// The number of live, not dismissed chip counterparts of each given Active listing that are newer than the listing's "seen" mark: the later of the

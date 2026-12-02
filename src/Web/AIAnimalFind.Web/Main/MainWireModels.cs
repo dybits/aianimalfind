@@ -65,6 +65,9 @@ internal sealed class ListingDetailsWire
     // Staff only: the account email of the author. Personal data.
     public string? AuthorEmail { get; init; }
 
+    /// <summary>FEAT-028, author only and only while Closed: the day the listing is deleted automatically and whether the warning e-mail was sent. Absent for everyone else.</summary>
+    public RetentionWire? Retention { get; init; }
+
     // Create and edit answers only (FEAT-017): the chip number matches a live listing of the opposite type. Absent everywhere else.
     public bool? ChipMatchFound { get; init; }
 
@@ -85,6 +88,9 @@ internal sealed record PhotoWire(Guid Id, int Position);
 public sealed record WhereNowWire(string? Kind, string? Name);
 
 internal sealed record ViewerWire(bool IsAuthor, bool IsStaff);
+
+/// <summary>When a Closed listing is deleted automatically (FEAT-028): the day (UTC) and whether the warning e-mail was sent.</summary>
+internal sealed record RetentionWire(DateOnly DeleteOn, bool NoticeSent);
 
 internal sealed record RemovalWire(string? Reason, DateTimeOffset? RemovedAt);
 
@@ -131,6 +137,9 @@ internal sealed class MyListingWire
 
     // FEAT-017: live chip matches newer than the last look (0 when none). AI suggestions are not counted.
     public int NewMatchCount { get; init; }
+
+    /// <summary>FEAT-028: Closed listings with a deletion date only.</summary>
+    public RetentionWire? Retention { get; init; }
 }
 
 internal sealed class MainProblemWire
