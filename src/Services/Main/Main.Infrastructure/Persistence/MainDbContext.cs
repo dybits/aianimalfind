@@ -59,6 +59,9 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
     /// <summary>The single cursor row of the match-mail planner (FEAT-025).</summary>
     public DbSet<MatchNoticeCursor> MatchNoticeCursors => Set<MatchNoticeCursor>();
 
+    /// <summary>The creation ledger the daily create cap counts (FEAT-028): ids and time only, pruned after 48 hours.</summary>
+    public DbSet<ListingCreation> ListingCreations => Set<ListingCreation>();
+
     /// <summary>The keyless, read-only public view of listings for the search (a SQL query, not a table).</summary>
     internal DbSet<ListingSearchRow> ListingSearch => Set<ListingSearchRow>();
 
@@ -72,6 +75,7 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new AuthorConfiguration());
         modelBuilder.ApplyConfiguration(new ListingConfiguration());
         modelBuilder.ApplyConfiguration(new ListingPhotoConfiguration());
+        modelBuilder.ApplyConfiguration(new ListingCreationConfiguration());
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new ListingReportConfiguration());
         modelBuilder.ApplyConfiguration(new ModerationActionConfiguration());

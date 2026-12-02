@@ -20,6 +20,7 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
     internal const string CounterpartIndex = "IX_EmailOutbox_CounterpartUserId";
     internal const string DedupIndex = "UX_EmailOutbox_Dedup";
     internal const string MatchDedupIndex = "UX_EmailOutbox_MatchDedup";
+    internal const string RetentionPerRecipientIndex = "UX_EmailOutbox_RetentionPerRecipient";
     internal const string KindRefsCheck = "CK_EmailOutbox_KindRefs";
 
     public void Configure(EntityTypeBuilder<EmailOutboxItem> builder)
@@ -64,6 +65,11 @@ internal sealed class EmailOutboxConfiguration : IEntityTypeConfiguration<EmailO
         builder.HasIndex(item => new { item.Kind, item.MatchNoticeId, item.RecipientUserId }, MatchDedupIndex)
             .IsUnique()
             .HasFilter("[MatchNoticeId] IS NOT NULL");
+
+        // FEAT-028: at most one pending retention warning (kind 60) per author; the dispatcher lists all of the author's listings in it.
+        builder.HasIndex(item => item.RecipientUserId, RetentionPerRecipientIndex)
+            .IsUnique()
+            .HasFilter("[Kind] = 60 AND [FailedAt] IS NULL");
 
         builder.HasOne<MatchNotice>()
             .WithMany()

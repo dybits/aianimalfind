@@ -1,5 +1,4 @@
 using Main.Domain.Authors;
-using Main.Domain.Listings;
 using Main.Domain.Moderation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,7 +7,8 @@ namespace Main.Infrastructure.Persistence.Configurations;
 
 /// <summary>
 /// The <c>main.ListingReports</c> table (US-6): one report per listing and reporter, open until a moderator resolves it. Reports are
-/// never deleted (soft-deleted listings keep theirs), so the foreign keys do not cascade.
+/// never deleted, not even with their listing: since FEAT-028 there is no foreign key to <c>Listings</c> (the listing is deleted for good, the report keeps
+/// ids, reason code and times only), and the reporter's foreign key does not cascade.
 /// </summary>
 internal sealed class ListingReportConfiguration : IEntityTypeConfiguration<ListingReport>
 {
@@ -26,7 +26,7 @@ internal sealed class ListingReportConfiguration : IEntityTypeConfiguration<List
             table =>
             {
                 table.HasCheckConstraint("CK_ListingReports_Reason", "[Reason] IN (1, 2, 3, 4)");
-                table.HasCheckConstraint("CK_ListingReports_Resolution", "[Resolution] IS NULL OR [Resolution] IN (1, 2, 3)");
+                table.HasCheckConstraint("CK_ListingReports_Resolution", "[Resolution] IS NULL OR [Resolution] IN (1, 2, 3, 4)");
                 table.HasCheckConstraint(
                     "CK_ListingReports_Resolved",
                     "([ResolvedAt] IS NULL AND [Resolution] IS NULL) OR ([ResolvedAt] IS NOT NULL AND [Resolution] IS NOT NULL)");
@@ -41,11 +41,6 @@ internal sealed class ListingReportConfiguration : IEntityTypeConfiguration<List
         builder.Property(report => report.CreatedAt);
         builder.Property(report => report.ResolvedAt);
         builder.Property(report => report.Resolution).HasConversion<byte?>().HasColumnType("tinyint");
-
-        builder.HasOne<Listing>()
-            .WithMany()
-            .HasForeignKey(report => report.ListingId)
-            .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne<Author>()
             .WithMany()

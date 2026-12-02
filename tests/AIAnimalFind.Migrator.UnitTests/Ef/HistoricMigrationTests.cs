@@ -77,6 +77,39 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-028/US-5/S1")]
+    public void Classify_AddListingRetention_IsExpand_NoSchemaApprovalNeeded()
+    {
+        var migration = _catalog.GetMigrations("main").Single(m => m.Id.EndsWith("_AddListingRetention", StringComparison.Ordinal));
+
+        var verdict = MigrationClassifier.Classify(migration.UpOperations);
+
+        verdict.IsDestructive.ShouldBeFalse(string.Join("; ", verdict.Reasons));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-1/S5")]
+    public void Classify_DropListingReportsListingForeignKey_IsDestructive_AndNeedsSchemaApproval()
+    {
+        var migration = _catalog.GetMigrations("main").Single(m => m.Id.EndsWith("_DropListingReportsListingForeignKey", StringComparison.Ordinal));
+
+        var verdict = MigrationClassifier.Classify(migration.UpOperations);
+
+        verdict.IsDestructive.ShouldBeTrue();
+        verdict.Reasons.ShouldBe(["DropForeignKey main.ListingReports.FK_ListingReports_Listings_ListingId"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-5/S1")]
+    public void TheTwoFeature028Migrations_AreInOrder_ExpandFirst()
+    {
+        var ids = _catalog.GetMigrations("main").Select(m => m.Id).ToList();
+
+        ids.FindIndex(id => id.EndsWith("_AddListingRetention", StringComparison.Ordinal))
+            .ShouldBeLessThan(ids.FindIndex(id => id.EndsWith("_DropListingReportsListingForeignKey", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-4/S2")]
     public void Classify_TheM4Probe_DropCdProbe_IsDestructive()
     {
@@ -147,9 +180,10 @@ public sealed class HistoricMigrationTests
                 .Select(m => m.Id));
         }
 
-        // 9 historic ones + the M4 probe DropCdProbe (2026-11-30).
-        gated.Count.ShouldBe(10);
+        // 9 historic ones + the M4 probe DropCdProbe (2026-11-30) + DropListingReportsListingForeignKey (FEAT-028).
+        gated.Count.ShouldBe(11);
         gated.ShouldContain("20261130130000_DropCdProbe");
+        gated.ShouldContain(id => id.EndsWith("_DropListingReportsListingForeignKey", StringComparison.Ordinal));
         gated.ShouldContain("20261018224826_AddAuthorCalls");
         gated.ShouldNotContain("20261117212139_AddAnalysisHold");
     }
