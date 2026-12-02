@@ -19,6 +19,7 @@ public sealed partial class ConfigurationHygieneTests
     private static readonly string[] _allowedKeys =
     [
         "Logging:",
+        "Retention:",
         "AllowedHosts",
         "Database:ApplyMigrationsOnStartup",
         "ConnectionStrings:MainDb",

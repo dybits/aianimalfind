@@ -63,7 +63,6 @@ public sealed class LifecycleHookPlacementTests : IDisposable
         _manage.UnitOfWork.Object,
         _manage.Listings.Object,
         _manage.Lifecycle.Object,
-        _manage.Store.Object,
         _manage.Outbox.Object,
         _manage.Signal.Object,
         _manage.FanOut(),

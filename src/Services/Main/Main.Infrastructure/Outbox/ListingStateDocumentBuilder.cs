@@ -34,6 +34,19 @@ internal static class ListingStateDocumentBuilder
         Status = ListingStateV1.DeletedStatus,
     };
 
+    /// <summary>
+    /// The purge tombstone of a listing Main deleted for good (FEAT-028, ADR-0039): <c>Deleted</c> at <see cref="ListingStateV1.PurgedVersion"/>, nothing else. It is lower than the
+    /// erasure tombstone, so an account erasure always outranks it. The listing row no longer exists, so nothing is read.
+    /// </summary>
+    public static ListingStateV1 BuildPurged(Guid listingId, DateTimeOffset now) => new()
+    {
+        SchemaVersion = ListingStateV1.CurrentSchemaVersion,
+        ListingId = listingId,
+        Version = ListingStateV1.PurgedVersion,
+        ChangedAt = now,
+        Status = ListingStateV1.DeletedStatus,
+    };
+
     /// <summary>Builds the document and reports, as counts and field codes only, what happened to the author text.</summary>
     internal static (ListingStateV1 Document, AuthorTextReport Report) BuildWithReport(Listing listing, DateTimeOffset now, string? traceParent) =>
         BuildWithReport(listing, signalVersion: null, analysisHold: false, now, traceParent);

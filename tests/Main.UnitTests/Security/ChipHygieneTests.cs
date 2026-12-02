@@ -147,7 +147,7 @@ public sealed class ChipHygieneTests : IDisposable
         {
             var deleteLogger = new FakeLogger<DeleteListingHandler>();
             manage.WithTransaction(ManageListingFixture.StoredListing(chip: "981020000123456")).WithDeletes();
-            await new DeleteListingHandler(manage.UnitOfWork.Object, manage.Listings.Object, manage.Lifecycle.Object, manage.Store.Object, manage.Outbox.Object, manage.Signal.Object, manage.FanOut(), manage.Time, deleteLogger)
+            await new DeleteListingHandler(manage.UnitOfWork.Object, manage.Listings.Object, manage.Lifecycle.Object, manage.Outbox.Object, manage.Signal.Object, manage.FanOut(), manage.Time, deleteLogger)
                 .HandleAsync(new DeleteListingCommand(ListingBuilder.AuthorId, ListingBuilder.ListingId), Ct);
             _logs.AddRange(deleteLogger.Collector.GetSnapshot());
         }

@@ -9,7 +9,7 @@ internal interface IListingStateOutboxStore
     /// <summary>The most rows <see cref="GetPendingAsync"/> returns; a full page means there may be more.</summary>
     public const int PageSize = 200;
 
-    /// <summary>The pending <c>ListingStateChangedV1</c> and <c>ListingErasedV1</c> rows, oldest first (a bounded batch).</summary>
+    /// <summary>The pending <c>ListingStateChangedV1</c>, <c>ListingPurgedV1</c> and <c>ListingErasedV1</c> rows, oldest first (a bounded batch).</summary>
     Task<IReadOnlyList<PendingListingState>> GetPendingAsync(CancellationToken cancellationToken);
 
     /// <summary>The current row of a listing with its photos, also when soft-deleted; <see langword="null"/> when unknown. No tracking.</summary>
@@ -38,6 +38,9 @@ internal enum PendingKind
 
     /// <summary>A <c>ListingErasedV1</c> row (ADR-0038): write the erasure tombstone.</summary>
     Erased,
+
+    /// <summary>A <c>ListingPurgedV1</c> row (FEAT-028, ADR-0039): the listing was deleted for good; write the purge tombstone (an erasure tombstone outranks it).</summary>
+    Purged,
 
     /// <summary>A <c>ListingErasedV1</c> row whose payload cannot be read: the listing id is unknown (<see cref="Guid.Empty"/>); the row is closed with a warning.</summary>
     Unreadable,

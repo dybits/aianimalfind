@@ -31,6 +31,11 @@ public sealed class MainMetrics
     private readonly Counter<long> _contactRequestsExpired;
     private readonly Counter<long> _contactRefusedUnverified;
     private readonly Counter<long> _listingsRefusedUnverified;
+    private readonly Counter<long> _listingsPurged;
+    private readonly Counter<long> _listingsPurgeFailed;
+    private readonly Counter<long> _purgeTombstones;
+    private int _purgePending;
+    private long _purgeOldestAgeSeconds;
     private int _photoFoldersPending;
     private int _emailsPending;
     private long _emailOldestAgeSeconds;
@@ -74,6 +79,19 @@ public sealed class MainMetrics
         _contactRequestsExpired = meter.CreateCounter<long>("main.contact_requests.expired", unit: "{request}", description: "Contact requests stored as expired.");
         _contactRefusedUnverified = meter.CreateCounter<long>("main.contact.refused_unverified", unit: "{request}", description: "Contact calls refused because the caller's e-mail address is not verified, by action (create, accept).");
         _listingsRefusedUnverified = meter.CreateCounter<long>("main.listings.refused_unverified", unit: "{request}", description: "Listing creations refused because the caller's e-mail address is not verified (FEAT-028).");
+        _listingsPurged = meter.CreateCounter<long>("main.listings.purged", unit: "{listing}", description: "Listings deleted for good by the purge worker, by reason label (FEAT-028).");
+        _listingsPurgeFailed = meter.CreateCounter<long>("main.listings.purge_failed", unit: "{listing}", description: "Listing purges that failed and stay in the queue (FEAT-028).");
+        _purgeTombstones = meter.CreateCounter<long>("main.purge.tombstones_written", unit: "{document}", description: "Purge tombstones delivered to listing-state, by result (written, stale) (FEAT-028).");
+        meter.CreateObservableGauge(
+            "main.listings.purge_pending",
+            () => Volatile.Read(ref _purgePending),
+            unit: "{listing}",
+            description: "Soft-deleted listings still waiting for the purge (FEAT-028).");
+        meter.CreateObservableGauge(
+            "main.listings.purge_oldest_age",
+            () => Interlocked.Read(ref _purgeOldestAgeSeconds),
+            unit: "s",
+            description: "Age of the oldest soft-deleted listing still waiting for the purge; alert above 24 h (warning) and 25 days (error).");
         meter.CreateObservableGauge(
             "main.emails.pending",
             () => Volatile.Read(ref _emailsPending),
@@ -142,6 +160,23 @@ public sealed class MainMetrics
 
     /// <summary>A listing creation was refused because the caller's address is not verified (FEAT-028, US-6).</summary>
     public void ListingCreateRefusedUnverified() => _listingsRefusedUnverified.Add(1);
+
+    /// <summary>A listing was deleted for good; the tag is the lower-case name of <paramref name="reason"/> (<c>author</c> or <c>legacy</c>).</summary>
+    public void ListingPurged(Main.Application.Listings.Retention.DeletionReason reason) =>
+        _listingsPurged.Add(1, new KeyValuePair<string, object?>("reason", reason.ToString().ToLowerInvariant()));
+
+    /// <summary>A purge tombstone was handed to listing-state; <paramref name="result"/> is <c>written</c> or <c>stale</c> (an erasure tombstone was already there).</summary>
+    public void PurgeTombstoneWritten(string result) => _purgeTombstones.Add(1, new KeyValuePair<string, object?>("result", result));
+
+    /// <summary>The purge of one listing failed.</summary>
+    public void ListingPurgeFailed() => _listingsPurgeFailed.Add(1);
+
+    /// <summary>Sets the values of the purge-queue gauges (set by the purge pass).</summary>
+    public void SetPurgeBacklog(int pending, TimeSpan oldestAge)
+    {
+        Volatile.Write(ref _purgePending, pending);
+        Interlocked.Exchange(ref _purgeOldestAgeSeconds, (long)Math.Max(0, oldestAge.TotalSeconds));
+    }
 
     public void ContactRequestRefused(string code) => _contactRequestsRefused.Add(1, new KeyValuePair<string, object?>("code", code));
 

@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Main.Application.Abstractions;
 using Main.Application.Erasure;
 using Main.Domain.Authors;
@@ -23,7 +22,7 @@ namespace Main.Infrastructure.Erasure;
 internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerator ids) : IUserErasureStore
 {
     /// <summary>How many listing ids one outbox statement matches (one <c>LIKE</c> per id).</summary>
-    internal const int OutboxBatchSize = 50;
+    internal const int OutboxBatchSize = ErasureQueries.OutboxBatchSize;
 
     public async Task UpsertErasedAuthorAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -88,27 +87,8 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
             .Select(listing => new ErasedChipListing(listing.Id, listing.Type, listing.ChipNumber!))
             .ToListAsync(cancellationToken);
 
-    public async Task<int> DeleteMatchDataAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(listingIds);
-
-        var deleted = 0;
-        foreach (var batch in listingIds.Chunk(OutboxBatchSize))
-        {
-            // Dismissals in both directions: the ones the user made and the ones other people made about the erased listings.
-            deleted += await db.MatchDismissals.Where(row => batch.Contains(row.ListingId) || batch.Contains(row.CounterpartListingId)).ExecuteDeleteAsync(cancellationToken);
-            deleted += await db.MatchSeen.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
-
-            // FEAT-025: the match-mail ledger rows on either side of the erased listings, after the match mails that still wait for them (the outbox row has a key to the notice).
-            await db.EmailOutbox
-                .Where(item => item.MatchNoticeId != null && db.MatchNotices.Any(notice => notice.Id == item.MatchNoticeId && (batch.Contains(notice.ListingId) || batch.Contains(notice.CounterpartListingId))))
-                .ExecuteDeleteAsync(cancellationToken);
-            deleted += await db.MatchNotices.Where(row => batch.Contains(row.ListingId) || batch.Contains(row.CounterpartListingId)).ExecuteDeleteAsync(cancellationToken);
-            deleted += await db.ListingAiSignals.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
-        }
-
-        return deleted;
-    }
+    public Task<int> DeleteMatchDataAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken) =>
+        ErasureQueries.DeleteMatchDataAsync(db, listingIds, cancellationToken);
 
     public async Task<int> DeleteListingsAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -144,9 +124,6 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
 
         db.PhotoFolderErasures.AddRange(listingIds.Where(id => !existing.Contains(id)).Select(id => new PhotoFolderErasure(id, now)));
     }
-
-    /// <summary>Holds one match text; reading it through a member of a constant makes EF treat it as a parameter.</summary>
-    private sealed record Needle(string Value);
 
     /// <summary>The ids of every listing of the author, soft-deleted ones included (no query filter exists).</summary>
     internal IQueryable<Guid> ListingIds(Guid userId) =>
@@ -188,33 +165,8 @@ internal sealed class EfUserErasureStore(MainDbContext db, ISequentialIdGenerato
         db.ListingReports.Where(report => db.Listings.Any(listing => listing.Id == report.ListingId && listing.AuthorId == userId));
 
     /// <summary>
-    /// The <c>ListingStateChangedV1</c> outbox rows (dispatched or not) whose payload names one of the
-    /// listings. The payload is JSON written by <see cref="OutboxWriter"/> with camelCase names, so a listing is found by
-    /// <c>"listingId":"&lt;id&gt;"</c>. The needles are canonical GUID text built here, never user input.
+    /// The <c>ListingStateChangedV1</c> outbox rows (dispatched or not) whose payload names one of the listings (see <see cref="ErasureQueries.OutboxMessagesNaming"/>).
     /// </summary>
-    internal IQueryable<OutboxMessage> ListingStateMessages(IReadOnlyCollection<Guid> listingIds)
-    {
-        var message = Expression.Parameter(typeof(OutboxMessage), "message");
-        var payload = Expression.Property(message, nameof(OutboxMessage.Payload));
-        var contains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
-
-        // The needle is read from a holder object, so EF binds it as a SQL parameter (not an inlined literal) and reuses the compiled
-        // query and the SQL plan whatever the ids are.
-        Expression? matchesAnyListing = null;
-        foreach (var id in listingIds)
-        {
-            var needle = Expression.Property(Expression.Constant(new Needle($"\"listingId\":\"{id:D}\"")), nameof(Needle.Value));
-            Expression matches = Expression.Call(payload, contains, needle);
-            matchesAnyListing = matchesAnyListing is null ? matches : Expression.OrElse(matchesAnyListing, matches);
-        }
-
-        if (matchesAnyListing is null)
-        {
-            return db.OutboxMessages.Where(_ => false);
-        }
-
-        var isListingState = Expression.Equal(Expression.Property(message, nameof(OutboxMessage.Type)), Expression.Constant(OutboxWriter.ListingStateChangedType));
-        var predicate = Expression.Lambda<Func<OutboxMessage, bool>>(Expression.AndAlso(isListingState, matchesAnyListing), message);
-        return db.OutboxMessages.Where(predicate);
-    }
+    internal IQueryable<OutboxMessage> ListingStateMessages(IReadOnlyCollection<Guid> listingIds) =>
+        ErasureQueries.OutboxMessagesNaming(db, OutboxWriter.ListingStateChangedType, listingIds);
 }

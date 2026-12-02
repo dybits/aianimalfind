@@ -137,6 +137,18 @@ internal sealed class ListingStatePublisher(
             return;
         }
 
+        if (rows.Any(row => row.Kind == PendingKind.Purged))
+        {
+            // ADR-0039: the listing row is gone. The purge tombstone is version-conditional: a stored erasure tombstone is newer (Stale) and stays. The state rows of the
+            // same listing are closed with it (the purge deleted them anyway). A failing write throws and leaves every row pending.
+            var purge = ListingStateDocumentBuilder.BuildPurged(listingId, now);
+            var purgeResult = await writer.WriteAsync(purge, cancellationToken);
+            metrics.PurgeTombstoneWritten(purgeResult == ListingStateWriteResult.Written ? "written" : "stale");
+            OutboxLog.PurgeTombstone(logger, listingId, purgeResult);
+            await store.MarkDispatchedAsync([.. rows.Select(row => row.OutboxId)], now, cancellationToken);
+            return;
+        }
+
         var listing = await store.GetListingAsync(listingId, cancellationToken);
 
         if (listing is not null)
@@ -173,6 +185,9 @@ internal static partial class OutboxLog
 
     [LoggerMessage(EventId = 8708, Level = LogLevel.Information, Message = "Erasure tombstone of {ListingId}: {Result}.")]
     public static partial void ErasureTombstone(ILogger logger, Guid listingId, ListingStateWriteResult result);
+
+    [LoggerMessage(EventId = 8711, Level = LogLevel.Information, Message = "Purge tombstone of {ListingId}: {Result}.")]
+    public static partial void PurgeTombstone(ILogger logger, Guid listingId, ListingStateWriteResult result);
 
     [LoggerMessage(EventId = 8709, Level = LogLevel.Warning, Message = "Listing state rows are still pending, next attempt in {Delay}.")]
     public static partial void Rearmed(ILogger logger, TimeSpan delay);

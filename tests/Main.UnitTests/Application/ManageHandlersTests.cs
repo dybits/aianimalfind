@@ -2,6 +2,7 @@ using Main.Application.Abstractions;
 using Main.Application.Listings;
 using Main.Application.Listings.Close;
 using Main.Application.Listings.Delete;
+using Main.Application.Listings.Retention;
 using Main.Application.Listings.Reopen;
 using Main.Application.Results;
 using Main.Domain;
@@ -49,16 +50,18 @@ public sealed class ManageHandlersTests : IDisposable
         Microsoft.Extensions.Options.Options.Create(_fixture.Options),
         logger ?? new FakeLogger<ReopenListingHandler>());
 
+    private readonly Mock<IListingRetentionSignal> _retention = new(MockBehavior.Strict);
+
     private DeleteListingHandler Delete(FakeLogger<DeleteListingHandler>? logger = null) => new(
         _fixture.UnitOfWork.Object,
         _fixture.Listings.Object,
         _fixture.Lifecycle.Object,
-        _fixture.Store.Object,
         _fixture.Outbox.Object,
         _fixture.Signal.Object,
         _fixture.FanOut(),
         _fixture.Time,
-        logger ?? new FakeLogger<DeleteListingHandler>());
+        logger ?? new FakeLogger<DeleteListingHandler>(),
+        retentionSignal: _retention.Object);
 
     private static CloseListingCommand CloseCommand(Guid? user = null, CloseReason reason = CloseReason.Reunited) =>
         new(user ?? ListingBuilder.AuthorId, ListingBuilder.ListingId, reason);
@@ -261,39 +264,43 @@ public sealed class ManageHandlersTests : IDisposable
     private static DeleteListingCommand DeleteCommand(Guid? user = null) => new(user ?? ListingBuilder.AuthorId, ListingBuilder.ListingId);
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-3/S5")]
-    public async Task Delete_OwnListing_IsSoftDeletedAndAllBlobsAreDeletedAfterTheCommit()
+    [Trait("AC", "FEAT-028/US-1/S1")]
+    public async Task Delete_OwnListing_IsSoftDeleted_NoBlobIsTouched_AndThePurgeWorkerIsSignalledAfterTheCommit()
     {
         var stored = ManageListingFixture.StoredListing(photos: 3);
-        var photoIds = stored.Photos.Select(photo => photo.Id).ToList();
-        _fixture.WithTransaction(stored).WithDeletes();
+        _fixture.WithTransaction(stored);
+        _retention.Setup(r => r.Notify()).Callback(() => _fixture.Journal.Add("retention-signal"));
 
         var result = await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
 
         result.Status.ShouldBe(ResultStatus.Ok);
         stored.IsDeleted.ShouldBeTrue();
         stored.DeletedAt.ShouldBe(ListingBuilder.Now);
-        _fixture.Journal.ShouldBe(["save", .. photoIds.Select(id => $"delete:{id}")]);
+        _fixture.Journal.ShouldBe(["save", "retention-signal"], "the photos are deleted by the purge (the durable photo-folder erasure), not inline");
+        _fixture.Store.VerifyNoOtherCalls();
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-3/S5")]
-    public async Task Delete_Twice_SecondIs404AndNoBlobIsTouched()
+    [Trait("AC", "FEAT-028/US-1/S4")]
+    public async Task Delete_Twice_SecondIs404_NothingIsTouchedAndNothingIsSignalled()
     {
         var stored = ManageListingFixture.StoredListing(photos: 1);
-        _fixture.WithTransaction(stored).WithDeletes();
+        _fixture.WithTransaction(stored);
+        _retention.Setup(r => r.Notify());
         await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
         _fixture.Journal.Clear();
+        _retention.Invocations.Clear();
 
         var second = await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
 
         second.Status.ShouldBe(ResultStatus.NotFound);
         _fixture.Journal.ShouldBeEmpty();
+        _retention.Verify(r => r.Notify(), Times.Never);
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-3/S5")]
-    public async Task Delete_SomeoneElsesOrUnknownListing_Is404WithNoStoreCall()
+    [Trait("AC", "FEAT-028/US-1/S7")]
+    public async Task Delete_SomeoneElsesOrUnknownListing_Is404WithNoStoreCallAndNoSignal()
     {
         _fixture.WithTransaction(ManageListingFixture.StoredListing(authorId: _stranger));
         (await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken)).Status.ShouldBe(ResultStatus.NotFound);
@@ -301,37 +308,21 @@ public sealed class ManageHandlersTests : IDisposable
         _fixture.Listings.Setup(l => l.GetForUpdateAsync(ListingBuilder.ListingId, It.IsAny<CancellationToken>())).ReturnsAsync((Listing?)null);
         (await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken)).Status.ShouldBe(ResultStatus.NotFound);
         _fixture.Store.VerifyNoOtherCalls();
+        _retention.Verify(r => r.Notify(), Times.Never);
     }
 
     [Fact]
-    public async Task Delete_BlobFailureAfterTheCommit_StillSucceedsAndIsLoggedByIdAndType()
+    [Trait("AC", "FEAT-028/US-1/S5")]
+    public async Task Delete_FailedSave_KeepsEverything_AndDoesNotSignal()
     {
         var stored = ManageListingFixture.StoredListing(photos: 2);
-        var first = stored.Photos[0].Id;
-        _fixture.WithTransaction(stored).WithDeletes();
-        _fixture.Store.Setup(s => s.DeleteAsync(ListingBuilder.ListingId, first, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new PhotoStoreUnavailableException("blob.core.windows.net secret"));
-        var logger = new FakeLogger<DeleteListingHandler>();
-
-        var result = await Delete(logger).HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
-
-        result.Status.ShouldBe(ResultStatus.Ok);
-        var log = logger.Collector.GetSnapshot().Single(r => r.Id.Id == 8201);
-        log.Exception.ShouldBeNull();
-        log.Message.ShouldNotContain("blob.core.windows.net");
-        logger.Collector.GetSnapshot().ShouldContain(r => r.Id.Id == 8103 && r.Message.Contains("deleted", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Delete_FailedSave_KeepsTheBlobs()
-    {
-        var stored = ManageListingFixture.StoredListing(photos: 2);
-        _fixture.WithTransaction(stored, saveFailure: new TimeoutException("db")).WithDeletes();
+        _fixture.WithTransaction(stored, saveFailure: new TimeoutException("db"));
 
         var result = await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
 
         result.Status.ShouldBe(ResultStatus.Unavailable);
-        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).ShouldBeEmpty();
+        _fixture.Store.VerifyNoOtherCalls();
+        _retention.Verify(r => r.Notify(), Times.Never);
         await Should.ThrowAsync<ArgumentNullException>(() => Delete().HandleAsync(null!, TestContext.Current.CancellationToken));
     }
 
@@ -344,21 +335,21 @@ public sealed class ManageHandlersTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-005/US-3/S5")]
-    public async Task Delete_RetryAfterALostCommitAnswer_IsSuccessAndTheBlobsAreStillDeleted()
+    [Trait("AC", "FEAT-028/US-1/S5")]
+    public async Task Delete_RetryAfterALostCommitAnswer_IsSuccessAndThePurgeWorkerIsSignalledOnce()
     {
         var first = ManageListingFixture.StoredListing(photos: 2);
-        var photoIds = first.Photos.Select(photo => photo.Id).ToList();
         var second = ManageListingFixture.StoredListing(photos: 2);
         second.Delete(ListingBuilder.Now);
-        _fixture.WithLostCommitAnswer(first, second).WithDeletes();
+        _fixture.WithLostCommitAnswer(first, second);
+        _retention.Setup(r => r.Notify());
 
         var result = await Delete().HandleAsync(DeleteCommand(), TestContext.Current.CancellationToken);
 
         result.Status.ShouldBe(ResultStatus.Ok);
         _fixture.Transactions.ShouldBe(2);
-        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).Count().ShouldBe(photoIds.Count);
-        _fixture.Journal.Where(entry => entry.StartsWith("delete", StringComparison.Ordinal)).Distinct().Count().ShouldBe(photoIds.Count);
+        _retention.Verify(r => r.Notify(), Times.Once);
+        _fixture.Store.VerifyNoOtherCalls();
     }
 
     [Fact]
