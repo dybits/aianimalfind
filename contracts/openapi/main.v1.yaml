@@ -448,7 +448,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
                 EmailNotVerified:
-                  summary: 'The caller''s e-mail address is not verified; nothing was read from the request and nothing was stored'
+                  summary: The caller's e-mail address is not verified; nothing was read from the request and nothing was stored
                   value:
                     type: https://aianimalfind.dev/problems/email-not-verified
                     title: Verify your e-mail first
@@ -6122,20 +6122,6 @@ components:
         - null
       type: string
       nullable: true
-    RetentionResponse:
-      required:
-        - deleteOn
-        - noticeSent
-      type: object
-      properties:
-        deleteOn:
-          type: string
-          description: The day (UTC) the listing is deleted at the earliest; after the warning e-mail it is at least seven days after the e-mail.
-          format: date
-        noticeSent:
-          type: boolean
-          description: 'True once the warning e-mail was sent (or could not be sent): the page then also says how to keep the listing.'
-      description: When a Closed listing is deleted automatically (FEAT-028, US-2). Author only.
     Species:
       enum:
         - Dog
@@ -6246,6 +6232,20 @@ components:
           description: The shelter or clinic name (Shelter and VetClinic only).
           nullable: true
       description: Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).
+    RetentionResponse:
+      required:
+        - deleteOn
+        - noticeSent
+      type: object
+      properties:
+        deleteOn:
+          type: string
+          description: The day (UTC) the listing is deleted at the earliest; after the warning e-mail it is at least seven days after the e-mail.
+          format: date
+        noticeSent:
+          type: boolean
+          description: 'True once the warning e-mail was sent (or could not be sent): the page then also says how to keep the listing.'
+      description: When a Closed listing is deleted automatically (FEAT-028, US-2). Author only.
   securitySchemes:
     Bearer:
       type: http
