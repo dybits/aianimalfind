@@ -27,7 +27,7 @@ internal sealed class EfListingPurgeStore(MainDbContext db, IUnitOfWork unitOfWo
     }
 
     public Task<int> PruneCreationLedgerAsync(DateTimeOffset olderThan, CancellationToken cancellationToken) =>
-        db.ListingCreations.Where(creation => creation.CreatedAt < olderThan).ExecuteDeleteAsync(cancellationToken);
+        ExpiredCreations(olderThan).ExecuteDeleteAsync(cancellationToken);
 
     public async Task<ListingPurgeResult> PurgeAsync(Guid listingId, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -57,7 +57,7 @@ internal sealed class EfListingPurgeStore(MainDbContext db, IUnitOfWork unitOfWo
                 // 1. Contact requests about the listing. A requester whose "not accepted" mail is still unsent would lose it with the request, so they get the neutral one.
                 var requesters = await RequestersWithUnsentNotAccepted(listingId).ToListAsync(token);
                 await RequestsAbout(listingId).ExecuteDeleteAsync(token);
-                await db.Set<Main.Domain.ContactRequests.ContactRequestListing>().Where(attachment => attachment.ListingId == listingId).ExecuteDeleteAsync(token);
+                await AttachmentsNaming(listingId).ExecuteDeleteAsync(token);
                 foreach (var requesterId in requesters)
                 {
                     db.EmailOutbox.Add(EmailOutboxItem.Create(ids.NewId(), EmailKind.ContactNotAcceptedNeutral, requesterId, null, null, now));
@@ -68,11 +68,11 @@ internal sealed class EfListingPurgeStore(MainDbContext db, IUnitOfWork unitOfWo
                 await ErasureQueries.OutboxMessagesNaming(db, OutboxWriter.ListingStateChangedType, [listingId]).ExecuteDeleteAsync(token);
 
                 // 4. The reports stay as ids, a reason code and times: the comment goes, an open report ends as "listing deleted".
-                await db.ListingReports.Where(report => report.ListingId == listingId && report.Comment != null).ExecuteUpdateAsync(ClearComment, token);
-                await db.ListingReports.Where(report => report.ListingId == listingId && report.ResolvedAt == null).ExecuteUpdateAsync(ResolveAsListingDeleted(now), token);
+                await CommentedReportsOf(listingId).ExecuteUpdateAsync(ClearComment, token);
+                await OpenReportsOf(listingId).ExecuteUpdateAsync(ResolveAsListingDeleted(now), token);
 
                 // 5. The listing row; its photo rows go with it (cascade). The deletion flag is part of the predicate, so nothing else can be deleted.
-                await db.Listings.Where(listing => listing.Id == listingId && listing.IsDeleted).ExecuteDeleteAsync(token);
+                await DeletedListing(listingId).ExecuteDeleteAsync(token);
 
                 // 4b. Backstop for the report/delete race: a report inserted after the check above (or any older orphan) is scrubbed the same way.
                 orphans = await OrphanReports().Where(report => report.Comment != null).ExecuteUpdateAsync(ClearComment, token);
@@ -94,6 +94,26 @@ internal sealed class EfListingPurgeStore(MainDbContext db, IUnitOfWork unitOfWo
 
         return new ListingPurgeResult(outcome, orphans);
     }
+
+    /// <summary>The creation-ledger rows older than the keep time.</summary>
+    internal IQueryable<Main.Domain.Listings.ListingCreation> ExpiredCreations(DateTimeOffset olderThan) =>
+        db.ListingCreations.Where(creation => creation.CreatedAt < olderThan);
+
+    /// <summary>The attachment rows that name the listing in other people's contact requests.</summary>
+    internal IQueryable<Main.Domain.ContactRequests.ContactRequestListing> AttachmentsNaming(Guid listingId) =>
+        db.Set<Main.Domain.ContactRequests.ContactRequestListing>().Where(attachment => attachment.ListingId == listingId);
+
+    /// <summary>The reports of the listing that still carry a comment.</summary>
+    internal IQueryable<ListingReport> CommentedReportsOf(Guid listingId) =>
+        db.ListingReports.Where(report => report.ListingId == listingId && report.Comment != null);
+
+    /// <summary>The unresolved reports of the listing.</summary>
+    internal IQueryable<ListingReport> OpenReportsOf(Guid listingId) =>
+        db.ListingReports.Where(report => report.ListingId == listingId && report.ResolvedAt == null);
+
+    /// <summary>The soft-deleted listing itself (the delete statement of the purge: the deletion flag is part of the predicate).</summary>
+    internal IQueryable<Main.Domain.Listings.Listing> DeletedListing(Guid listingId) =>
+        db.Listings.Where(listing => listing.Id == listingId && listing.IsDeleted);
 
     /// <summary>The soft-deleted listings, oldest deletion first (served by the filtered index <c>IX_Listings_PurgeQueue</c>).</summary>
     internal IQueryable<PurgeCandidate> Queue(int max) =>

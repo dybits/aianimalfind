@@ -382,4 +382,21 @@ public sealed class RetentionMailTests : IDisposable
         sql.ShouldContain("[e].[FailedAt] IS NULL");
         sql.ShouldContain("[e].[LockedUntil] = @leaseUntil");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-3/S1")]
+    public void TheNoticeStoreQueries_TranslateToSqlServer()
+    {
+        var store = new EfRetentionNoticeStore(_db, Mock.Of<Main.Application.Abstractions.IUnitOfWork>());
+        Guid[] ids = [_first, Guid.Parse("11111111-0000-0000-0000-000000000002")];
+
+        var byIds = store.ByIds(ids).ToQueryString();
+        byIds.ShouldContain("[l].[Id] IN (");
+
+        var window = store.FailedWindow(_author, _now).ToQueryString();
+        window.ShouldContain("[l].[AuthorId] = @authorId");
+        window.ShouldContain("[l].[Status] = CAST(2 AS tinyint)");
+        window.ShouldContain("[l].[RetentionNoticeAt] IS NULL");
+        window.ShouldContain("[l].[RetentionDueAt] <= @");
+    }
 }
