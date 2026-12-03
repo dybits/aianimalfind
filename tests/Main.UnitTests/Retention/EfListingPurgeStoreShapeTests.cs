@@ -125,4 +125,23 @@ public sealed class EfListingPurgeStoreShapeTests : IDisposable
         source.ShouldNotContain("ModerationActions", Case.Sensitive);
         source.ShouldContain("never touched", Case.Insensitive);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-1/S1")]
+    public void TheInlinePurgeQueries_TranslateToSqlServer_WithKeyPredicates()
+    {
+        var store = Store();
+
+        var ledger = store.ExpiredCreations(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)).ToQueryString();
+        ledger.ShouldContain("[main].[ListingCreations]");
+        ledger.ShouldContain("[l].[CreatedAt] < @olderThan");
+
+        store.AttachmentsNaming(_listing).ToQueryString().ShouldContain("[c].[ListingId] = @listingId");
+        store.CommentedReportsOf(_listing).ToQueryString().ShouldContain("[l].[Comment] IS NOT NULL");
+        store.OpenReportsOf(_listing).ToQueryString().ShouldContain("[l].[ResolvedAt] IS NULL");
+
+        var deleted = store.DeletedListing(_listing).ToQueryString();
+        deleted.ShouldContain("[l].[Id] = @listingId");
+        deleted.ShouldContain("[l].[IsDeleted] = CAST(1 AS bit)");
+    }
 }

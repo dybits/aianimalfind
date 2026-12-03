@@ -17,18 +17,13 @@ internal sealed class EfRetentionStore(MainDbContext db) : IRetentionStore
         await ClosedWithoutDate(max).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<AuthorToWarn>> GetAuthorsToWarnAsync(DateTimeOffset now, int max, CancellationToken cancellationToken) =>
-        await InWarningWindow(now + ListingRetention.WarningLead)
-            .GroupBy(listing => listing.AuthorId)
-            .Select(group => new AuthorToWarn(group.Key, group.Count()))
-            .OrderBy(author => author.AuthorId)
-            .Take(max)
-            .ToListAsync(cancellationToken);
+        await WarningAuthors(now + ListingRetention.WarningLead, max).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Guid>> GetDueListingIdsAsync(DateTimeOffset now, int max, CancellationToken cancellationToken) =>
         await Due(now, max).ToListAsync(cancellationToken);
 
     public Task<bool> IsAuthorMailableAsync(Guid authorId, CancellationToken cancellationToken) =>
-        Mailable().AnyAsync(author => author.UserId == authorId, cancellationToken);
+        MailableAuthor(authorId).AnyAsync(cancellationToken);
 
     public async Task<RetentionBacklog> GetDueBacklogAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -60,6 +55,21 @@ internal sealed class EfRetentionStore(MainDbContext db) : IRetentionStore
                 && listing.RetentionNoticeAt == null
                 && db.Authors.Any(author => author.UserId == listing.AuthorId && author.EmailVerified && author.ErasedAt == null)
                 && !db.EmailOutbox.Any(mail => mail.Kind == EmailKind.ListingRetentionWarning && mail.RecipientUserId == listing.AuthorId && mail.FailedAt == null));
+
+    /// <summary>
+    /// The authors to warn with how many listings each has in the window. The order is on the grouping key <b>before</b> the projection: SQL Server cannot order by a member of a projected
+    /// constructor (the first version of this query did and never ran, D-4).
+    /// </summary>
+    internal IQueryable<AuthorToWarn> WarningAuthors(DateTimeOffset horizon, int max) =>
+        InWarningWindow(horizon)
+            .GroupBy(listing => listing.AuthorId)
+            .OrderBy(group => group.Key)
+            .Take(max)
+            .Select(group => new AuthorToWarn(group.Key, group.Count()));
+
+    /// <summary>The one author when the address can be mailed (verified snapshot, not erased); no row otherwise.</summary>
+    internal IQueryable<Main.Domain.Authors.Author> MailableAuthor(Guid authorId) =>
+        Mailable().Where(author => author.UserId == authorId);
 
     /// <summary>The listings the rule may delete now: date reached and either warned or the author cannot be mailed. The deleting transaction checks the rule again.</summary>
     internal IQueryable<Guid> Due(DateTimeOffset now, int max) =>

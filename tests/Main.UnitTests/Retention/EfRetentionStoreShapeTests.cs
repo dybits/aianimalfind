@@ -83,6 +83,32 @@ public sealed class EfRetentionStoreShapeTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-028/US-3/S1")]
+    public void WarningAuthors_GroupByAuthor_OrderByTheKey_ThenCap_ThenProject_AndTranslateToSqlServer()
+    {
+        // Regression of D-4: ordering by a member of the projected constructor could not be translated and the pass never warned anyone.
+        var sql = new EfRetentionStore(_db).WarningAuthors(_now.AddDays(7), 200).ToQueryString();
+
+        sql.ShouldContain("GROUP BY [l].[AuthorId]");
+        sql.ShouldContain("COUNT(*)");
+        sql.ShouldContain("ORDER BY [l].[AuthorId]");
+        sql.ShouldContain("TOP(@p)");
+        sql.ShouldContain("[l].[RetentionNoticeAt] IS NULL");
+        sql.ShouldContain("NOT EXISTS");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-028/US-3/S3")]
+    public void MailableAuthor_IsOneKeyLookup_OfTheVerifiedSnapshot()
+    {
+        var sql = new EfRetentionStore(_db).MailableAuthor(Guid.Parse("11111111-2222-3333-4444-555555555555")).ToQueryString();
+
+        sql.ShouldContain("[a].[UserId] = @authorId");
+        sql.ShouldContain("[a].[EmailVerified] = CAST(1 AS bit)");
+        sql.ShouldContain("[a].[ErasedAt] IS NULL");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-028/US-2/S7")]
     public void NoEndpointRunsTheRetention_NoRouteMapsToIt()
     {

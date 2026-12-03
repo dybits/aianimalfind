@@ -30,7 +30,7 @@ internal sealed class EfRetentionNoticeStore(MainDbContext db, IUnitOfWork unitO
                     async token =>
                     {
                         deleted = false;
-                        foreach (var listing in await db.Listings.Where(candidate => listingIds.Contains(candidate.Id)).ToListAsync(token))
+                        foreach (var listing in await ByIds(listingIds).ToListAsync(token))
                         {
                             // Does nothing for a listing that was reopened, deleted or removed since the mail was built.
                             listing.MarkRetentionNotice(sentAt);
@@ -61,14 +61,7 @@ internal sealed class EfRetentionNoticeStore(MainDbContext db, IUnitOfWork unitO
                     async token =>
                     {
                         stamped = 0;
-                        var window = await db.Listings
-                            .Where(listing => listing.AuthorId == authorId
-                                && listing.Status == ListingStatus.Closed
-                                && !listing.IsDeleted
-                                && listing.RetentionDueAt != null
-                                && listing.RetentionDueAt <= failedAt + ListingRetention.WarningLead
-                                && listing.RetentionNoticeAt == null)
-                            .ToListAsync(token);
+                        var window = await FailedWindow(authorId, failedAt).ToListAsync(token);
                         foreach (var listing in window)
                         {
                             listing.MarkRetentionNoticeFailed(failedAt);
@@ -87,6 +80,19 @@ internal sealed class EfRetentionNoticeStore(MainDbContext db, IUnitOfWork unitO
             }
         }
     }
+
+    /// <summary>The listings a sent mail covered (tracked: the stamp is written by the save).</summary>
+    internal IQueryable<Listing> ByIds(IReadOnlyList<Guid> listingIds) =>
+        db.Listings.Where(candidate => listingIds.Contains(candidate.Id));
+
+    /// <summary>The author's Closed, not deleted, not yet warned listings in the window at <paramref name="failedAt"/> (tracked).</summary>
+    internal IQueryable<Listing> FailedWindow(Guid authorId, DateTimeOffset failedAt) =>
+        db.Listings.Where(listing => listing.AuthorId == authorId
+            && listing.Status == ListingStatus.Closed
+            && !listing.IsDeleted
+            && listing.RetentionDueAt != null
+            && listing.RetentionDueAt <= failedAt + ListingRetention.WarningLead
+            && listing.RetentionNoticeAt == null);
 
     /// <summary>The outbox row, but only while it is not failed for good and <paramref name="leaseUntil"/> is still the lease on it (the same rule as the dispatcher's own deletes).</summary>
     internal IQueryable<EmailOutboxItem> HeldRow(long id, DateTimeOffset leaseUntil) =>
