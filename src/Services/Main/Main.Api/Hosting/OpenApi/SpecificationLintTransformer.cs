@@ -10,8 +10,8 @@ namespace Main.Api.Hosting.OpenApi;
 /// <item>every operation states its security; an anonymous one gets the explicit "no authentication" requirement <c>[{}]</c>;</item>
 /// <item>a nullable reference written as <c>oneOf: [{nullable}, $ref]</c> becomes <c>allOf: [$ref]</c> with the referenced type and
 /// <c>nullable: true</c> (OpenAPI 3.0 does not allow <c>nullable</c> without <c>type</c>);</item>
-/// <item>the problem schemas list the extension members every error answer carries (<c>traceId</c>, and the retry times of the codes
-/// that have them), so the examples conform to the schema;</item>
+/// <item>the problem schemas list the extension members every error answer carries (<c>traceId</c>, the retry times of the codes
+/// that have them, and the <c>requestId</c> of <c>match-request-received</c>), so the examples conform to the schema;</item>
 /// <item>tags have descriptions, the document has a licence, and server URLs have no trailing slash.</item>
 /// </list>
 /// </summary>
@@ -245,6 +245,12 @@ internal sealed class SpecificationLintTransformer : IOpenApiDocumentTransformer
                     Type = JsonSchemaType.String | JsonSchemaType.Null,
                     Format = "date-time",
                     Description = "When a refused action may be tried again (contact-request cool-down and daily limit only).",
+                });
+                properties.TryAdd("requestId", new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String | JsonSchemaType.Null,
+                    Format = "uuid",
+                    Description = "The open request the caller should answer instead (match-request-received on a match confirmation only).",
                 });
             }
         }

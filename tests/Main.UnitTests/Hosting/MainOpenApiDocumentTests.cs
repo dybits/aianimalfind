@@ -339,6 +339,39 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         operation["responses"]!["429"]!["headers"]!["Retry-After"].ShouldNotBeNull();
     }
 
+    private static string ContractFile(params string[] parts) =>
+        Path.GetFullPath(Path.Combine([AppContext.BaseDirectory, "..", "..", "..", "..", "..", "contracts", .. parts]));
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-OpenApi")]
+    public void CommittedJson_HasTheSamePathsOperationsAndConfirmMatchAsTheGeneratedDocument()
+    {
+        var committed = JsonNode.Parse(File.ReadAllText(ContractFile("openapi", "main.v1.json")))!;
+
+        static List<string> Operations(JsonNode document) =>
+            [.. document["paths"]!.AsObject().SelectMany(path => path.Value!.AsObject().Select(method => $"{path.Key} {method.Key} {method.Value!["operationId"]!.GetValue<string>()}")).Order()];
+
+        Operations(committed).ShouldBe(Operations(_document), "run the OpenAPI export and contracts/build-docs.ps1 after changing an endpoint");
+        const string path = "/api/listings/{id}/matches/{counterpartId}/confirmation";
+        committed["paths"]![path]!["post"]!.ToJsonString().ShouldBe(_document["paths"]![path]!["post"]!.ToJsonString());
+        committed["components"]!["schemas"]!["MatchContactResponse"]!.ToJsonString().ShouldBe(_document["components"]!["schemas"]!["MatchContactResponse"]!.ToJsonString());
+        committed["components"]!["schemas"]!["ProblemDetails"]!["properties"]!["requestId"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-OpenApi")]
+    public void CommittedYamlAndReferencePage_DescribeConfirmMatch()
+    {
+        var yaml = File.ReadAllText(ContractFile("openapi", "main.v1.yaml"));
+        var html = File.ReadAllText(ContractFile("reference", "main.html"));
+
+        yaml.ShouldContain("/api/listings/{id}/matches/{counterpartId}/confirmation:");
+        yaml.ShouldContain("operationId: ConfirmMatch");
+        yaml.ShouldContain("match-request-received");
+        html.ShouldContain("ConfirmMatch");
+        html.ShouldContain("match-request-received");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-029/BR-8")]
     public void DismissMatch_DocumentsTheRefusalOfAConfirmedPair()
