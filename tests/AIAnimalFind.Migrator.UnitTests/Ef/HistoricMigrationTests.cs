@@ -110,6 +110,15 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-029/NFR-Migrations")]
+    public void Classify_AddMatchConfirmations_IsExpand()
+    {
+        var migration = _catalog.GetMigrations("main").Single(m => m.Id.EndsWith("_AddMatchConfirmations", StringComparison.Ordinal));
+
+        MigrationClassifier.Classify(migration.UpOperations).IsDestructive.ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-024/US-4/S2")]
     public void Classify_TheM4Probe_DropCdProbe_IsDestructive()
     {

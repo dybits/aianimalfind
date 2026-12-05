@@ -50,6 +50,9 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
     /// <summary>Counterparts an author hid from their own list.</summary>
     public DbSet<MatchDismissal> MatchDismissals => Set<MatchDismissal>();
 
+    /// <summary>The matches an author confirmed ("this is my pet"), one row per side and pair (FEAT-029).</summary>
+    public DbSet<MatchConfirmation> MatchConfirmations => Set<MatchConfirmation>();
+
     /// <summary>When the author last looked at the matches of a listing.</summary>
     public DbSet<MatchSeen> MatchSeen => Set<MatchSeen>();
 
@@ -85,6 +88,7 @@ public sealed class MainDbContext(DbContextOptions<MainDbContext> options) : DbC
         modelBuilder.ApplyConfiguration(new EmailOutboxConfiguration());
         modelBuilder.ApplyConfiguration(new ListingAiSignalConfiguration());
         modelBuilder.ApplyConfiguration(new MatchDismissalConfiguration());
+        modelBuilder.ApplyConfiguration(new MatchConfirmationConfiguration());
         modelBuilder.ApplyConfiguration(new MatchSeenConfiguration());
         modelBuilder.ApplyConfiguration(new MatchNoticeConfiguration());
         modelBuilder.ApplyConfiguration(new MatchNoticeCursorConfiguration());

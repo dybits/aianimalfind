@@ -575,6 +575,33 @@ namespace Main.Infrastructure.Persistence.Migrations
                     b.ToTable("ListingAiSignals", "main");
                 });
 
+            modelBuilder.Entity("Main.Domain.Matching.MatchConfirmation", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CounterpartListingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ConfirmedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("MatchKind");
+
+                    b.HasKey("ListingId", "CounterpartListingId");
+
+                    b.HasIndex(new[] { "CounterpartListingId" }, "IX_MatchConfirmations_CounterpartListingId");
+
+                    b.ToTable("MatchConfirmations", "main", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchConfirmations_Kind", "[MatchKind] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_MatchConfirmations_Pair", "[ListingId] <> [CounterpartListingId]");
+                        });
+                });
+
             modelBuilder.Entity("Main.Domain.Matching.MatchDismissal", b =>
                 {
                     b.Property<Guid>("ListingId")
@@ -902,6 +929,15 @@ namespace Main.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Main.Domain.Matching.ListingAiSignal", b =>
+                {
+                    b.HasOne("Main.Domain.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Main.Domain.Matching.MatchConfirmation", b =>
                 {
                     b.HasOne("Main.Domain.Listings.Listing", null)
                         .WithMany()
