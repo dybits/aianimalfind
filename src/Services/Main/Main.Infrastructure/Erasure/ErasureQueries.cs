@@ -50,8 +50,12 @@ internal static class ErasureQueries
         return db.OutboxMessages.Where(predicate);
     }
 
+    /// <summary>The match confirmations made by or about the listings, in both directions (FEAT-029). The statement of <see cref="DeleteMatchDataAsync"/>; internal so a test can translate it.</summary>
+    internal static IQueryable<Main.Domain.Matching.MatchConfirmation> ConfirmationsOf(MainDbContext db, Guid[] listingIds) =>
+        db.MatchConfirmations.Where(row => listingIds.Contains(row.ListingId) || listingIds.Contains(row.CounterpartListingId));
+
     /// <summary>
-    /// Deletes the match data of the listings (FEAT-017, FEAT-025): the dismissals made on them or about them, the seen markers, the match-mail ledger rows on either side (after the
+    /// Deletes the match data of the listings (FEAT-017, FEAT-025): the dismissals and match confirmations made on them or about them, the seen markers, the match-mail ledger rows on either side (after the
     /// match mails that still wait for them: the outbox row has a key to the notice) and the AI signal rows. Returns the number of rows (the queued mails excluded).
     /// </summary>
     internal static async Task<int> DeleteMatchDataAsync(MainDbContext db, IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
@@ -64,6 +68,8 @@ internal static class ErasureQueries
         {
             // Dismissals in both directions: the ones the owner made and the ones other people made about the listings.
             deleted += await db.MatchDismissals.Where(row => batch.Contains(row.ListingId) || batch.Contains(row.CounterpartListingId)).ExecuteDeleteAsync(cancellationToken);
+            // Confirmations (FEAT-029) the same way: the ones the owner made and the ones about the listings (no foreign key on the counterpart column).
+            deleted += await ConfirmationsOf(db, batch).ExecuteDeleteAsync(cancellationToken);
             deleted += await db.MatchSeen.Where(row => batch.Contains(row.ListingId)).ExecuteDeleteAsync(cancellationToken);
 
             await db.EmailOutbox

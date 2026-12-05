@@ -163,4 +163,52 @@ public sealed class EfContactQueryShapeTests : IDisposable
         sql.ShouldNotContain("CounterpartUserId");
         sql.ShouldNotContain("[main].[Authors]");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void MatchFacts_MineAbout_IsTheCallersOwnRequestsToTheCounterpartsInTheCooldownWindow()
+    {
+        var other = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
+
+        var sql = Queries().MineAbout(_user, [_request, other], _now.AddHours(-24)).ToQueryString();
+
+        sql.ShouldContain("[c].[RequesterId] =");
+        sql.ShouldContain("[c].[TargetListingId] IN (");
+        sql.ShouldContain("[c].[Status] IN (CAST(1 AS tinyint), CAST(2 AS tinyint))");
+        sql.ShouldContain("[c].[ClosedAt] >=");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S3")]
+    public void MatchFacts_ReverseAbout_IsAcceptedAnyOriginOrOpenMatchConfirmationsAttachingTheCounterpart()
+    {
+        var sql = Queries().ReverseAbout(_request, [_user, _request]).ToQueryString();
+
+        sql.ShouldContain("[main].[Listings]");
+        sql.ShouldContain("[main].[ContactRequests]");
+        sql.ShouldContain("[l].[AuthorId] = [c].[RequesterId]");
+        sql.ShouldContain("[l].[Id] IN (");
+        sql.ShouldContain("[c].[TargetListingId] =");
+        sql.ShouldContain("[c].[Origin] = CAST(2 AS tinyint)");
+        sql.ShouldContain("EXISTS");
+        sql.ShouldContain("[main].[ContactRequestListings]");
+        sql.ShouldNotContain("Email");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-2/S1")]
+    public void Lists_ProjectTheOriginOfEveryRequest()
+    {
+        Queries().PageRows(_user, ContactBox.Received, 1, 20).ToQueryString().ShouldContain("[c].[Origin]");
+        Queries().DetailRow(_request, _user).ToQueryString().ShouldContain("[c].[Origin]");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public async Task MatchFacts_NoCounterparts_AnswerEmptyWithoutAQuery()
+    {
+        var facts = await Queries().GetMatchContactFactsAsync(_user, _request, [], _now, TimeSpan.FromHours(24), TestContext.Current.CancellationToken);
+
+        facts.ShouldBeEmpty();
+    }
 }

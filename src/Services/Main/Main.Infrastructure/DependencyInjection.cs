@@ -120,6 +120,7 @@ public static class DependencyInjection
         services.AddScoped<IChipMatchQueries, EfChipMatchQueries>();
         services.AddScoped<IAiSignals, EfAiSignals>();
         services.AddScoped<IMatchDismissals, EfMatchDismissals>();
+        services.AddScoped<IMatchConfirmations, EfMatchConfirmations>();
         services.AddScoped<IMatchSeen, EfMatchSeen>();
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
         services.AddScoped<IReportRepository, EfReportRepository>();

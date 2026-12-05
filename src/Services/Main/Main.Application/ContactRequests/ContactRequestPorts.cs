@@ -26,7 +26,8 @@ public sealed record ContactRequestRow(
     DateTimeOffset ExpiresAt,
     DateTimeOffset? ClosedAt,
     ContactCardRow Target,
-    int AttachedCount);
+    int AttachedCount,
+    ContactRequestOrigin Origin = ContactRequestOrigin.ListingContact);
 
 /// <summary>A page of rows and the number of rows in the box.</summary>
 public sealed record ContactRequestPageRows(IReadOnlyList<ContactRequestRow> Items, int Total);
@@ -65,6 +66,19 @@ public sealed record ContactListingFacts(Guid Id, Guid AuthorId, ListingStatus S
 /// <summary>The earlier requests of one requester about one listing, as the rules about repeating a request need them.</summary>
 public sealed record PairEntry(ContactRequestStatus Status, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, DateTimeOffset? ClosedAt);
 
+/// <summary>A request of the other person that bears on a match pair: the request id, its stored status and expiry (an Open one past it counts as ended).</summary>
+public sealed record ReverseRequestFact(Guid RequestId, ContactRequestStatus Status, DateTimeOffset ExpiresAt);
+
+/// <summary>
+/// What the contact rules of one match pair need besides the confirmation row: my requests about the counterpart listing (Open, Accepted or ended inside the
+/// cool-down window) and the counterpart author's requests about my listing that matter (Accepted of any origin; Open match confirmations that attach the counterpart).
+/// </summary>
+public sealed record MatchContactFacts(IReadOnlyList<PairEntry> Mine, IReadOnlyList<ReverseRequestFact> Reverse)
+{
+    /// <summary>No request in either direction.</summary>
+    public static MatchContactFacts None { get; } = new([], []);
+}
+
 /// <summary>How many requests a person sent in a window and when the oldest of them was sent.</summary>
 public sealed record RequestUsage(int Count, DateTimeOffset? Oldest);
 
@@ -85,6 +99,12 @@ public interface IContactRequestQueries
     /// <paramref name="endedSince"/> (the cool-down window).
     /// </summary>
     Task<IReadOnlyList<PairEntry>> GetPairEntriesAsync(Guid requesterId, Guid targetListingId, DateTimeOffset endedSince, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Per counterpart listing, the facts the match contact rules need (every id asked for is in the answer): the person's requests about the counterpart that are
+    /// Open or Accepted or ended at or after <c>now - cooldown</c>, and the requests of the counterpart's author about <paramref name="listingId"/>.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, MatchContactFacts>> GetMatchContactFactsAsync(Guid userId, Guid listingId, IReadOnlyCollection<Guid> counterpartIds, DateTimeOffset now, TimeSpan cooldown, CancellationToken cancellationToken);
 
     /// <summary>The requests the person sent at or after <paramref name="since"/>, whatever became of them (cancelled and withdrawn ones count).</summary>
     Task<RequestUsage> GetUsageAsync(Guid requesterId, DateTimeOffset since, CancellationToken cancellationToken);

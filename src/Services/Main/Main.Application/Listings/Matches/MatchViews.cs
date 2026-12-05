@@ -37,6 +37,7 @@ public static class MatchReasons
 /// <param name="DistanceBand">One of the four bands, from the two public points.</param>
 /// <param name="DaysApart">The absolute difference of the two dates in days.</param>
 /// <param name="Reasons">Reason codes the UI turns into text.</param>
+/// <param name="Contact">What the author can do about this match (confirm, wait, exchanged ...); <see langword="null"/> for the redirect page and the staff view, which offer no contact action.</param>
 public sealed record MatchCardView(
     Guid ListingId,
     MatchKind Kind,
@@ -49,7 +50,15 @@ public sealed record MatchCardView(
     int ScorePercent,
     string DistanceBand,
     int DaysApart,
-    IReadOnlyList<string> Reasons);
+    IReadOnlyList<string> Reasons,
+    MatchContactView? Contact = null);
+
+/// <summary>The contact state of a match card (FEAT-029): computed by <see cref="MatchContactRules"/>, the same rule the confirm endpoint applies.</summary>
+/// <param name="State">The state of the pair for the author.</param>
+/// <param name="ConfirmedAt">When the author first confirmed this pair, or <see langword="null"/>.</param>
+/// <param name="AvailableAgainAt">For <see cref="MatchContactState.CoolDown"/>: when a new request may be sent.</param>
+/// <param name="ReceivedRequestId">For <see cref="MatchContactState.Received"/>: the open request of the other person.</param>
+public sealed record MatchContactView(MatchContactState State, DateTimeOffset? ConfirmedAt, DateTimeOffset? AvailableAgainAt, Guid? ReceivedRequestId);
 
 /// <summary>The chip matches of a listing (redirect page).</summary>
 /// <param name="Items">At most the configured number, newest first.</param>

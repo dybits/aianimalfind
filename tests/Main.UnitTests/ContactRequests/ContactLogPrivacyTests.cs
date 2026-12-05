@@ -107,11 +107,11 @@ public sealed partial class ContactLogPrivacyTests : IDisposable
         using var cancelled = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.contact_requests.cancelled");
         using var refused = new MetricCollector<long>(_meters, MainMetrics.MeterName, "main.contact_requests.refused");
 
-        metrics.ContactRequestCreated();
+        metrics.ContactRequestCreated("listing");
         metrics.ContactRequestCancelled("TargetUnavailable", 3);
         metrics.ContactRequestRefused("contact-cooldown");
 
-        created.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags.ShouldBeEmpty();
+        created.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags["origin"].ShouldBe("listing");
         var cancel = cancelled.GetMeasurementSnapshot().ShouldHaveSingleItem();
         (cancel.Value, cancel.Tags["reason"]).ShouldBe((3L, "TargetUnavailable"));
         refused.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags["code"].ShouldBe("contact-cooldown");

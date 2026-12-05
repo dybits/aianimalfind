@@ -37,6 +37,39 @@ public sealed class EfErasureQueryShapeTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-029/US-4/S1")]
+    public void MatchConfirmations_AreDeletedInBothDirections_ByKeyColumnsOnly()
+    {
+        var sql = ErasureQueries.ConfirmationsOf(_db, [_l1, _l2]).ToQueryString();
+
+        sql.ShouldContain("[main].[MatchConfirmations]");
+        sql.ShouldContain("[m].[ListingId] IN (");
+        sql.ShouldContain("[m].[CounterpartListingId] IN (");
+        sql.ShouldContain(" OR ");
+        sql.ShouldContain("11111111-2222-3333-4444-555555555551");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-4/S1")]
+    public async Task DeleteMatchData_WithNoListings_DeletesNothingAndNeverTouchesTheDatabase()
+    {
+        var deleted = await ErasureQueries.DeleteMatchDataAsync(_db, [], TestContext.Current.CancellationToken);
+
+        deleted.ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-4/S1")]
+    public void BothErasureAndPurge_ReachTheConfirmationDeleteThroughTheOneSharedStatement()
+    {
+        var source = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Services", "Main", "Main.Infrastructure", "Erasure", "ErasureQueries.cs")));
+
+        source.ShouldContain("ConfirmationsOf(db, batch).ExecuteDeleteAsync");
+        File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Services", "Main", "Main.Infrastructure", "Erasure", "EfUserErasureStore.cs"))).ShouldContain("ErasureQueries.DeleteMatchDataAsync");
+        File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Services", "Main", "Main.Infrastructure", "Erasure", "EfListingPurgeStore.cs"))).ShouldContain("ErasureQueries.DeleteMatchDataAsync");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-010/US-2/S7")]
     public void ListingStateMessages_OneListing_HasNoOr()
     {

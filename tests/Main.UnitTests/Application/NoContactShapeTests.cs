@@ -13,8 +13,8 @@ public sealed class NoContactShapeTests
 {
     private static readonly string[] _allowed = ["Email", "AuthorEmail", "ReporterEmail", "ActorEmail", "EmailVerified", "AiMatchEmails"];
 
-    /// <summary>FEAT-011: a yes/no on the public listing (can the author be asked for contact), never a contact detail.</summary>
-    private static readonly string[] _contactRequestMembers = ["Contactable", "AuthorContactable"];
+    /// <summary>FEAT-011: a yes/no on the public listing (can the author be asked for contact), never a contact detail. FEAT-029: <c>MatchCardView.Contact</c> is the state of the pair (confirm, waiting, exchanged), no address.</summary>
+    private static readonly string[] _contactRequestMembers = ["Contactable", "AuthorContactable", "Contact"];
 
     private static IEnumerable<Type> ShapeTypes() =>
         typeof(CreateListingCommand).Assembly.GetTypes()

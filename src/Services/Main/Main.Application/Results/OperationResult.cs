@@ -48,8 +48,10 @@ public sealed class OperationResult<T>
         IReadOnlyDictionary<string, string[]>? errors = null,
         string? code = null,
         TimeSpan? retryAfter = null,
-        DateTimeOffset? availableAgainAt = null)
+        DateTimeOffset? availableAgainAt = null,
+        Guid? relatedId = null)
     {
+        RelatedId = relatedId;
         Status = status;
         AvailableAgainAt = availableAgainAt;
         _value = value;
@@ -77,6 +79,9 @@ public sealed class OperationResult<T>
 
     /// <summary>The time a refused action may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>); sent as the <c>availableAgainAt</c> problem member.</summary>
     public DateTimeOffset? AvailableAgainAt { get; }
+
+    /// <summary>The id of the resource a conflict points at (<c>match-request-received</c>: the request the caller can answer); sent as the <c>requestId</c> problem member.</summary>
+    public Guid? RelatedId { get; }
 
     public static OperationResult<T> Ok(T value) => new(ResultStatus.Ok, value);
 
@@ -107,6 +112,10 @@ public sealed class OperationResult<T>
     /// <summary>A conflict that ends at a known time (the cool-down after a request ended).</summary>
     public static OperationResult<T> Conflict(string code, DateTimeOffset availableAgainAt) =>
         new(ResultStatus.Conflict, code: code, availableAgainAt: availableAgainAt);
+
+    /// <summary>A conflict that points at another resource (the open request the caller should answer instead).</summary>
+    public static OperationResult<T> Conflict(string code, Guid relatedId) =>
+        new(ResultStatus.Conflict, code: code, relatedId: relatedId);
 
     public static OperationResult<T> TooManyRequests(string code, TimeSpan retryAfter) =>
         new(ResultStatus.TooManyRequests, code: code, retryAfter: retryAfter);

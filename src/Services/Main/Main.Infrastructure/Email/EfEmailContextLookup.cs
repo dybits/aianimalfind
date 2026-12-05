@@ -9,7 +9,7 @@ namespace Main.Infrastructure.Email;
 
 /// <summary>
 /// What an e-mail about a contact request says about its listing, read at send time (FEAT-011, ADR-0023): the public title of the target
-/// listing and the request's expiry. Nothing of this is stored in the outbox. No address is read here (the address lookup does that, and
+/// listing, its type, the request's expiry and the request's origin (the match wording, FEAT-029). Nothing of this is stored in the outbox. No address is read here (the address lookup does that, and
 /// only for a live account). A request or listing that is gone yields <see langword="null"/> and the mail is dropped without sending.
 /// </summary>
 internal sealed class EfEmailContextLookup(MainDbContext db, TimeProvider time) : IEmailContextLookup
@@ -41,6 +41,6 @@ internal sealed class EfEmailContextLookup(MainDbContext db, TimeProvider time) 
 
         return from request in requests
                join listing in listings on request.TargetListingId equals listing.Id
-               select new EmailContext(listing.Title, request.ExpiresAt);
+               select new EmailContext(listing.Title, request.ExpiresAt, request.Origin, listing.Type);
     }
 }

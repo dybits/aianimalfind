@@ -75,6 +75,21 @@ public sealed class EfContactRepositoryShapeTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-029/US-2/S2")]
+    public void TheEmailContext_AlsoReadsTheOriginAndTheTargetType_SameFilters()
+    {
+        var sql = Lookup().Context(Guid.NewGuid(), Main.Domain.Email.EmailKind.ContactRequested, _now).ToQueryString();
+
+        sql.ShouldContain("[c].[Origin]");
+        sql.ShouldContain("[l].[Type]");
+        sql.ShouldContain("[c].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[l].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldNotContain("[Authors]");
+        sql.ShouldNotContain("[l].[AuthorId]");
+        sql.ShouldNotContain("[l].[ChipNumber]");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-011/NFR-privacy")]
     public void TheRequestedMail_NeedsAnOpenUnexpiredRequestAndAnActiveUndeletedTarget()
     {
