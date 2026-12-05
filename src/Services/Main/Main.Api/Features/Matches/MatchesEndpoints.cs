@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Main.Api.Hosting;
-using Main.Application.Results;
 using Main.Application.Listings.Matches;
+using Main.Application.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
