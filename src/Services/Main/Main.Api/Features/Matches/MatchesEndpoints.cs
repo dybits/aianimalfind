@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Main.Api.Hosting;
+using Main.Application.Results;
 using Main.Application.Listings.Matches;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -19,10 +20,12 @@ internal static class MatchesEndpoints
     public const string MatchesName = "GetListingMatches";
     public const string DismissName = "DismissMatch";
     public const string UndoName = "UndoMatchDismissal";
+    public const string ConfirmName = "ConfirmMatch";
 
     internal const string ChipMatchesRoute = "/{id:guid}/chip-matches";
     internal const string MatchesRoute = "/{id:guid}/matches";
     internal const string DismissalRoute = "/{id:guid}/matches/{counterpartId:guid}/dismissal";
+    internal const string ConfirmationRoute = "/{id:guid}/matches/{counterpartId:guid}/confirmation";
 
     private const string ChipMatchesDescription =
         "Returns the live chip matches of the signed-in user's own Active listing for the redirect page after a save: other users' Active listings of the opposite " +
@@ -43,7 +46,20 @@ internal static class MatchesEndpoints
     private const string DismissDescription =
         "Hides one counterpart from the signed-in author's own list (\"Not the same animal\"). It never affects the counterpart's author. Only a counterpart that is " +
         "currently suggested for the listing can be dismissed; anything else, including a counterpart that does not exist, answers the same 404 match-not-found. " +
-        "Dismissing twice is a success. Answers 204 without a body.";
+        "Dismissing twice is a success. A pair the author already confirmed (\"this is my pet\") cannot be dismissed: 409 match-confirmed. Answers 204 without a body.";
+
+    private const string ConfirmDescription =
+        "\"This is my pet\" / \"This is the pet I found\": the signed-in author of an Active listing confirms one of its current matches (a live chip match, or a " +
+        "suggestion in the listing's result document) and asks the author of the matched listing to exchange e-mail addresses. It is the contact request flow with a " +
+        "match wording: one request is sent (the other author has 7 days to answer in \"My contact requests\" and gets one e-mail that says only that someone marked their listing as a match), " +
+        "and the confirmation is stored once per pair and side. Needs the consent (consent = true and the current consentVersion, 1) and a verified e-mail address " +
+        "(403 email-not-verified, answered before anything else is looked at). Confirming the same pair again while the request is open or accepted answers 200 AlreadyConfirmed " +
+        "and writes and sends nothing; after the request ended without acceptance the 24 hour cool-down applies, then a new request is sent and the first confirmation date stays. " +
+        "The daily limit of 10 requests is shared with POST /api/contact-requests. A listing that is unknown, deleted or someone else's (also for a Moderator or Admin) answers 404 listing-not-found; " +
+        "a counterpart that is not a current match answers 404 match-not-found. 409 codes: listing-not-active (the own listing), match-dismissed (undo the dismissal first), " +
+        "listing-not-contactable (the counterpart is closed, deleted or its author is gone), match-request-received (the other person already marked the pair; the requestId member names " +
+        "their open request, answer it instead), contact-request-open (you have an open contact request about that listing), contact-already-shared, contact-cooldown (availableAgainAt) and try-again. " +
+        "429 contact-daily-limit carries Retry-After and availableAgainAt.";
 
     private const string UndoDescription =
         "Puts a dismissed counterpart back on the author's list. Idempotent: it answers 204 also when nothing was dismissed. Never sends a signal to the AI service.";
@@ -112,6 +128,27 @@ internal static class MatchesEndpoints
             .RequireRateLimiting(RateLimitPolicies.Write)
             .WithNoStore();
 
+        group.MapPost(ConfirmationRoute, ConfirmAsync)
+            .WithName(ConfirmName)
+            .WithSummary("Confirm a match (\"this is my pet\")")
+            .WithDescription(ConfirmDescription)
+            .WithMetadata(new UploadBodyLimitMetadata(ContactRequests.ContactRequestsEndpoints.MaxBodyBytes))
+            .Produces<MatchConfirmationResponse>(StatusCodes.Status201Created)
+            .Produces<MatchConfirmationResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Authenticated)
+            .RequireRateLimiting(RateLimitPolicies.Contact)
+            .RequireVerifiedEmail("match-confirm")
+            .SyncEmailVerified()
+            .WithNoStore();
+
         return endpoints;
     }
 
@@ -170,6 +207,41 @@ internal static class MatchesEndpoints
 
         var result = await handler.HandleAsync(user.Id, id, counterpartId, cancellationToken);
         return result.IsSuccess ? TypedResults.NoContent() : MainProblems.FromFailure(result);
+    }
+
+    internal static async Task<IResult> ConfirmAsync(
+        Guid id,
+        Guid counterpartId,
+        [FromBody] ConfirmMatchBody body,
+        ClaimsPrincipal principal,
+        [FromServices] ConfirmMatchHandler handler,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        // The caller's address snapshot is refreshed from the token (as for a contact request), so a token without an e-mail cannot confirm.
+        if (!CurrentUser.TryGet(principal, requireEmail: true, out var user))
+        {
+            return MainProblems.Unauthorized();
+        }
+
+        return ConfirmResult(await handler.HandleAsync(new ConfirmMatchCommand(user.Id, user.Email!, id, counterpartId, body.Consent, body.ConsentVersion), cancellationToken));
+    }
+
+    /// <summary>201 with the <c>Location</c> of the new request, 200 for a repeat, or the problem of the failure.</summary>
+    internal static IResult ConfirmResult(OperationResult<MatchConfirmationResult> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (!result.IsSuccess)
+        {
+            return MainProblems.FromFailure(result);
+        }
+
+        var response = MatchConfirmationResponse.From(result.Value);
+        return result.Status == ResultStatus.Created
+            ? TypedResults.Created($"/api/my/contact-requests/{result.Value.RequestId:D}", response)
+            : TypedResults.Ok(response);
     }
 
     internal static async Task<IResult> UndoAsync(

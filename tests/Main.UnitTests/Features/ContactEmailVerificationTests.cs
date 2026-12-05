@@ -147,6 +147,7 @@ public sealed class ContactEmailVerificationTests : IAsyncLifetime
     [Trait("AC", "FEAT-013/US-4/S2")]
     [InlineData("create")]
     [InlineData("accept")]
+    [InlineData("match-confirm")]
     public async Task Unverified_IsRefusedWith403_BeforeTheHandler_AndCountedWithTheActionOnly(string action)
     {
         using var counter = new MetricCollector<long>(_fixture.Meters, "AIAnimalFind.Main", "main.contact.refused_unverified");
@@ -216,6 +217,7 @@ public sealed class ContactEmailVerificationTests : IAsyncLifetime
     [Trait("AC", "FEAT-013/US-4/S2")]
     [InlineData("/api/contact-requests", "create")]
     [InlineData("/api/my/contact-requests/{id:guid}/accept", "accept")]
+    [InlineData("/api/listings/{id:guid}/matches/{counterpartId:guid}/confirmation", "match-confirm")]
     public void CreateAndAccept_CarryTheVerifiedEmailRequirement(string route, string action)
     {
         Find(route, "POST").Metadata.GetMetadata<RequiresVerifiedEmailMetadata>().ShouldNotBeNull().Action.ShouldBe(action);

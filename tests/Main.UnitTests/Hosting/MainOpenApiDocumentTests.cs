@@ -22,6 +22,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         "/api/listings", "/api/listings/{id}", "/api/listings/{id}/photos/{photoId}", "/api/my/listings", "/api/my/email-preferences",
         "/api/listings/{id}/close", "/api/listings/{id}/reopen",
         "/api/listings/{id}/reports", "/api/listings/{id}/chip-matches", "/api/listings/{id}/matches", "/api/listings/{id}/matches/{counterpartId}/dismissal",
+        "/api/listings/{id}/matches/{counterpartId}/confirmation",
         "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/matches", "/api/moderation/listings/{id}/remove",
         "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
         "/api/listings/{id}/contact-eligibility", "/api/contact-requests", "/api/my/contact-requests", "/api/my/contact-requests/summary",
@@ -70,6 +71,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/listings/{id}/matches", "get" },
         { "/api/listings/{id}/matches/{counterpartId}/dismissal", "post" },
         { "/api/listings/{id}/matches/{counterpartId}/dismissal", "delete" },
+        { "/api/listings/{id}/matches/{counterpartId}/confirmation", "post" },
         { "/api/moderation/reports", "get" },
         { "/api/moderation/listings/{id}", "get" },
         { "/api/moderation/listings/{id}/matches", "get" },
@@ -157,6 +159,9 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/moderation/listings/{id}/dismiss-reports", "post", "200", "StaffView")]
     [InlineData("/api/listings/{id}/contact-eligibility", "get", "200", "Available")]
     [InlineData("/api/contact-requests", "post", "201", "Created")]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/confirmation", "post", "201", "Sent")]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/confirmation", "post", "200", "AlreadyConfirmed")]
+    [InlineData("/api/listings/{id}/matches", "get", "200", "ContactStates")]
     [InlineData("/api/my/contact-requests", "get", "200", "Page")]
     [InlineData("/api/my/contact-requests/summary", "get", "200", "Summary")]
     [InlineData("/api/my/contact-requests/{id}", "get", "200", "AuthorView")]
@@ -306,6 +311,56 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         {
             operation["responses"]![status]!["content"]!["application/problem+json"]!["examples"]!.AsObject().ShouldNotBeEmpty();
         }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void ConfirmMatch_IsDocumentedWithEveryStatusItsExamplesAndTheLocationHeader()
+    {
+        var operation = Operation("/api/listings/{id}/matches/{counterpartId}/confirmation", "post");
+
+        operation["operationId"]!.GetValue<string>().ShouldBe("ConfirmMatch");
+        operation["tags"]!.AsArray().Select(t => t!.GetValue<string>()).ShouldBe(["Matches"]);
+        operation["summary"]!.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        operation["description"]!.GetValue<string>().ShouldContain("match-request-received");
+        operation["responses"]!.AsObject().Select(p => p.Key).ShouldBe(["200", "201", "400", "401", "403", "404", "409", "413", "429", "503"], ignoreOrder: true);
+        operation["requestBody"]!["content"]!["application/json"]!["examples"]!["ConfirmMatch"]!["value"]!["consent"]!.GetValue<bool>().ShouldBeTrue();
+        operation["responses"]!["201"]!["headers"]!["Location"].ShouldNotBeNull();
+        foreach (var status in new[] { "400", "401", "403", "404", "409", "413", "429", "503" })
+        {
+            operation["responses"]![status]!["content"]!["application/problem+json"]!["examples"]!.AsObject().ShouldNotBeEmpty(status);
+        }
+
+        operation["responses"]!["409"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldBe(
+            ["ListingNotActive", "MatchDismissed", "ListingNotContactable", "MatchRequestReceived", "ContactRequestOpen", "ContactAlreadyShared", "ContactCooldown", "TryAgain"], ignoreOrder: true);
+        operation["responses"]!["409"]!["content"]!["application/problem+json"]!["examples"]!["MatchRequestReceived"]!["value"]!["requestId"].ShouldNotBeNull();
+        operation["responses"]!["404"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldBe(["ListingNotFound", "MatchNotFound"], ignoreOrder: true);
+        operation["responses"]!["403"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldBe(["EmailNotVerified"]);
+        operation["responses"]!["429"]!["headers"]!["Retry-After"].ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/BR-8")]
+    public void DismissMatch_DocumentsTheRefusalOfAConfirmedPair()
+    {
+        var operation = Operation("/api/listings/{id}/matches/{counterpartId}/dismissal", "post");
+
+        operation["responses"]!["409"]!["content"]!["application/problem+json"]!["examples"]!.AsObject().Select(p => p.Key).ShouldContain("MatchConfirmed");
+        operation["description"]!.GetValue<string>().ShouldContain("match-confirmed");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void TheMatchCardSchema_HasTheOptionalContactState_AndTheContactRequestsCarryTheOrigin()
+    {
+        var schemas = _document["components"]!["schemas"]!.AsObject();
+
+        schemas["MatchCardResponse"]!["properties"]!["contact"].ShouldNotBeNull();
+        schemas["MatchContactResponse"]!["properties"]!.AsObject().Select(p => p.Key).ShouldBe(["state", "confirmedAt", "availableAgainAt", "receivedRequestId"], ignoreOrder: true);
+        schemas["MatchContactState"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ShouldBe(["Available", "Waiting", "CoolDown", "Exchanged", "Received"], ignoreOrder: true);
+        schemas["ContactRequestListItem"]!["properties"]!["origin"].ShouldNotBeNull();
+        schemas["ContactRequestDetail"]!["properties"]!["origin"].ShouldNotBeNull();
+        schemas["ContactOriginView"]!["enum"]!.AsArray().Select(v => v!.GetValue<string>()).ShouldBe(["ListingContact", "MatchConfirmation"], ignoreOrder: true);
     }
 
     [Fact]
@@ -476,6 +531,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     [InlineData("/api/listings/{id}/photos/{photoId}", "get", false)]
     [InlineData("/api/listings/{id}/contact-eligibility", "get", true)]
     [InlineData("/api/contact-requests", "post", true)]
+    [InlineData("/api/listings/{id}/matches/{counterpartId}/confirmation", "post", true)]
     [InlineData("/api/my/contact-requests", "get", true)]
     [InlineData("/api/my/contact-requests/summary", "get", true)]
     [InlineData("/api/my/contact-requests/{id}", "get", true)]
@@ -590,13 +646,13 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
 
     [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Document_HasThirtyOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
+    public void Document_HasThirtyOneOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
     {
         var operations = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
             .ToList();
 
-        operations.Count.ShouldBe(30);
+        operations.Count.ShouldBe(31);
         operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
         operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
     }

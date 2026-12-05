@@ -81,7 +81,24 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
                     ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)),
                     ("AiSuggestions", "The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)", AiSuggestions(hidden: 3, next: 1)),
-                    ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", RevealedTier()));
+                    ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", RevealedTier()),
+                    ("ContactStates", "Every card of the author's list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received", ContactStates()));
+                break;
+
+            case MatchesEndpoints.ConfirmName:
+                AddExamples(operation, "201", ("Sent", "The request was sent; the other author has 7 days to answer", new JsonObject
+                {
+                    ["status"] = "Sent",
+                    ["requestId"] = ContactRequestId,
+                    ["confirmedAt"] = "2026-10-28T10:00:00+00:00",
+                    ["expiresAt"] = "2026-11-04T10:00:00+00:00",
+                }));
+                AddExamples(operation, "200", ("AlreadyConfirmed", "This pair was confirmed before and its request is still open or was accepted: nothing was sent", new JsonObject
+                {
+                    ["status"] = "AlreadyConfirmed",
+                    ["requestId"] = ContactRequestId,
+                    ["confirmedAt"] = "2026-10-27T18:30:00+00:00",
+                }));
                 break;
 
             case ModerationEndpoints.StaffMatchesName:
@@ -357,6 +374,40 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         ["shownTier"] = 0,
         ["hiddenCount"] = 0,
     };
+
+    private static JsonObject WithContact(JsonObject card, string state, string? confirmedAt = null, string? availableAgainAt = null, string? receivedRequestId = null)
+    {
+        var contact = new JsonObject { ["state"] = state };
+        if (confirmedAt is not null)
+        {
+            contact["confirmedAt"] = confirmedAt;
+        }
+
+        if (availableAgainAt is not null)
+        {
+            contact["availableAgainAt"] = availableAgainAt;
+        }
+
+        if (receivedRequestId is not null)
+        {
+            contact["receivedRequestId"] = receivedRequestId;
+        }
+
+        card["contact"] = contact;
+        return card;
+    }
+
+    private static JsonObject ContactStates()
+    {
+        var response = ListingMatches("Analysed");
+        response["chipItems"] = new JsonArray(WithContact(ChipCard(), "Waiting", confirmedAt: "2026-10-27T18:30:00+00:00"));
+        response["items"] = new JsonArray(
+            WithContact(VectorCard(82, 3, "From1To5Km", "SameSpecies", "SimilarAppearance"), "Available"),
+            WithContact(VectorCard(64, 5, "From5To20Km", "SameSpecies"), "CoolDown", confirmedAt: "2026-10-26T09:00:00+00:00", availableAgainAt: "2026-10-29T14:30:00Z"),
+            WithContact(VectorCard(41, 9, "Over20Km", "SameSpecies"), "Exchanged", confirmedAt: "2026-10-20T09:00:00+00:00"),
+            WithContact(VectorCard(33, 12, "Over20Km", "SameSpecies"), "Received", receivedRequestId: ContactRequestId));
+        return response;
+    }
 
     private static JsonObject VectorCard(int scorePercent, int daysApart, string band, params string[] reasons)
     {
