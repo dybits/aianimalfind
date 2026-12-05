@@ -538,6 +538,25 @@ public sealed class ConfirmMatchHandlerTests : IDisposable
         result.Status.ShouldBe(ResultStatus.Created);
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-029/US-3/S2")]
+    [InlineData(ContactRequestStatus.Declined)]
+    [InlineData(ContactRequestStatus.Cancelled)]
+    [InlineData(ContactRequestStatus.Expired)]
+    public async Task Confirm_TheOtherSideConfirmedEarlierAndItEnded_StoresMyOwnRowForMyDirection_NotMerged(ContactRequestStatus theirs)
+    {
+        _reverse = [new ReverseRequestFact(_reverseRequest, theirs, _now.AddDays(-1))];
+
+        var result = await RunAsync();
+
+        result.Status.ShouldBe(ResultStatus.Created);
+        var row = Stored.ShouldNotBeNull();
+        row.ListingId.ShouldBe(_own.Id);
+        row.CounterpartListingId.ShouldBe(_theirListing);
+        _confirmations.Verify(c => c.Add(It.IsAny<MatchConfirmation>()), Times.Once);
+        _confirmations.Verify(c => c.GetAsync(_theirListing, It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-029/US-1/S13")]
     public async Task Confirm_AnOpenPlainContactRequestToTheSameListing_AndNoConfirmation_Is409ContactRequestOpen_AndStoresNothing()

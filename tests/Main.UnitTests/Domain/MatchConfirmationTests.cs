@@ -53,5 +53,17 @@ public sealed class MatchConfirmationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-029/US-3/S2")]
+    public void Create_BothDirectionsOfAPair_AreTwoDistinctKeys()
+    {
+        var mine = MatchConfirmation.Create(_own, _other, MatchConfirmationKind.Ai, _now);
+        var theirs = MatchConfirmation.Create(_other, _own, MatchConfirmationKind.Ai, _now.AddHours(1));
+
+        (mine.ListingId, mine.CounterpartListingId).ShouldNotBe((theirs.ListingId, theirs.CounterpartListingId));
+        mine.ListingId.ShouldBe(theirs.CounterpartListingId);
+        mine.CounterpartListingId.ShouldBe(theirs.ListingId);
+    }
+
+    [Fact]
     public void MatchConfirmationOrigin_StaysTwo() => ((byte)ContactRequestOrigin.MatchConfirmation).ShouldBe((byte)2);
 }
