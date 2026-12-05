@@ -716,6 +716,36 @@ public sealed class ConfirmMatchHandlerTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-029/NFR-Concurrency")]
+    public async Task Confirm_UniqueViolation_WithAnExistingRowAndAPlainOpenRequest_IsPinnedAs200AlreadyConfirmed_WithoutARequestId()
+    {
+        _existing = MatchConfirmation.Create(_own.Id, _theirListing, MatchConfirmationKind.Chip, _now.AddDays(-5));
+        _pair = [Ended(ContactRequestStatus.Declined, closedAgo: TimeSpan.FromHours(30))];
+        _fixture.SaveFailure = new UniqueConstraintViolationException();
+
+        var result = await RunAsync();
+
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.ShouldBe(new MatchConfirmationResult(MatchConfirmationStatus.AlreadyConfirmed, null, _existing.ConfirmedAt, null));
+        _fixture.Notifications.ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-Observability")]
+    public async Task Confirm_FailureBeforeTheTransaction_LogsDataAccessFailed_AndCountsTheRefusal()
+    {
+        using var refused = Collect(_fixture.Meters, "main.matches.confirm_refused");
+        _chip.Setup(c => c.IsLiveChipMatchAsync(_own.Id, _theirListing, It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("db"));
+
+        var result = await RunAsync();
+
+        result.Code.ShouldBe(ResultCodes.DatabaseUnavailable);
+        refused.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags["code"].ShouldBe("database-unavailable");
+        _logger.Collector.GetSnapshot().ShouldNotContain(record => record.Id.Id == 8813);
+        _logger.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 8855);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-Concurrency")]
     public async Task Confirm_ConcurrentChange_Is409TryAgain()
     {
         _fixture.SaveFailure = new ListingConcurrencyException();

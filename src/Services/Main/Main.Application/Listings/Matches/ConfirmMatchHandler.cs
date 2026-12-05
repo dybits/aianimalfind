@@ -93,8 +93,8 @@ public sealed class ConfirmMatchHandler(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            MainLog.ContactRequestFailed(logger, command.UserId, exception.GetType().Name);
-            return OperationResult<MatchConfirmationResult>.Unavailable(ResultCodes.DatabaseUnavailable);
+            MainLog.DataAccessFailed(logger, exception.GetType().Name);
+            return Refused(command.UserId, OperationResult<MatchConfirmationResult>.Unavailable(ResultCodes.DatabaseUnavailable));
         }
 
         var kindTag = kind == MatchConfirmationKind.Chip ? "chip" : "ai";
@@ -262,8 +262,8 @@ public sealed class ConfirmMatchHandler(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            MainLog.ContactRequestFailed(logger, command.UserId, exception.GetType().Name);
-            return OperationResult<MatchConfirmationResult>.Unavailable(ResultCodes.DatabaseUnavailable);
+            MainLog.DataAccessFailed(logger, exception.GetType().Name);
+            return Refused(command.UserId, OperationResult<MatchConfirmationResult>.Unavailable(ResultCodes.DatabaseUnavailable));
         }
 
         if (created is null)
@@ -317,8 +317,8 @@ public sealed class ConfirmMatchHandler(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            MainLog.ContactRequestFailed(logger, command.UserId, exception.GetType().Name);
-            return OperationResult<MatchConfirmationResult>.Unavailable(ResultCodes.DatabaseUnavailable);
+            MainLog.DataAccessFailed(logger, exception.GetType().Name);
+            return Refused(command.UserId, OperationResult<MatchConfirmationResult>.Unavailable(ResultCodes.DatabaseUnavailable));
         }
     }
 

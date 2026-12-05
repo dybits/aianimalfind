@@ -402,4 +402,14 @@ public sealed class ConfirmMatchCardTests : WebTestContext
 
         cut.Find("[data-action-message]").TextContent.ShouldBe("You already said this is a match, so it cannot be hidden.");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S5")]
+    public void AMarkerForACardThatWasNeverConfirmed_ClaimsNothing()
+    {
+        Matches(Card(state: "Available"));
+
+        RenderDetails(confirmed: _counterpart.ToString("D")).FindAll("[data-confirmed-message]").ShouldBeEmpty();
+        RenderDetails(already: _counterpart.ToString("D")).FindAll("[data-confirmed-message]").ShouldBeEmpty();
+    }
 }

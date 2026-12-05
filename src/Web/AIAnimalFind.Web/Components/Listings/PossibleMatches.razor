@@ -194,11 +194,11 @@
     private void SetConfirmedMessage()
     {
         var all = (_matches?.ChipItems ?? []).Concat(_matches?.Items ?? []).ToList();
-        if (Guid.TryParse(Confirmed, out var sent) && all.FirstOrDefault(card => card.ListingId == sent) is { } sentCard)
+        if (Guid.TryParse(Confirmed, out var sent) && all.FirstOrDefault(card => card.ListingId == sent && card.Contact?.ConfirmedAt is not null) is { } sentCard)
         {
             _confirmedMessage = MatchConfirmTexts.Sent(sentCard.Type);
         }
-        else if (Guid.TryParse(Already, out var again) && all.FirstOrDefault(card => card.ListingId == again) is { } againCard)
+        else if (Guid.TryParse(Already, out var again) && all.FirstOrDefault(card => card.ListingId == again && card.Contact?.ConfirmedAt is not null) is { } againCard)
         {
             _confirmedMessage = MatchConfirmTexts.AlreadyConfirmed(againCard.Contact?.ConfirmedAt);
         }
