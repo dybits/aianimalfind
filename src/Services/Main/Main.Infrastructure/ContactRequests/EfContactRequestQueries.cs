@@ -26,6 +26,36 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
     public async Task<IReadOnlyList<PairEntry>> GetPairEntriesAsync(Guid requesterId, Guid targetListingId, DateTimeOffset endedSince, CancellationToken cancellationToken) =>
         await PairEntries(requesterId, targetListingId, endedSince).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, MatchContactFacts>> GetMatchContactFactsAsync(
+        Guid userId,
+        Guid listingId,
+        IReadOnlyCollection<Guid> counterpartIds,
+        DateTimeOffset now,
+        TimeSpan cooldown,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(counterpartIds);
+
+        var ids = counterpartIds.Distinct().ToArray();
+        var result = ids.ToDictionary(id => id, _ => MatchContactFacts.None);
+        if (ids.Length == 0)
+        {
+            return result;
+        }
+
+        var mine = await MineAbout(userId, ids, now - cooldown).ToListAsync(cancellationToken);
+        var reverse = await ReverseAbout(listingId, ids).ToListAsync(cancellationToken);
+
+        foreach (var id in ids)
+        {
+            result[id] = new MatchContactFacts(
+                [.. mine.Where(row => row.TargetListingId == id).Select(row => row.Entry)],
+                [.. reverse.Where(row => row.CounterpartListingId == id).Select(row => row.Fact)]);
+        }
+
+        return result;
+    }
+
     public async Task<RequestUsage> GetUsageAsync(Guid requesterId, DateTimeOffset since, CancellationToken cancellationToken)
     {
         var usage = await Usage(requesterId, since).FirstOrDefaultAsync(cancellationToken);
@@ -123,6 +153,29 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
                 && (request.Status == ContactRequestStatus.Open || request.Status == ContactRequestStatus.Accepted || request.ClosedAt >= endedSince))
             .Select(request => new PairEntry(request.Status, request.CreatedAt, request.ExpiresAt, request.ClosedAt));
 
+    /// <summary>The person's own requests about the given counterpart listings that are Open or Accepted or ended at or after the given time.</summary>
+    internal IQueryable<MineRow> MineAbout(Guid requesterId, Guid[] counterpartIds, DateTimeOffset endedSince) =>
+        db.ContactRequests.AsNoTracking()
+            .Where(request => request.RequesterId == requesterId
+                && counterpartIds.Contains(request.TargetListingId)
+                && (request.Status == ContactRequestStatus.Open || request.Status == ContactRequestStatus.Accepted || request.ClosedAt >= endedSince))
+            .Select(request => new MineRow(request.TargetListingId, new PairEntry(request.Status, request.CreatedAt, request.ExpiresAt, request.ClosedAt)));
+
+    /// <summary>
+    /// The requests the counterparts' authors sent about the given own listing that bear on the pair: Accepted ones of any origin, and Open match confirmations
+    /// that attach the counterpart. A counterpart whose author sent nothing is simply absent.
+    /// </summary>
+    internal IQueryable<ReverseRow> ReverseAbout(Guid listingId, Guid[] counterpartIds) =>
+        from counterpart in db.Listings.AsNoTracking()
+        where counterpartIds.Contains(counterpart.Id)
+        join request in db.ContactRequests.AsNoTracking() on counterpart.AuthorId equals request.RequesterId
+        where request.TargetListingId == listingId
+            && (request.Status == ContactRequestStatus.Accepted
+                || (request.Status == ContactRequestStatus.Open
+                    && request.Origin == ContactRequestOrigin.MatchConfirmation
+                    && request.Attachments.Any(attachment => attachment.ListingId == counterpart.Id)))
+        select new ReverseRow(counterpart.Id, new ReverseRequestFact(request.Id, request.Status, request.ExpiresAt));
+
     /// <summary>How many requests the person sent since the given time (whatever became of them) and when the oldest was sent.</summary>
     internal IQueryable<RequestUsage> Usage(Guid requesterId, DateTimeOffset since) =>
         db.ContactRequests.AsNoTracking()
@@ -178,7 +231,8 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
                  listing.SightingOnly,
                  listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
                  listing.Status == ListingStatus.Active && !listing.IsDeleted),
-             request.Attachments.Count))
+             request.Attachments.Count,
+             request.Origin))
         .Skip((page - 1) * pageSize)
         .Take(pageSize);
 
@@ -206,7 +260,8 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
                 listing.SightingOnly,
                 listing.Photos.OrderBy(photo => photo.Position).Select(photo => (Guid?)photo.Id).FirstOrDefault(),
                 listing.Status == ListingStatus.Active && !listing.IsDeleted),
-            request.Attachments.Count);
+            request.Attachments.Count,
+            request.Origin);
 
     /// <summary>The requester's attached listings in the order they chose, as cards (the mapper strips an unavailable one to its id).</summary>
     internal IQueryable<ContactCardRow> AttachedCards(Guid requestId) =>
@@ -228,3 +283,9 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
 
 /// <summary>One of a person's own accepted-mail rows: the request and whether it failed for good.</summary>
 internal sealed record DeliveryRow(Guid RequestId, bool Failed);
+
+/// <summary>One of the person's own requests about a counterpart listing, as a pair entry.</summary>
+internal sealed record MineRow(Guid TargetListingId, PairEntry Entry);
+
+/// <summary>A request of a counterpart's author about the own listing, with the counterpart listing it bears on.</summary>
+internal sealed record ReverseRow(Guid CounterpartListingId, ReverseRequestFact Fact);

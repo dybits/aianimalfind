@@ -18,9 +18,18 @@
             </EditForm>
         }
 
+        @if (_confirmedMessage is not null)
+        {
+            <p class="notice" data-confirmed-message>@_confirmedMessage</p>
+        }
+
         @if (_actionMessage is not null)
         {
             <p class="notice" data-action-message>@_actionMessage</p>
+            @if (_receivedRequest is { } receivedRequest)
+            {
+                <p><a href="@MatchConfirmTexts.RequestLink(receivedRequest)" data-answer-request>@MatchConfirmTexts.AnswerTheirRequest</a></p>
+            }
         }
 
         @if (_matches is { } counts && (counts.Items is { Count: > 0 } || counts.HiddenCount > 0))
@@ -42,9 +51,14 @@
                 {
                     <MatchCard Card="card">
                         <Actions>
-                            <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
-                                <SubmitButton Label="@UiText.NotTheSameAnimal" />
-                            </EditForm>
+                            <MatchContactControls Card="card" OwnTitle="@OwnTitle" FormModel="_formModel" OnConfirm="ConfirmAsync"
+                                                  Errors="@(_failedConfirm == card.ListingId ? _confirmErrors : null)" ReceivedRequestId="@(_failedConfirm == card.ListingId ? _receivedRequest : null)" />
+                            @if (card.Contact?.ConfirmedAt is null)
+                            {
+                                <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
+                                    <SubmitButton Label="@UiText.NotTheSameAnimal" />
+                                </EditForm>
+                            }
                         </Actions>
                     </MatchCard>
                 }
@@ -74,9 +88,14 @@
                 {
                     <MatchCard Card="card">
                         <Actions>
-                            <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
-                                <SubmitButton Label="@UiText.NotTheSameAnimal" />
-                            </EditForm>
+                            <MatchContactControls Card="card" OwnTitle="@OwnTitle" FormModel="_formModel" OnConfirm="ConfirmAsync"
+                                                  Errors="@(_failedConfirm == card.ListingId ? _confirmErrors : null)" ReceivedRequestId="@(_failedConfirm == card.ListingId ? _receivedRequest : null)" />
+                            @if (card.Contact?.ConfirmedAt is null)
+                            {
+                                <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
+                                    <SubmitButton Label="@UiText.NotTheSameAnimal" />
+                                </EditForm>
+                            }
                         </Actions>
                     </MatchCard>
                 }
@@ -100,6 +119,10 @@
 
 @code {
     private ListingMatchesWire? _matches;
+    private string? _confirmedMessage;
+    private Guid? _receivedRequest;
+    private Guid? _failedConfirm;
+    private ListingFormErrors _confirmErrors = ListingFormErrors.None;
     private Guid? _justDismissed;
     private string? _actionMessage;
     private readonly object _formModel = new();
@@ -116,6 +139,18 @@
     /// <summary>The highest tier of suggestions to show (0 = the default list; from the address, already a non-negative whole number).</summary>
     [Parameter]
     public int Tier { get; set; }
+
+    /// <summary>The title of the author's own listing, shown to the other person with the confirmation (the hint of the consent).</summary>
+    [Parameter]
+    public string? OwnTitle { get; set; }
+
+    /// <summary>The counterpart the author just confirmed (from the address after the redirect); shows "Sent. The finder has 7 days to answer." in the live region.</summary>
+    [Parameter]
+    public string? Confirmed { get; set; }
+
+    /// <summary>The counterpart the author confirmed before and confirmed again; shows "You already confirmed this on ...".</summary>
+    [Parameter]
+    public string? Already { get; set; }
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -142,6 +177,7 @@
         if (result.IsSuccess)
         {
             _matches = result.Value;
+            SetConfirmedMessage();
             return;
         }
 
@@ -152,6 +188,64 @@
 
         // Any other failure (the listing is not Active, an outage): the rest of the page is unaffected; the section says it is unavailable.
         _matches = null;
+    }
+
+    /// <summary>The live-region sentence after the redirect of a confirmation: sent (by the other person's role) or confirmed before (by the date the card carries).</summary>
+    private void SetConfirmedMessage()
+    {
+        var all = (_matches?.ChipItems ?? []).Concat(_matches?.Items ?? []).ToList();
+        if (Guid.TryParse(Confirmed, out var sent) && all.FirstOrDefault(card => card.ListingId == sent && card.Contact?.ConfirmedAt is not null) is { } sentCard)
+        {
+            _confirmedMessage = MatchConfirmTexts.Sent(sentCard.Type);
+        }
+        else if (Guid.TryParse(Already, out var again) && all.FirstOrDefault(card => card.ListingId == again && card.Contact?.ConfirmedAt is not null) is { } againCard)
+        {
+            _confirmedMessage = MatchConfirmTexts.AlreadyConfirmed(againCard.Contact?.ConfirmedAt);
+        }
+    }
+
+    private async Task ConfirmAsync(MatchCardWire card)
+    {
+        if (HttpContext is null)
+        {
+            return;
+        }
+
+        // The checkbox is checked here first: an empty form costs no call. The panel opens again with the field error and the focused summary.
+        var consent = HttpContext.Request.HasFormContentType
+            && HttpContext.Request.Form.TryGetValue(MatchConfirmTexts.ConsentFieldName, out var posted)
+            && posted.Contains("true");
+        if (!consent)
+        {
+            Refuse(card, new ListingFormErrors(new Dictionary<string, string[]> { [MatchConfirmTexts.ConsentField] = [MatchConfirmTexts.ConsentRequired(card.Type)] }, []));
+            return;
+        }
+
+        var result = await MainApi.ConfirmMatchAsync(ListingId, card.ListingId, consent: true, MatchConfirmTexts.ConsentVersion, HttpContext.RequestAborted);
+        if (result.IsSuccess)
+        {
+            var key = result.Value.IsRepeat ? MatchConfirmTexts.AlreadyQuery : MatchConfirmTexts.ConfirmedQuery;
+            Redirect.RedirectTo($"/listings/{ListingId:D}?{TierQuery}{key}={card.ListingId:D}#possible-matches");
+            return;
+        }
+
+        if (await Navigation.TryHandleAsync(HttpContext, result.Failure, $"/listings/{ListingId:D}"))
+        {
+            return;
+        }
+
+        var failure = MainProblemMapper.MapMatchConfirm(result.Failure, card.Type);
+        _receivedRequest = failure.ReceivedRequestId;
+        Refuse(card, failure.Errors);
+    }
+
+    private void Refuse(MatchCardWire card, ListingFormErrors errors)
+    {
+        // A field error is also listed in the summary, which takes the focus, so a keyboard or screen reader person lands on the message.
+        _failedConfirm = card.ListingId;
+        _confirmErrors = errors.Summary.Count > 0
+            ? errors
+            : new ListingFormErrors(errors.Fields, [.. errors.Fields.Values.SelectMany(messages => messages)], false, errors.RetryAfter);
     }
 
     private async Task DismissAsync(Guid counterpart)
@@ -173,7 +267,7 @@
             return;
         }
 
-        _actionMessage = UiText.MatchActionFailed;
+        _actionMessage = MainProblemMapper.MapDismiss(result.Failure);
     }
 
     private async Task UndoAsync(Guid counterpart)

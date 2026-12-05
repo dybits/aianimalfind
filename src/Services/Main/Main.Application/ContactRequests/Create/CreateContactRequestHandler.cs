@@ -212,7 +212,7 @@ public sealed class CreateContactRequestHandler(
         // Committed: wake the dispatcher and the expiry worker (both sleep while they have nothing to do) and report.
         signal.Notify();
         expirySignal.Notify();
-        metrics.ContactRequestCreated();
+        metrics.ContactRequestCreated("listing");
         MainLog.ContactRequestCreated(logger, created.Id, command.UserId, created.TargetListingId, created.Attachments.Count);
         return OperationResult<ContactRequestCreated>.Created(new ContactRequestCreated(created.Id, ContactStatusView.Open, created.CreatedAt, created.ExpiresAt));
     }

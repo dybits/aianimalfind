@@ -33,6 +33,9 @@ internal static class MainProblems
     /// <summary>The name of the problem member that tells when a refused action may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>).</summary>
     internal const string AvailableAgainAtKey = "availableAgainAt";
 
+    /// <summary>The name of the problem member that carries the id of the request a refused match confirmation points at (<c>match-request-received</c>).</summary>
+    internal const string RequestIdKey = "requestId";
+
     internal static string TypeOf(string code) => TypePrefix + code;
 
     /// <summary>A time as ISO 8601 UTC with whole seconds, rounded up so it is never earlier than the real time (<c>2026-10-29T14:30:00Z</c>).</summary>
@@ -104,11 +107,21 @@ internal static class MainProblems
         title: "Not Found",
         type: TypeOf(code));
 
-    public static ProblemHttpResult Conflict(string code, DateTimeOffset? availableAgainAt = null) => TypedResults.Problem(
-        statusCode: StatusCodes.Status409Conflict,
-        title: "Conflict",
-        type: TypeOf(code),
-        extensions: AvailableAgainAt(availableAgainAt));
+    public static ProblemHttpResult Conflict(string code, DateTimeOffset? availableAgainAt = null, Guid? requestId = null)
+    {
+        var extensions = AvailableAgainAt(availableAgainAt);
+        if (requestId is { } id)
+        {
+            extensions ??= [];
+            extensions[RequestIdKey] = id.ToString("D", CultureInfo.InvariantCulture);
+        }
+
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "Conflict",
+            type: TypeOf(code),
+            extensions: extensions);
+    }
 
     public static ProblemWithRetryAfter TooManyRequests(string code, TimeSpan retryAfter, DateTimeOffset? availableAgainAt = null) => new(
         TypedResults.Problem(
@@ -167,7 +180,7 @@ internal static class MainProblems
             ResultStatus.Gone => Gone(),
             ResultStatus.Unauthorized => Unauthorized(result.Code),
             ResultStatus.Forbidden => Forbidden(result.Code),
-            ResultStatus.Conflict => Conflict(result.Code ?? "conflict", result.AvailableAgainAt),
+            ResultStatus.Conflict => Conflict(result.Code ?? "conflict", result.AvailableAgainAt, result.RelatedId),
             ResultStatus.TooManyRequests => TooManyRequests(result.Code ?? "rate-limit", result.RetryAfter ?? TimeSpan.FromSeconds(60), result.AvailableAgainAt),
             ResultStatus.Unavailable => Unavailable(result.Code ?? "unavailable"),
             _ => throw new InvalidOperationException("A successful result has no problem response."),

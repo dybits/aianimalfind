@@ -17,6 +17,7 @@ public sealed class ContactRequestsOptions
     public const string MaxAttachmentsKey = SectionName + ":MaxAttachments";
     public const string ExpiryBatchDelayKey = SectionName + ":ExpiryBatchDelay";
     public const string ConsentVersionKey = SectionName + ":ConsentVersion";
+    public const string MatchConsentVersionKey = SectionName + ":MatchConsentVersion";
     public const string RetentionDaysKey = SectionName + ":RetentionDays";
 
     /// <summary>How long the author has to answer (BR-5): 7 days.</summary>
@@ -36,6 +37,9 @@ public sealed class ContactRequestsOptions
 
     /// <summary>The version of the consent text the Web form shows; a request naming another version is refused.</summary>
     public int ConsentVersion { get; set; } = 1;
+
+    /// <summary>The version of the match-confirmation consent text (origin <c>MatchConfirmation</c>, FEAT-029, ADR-0040) the Web form shows; a confirmation naming another version is refused. Bump together with the Web constant when the text changes.</summary>
+    public int MatchConsentVersion { get; set; } = 1;
 
     /// <summary>How long finished requests that were not accepted are kept before the purge removes them (PR 3, Gate 2 Q3): 30 days.</summary>
     public int RetentionDays { get; set; } = 30;
@@ -87,6 +91,11 @@ public sealed class ContactRequestsOptionsValidator : IValidateOptions<ContactRe
         if (options.ConsentVersion is < 1 or > byte.MaxValue)
         {
             failures.Add($"{ContactRequestsOptions.ConsentVersionKey} must be between 1 and 255.");
+        }
+
+        if (options.MatchConsentVersion is < 1 or > byte.MaxValue)
+        {
+            failures.Add($"{ContactRequestsOptions.MatchConsentVersionKey} must be between 1 and 255.");
         }
 
         if (options.RetentionDays is < 1 or > 365)

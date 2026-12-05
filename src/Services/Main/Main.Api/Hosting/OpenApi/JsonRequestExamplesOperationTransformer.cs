@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Main.Api.Features.ContactRequests;
 using Main.Api.Features.Listings;
+using Main.Api.Features.Matches;
 using Main.Api.Features.Moderation;
 using Main.Api.Features.MyAccount;
 using Main.Api.Features.Reports;
@@ -42,6 +43,14 @@ internal sealed class JsonRequestExamplesOperationTransformer : IOpenApiOperatio
                 {
                     ["listingId"] = TargetListingId,
                     ["attachedListingIds"] = new JsonArray(AttachedListingId),
+                    ["consent"] = true,
+                    ["consentVersion"] = 1,
+                });
+                break;
+
+            case MatchesEndpoints.ConfirmName:
+                AddExample(operation, "ConfirmMatch", "Confirm a match and ask the other author to share e-mail addresses", new JsonObject
+                {
                     ["consent"] = true,
                     ["consentVersion"] = 1,
                 });

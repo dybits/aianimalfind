@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings.ChipMatching;
 using Main.Application.Listings.Matches;
 using Main.Application.Observability;
@@ -27,6 +28,8 @@ public sealed class MatchesHandlersTests : IDisposable
     private readonly Mock<IAiResultsReader> _results = new(MockBehavior.Strict);
     private readonly Mock<IMatchSeen> _seen = new(MockBehavior.Strict);
     private readonly Mock<IMatchDismissals> _dismissals = new(MockBehavior.Strict);
+    private readonly Mock<IMatchConfirmations> _confirmations = new();
+    private readonly Mock<IContactRequestQueries> _contactQueries = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new(MockBehavior.Strict);
     private readonly Mock<IListingStateSignal> _signal = new();
     private readonly Mock<IOutbox> _outbox = new(MockBehavior.Strict);
@@ -34,6 +37,13 @@ public sealed class MatchesHandlersTests : IDisposable
     private readonly FakeTimeProvider _time = new(ListingBuilder.Now);
     private readonly FakeLogger<GetListingMatchesHandler> _logger = new();
     private readonly List<string> _journal = [];
+
+    public MatchesHandlersTests()
+    {
+        _confirmations.Setup(c => c.GetManyAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<Guid, DateTimeOffset>());
+        _contactQueries.Setup(q => q.GetMatchContactFactsAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, Main.Application.ContactRequests.MatchContactFacts>());
+    }
 
     public void Dispose() => _meters.Dispose();
 
@@ -59,12 +69,13 @@ public sealed class MatchesHandlersTests : IDisposable
 
     private GetChipMatchesHandler ChipHandler() => new(_queries.Object, _chip.Object, _seen.Object, Opts, _time, Metrics, new FakeLogger<GetChipMatchesHandler>());
 
-    private GetListingMatchesHandler MatchesHandler() => new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Opts, DisplayOpts, _time, Metrics, _logger);
+    private GetListingMatchesHandler MatchesHandler() => new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, _confirmations.Object, _contactQueries.Object, Options.Create(new ContactRequestsOptions()), Opts, DisplayOpts, _time, Metrics, _logger);
 
     private DismissMatchHandler DismissHandler() => new(
         _queries.Object,
         _chip.Object,
         _dismissals.Object,
+        _confirmations.Object,
         _results.Object,
         new ChipFanOut(_chip.Object, _outbox.Object, _signals.Object, Opts, Metrics, new FakeLogger<ChipFanOut>()),
         _unitOfWork.Object,
@@ -426,6 +437,8 @@ public sealed class MatchesHandlersTests : IDisposable
         _outbox.Setup(o => o.AddListingStateChanged(own.Id, ListingBuilder.Now)).Callback(() => _journal.Add("outbox"));
         _signals.Setup(s => s.BumpAsync(own.Id, ListingBuilder.Now, It.IsAny<CancellationToken>())).Callback(() => _journal.Add("bump")).Returns(Task.CompletedTask);
         _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => _journal.Add("save")).Returns(Task.CompletedTask);
+        _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(ListingBuilder.AuthorId, It.IsAny<CancellationToken>())).Callback(() => _journal.Add("lock")).ReturnsAsync(true);
+        _confirmations.Setup(c => c.GetAsync(own.Id, counterpart, It.IsAny<CancellationToken>())).Callback(() => _journal.Add("confirmation")).ReturnsAsync((Main.Domain.Matching.MatchConfirmation?)null);
         Transaction();
     }
 
@@ -440,7 +453,7 @@ public sealed class MatchesHandlersTests : IDisposable
         var result = await DismissHandler().HandleAsync(ListingBuilder.AuthorId, own.Id, counterpart, Ct);
 
         result.Status.ShouldBe(ResultStatus.Ok);
-        _journal.ShouldBe(["begin", "dismiss", "outbox", "bump", "save", "commit"]);
+        _journal.ShouldBe(["begin", "lock", "confirmation", "dismiss", "outbox", "bump", "save", "commit"]);
         _signal.Verify(s => s.Notify(), Times.Once);
     }
 

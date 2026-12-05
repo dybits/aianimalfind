@@ -54,6 +54,8 @@ public sealed class MainMetrics
     private readonly Counter<long> _erasureUnreadable;
     private readonly Counter<long> _matchesRequests;
     private readonly Counter<long> _matchDismissals;
+    private readonly Counter<long> _matchConfirmations;
+    private readonly Counter<long> _matchConfirmRefused;
     private readonly Counter<long> _matchNotices;
     private readonly Counter<long> _matchResultsScan;
     private int _matchNoticesPending;
@@ -76,7 +78,7 @@ public sealed class MainMetrics
         _emailsFailed = meter.CreateCounter<long>("main.emails.failed", unit: "{email}", description: "E-mail sends that failed, by kind and whether the failure is permanent.");
         _emailsThrottled = meter.CreateCounter<long>("main.emails.throttled", unit: "{response}", description: "Times the e-mail provider asked to slow down.");
         _emailsDropped = meter.CreateCounter<long>("main.emails.dropped", unit: "{email}", description: "E-mails dropped without sending, by reason code.");
-        _contactRequestsCreated = meter.CreateCounter<long>("main.contact_requests.created", unit: "{request}", description: "Contact requests sent.");
+        _contactRequestsCreated = meter.CreateCounter<long>("main.contact_requests.created", unit: "{request}", description: "Contact requests sent, by origin (listing, match).");
         _contactRequestsCancelled = meter.CreateCounter<long>("main.contact_requests.cancelled", unit: "{request}", description: "Contact requests cancelled, by cancel reason.");
         _contactRequestsRefused = meter.CreateCounter<long>("main.contact_requests.refused", unit: "{request}", description: "Contact requests refused by a rule, by problem code.");
         _contactRequestsAccepted = meter.CreateCounter<long>("main.contact_requests.accepted", unit: "{request}", description: "Contact requests accepted by their author.");
@@ -134,7 +136,9 @@ public sealed class MainMetrics
         _erasureUnreadable = meter.CreateCounter<long>("main.erasure.unreadable_rows", unit: "{row}", description: "ListingErasedV1 outbox rows that could not be read and were closed without a tombstone.");
         _chipHoldsPublished = meter.CreateCounter<long>("main.chip.holds_published", unit: "{document}", description: "State documents published with the analysis hold.");
         _matchesRequests = meter.CreateCounter<long>("main.matches.requests", unit: "{request}", description: "Match list requests, by kind (chip, matches).");
-        _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo).");
+        _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo, refused-confirmed).");
+        _matchConfirmations = meter.CreateCounter<long>("main.matches.confirmations", unit: "{confirmation}", description: "Match confirmations (FEAT-029), by kind (chip, ai) and outcome (stored, resent, repeat).");
+        _matchConfirmRefused = meter.CreateCounter<long>("main.matches.confirm_refused", unit: "{request}", description: "Match confirmations refused by a rule, by problem code (FEAT-029).");
         _matchNotices = meter.CreateCounter<long>("main.match_notices", unit: "{notice}", description: "Match notices, by source (chip, ai), outcome (pending, queued, skipped, carried, lapsed) and skip reason code.");
         _matchResultsScan = meter.CreateCounter<long>("main.match_results.scan", unit: "{document}", description: "AI result documents scanned for match e-mails, by outcome (ok, unreadable, unknown-listing).");
         meter.CreateObservableGauge(
@@ -168,7 +172,8 @@ public sealed class MainMetrics
     /// <summary>Sets the value the pending-photo-folders gauge reports (set by the retrier after each pass).</summary>
     public void SetPhotoFoldersPending(int count) => Volatile.Write(ref _photoFoldersPending, count);
 
-    public void ContactRequestCreated() => _contactRequestsCreated.Add(1);
+    /// <summary>A contact request was sent; <paramref name="origin"/> is <c>listing</c> (asked about a listing) or <c>match</c> (a match confirmation, FEAT-029).</summary>
+    public void ContactRequestCreated(string origin) => _contactRequestsCreated.Add(1, new KeyValuePair<string, object?>("origin", origin));
 
     public void ContactRequestCancelled(string cancelReason, int count = 1) =>
         _contactRequestsCancelled.Add(count, new KeyValuePair<string, object?>("reason", cancelReason));
@@ -293,6 +298,13 @@ public sealed class MainMetrics
         Volatile.Write(ref _matchNoticesPending, pending);
         Interlocked.Exchange(ref _matchNoticeOldestAgeMinutes, (long)oldestAge.TotalMinutes);
     }
+
+    /// <summary>A match confirmation was handled: <paramref name="kind"/> is <c>chip</c> or <c>ai</c>, <paramref name="outcome"/> is <c>stored</c> (new feedback row and request), <c>resent</c> (new request after the cool-down, row existed) or <c>repeat</c> (nothing written).</summary>
+    public void MatchConfirmation(string kind, string outcome) =>
+        _matchConfirmations.Add(1, new KeyValuePair<string, object?>("kind", kind), new KeyValuePair<string, object?>("outcome", outcome));
+
+    /// <summary>A match confirmation was refused by a rule (the stable problem code).</summary>
+    public void MatchConfirmRefused(string code) => _matchConfirmRefused.Add(1, new KeyValuePair<string, object?>("code", code));
 
     public void MatchDismissal(string kind) => _matchDismissals.Add(1, new KeyValuePair<string, object?>("kind", kind));
 }

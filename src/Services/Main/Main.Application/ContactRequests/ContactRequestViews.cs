@@ -29,6 +29,14 @@ public enum ContactStatusView
     Withdrawn,
 }
 
+/// <summary>Where a request came from, as the lists and the detail show it (FEAT-029): the Web labels a match confirmation "Match".</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ContactOriginView
+{
+    ListingContact,
+    MatchConfirmation,
+}
+
 /// <summary>Whether the e-mail with the other person's address has been sent (accepted requests only, per caller).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum EmailDeliveryState
@@ -80,7 +88,8 @@ public sealed record ContactRequestListItem(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt,
     ContactCardView Target,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AttachedCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EmailDeliveryState? EmailDelivery);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EmailDeliveryState? EmailDelivery,
+    ContactOriginView Origin = ContactOriginView.ListingContact);
 
 /// <summary>A page of a list: <c>{ items, page, pageSize, total }</c>.</summary>
 public sealed record ContactRequestPage(IReadOnlyList<ContactRequestListItem> Items, int Page, int PageSize, int Total);
@@ -98,7 +107,8 @@ public sealed record ContactRequestDetail(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ClosedAt,
     ContactCardView Target,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ContactCardView>? Attached,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EmailDeliveryState? EmailDelivery);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EmailDeliveryState? EmailDelivery,
+    ContactOriginView Origin = ContactOriginView.ListingContact);
 
 /// <summary><c>GET /api/my/contact-requests/summary</c>: how many open requests wait for the person's answer.</summary>
 public sealed record ContactSummary(int ReceivedOpen);

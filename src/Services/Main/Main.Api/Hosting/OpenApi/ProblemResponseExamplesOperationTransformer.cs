@@ -64,7 +64,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
 
             case "401":
                 yield return ("Unauthorized", "Missing, invalid or expired access token", Problem(401, "Unauthorized", Rfc9110 + "15.5.2"));
-                if (IsContact(operationId))
+                if (IsContact(operationId) || operationId == MatchesEndpoints.ConfirmName)
                 {
                     yield return (
                         "AccountDeleted",
@@ -89,7 +89,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "The caller's e-mail address is not verified; nothing was read from the request and nothing was stored",
                         Problem(403, "Verify your e-mail first", MainProblems.TypeOf(MainProblems.EmailNotVerifiedCode), "Verify your e-mail address to publish a listing."));
                 }
-                else if (operationId is ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.AcceptName)
+                else if (operationId is ContactRequestsEndpoints.CreateName or ContactRequestsEndpoints.AcceptName or MatchesEndpoints.ConfirmName)
                 {
                     yield return (
                         "EmailNotVerified",
@@ -113,7 +113,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         "ListingNotFound",
                         "Unknown, deleted or someone else's listing: one answer for all three",
                         Problem(404, "Not Found", MainProblems.TypeOf("listing-not-found")));
-                    if (operationId == MatchesEndpoints.DismissName)
+                    if (operationId is MatchesEndpoints.DismissName or MatchesEndpoints.ConfirmName)
                     {
                         yield return (
                             "MatchNotFound",
@@ -158,7 +158,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 break;
 
             case "413":
-                if (operationId == ContactRequestsEndpoints.CreateName)
+                if (operationId is ContactRequestsEndpoints.CreateName or MatchesEndpoints.ConfirmName)
                 {
                     yield return (
                         "PayloadTooLarge",
@@ -189,7 +189,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                         Problem(429, "Too Many Requests", MainProblems.TypeOf("daily-listing-limit")));
                 }
 
-                if (operationId == ContactRequestsEndpoints.CreateName)
+                if (operationId is ContactRequestsEndpoints.CreateName or MatchesEndpoints.ConfirmName)
                 {
                     yield return (
                         "ContactDailyLimit",
@@ -260,7 +260,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
     }
 
     private static bool IsMatches(string? operationId) =>
-        operationId is ModerationEndpoints.StaffMatchesName or MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.UndoName;
+        operationId is ModerationEndpoints.StaffMatchesName or MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.UndoName or MatchesEndpoints.ConfirmName;
 
     private static bool IsModeration(string? operationId) =>
         operationId is ModerationEndpoints.QueueName or ModerationEndpoints.StaffListingName or ModerationEndpoints.RemoveName
@@ -294,6 +294,23 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         {
             yield return ("TryAgain", "The request was changed at the same moment; try again", Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
         }
+    }
+
+    private static IEnumerable<(string Name, string Summary, JsonObject Value)> ConfirmConflictExamples()
+    {
+        yield return ("MatchDismissed", "The caller hid this counterpart (\"not the same animal\"); undo the dismissal first", Problem(409, "Conflict", MainProblems.TypeOf("match-dismissed")));
+        yield return ("ListingNotContactable", "The counterpart is closed, deleted or removed, or its author's account is gone", Problem(409, "Conflict", MainProblems.TypeOf("listing-not-contactable")));
+        yield return (
+            "MatchRequestReceived",
+            "The other person already marked this pair as a match and their request is open: requestId names it, answer it instead (nothing was stored)",
+            Problem(409, "Conflict", MainProblems.TypeOf("match-request-received"), requestId: "cccccccc-0000-0000-0000-000000000001"));
+        yield return ("ContactRequestOpen", "The caller has an open contact request about the counterpart's listing and never confirmed this pair", Problem(409, "Conflict", MainProblems.TypeOf("contact-request-open")));
+        yield return ("ContactAlreadyShared", "The e-mail addresses of the two authors were exchanged already", Problem(409, "Conflict", MainProblems.TypeOf("contact-already-shared")));
+        yield return (
+            "ContactCooldown",
+            "An earlier request about the counterpart ended without acceptance less than 24 hours ago",
+            Problem(409, "Conflict", MainProblems.TypeOf("contact-cooldown"), availableAgainAt: "2026-10-29T14:30:00Z"));
+        yield return ("TryAgain", "Another request of the same user held the quota lock for more than five seconds", Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
     }
 
     private static IEnumerable<(string Name, string Summary, JsonObject Value)> ConflictExamples(string? operationId)
@@ -359,7 +376,27 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                 Problem(409, "Conflict", MainProblems.TypeOf("listing-not-editable")));
         }
 
-        if (operationId is MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName)
+        if (operationId == MatchesEndpoints.DismissName)
+        {
+            yield return (
+                "MatchConfirmed",
+                "The author already confirmed this pair (\"this is my pet\"): it cannot be hidden as \"not the same animal\"",
+                Problem(409, "Conflict", MainProblems.TypeOf("match-confirmed")));
+            yield return (
+                "TryAgain",
+                "Another request of the same user held the quota lock for more than five seconds",
+                Problem(409, "Conflict", MainProblems.TypeOf("try-again")));
+        }
+
+        if (operationId == MatchesEndpoints.ConfirmName)
+        {
+            foreach (var example in ConfirmConflictExamples())
+            {
+                yield return example;
+            }
+        }
+
+        if (operationId is MatchesEndpoints.ChipMatchesName or MatchesEndpoints.MatchesName or MatchesEndpoints.DismissName or MatchesEndpoints.ConfirmName)
         {
             yield return (
                 "ListingNotActive",
@@ -442,6 +479,19 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
                     ["consent"] = new JsonArray("consent.required"),
                     ["attachments"] = new JsonArray("attachments.too-many"),
                 })),
+        MatchesEndpoints.ConfirmName => (
+            "ValidationFailed",
+            "The consent is missing or the agreement text version is not the current one (consent.required, consentVersion.unknown), or an id is empty or the two ids are equal",
+            Problem(
+                400,
+                "One or more validation errors occurred.",
+                Rfc9110 + "15.5.1",
+                detail: null,
+                new JsonObject
+                {
+                    ["consent"] = new JsonArray("consent.required"),
+                    ["consentVersion"] = new JsonArray("consentVersion.unknown"),
+                })),
         ContactRequestsEndpoints.ListName => (
             "InvalidList",
             "The box is neither received nor sent, or the page is outside 1 to 1000",
@@ -487,7 +537,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             Problem(400, "One or more validation errors occurred.", Rfc9110 + "15.5.1", detail: null, new JsonObject { ["pageSize"] = new JsonArray("pageSize.out-of-range") })),
     };
 
-    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null, string? availableAgainAt = null)
+    private static JsonObject Problem(int status, string title, string type, string? detail = null, JsonObject? errors = null, string? availableAgainAt = null, string? requestId = null)
     {
         var problem = new JsonObject
         {
@@ -509,6 +559,11 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
         if (availableAgainAt is not null)
         {
             problem[MainProblems.AvailableAgainAtKey] = availableAgainAt;
+        }
+
+        if (requestId is not null)
+        {
+            problem[MainProblems.RequestIdKey] = requestId;
         }
 
         problem["traceId"] = TraceId;

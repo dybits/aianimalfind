@@ -35,4 +35,15 @@ public static class ResultCodes
     // Matches (FEAT-017).
     public const string ListingNotFound = "listing-not-found";
     public const string MatchNotFound = "match-not-found";
+
+    // Match confirmation (FEAT-029, 02-architecture.md section 3).
+
+    /// <summary>The caller hid the counterpart with "Not the same animal": it cannot be confirmed until the dismissal is undone (409).</summary>
+    public const string MatchDismissed = "match-dismissed";
+
+    /// <summary>The caller confirmed the pair: "Not the same animal" is refused (409).</summary>
+    public const string MatchConfirmed = "match-confirmed";
+
+    /// <summary>The other person already marked the pair as a match and their request is open: answer it instead (409, carries the request id).</summary>
+    public const string MatchRequestReceived = "match-request-received";
 }

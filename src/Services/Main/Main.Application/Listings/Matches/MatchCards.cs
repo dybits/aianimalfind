@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings.ChipMatching;
 using Main.Application.Results;
 using Main.Domain;
@@ -41,6 +42,38 @@ internal static class MatchCards
         DistanceBands.Of(own.PublicLatitude, own.PublicLongitude, row.PublicLatitude, row.PublicLongitude),
         DaysApart(own.OccurredOn, row.OccurredOn),
         [MatchReasons.SameMicrochip]);
+
+    /// <summary>
+    /// Adds the contact state to the cards (FEAT-029) from one read of the confirmations and one of the contact facts; both go through <see cref="MatchContactRules"/>, the rule
+    /// the confirm endpoint uses. Nothing is written. Cards that are not asked about (no ids) are returned as they are.
+    /// </summary>
+    public static async Task<IReadOnlyList<MatchCardView>> WithContactAsync(
+        IReadOnlyList<MatchCardView> cards,
+        Guid userId,
+        Guid listingId,
+        IReadOnlyCollection<Guid> allCounterpartIds,
+        IMatchConfirmations confirmations,
+        IContactRequestQueries queries,
+        TimeProvider time,
+        ContactRequestsOptions limits,
+        CancellationToken cancellationToken)
+    {
+        if (cards.Count == 0)
+        {
+            return cards;
+        }
+
+        var now = time.GetUtcNow();
+        var confirmed = await confirmations.GetManyAsync(listingId, allCounterpartIds, cancellationToken);
+        var facts = await queries.GetMatchContactFactsAsync(userId, listingId, allCounterpartIds, now, limits.Cooldown, cancellationToken);
+
+        return [.. cards.Select(card =>
+        {
+            DateTimeOffset? confirmedAt = confirmed.TryGetValue(card.ListingId, out var at) ? at : null;
+            var evaluation = MatchContactRules.Evaluate(confirmedAt, facts.GetValueOrDefault(card.ListingId, MatchContactFacts.None), now, limits.Cooldown);
+            return card with { Contact = new MatchContactView(evaluation.State, confirmedAt, evaluation.AvailableAgainAt, evaluation.ReceivedRequestId) };
+        })];
+    }
 
     public static int DaysApart(DateOnly a, DateOnly b) => Math.Abs(a.DayNumber - b.DayNumber);
 }

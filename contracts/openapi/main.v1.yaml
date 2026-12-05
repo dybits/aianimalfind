@@ -14,6 +14,8 @@ tags:
     description: 'Possible matches of a listing: exact microchip matches first, then suggestions of the AI analysis; "Not my pet".'
   - name: My listings
     description: The signed-in author's own listings, with the number of new chip matches.
+  - name: My account
+    description: 'The signed-in user''s own account settings in Main: the choice about e-mails for very likely AI matches.'
   - name: Reports
     description: Reports of a listing by a signed-in user (spam, wrong information, inappropriate content).
   - name: ContactRequests
@@ -2006,6 +2008,96 @@ paths:
                     shownTier: 1
                     hiddenCount: 1
                     nextTier: 3
+                ContactStates:
+                  summary: 'Every card of the author''s list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received'
+                  value:
+                    analysisState: Analysed
+                    chipItems:
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Chip
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 100
+                        distanceBand: Under1Km
+                        daysApart: 2
+                        reasons:
+                          - SameMicrochip
+                        contact:
+                          state: Waiting
+                          confirmedAt: '2026-10-27T18:30:00+00:00'
+                    moreChipMatches: 0
+                    items:
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 82
+                        distanceBand: From1To5Km
+                        daysApart: 3
+                        reasons:
+                          - SameSpecies
+                          - SimilarAppearance
+                        contact:
+                          state: Available
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 64
+                        distanceBand: From5To20Km
+                        daysApart: 5
+                        reasons:
+                          - SameSpecies
+                        contact:
+                          state: CoolDown
+                          confirmedAt: '2026-10-26T09:00:00+00:00'
+                          availableAgainAt: '2026-10-29T14:30:00Z'
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 41
+                        distanceBand: Over20Km
+                        daysApart: 9
+                        reasons:
+                          - SameSpecies
+                        contact:
+                          state: Exchanged
+                          confirmedAt: '2026-10-20T09:00:00+00:00'
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 33
+                        distanceBand: Over20Km
+                        daysApart: 12
+                        reasons:
+                          - SameSpecies
+                        contact:
+                          state: Received
+                          receivedRequestId: c7b2a5d0-1e4f-4b8a-9d3c-6f0e8a2b4c19
+                    shownTier: 0
+                    hiddenCount: 0
         '400':
           description: Bad Request
           content:
@@ -2125,7 +2217,7 @@ paths:
       tags:
         - Matches
       summary: Dismiss a suggested counterpart
-      description: Hides one counterpart from the signed-in author's own list ("Not the same animal"). It never affects the counterpart's author. Only a counterpart that is currently suggested for the listing can be dismissed; anything else, including a counterpart that does not exist, answers the same 404 match-not-found. Dismissing twice is a success. Answers 204 without a body.
+      description: 'Hides one counterpart from the signed-in author''s own list ("Not the same animal"). It never affects the counterpart''s author. Only a counterpart that is currently suggested for the listing can be dismissed; anything else, including a counterpart that does not exist, answers the same 404 match-not-found. Dismissing twice is a success. A pair the author already confirmed ("this is my pet") cannot be dismissed: 409 match-confirmed. Answers 204 without a body.'
       operationId: DismissMatch
       parameters:
         - name: id
@@ -2190,6 +2282,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
+                MatchConfirmed:
+                  summary: 'The author already confirmed this pair ("this is my pet"): it cannot be hidden as "not the same animal"'
+                  value:
+                    type: https://aianimalfind.dev/problems/match-confirmed
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                TryAgain:
+                  summary: Another request of the same user held the quota lock for more than five seconds
+                  value:
+                    type: https://aianimalfind.dev/problems/try-again
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
                 ListingNotActive:
                   summary: 'The listing is Closed or Removed: matches exist only for an Active listing'
                   value:
@@ -2352,6 +2458,290 @@ paths:
                     traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
       security:
         - Bearer: []
+  /api/listings/{id}/matches/{counterpartId}/confirmation:
+    post:
+      tags:
+        - Matches
+      summary: Confirm a match ("this is my pet")
+      description: '"This is my pet" / "This is the pet I found": the signed-in author of an Active listing confirms one of its current matches (a live chip match, or a suggestion in the listing''s result document) and asks the author of the matched listing to exchange e-mail addresses. It is the contact request flow with a match wording: one request is sent (the other author has 7 days to answer in "My contact requests" and gets one e-mail that says only that someone marked their listing as a match), and the confirmation is stored once per pair and side. Needs the consent (consent = true and the current consentVersion, 1) and a verified e-mail address (403 email-not-verified, answered before anything else is looked at). Confirming the same pair again while the request is open or accepted answers 200 AlreadyConfirmed and writes and sends nothing; after the request ended without acceptance the 24 hour cool-down applies, then a new request is sent and the first confirmation date stays. The daily limit of 10 requests is shared with POST /api/contact-requests. A listing that is unknown, deleted or someone else''s (also for a Moderator or Admin) answers 404 listing-not-found; a counterpart that is not a current match answers 404 match-not-found. 409 codes: listing-not-active (the own listing), match-dismissed (undo the dismissal first), listing-not-contactable (the counterpart is closed, deleted or its author is gone), match-request-received (the other person already marked the pair; the requestId member names their open request, answer it instead), contact-request-open (you have an open contact request about that listing), contact-already-shared, contact-cooldown (availableAgainAt) and try-again. 429 contact-daily-limit carries Retry-After and availableAgainAt.'
+      operationId: ConfirmMatch
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: counterpartId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmMatchBody'
+            examples:
+              ConfirmMatch:
+                summary: Confirm a match and ask the other author to share e-mail addresses
+                value:
+                  consent: true
+                  consentVersion: 1
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchConfirmationResponse'
+              examples:
+                AlreadyConfirmed:
+                  summary: 'This pair was confirmed before and its request is still open or was accepted: nothing was sent'
+                  value:
+                    status: AlreadyConfirmed
+                    requestId: c7b2a5d0-1e4f-4b8a-9d3c-6f0e8a2b4c19
+                    confirmedAt: '2026-10-27T18:30:00+00:00'
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: 'The URL of the new request: /api/my/contact-requests/{id}.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchConfirmationResponse'
+              examples:
+                Sent:
+                  summary: The request was sent; the other author has 7 days to answer
+                  value:
+                    status: Sent
+                    requestId: c7b2a5d0-1e4f-4b8a-9d3c-6f0e8a2b4c19
+                    confirmedAt: '2026-10-28T10:00:00+00:00'
+                    expiresAt: '2026-11-04T10:00:00+00:00'
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+              examples:
+                ValidationFailed:
+                  summary: The consent is missing or the agreement text version is not the current one (consent.required, consentVersion.unknown), or an id is empty or the two ids are equal
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.1
+                    title: One or more validation errors occurred.
+                    status: 400
+                    errors:
+                      consent:
+                        - consent.required
+                      consentVersion:
+                        - consentVersion.unknown
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '401':
+          description: Unauthorized
+          headers:
+            WWW-Authenticate:
+              description: 'The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.'
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                Unauthorized:
+                  summary: Missing, invalid or expired access token
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.2
+                    title: Unauthorized
+                    status: 401
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                AccountDeleted:
+                  summary: The token belongs to an account that was deleted; every call with it is refused
+                  value:
+                    type: https://aianimalfind.dev/problems/account-deleted
+                    title: Unauthorized
+                    status: 401
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                EmailNotVerified:
+                  summary: The caller's e-mail address is not verified; nothing changed and nothing was shared
+                  value:
+                    type: https://aianimalfind.dev/problems/email-not-verified
+                    title: Verify your e-mail first
+                    status: 403
+                    detail: Verify your e-mail address to contact other users.
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                ListingNotFound:
+                  summary: 'Unknown, deleted or someone else''s listing: one answer for all three'
+                  value:
+                    type: https://aianimalfind.dev/problems/listing-not-found
+                    title: Not Found
+                    status: 404
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                MatchNotFound:
+                  summary: 'The counterpart is not a current suggestion for this listing (also when it does not exist): one answer for both'
+                  value:
+                    type: https://aianimalfind.dev/problems/match-not-found
+                    title: Not Found
+                    status: 404
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                MatchDismissed:
+                  summary: The caller hid this counterpart ("not the same animal"); undo the dismissal first
+                  value:
+                    type: https://aianimalfind.dev/problems/match-dismissed
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                ListingNotContactable:
+                  summary: The counterpart is closed, deleted or removed, or its author's account is gone
+                  value:
+                    type: https://aianimalfind.dev/problems/listing-not-contactable
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                MatchRequestReceived:
+                  summary: 'The other person already marked this pair as a match and their request is open: requestId names it, answer it instead (nothing was stored)'
+                  value:
+                    type: https://aianimalfind.dev/problems/match-request-received
+                    title: Conflict
+                    status: 409
+                    requestId: cccccccc-0000-0000-0000-000000000001
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                ContactRequestOpen:
+                  summary: The caller has an open contact request about the counterpart's listing and never confirmed this pair
+                  value:
+                    type: https://aianimalfind.dev/problems/contact-request-open
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                ContactAlreadyShared:
+                  summary: The e-mail addresses of the two authors were exchanged already
+                  value:
+                    type: https://aianimalfind.dev/problems/contact-already-shared
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                ContactCooldown:
+                  summary: An earlier request about the counterpart ended without acceptance less than 24 hours ago
+                  value:
+                    type: https://aianimalfind.dev/problems/contact-cooldown
+                    title: Conflict
+                    status: 409
+                    availableAgainAt: '2026-10-29T14:30:00Z'
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                TryAgain:
+                  summary: Another request of the same user held the quota lock for more than five seconds
+                  value:
+                    type: https://aianimalfind.dev/problems/try-again
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                ListingNotActive:
+                  summary: 'The listing is Closed or Removed: matches exist only for an Active listing'
+                  value:
+                    type: https://aianimalfind.dev/problems/listing-not-active
+                    title: Conflict
+                    status: 409
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                PayloadTooLarge:
+                  summary: The body is larger than 4 KB
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.14
+                    title: Payload Too Large
+                    status: 413
+                    detail: The request body is larger than the allowed limit.
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '429':
+          description: Too Many Requests
+          headers:
+            Retry-After:
+              description: Seconds to wait before the next request is accepted.
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                ContactDailyLimit:
+                  summary: 10 requests in the last 24 hours; availableAgainAt (and Retry-After) says when the oldest one leaves the window
+                  value:
+                    type: https://aianimalfind.dev/problems/contact-daily-limit
+                    title: Too Many Requests
+                    status: 429
+                    availableAgainAt: '2026-10-29T14:30:00Z'
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                TooManyRequests:
+                  summary: The rate limit of the endpoint was exceeded
+                  value:
+                    type: https://datatracker.ietf.org/doc/html/rfc6585#section-4
+                    title: Too Many Requests
+                    status: 429
+                    detail: Too many requests. Try again later.
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '503':
+          description: Service Unavailable
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again (30).
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                DatabaseUnavailable:
+                  summary: The database cannot be reached or the unit of work failed
+                  value:
+                    type: https://aianimalfind.dev/problems/database-unavailable
+                    title: Service Unavailable
+                    status: 503
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                AuthKeysUnavailable:
+                  summary: Auth's signing keys cannot be fetched; the session stays valid, try again
+                  value:
+                    type: https://aianimalfind.dev/problems/auth-keys-unavailable
+                    title: Service Unavailable
+                    status: 503
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+      security:
+        - Bearer: []
   /api/my/listings:
     get:
       tags:
@@ -2468,6 +2858,241 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
+                AuthKeysUnavailable:
+                  summary: Auth's signing keys cannot be fetched; the session stays valid, try again
+                  value:
+                    type: https://aianimalfind.dev/problems/auth-keys-unavailable
+                    title: Service Unavailable
+                    status: 503
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+      security:
+        - Bearer: []
+  /api/my/email-preferences:
+    get:
+      tags:
+        - My account
+      summary: Get my e-mail preferences
+      description: 'Returns the e-mail choices of the signed-in user: aiMatchEmails (true by default) says whether they get an e-mail about a very likely AI match for one of their listings (at most 3 a day, each pair once); chipMatchEmailsAlwaysOn is always true because the e-mail about a listing with the same microchip number is a service notice that cannot be switched off while a listing is active. Reading never creates a row; it may refresh the stored verified-address flag from the token (and then lets held match e-mails go). The account of an erased user answers 401 account-deleted.'
+      operationId: GetMyEmailPreferences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailPreferences'
+              examples:
+                Default:
+                  summary: AI-match e-mails are on (the default); the chip-match e-mail is always on
+                  value:
+                    aiMatchEmails: true
+                    chipMatchEmailsAlwaysOn: true
+                SwitchedOff:
+                  summary: The user switched the AI-match e-mails off
+                  value:
+                    aiMatchEmails: false
+                    chipMatchEmailsAlwaysOn: true
+        '401':
+          description: Unauthorized
+          headers:
+            WWW-Authenticate:
+              description: 'The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.'
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                Unauthorized:
+                  summary: Missing, invalid or expired access token
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.2
+                    title: Unauthorized
+                    status: 401
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '429':
+          description: Too Many Requests
+          headers:
+            Retry-After:
+              description: Seconds to wait before the next request is accepted.
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                TooManyRequests:
+                  summary: The rate limit of the endpoint was exceeded
+                  value:
+                    type: https://datatracker.ietf.org/doc/html/rfc6585#section-4
+                    title: Too Many Requests
+                    status: 429
+                    detail: Too many requests. Try again later.
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '503':
+          description: Service Unavailable
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again (30).
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                DatabaseUnavailable:
+                  summary: The database cannot be reached or the unit of work failed
+                  value:
+                    type: https://aianimalfind.dev/problems/database-unavailable
+                    title: Service Unavailable
+                    status: 503
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+                AuthKeysUnavailable:
+                  summary: Auth's signing keys cannot be fetched; the session stays valid, try again
+                  value:
+                    type: https://aianimalfind.dev/problems/auth-keys-unavailable
+                    title: Service Unavailable
+                    status: 503
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+      security:
+        - Bearer: []
+    put:
+      tags:
+        - My account
+      summary: Switch AI-match e-mails on or off
+      description: 'Switches the AI-match e-mails of the signed-in user on or off. The body has one required member, aiMatchEmails (a boolean); a missing member answers 400 aiMatchEmails.required and nothing changes. Idempotent: the same value answers 200 with the stored choice. Switching on never sends e-mails about pairs found while the choice was off. The choice applies only to the caller: the user id comes from the token and cannot be given. The account of an erased user answers 401 account-deleted.'
+      operationId: SetMyEmailPreferences
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetEmailPreferencesBody'
+            examples:
+              SwitchOff:
+                summary: Stop the e-mails about very likely AI matches
+                value:
+                  aiMatchEmails: false
+              SwitchOn:
+                summary: Get the e-mails about very likely AI matches again
+                value:
+                  aiMatchEmails: true
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailPreferences'
+              examples:
+                SwitchedOff:
+                  summary: The stored choice after the update (the same answer for a repeated request)
+                  value:
+                    aiMatchEmails: false
+                    chipMatchEmailsAlwaysOn: true
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/HttpValidationProblemDetails'
+              examples:
+                ValidationFailed:
+                  summary: A query parameter is out of range
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.1
+                    title: One or more validation errors occurred.
+                    status: 400
+                    errors:
+                      pageSize:
+                        - pageSize.out-of-range
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '401':
+          description: Unauthorized
+          headers:
+            WWW-Authenticate:
+              description: 'The authentication scheme to use: `Bearer`, with an `error` parameter when the token was rejected.'
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                Unauthorized:
+                  summary: Missing, invalid or expired access token
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.2
+                    title: Unauthorized
+                    status: 401
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                PayloadTooLarge:
+                  summary: The body is larger than 30 MB
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.14
+                    title: Payload Too Large
+                    status: 413
+                    detail: The request body is larger than the allowed limit.
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '429':
+          description: Too Many Requests
+          headers:
+            Retry-After:
+              description: Seconds to wait before the next request is accepted.
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                TooManyRequests:
+                  summary: The rate limit of the endpoint was exceeded
+                  value:
+                    type: https://datatracker.ietf.org/doc/html/rfc6585#section-4
+                    title: Too Many Requests
+                    status: 429
+                    detail: Too many requests. Try again later.
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
+        '503':
+          description: Service Unavailable
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again (30).
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                DatabaseUnavailable:
+                  summary: The database cannot be reached or the unit of work failed
+                  value:
+                    type: https://aianimalfind.dev/problems/database-unavailable
+                    title: Service Unavailable
+                    status: 503
+                    traceId: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00
                 AuthKeysUnavailable:
                   summary: Auth's signing keys cannot be fetched; the session stays valid, try again
                   value:
@@ -5192,6 +5817,20 @@ components:
         - Unknown
       type: string
       description: Whether the animal wore a collar. The numeric values are stored as `tinyint` and never change.
+    ConfirmMatchBody:
+      required:
+        - consent
+        - consentVersion
+      type: object
+      properties:
+        consent:
+          type: boolean
+          description: 'Must be `true`: you agree to share your e-mail address if the other author accepts.'
+        consentVersion:
+          type: integer
+          description: The version of the match consent text you saw; 1 today.
+          format: int32
+      description: The body of `POST /api/listings/{id}/matches/{counterpartId}/confirmation`.
     ContactAnswer:
       required:
         - status
@@ -5285,6 +5924,13 @@ components:
         - EmailNotVerified
       type: string
       description: What a person may do about a listing's author (the button state of the listing page).
+    ContactOriginView:
+      enum:
+        - ListingContact
+        - MatchConfirmation
+      type: string
+      description: 'Where a request came from, as the lists and the detail show it (FEAT-029): the Web labels a match confirmation "Match".'
+      default: ListingContact
     ContactRequestCreated:
       required:
         - id
@@ -5344,6 +5990,8 @@ components:
           allOf:
             - $ref: '#/components/schemas/EmailDeliveryState'
           nullable: true
+        origin:
+          $ref: '#/components/schemas/ContactOriginView'
       description: "The detail of a request. The author's view (`box = \"received\"`) always has `attached` (possibly empty) and the closing time;\r\nthe requester's view (`box = \"sent\"`) has neither, because a closing time before the expiry would separate a decline from an expiry."
     ContactRequestListItem:
       required:
@@ -5383,6 +6031,8 @@ components:
           allOf:
             - $ref: '#/components/schemas/EmailDeliveryState'
           nullable: true
+        origin:
+          $ref: '#/components/schemas/ContactOriginView'
       description: One row of a list. `ClosedAt` is only ever set in the author's box; `AttachedCount` only there too.
     ContactRequestPage:
       required:
@@ -5460,6 +6110,19 @@ components:
         - null
       type: string
       nullable: true
+    EmailPreferences:
+      required:
+        - aiMatchEmails
+      type: object
+      properties:
+        aiMatchEmails:
+          type: boolean
+          description: True while the caller wants the AI-match e-mails (the default).
+        chipMatchEmailsAlwaysOn:
+          type: boolean
+          description: 'Always true: chip-match e-mails cannot be switched off while a listing is active.'
+          default: true
+      description: 'The e-mail choices of the caller: the AI-match mails are a choice, the chip-match mails are not (they are a service notice while a listing is active).'
     ExactLocationResponse:
       required:
         - latitude
@@ -5512,6 +6175,11 @@ components:
           type: string
           description: When a refused action may be tried again (contact-request cool-down and daily limit only).
           format: date-time
+          nullable: true
+        requestId:
+          type: string
+          description: The open request the caller should answer instead (match-request-received on a match confirmation only).
+          format: uuid
           nullable: true
     ListingDetailsResponse:
       required:
@@ -5833,7 +6501,73 @@ components:
           items:
             type: string
           description: 'Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime. Clients ignore codes they do not know.'
+        contact:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/MatchContactResponse'
+          nullable: true
       description: "One suggested counterpart. Public fields only: never the chip number (also not masked), the exact point, the counterpart's author id, an e-mail, a phone\r\nnumber, traits, model text or raw score components. The counterpart's own public page applies its existing contact rules."
+    MatchConfirmationResponse:
+      required:
+        - status
+        - confirmedAt
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/MatchConfirmationStatus'
+        requestId:
+          type: string
+          description: The request that was sent, or the open or accepted one a repeat points at; absent when there is none to name.
+          format: uuid
+          nullable: true
+        confirmedAt:
+          type: string
+          description: When you first confirmed this pair.
+          format: date-time
+        expiresAt:
+          type: string
+          description: When the sent request expires (the other author has 7 days); absent for AlreadyConfirmed.
+          format: date-time
+          nullable: true
+      description: The answer of a match confirmation.
+    MatchConfirmationStatus:
+      enum:
+        - Sent
+        - AlreadyConfirmed
+      type: string
+      description: How a confirmation ended.
+    MatchContactResponse:
+      required:
+        - state
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/MatchContactState'
+        confirmedAt:
+          type: string
+          description: When the author first confirmed this pair; absent when they never did.
+          format: date-time
+          nullable: true
+        availableAgainAt:
+          type: string
+          description: 'For CoolDown: when a new request may be sent.'
+          format: date-time
+          nullable: true
+        receivedRequestId:
+          type: string
+          description: 'For Received: the open request of the other person, to answer in "My contact requests".'
+          format: uuid
+          nullable: true
+      description: 'The contact state of a match card (FEAT-029): what the author''s confirm control shows. It is the same rule the confirm endpoint applies, so the control and the refusal agree.'
+    MatchContactState:
+      enum:
+        - Available
+        - Waiting
+        - CoolDown
+        - Exchanged
+        - Received
+      type: string
+      description: What the author of a listing can do about one match (FEAT-029). Highest precedence first in MatchContactEvaluation MatchContactRules.Evaluate(DateTimeOffset? confirmedAt, MatchContactFacts facts, DateTimeOffset now, TimeSpan cooldown).
     MatchKind:
       enum:
         - Chip
@@ -6058,6 +6792,11 @@ components:
           description: When a refused action may be tried again (contact-request cool-down and daily limit only).
           format: date-time
           nullable: true
+        requestId:
+          type: string
+          description: The open request the caller should answer instead (match-request-received on a match confirmation only).
+          format: uuid
+          nullable: true
     ReasonCountResponse:
       required:
         - reason
@@ -6119,9 +6858,32 @@ components:
         - Removed
         - Restored
         - Dismissed
+        - ListingDeleted
         - null
       type: string
       nullable: true
+    RetentionResponse:
+      required:
+        - deleteOn
+        - noticeSent
+      type: object
+      properties:
+        deleteOn:
+          type: string
+          description: The day (UTC) the listing is deleted at the earliest; after the warning e-mail it is at least seven days after the e-mail.
+          format: date
+        noticeSent:
+          type: boolean
+          description: 'True once the warning e-mail was sent (or could not be sent): the page then also says how to keep the listing.'
+      description: When a Closed listing is deleted automatically (FEAT-028, US-2). Author only.
+    SetEmailPreferencesBody:
+      type: object
+      properties:
+        aiMatchEmails:
+          type: boolean
+          description: 'Required: `true` to get e-mails about very likely AI matches (up to 3 a day), `false` to stop them. Chip-match e-mails cannot be switched off while a listing is active.'
+          nullable: true
+      description: The body of `PUT /api/my/email-preferences`.
     Species:
       enum:
         - Dog
@@ -6232,20 +6994,6 @@ components:
           description: The shelter or clinic name (Shelter and VetClinic only).
           nullable: true
       description: Where a found animal is now. The name is the public name of the shelter or clinic; with the finder it is absent (the finder's name and address are never stored).
-    RetentionResponse:
-      required:
-        - deleteOn
-        - noticeSent
-      type: object
-      properties:
-        deleteOn:
-          type: string
-          description: The day (UTC) the listing is deleted at the earliest; after the warning e-mail it is at least seven days after the e-mail.
-          format: date
-        noticeSent:
-          type: boolean
-          description: 'True once the warning e-mail was sent (or could not be sent): the page then also says how to keep the listing.'
-      description: When a Closed listing is deleted automatically (FEAT-028, US-2). Author only.
   securitySchemes:
     Bearer:
       type: http

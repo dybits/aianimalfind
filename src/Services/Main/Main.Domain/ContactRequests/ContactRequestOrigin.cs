@@ -1,11 +1,11 @@
 namespace Main.Domain.ContactRequests;
 
-/// <summary>Where a contact request came from. Answer, expiry, cancellation, e-mails and consent do not branch on it (US-3).</summary>
+/// <summary>Where a contact request came from. Answer, expiry and cancellation do not branch on it; only the request e-mail and the consent text do (ADR-0040).</summary>
 public enum ContactRequestOrigin : byte
 {
     /// <summary>The requester asked the author of a listing for contact.</summary>
     ListingContact = 1,
 
-    /// <summary>Reserved for the match confirmation of story 5.2.</summary>
+    /// <summary>The requester confirmed a match ("this is my pet", FEAT-029, ADR-0040): the author sees match wording; the consent text has its own version.</summary>
     MatchConfirmation = 2,
 }

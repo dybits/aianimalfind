@@ -50,6 +50,10 @@ else
                 <div>
                     <a class="row-title" href="/my/contact-requests/@item.Id.ToString("D")" data-open>@(item.Target is { Available: true } ? item.Target.Title : ContactTexts.NoLongerAvailable)</a>
                     <span class="badge" data-status>@ContactTexts.StatusText(item.Status, IsReceived)</span>
+                    @if (string.Equals(item.Origin, "MatchConfirmation", StringComparison.Ordinal))
+                    {
+                        <span class="badge badge-match" data-origin="match">@ContactTexts.MatchLabel</span>
+                    }
                     <p class="hint">
                         @ContactTexts.Date(item.CreatedAt)
                         @if (IsReceived && item.AttachedCount is { } attached)

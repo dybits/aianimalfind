@@ -14,6 +14,7 @@ public sealed class ContactRequestsOptionsTests
 
         (options.LifetimeDays, options.DailyLimit, options.CooldownHours, options.MaxAttachments, options.ConsentVersion, options.RetentionDays)
             .ShouldBe((7, 10, 24, 3, 1, 30));
+        options.MatchConsentVersion.ShouldBe(1);
         options.ExpiryBatchDelay.ShouldBe(TimeSpan.FromMinutes(15));
         options.Lifetime.ShouldBe(TimeSpan.FromDays(7));
         options.Cooldown.ShouldBe(TimeSpan.FromHours(24));
@@ -29,6 +30,8 @@ public sealed class ContactRequestsOptionsTests
     [InlineData(nameof(ContactRequestsOptions.MaxAttachments), 4, ContactRequestsOptions.MaxAttachmentsKey)]
     [InlineData(nameof(ContactRequestsOptions.ConsentVersion), 0, ContactRequestsOptions.ConsentVersionKey)]
     [InlineData(nameof(ContactRequestsOptions.ConsentVersion), 256, ContactRequestsOptions.ConsentVersionKey)]
+    [InlineData(nameof(ContactRequestsOptions.MatchConsentVersion), 0, ContactRequestsOptions.MatchConsentVersionKey)]
+    [InlineData(nameof(ContactRequestsOptions.MatchConsentVersion), 256, ContactRequestsOptions.MatchConsentVersionKey)]
     [InlineData(nameof(ContactRequestsOptions.RetentionDays), 0, ContactRequestsOptions.RetentionDaysKey)]
     [InlineData(nameof(ContactRequestsOptions.RetentionDays), 366, ContactRequestsOptions.RetentionDaysKey)]
     public void AnInvalidValue_FailsNamingOnlyTheKey(string property, int value, string key)

@@ -54,6 +54,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 2), "9B2E4C0066B4CE81828B4694445FEB3AB7614E8E17D31F0977B792631FFC8A09"),
         // FEAT-028 revision 2 (retention): closed listings are deleted automatically after six months, the warning e-mail, reopening, removed listings; the warning is listed in "E-mails we send".
         (new DateOnly(2026, 12, 2), "3EA174768D15774AA8B17F00AC50C191DFEEF35AA1201D7EE88393FED3C4BAF3"),
+        // FEAT-029 revision 3: "this is my pet" sends a contact request worded as a match; the match e-mail; which matches you confirmed or hid are kept with the listing; erasure lists the confirmations.
+        (new DateOnly(2026, 12, 5), "5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -191,8 +193,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 2 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("2 December 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 5 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("5 December 2026");
     }
 
     [Fact]
@@ -456,5 +458,52 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void TheRetentionText_IsTheSameForASignedInAndAnAnonymousVisitor()
     {
         Collapse(Page(signedIn: true).Markup).ShouldBe(Collapse(Page(signedIn: false).Markup));
+    }
+
+    // ---- FEAT-029 revision 3: confirming a match
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-Privacy")]
+    public void ContactSection_SaysAMatchConfirmationSendsTheSameKindOfRequest_ShowingOnlyTheListing()
+    {
+        var text = Collapse(Page().Find("h2:contains('Contact between users') + p").TextContent);
+
+        text.ShouldContain("On a match card you can also say \"this is my pet\" or \"this is the pet I found\": that sends the same kind of request, worded as a match.");
+        text.ShouldContain("The other person is shown your listing and nothing else about you, and nothing is shared unless they accept.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-Privacy")]
+    public void EmailsSection_ListsTheMatchRequestMail_WithoutNamingTheSender()
+    {
+        var text = Collapse(Page().Find("h2:contains('E-mails we send') + p").TextContent);
+
+        text.ShouldContain("\"someone marked your listing as a match\" (neither names the sender)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-Privacy")]
+    public void RetentionSection_SaysWhichMatchesYouConfirmedOrHidAreKeptWithTheListing_AndOnlyCounted()
+    {
+        var text = Collapse(Page().Find("h2:contains('How long we keep data') + p").TextContent);
+
+        text.ShouldContain("which matches you confirmed (\"this is my pet\") or marked as \"not the same animal\": only the listing ids and a time are kept, while the listing exists, and they are used only to count how well matching works.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-4/S1")]
+    public void DeletingYourAccount_ListsYourMatchConfirmations()
+    {
+        Collapse(Page().Find("h2:contains('Deleting your account') + p").TextContent).ShouldContain("your contact requests and your match confirmations.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/NFR-Privacy")]
+    public void EarlierRevisions_AreKept_AndTheNewOneIsOnDecemberFifth()
+    {
+        _revisions.Length.ShouldBeGreaterThanOrEqualTo(13);
+        _revisions[^2].Date.ShouldBe(new DateOnly(2026, 12, 2));
+        _revisions[^1].Date.ShouldBe(new DateOnly(2026, 12, 5));
+        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 5));
     }
 }

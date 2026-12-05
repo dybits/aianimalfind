@@ -152,6 +152,9 @@ internal sealed class MainProblemWire
     public Dictionary<string, string[]?>? Errors { get; init; }
 
     public string? TraceId { get; init; }
+
+    /// <summary>The open request a refused match confirmation points at (<c>match-request-received</c>); read as a raw value and parsed leniently.</summary>
+    public System.Text.Json.JsonElement? RequestId { get; init; }
 }
 
 /// <summary>A page of the public search result (what Web reads of <c>GET /api/listings</c>).</summary>
@@ -364,6 +367,9 @@ internal sealed class ContactRequestItemWire
     public int? AttachedCount { get; init; }
 
     public string? EmailDelivery { get; init; }
+
+    /// <summary><c>ListingContact</c> or <c>MatchConfirmation</c> (FEAT-029); absent from an older Main, which is a listing contact.</summary>
+    public string? Origin { get; init; }
 }
 
 /// <summary><c>GET</c> and <c>PUT /api/my/email-preferences</c> (FEAT-025): the AI-match e-mail choice; the chip-match e-mail is always on.</summary>
@@ -404,6 +410,12 @@ internal sealed class ContactRequestDetailWire
     public string? Box { get; init; }
 
     public string? EmailDelivery { get; init; }
+
+    /// <summary><c>ListingContact</c> or <c>MatchConfirmation</c> (FEAT-029); absent from an older Main, which is a listing contact.</summary>
+    public string? Origin { get; init; }
+
+    /// <summary>True when the request came from a match confirmation (the author sees the match wording).</summary>
+    public bool IsMatchConfirmation => string.Equals(Origin, "MatchConfirmation", StringComparison.Ordinal);
 
     /// <summary>
     /// True for the author's view. An explicit <see cref="Box"/> decides (an unknown value is the requester's view, which offers no accept or
@@ -449,6 +461,9 @@ public sealed class MatchCardWire
 
     public List<string>? Reasons { get; init; }
 
+    /// <summary>What the author can do about this match (FEAT-029); null on the redirect page, in the staff view and from an older Main.</summary>
+    public MatchContactWire? Contact { get; init; }
+
     public override string ToString() => "[match card]";
 }
 
@@ -479,4 +494,36 @@ internal sealed class ListingMatchesWire
 
     /// <summary>The next tier that has a hidden suggestion; null when nothing is hidden.</summary>
     public int? NextTier { get; init; }
+}
+
+/// <summary>
+/// The contact state of a match card (FEAT-029): <c>Available</c>, <c>Waiting</c>, <c>CoolDown</c>, <c>Exchanged</c> or <c>Received</c>. A plain string, so a state this client does not know
+/// shows no control instead of failing the read.
+/// </summary>
+public sealed class MatchContactWire
+{
+    public string? State { get; init; }
+
+    public DateTimeOffset? ConfirmedAt { get; init; }
+
+    public DateTimeOffset? AvailableAgainAt { get; init; }
+
+    public Guid? ReceivedRequestId { get; init; }
+}
+
+/// <summary>The body of <c>POST /api/listings/{id}/matches/{counterpartId}/confirmation</c>: the consent and the version of the text the person saw.</summary>
+internal sealed record ConfirmMatchWire(bool Consent, int ConsentVersion);
+
+/// <summary>The answer of a match confirmation: <c>Sent</c> (201) or <c>AlreadyConfirmed</c> (200, nothing was sent).</summary>
+internal sealed class MatchConfirmationWire
+{
+    public string? Status { get; init; }
+
+    public Guid? RequestId { get; init; }
+
+    public DateTimeOffset ConfirmedAt { get; init; }
+
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    public bool IsRepeat => string.Equals(Status, "AlreadyConfirmed", StringComparison.Ordinal);
 }

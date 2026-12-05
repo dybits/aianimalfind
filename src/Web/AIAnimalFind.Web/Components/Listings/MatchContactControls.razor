@@ -1,0 +1,110 @@
+@using AIAnimalFind.Web.Main
+
+@* The contact part of one match card (FEAT-029): the confirm control ("This is my pet" / "This is the pet I found") or the state of the pair. All words are Web's own
+   (MatchConfirmTexts); the state and the dates come from Main, which also decides what is allowed. States are text, never colour only. The form is posted with the
+   antiforgery token of the page; the checkbox is read by the page (a missing consent costs no call). *@
+@if (Card.Contact?.State is { } state)
+{
+    @switch (state)
+    {
+        case "Available":
+            <div data-contact-state="available">
+                @if (_confirmedText is not null)
+                {
+                    <p class="hint" data-confirmed-earlier>@_confirmedText @MatchConfirmTexts.NoAnswerOrNotAccepted</p>
+                }
+
+                @if (Errors is { Summary.Count: > 0 })
+                {
+                    <div id="@Name("confirm-errors-focus")" tabindex="-1" data-focus-on-load>
+                        <ErrorSummary Id="@Name("confirm-errors")" Messages="Errors.Summary" />
+                    </div>
+                    @if (ReceivedRequestId is { } received)
+                    {
+                        <p><a href="@MatchConfirmTexts.RequestLink(received)" data-answer-request>@MatchConfirmTexts.AnswerTheirRequest</a></p>
+                    }
+                }
+
+                <details class="match-confirm" open="@(Errors is null ? null : true)" data-confirm-panel>
+                    <summary class="button secondary" data-confirm-summary>@(_confirmedText is null ? MatchConfirmTexts.Summary(Card.Type) : MatchConfirmTexts.SendAgainSummary)</summary>
+                    <EditForm Model="FormModel" FormName="@MatchConfirmTexts.ConfirmFormName(Card.ListingId)" OnSubmit="@(() => OnConfirm.InvokeAsync(Card))" method="post" novalidate data-submit-once>
+                        <div class="field field-check">
+                            <input type="checkbox" id="@Name("consent")" name="@MatchConfirmTexts.ConsentFieldName" value="true"
+                                   aria-describedby="@ConsentDescribes" aria-invalid="@(ConsentError is null ? null : "true")" />
+                            <label for="@Name("consent")">@MatchConfirmTexts.ConsentLabel(Card.Type)</label>
+                            <p class="hint" id="@Name("consent-hint")">@MatchConfirmTexts.Hint(OwnTitle)</p>
+                            <FieldMessage Id="@Name("consent-error")" Message="@ConsentError" />
+                        </div>
+                        <SubmitButton Label="@MatchConfirmTexts.Send" RetryAfter="@Errors?.RetryAfter" />
+                    </EditForm>
+                </details>
+            </div>
+            break;
+        case "Waiting":
+            <div data-contact-state="waiting">
+                <p class="hint">@(_confirmedText ?? MatchConfirmTexts.AlreadyAsked)</p>
+            </div>
+            break;
+        case "CoolDown":
+            <div data-contact-state="cooldown">
+                @if (_confirmedText is not null)
+                {
+                    <p class="hint">@_confirmedText</p>
+                }
+
+                <p class="hint" data-try-again>@MatchConfirmTexts.TryAgainAfter(Card.Contact.AvailableAgainAt)</p>
+            </div>
+            break;
+        case "Exchanged":
+            <div data-contact-state="exchanged">
+                <p class="hint">@MatchConfirmTexts.Exchanged</p>
+            </div>
+            break;
+        case "Received":
+            <div data-contact-state="received">
+                <p class="hint">@MatchConfirmTexts.Received</p>
+                @if (Card.Contact.ReceivedRequestId is { } requestId)
+                {
+                    <p><a href="@MatchConfirmTexts.RequestLink(requestId)" data-answer-request>@MatchConfirmTexts.AnswerTheirRequest</a></p>
+                }
+            </div>
+            break;
+    }
+}
+
+@code {
+    /// <summary>The match card; its <c>Contact</c> decides what is shown (none: nothing, like an older Main).</summary>
+    [Parameter, EditorRequired]
+    public MatchCardWire Card { get; set; } = new();
+
+    /// <summary>The title of the author's own listing (the hint says it is shown to the other person).</summary>
+    [Parameter]
+    public string? OwnTitle { get; set; }
+
+    /// <summary>The model of the named form (the page's shared model).</summary>
+    [Parameter, EditorRequired]
+    public object FormModel { get; set; } = new();
+
+    /// <summary>Called with the card when the form is posted.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<MatchCardWire> OnConfirm { get; set; }
+
+    /// <summary>The refusal of the last post for this card, or <see langword="null"/> (the panel is then closed).</summary>
+    [Parameter]
+    public ListingFormErrors? Errors { get; set; }
+
+    /// <summary>For a refusal because the other person already marked the pair: their request.</summary>
+    [Parameter]
+    public Guid? ReceivedRequestId { get; set; }
+
+    private string? _confirmedText;
+
+    private string? ConsentError => Errors?.First(MatchConfirmTexts.ConsentField);
+
+    private string ConsentDescribes => ConsentError is null ? Name("consent-hint") : $"{Name("consent-hint")} {Name("consent-error")}";
+
+    protected override void OnParametersSet() =>
+        _confirmedText = Card.Contact?.ConfirmedAt is { } at ? MatchConfirmTexts.ConfirmedOn(Card.Type, at) : null;
+
+    private string Name(string prefix) => $"{prefix}-{Card.ListingId:N}";
+}

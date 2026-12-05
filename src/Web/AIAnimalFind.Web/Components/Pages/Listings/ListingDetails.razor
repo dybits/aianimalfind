@@ -195,7 +195,7 @@
 
                 @if (_listing.Viewer?.IsAuthor == true && _listing.Status is "Active")
                 {
-                    <PossibleMatches ListingId="_listing.Id" Dismissed="@DismissedFromQuery" Tier="TierFromQuery" />
+                    <PossibleMatches ListingId="_listing.Id" OwnTitle="@_listing.Title" Dismissed="@DismissedFromQuery" Confirmed="@ConfirmedFromQuery" Already="@AlreadyFromQuery" Tier="TierFromQuery" />
                 }
 
                 @if (_listing.Viewer?.IsStaff == true)
@@ -302,6 +302,14 @@ else
     /// <summary>The counterpart the author just dismissed (set by the redirect of the dismissal form).</summary>
     [SupplyParameterFromQuery(Name = "dismissed")]
     private string? DismissedFromQuery { get; set; }
+
+    /// <summary>The counterpart the author just confirmed as a match (FEAT-029; set by the redirect of the confirm form).</summary>
+    [SupplyParameterFromQuery(Name = "confirmed")]
+    private string? ConfirmedFromQuery { get; set; }
+
+    /// <summary>The counterpart the author confirmed before and confirmed again (FEAT-029).</summary>
+    [SupplyParameterFromQuery(Name = "already")]
+    private string? AlreadyFromQuery { get; set; }
 
     /// <summary>The tier of the matches shown, from the address (FEAT-022). Anything that is not a whole number of 0 or more means the default list (0).</summary>
     [SupplyParameterFromQuery(Name = "tier")]

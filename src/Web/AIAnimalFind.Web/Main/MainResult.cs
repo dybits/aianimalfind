@@ -33,6 +33,7 @@ internal enum MainUnavailableReason
 /// <param name="TraceId">Main's trace id from the problem, for the log only.</param>
 /// <param name="Reason">Set when there was no usable answer (<see cref="IsUnavailable"/>).</param>
 /// <param name="AvailableAgainAt">FEAT-011: when a refused contact request may be tried again (<c>contact-cooldown</c>, <c>contact-daily-limit</c>), as Main reports it.</param>
+/// <param name="RequestId">FEAT-029: the open request of the other person a refused match confirmation points at (<c>match-request-received</c>).</param>
 internal sealed record MainFailure(
     int? StatusCode,
     string? Code,
@@ -40,7 +41,8 @@ internal sealed record MainFailure(
     TimeSpan? RetryAfter,
     string? TraceId,
     MainUnavailableReason? Reason,
-    DateTimeOffset? AvailableAgainAt = null)
+    DateTimeOffset? AvailableAgainAt = null,
+    Guid? RequestId = null)
 {
     internal static readonly IReadOnlyDictionary<string, string[]> NoFieldErrors = new Dictionary<string, string[]>();
 

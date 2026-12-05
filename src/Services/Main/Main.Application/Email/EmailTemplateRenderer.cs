@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using AIAnimalFind.Email;
+using Main.Domain.ContactRequests;
 using Main.Domain.Email;
 using Main.Domain.Listings;
 using Microsoft.Extensions.Options;
@@ -27,6 +28,8 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
     public const string ProductName = "AIAnimalFind";
 
     public const string RequestedSubject = "Someone would like to contact you about your listing";
+    /// <summary>The subject of a request that came from a match confirmation (FEAT-029, ADR-0040): no user text, no hint of who or what.</summary>
+    public const string MatchRequestedSubject = "Someone marked your listing as a match";
     public const string AcceptedSubject = "Your contact request was accepted";
     public const string NotAcceptedSubject = "Your contact request was not accepted";
     public const string MatchChipSubject = "A possible match for your listing";
@@ -39,7 +42,16 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
     private const int MaxTitleLength = 140;
 
     /// <summary>The constant subject of <paramref name="kind"/>.</summary>
-    public static string SubjectOf(EmailKind kind) => kind switch
+    public static string SubjectOf(EmailKind kind) => SubjectOf(kind, ContactRequestOrigin.ListingContact);
+
+    /// <summary>The constant subject of <paramref name="kind"/>; only <see cref="EmailKind.ContactRequested"/> has a second wording, for <see cref="ContactRequestOrigin.MatchConfirmation"/> (ADR-0040).</summary>
+    public static string SubjectOf(EmailKind kind, ContactRequestOrigin origin) => kind switch
+    {
+        EmailKind.ContactRequested when origin == ContactRequestOrigin.MatchConfirmation => MatchRequestedSubject,
+        _ => BaseSubjectOf(kind),
+    };
+
+    private static string BaseSubjectOf(EmailKind kind) => kind switch
     {
         EmailKind.ContactRequested => RequestedSubject,
         EmailKind.ContactAccepted => AcceptedSubject,
@@ -64,11 +76,12 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
         ArgumentException.ThrowIfNullOrWhiteSpace(recipientAddress);
 
         var retention = email.Kind == EmailKind.ListingRetentionWarning ? RequiredRetention(retentionContext) : null;
-        var subject = retention is null ? SubjectOf(email.Kind) : RetentionSubject(retention);
+        var subject = retention is null ? SubjectOf(email.Kind, context?.Origin ?? ContactRequestOrigin.ListingContact) : RetentionSubject(retention);
         var baseUrl = WebBase();
 
         var (text, html, replyTo) = email.Kind switch
         {
+            EmailKind.ContactRequested when context?.Origin == ContactRequestOrigin.MatchConfirmation => MatchRequested(email, baseUrl, context),
             EmailKind.ContactRequested => Requested(email, baseUrl, Required(context)),
             EmailKind.ContactAccepted => Accepted(email, baseUrl, Required(context), RequiredAddress(counterpartAddress)),
             EmailKind.ContactNotAccepted => NotAccepted(baseUrl, Required(context)),
@@ -104,6 +117,44 @@ public sealed partial class EmailTemplateRenderer(IOptions<EmailSenderOptions> o
         var html = Html(
             "<p>Hello,</p>",
             $"<p>A signed-in {Enc(ProductName)} user would like to exchange e-mail addresses with you about your listing &quot;{Enc(title)}&quot;.</p>",
+            "<p>No e-mail address or phone number is shared until you accept, and your address stays private if you decline or do nothing.</p>",
+            $"<p>You can answer until {Enc(deadline)}: <a href=\"{Enc(link)}\">review the request</a></p>",
+            "<p>Opening the link never answers the request for you.</p>",
+            $"<p>{Enc(Footer())}</p>");
+
+        return (text, html, null);
+    }
+
+    /// <summary>
+    /// The request mail of a match confirmation (FEAT-029, ADR-0040, 02-architecture.md section 3.3): the receiving author's own listing title, one sentence by the
+    /// type of that listing, the deadline and the link. Nothing of the requester: no address, name, chip number, score or photo.
+    /// </summary>
+    private static (string Text, string Html, string? ReplyTo) MatchRequested(DueEmail email, string baseUrl, EmailContext context)
+    {
+        var title = Clean(context.ListingTitle);
+        var link = baseUrl + "my/contact-requests/" + RequestId(email).ToString("D", CultureInfo.InvariantCulture);
+        var deadline = context.ExpiresAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC";
+        var belief = context.TargetType == ListingType.Lost ? "They think they have found your pet." : "They think this is their pet.";
+
+        var text = Lines(
+            "Hello,",
+            "",
+            "Someone marked your listing as a match. Do you want to share your email so you can contact each other?",
+            $"Your listing: \"{title}\"",
+            belief,
+            "No e-mail address or phone number is shared until you accept, and your address stays private if you decline or do nothing.",
+            "",
+            $"You can answer until {deadline}:",
+            link,
+            "",
+            "Opening the link never answers the request for you.",
+            "",
+            Footer());
+
+        var html = Html(
+            "<p>Hello,</p>",
+            "<p>Someone marked your listing as a match. Do you want to share your email so you can contact each other?</p>",
+            $"<p>Your listing: &quot;{Enc(title)}&quot;<br>{Enc(belief)}</p>",
             "<p>No e-mail address or phone number is shared until you accept, and your address stays private if you decline or do nothing.</p>",
             $"<p>You can answer until {Enc(deadline)}: <a href=\"{Enc(link)}\">review the request</a></p>",
             "<p>Opening the link never answers the request for you.</p>",

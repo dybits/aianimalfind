@@ -82,7 +82,13 @@ public interface IEmailAddressLookup
 /// <summary>What an e-mail about a contact request says about its listing (read at send time, never stored in the outbox).</summary>
 /// <param name="ListingTitle">The public title of the target listing.</param>
 /// <param name="ExpiresAt">When the request expires (the author's deadline).</param>
-public sealed record EmailContext(string ListingTitle, DateTimeOffset ExpiresAt);
+/// <param name="Origin">Where the request came from; a match confirmation gets its own wording (FEAT-029, ADR-0040).</param>
+/// <param name="TargetType">The type of the target listing (Lost or Found); the match wording says "your pet" or "their pet" by it.</param>
+public sealed record EmailContext(
+    string ListingTitle,
+    DateTimeOffset ExpiresAt,
+    Main.Domain.ContactRequests.ContactRequestOrigin Origin = Main.Domain.ContactRequests.ContactRequestOrigin.ListingContact,
+    Main.Domain.Listings.ListingType TargetType = Main.Domain.Listings.ListingType.Lost);
 
 /// <summary>Finds the listing data an e-mail about a contact request needs.</summary>
 public interface IEmailContextLookup

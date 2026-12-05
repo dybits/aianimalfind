@@ -59,6 +59,10 @@ public static class ContactRequestViewMapper
         return box == ContactBox.Received ? AuthorStatus(effective) : RequesterStatus(effective, row.CancelReason);
     }
 
+    /// <summary>The origin of a request as the JSON names it.</summary>
+    public static ContactOriginView OriginView(ContactRequestOrigin origin) =>
+        origin == ContactRequestOrigin.MatchConfirmation ? ContactOriginView.MatchConfirmation : ContactOriginView.ListingContact;
+
     /// <summary>The closing time for the author: the stored one, or the expiry time of an overdue request; <see langword="null"/> while Open. Never used for the requester.</summary>
     public static DateTimeOffset? AuthorClosedAt(ContactRequestRow row, DateTimeOffset now)
     {
@@ -81,7 +85,8 @@ public static class ContactRequestViewMapper
             received ? AuthorClosedAt(row, now) : null,
             Card(row.Target),
             received ? row.AttachedCount : null,
-            AcceptedOnly(emailDelivery, StatusFor(box, row, now)));
+            AcceptedOnly(emailDelivery, StatusFor(box, row, now)),
+            OriginView(row.Origin));
     }
 
     public static ContactRequestDetail Detail(ContactRequestDetailRow row, ContactBox box, DateTimeOffset now, EmailDeliveryState? emailDelivery = null)
@@ -99,7 +104,8 @@ public static class ContactRequestViewMapper
             received ? AuthorClosedAt(request, now) : null,
             Card(request.Target),
             received ? [.. row.Attached.Select(Card)] : null,
-            AcceptedOnly(emailDelivery, StatusFor(box, request, now)));
+            AcceptedOnly(emailDelivery, StatusFor(box, request, now)),
+            OriginView(request.Origin));
     }
 
     /// <summary>The delivery state is only ever part of an Accepted request (§3.1 item 7).</summary>

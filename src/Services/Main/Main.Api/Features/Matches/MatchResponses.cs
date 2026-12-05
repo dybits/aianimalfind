@@ -20,6 +20,7 @@ namespace Main.Api.Features.Matches;
 /// <param name="DistanceBand">Under1Km, From1To5Km, From5To20Km or Over20Km (from the two public points).</param>
 /// <param name="DaysApart">The difference of the two dates in days (0 or more).</param>
 /// <param name="Reasons">Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime. Clients ignore codes they do not know.</param>
+/// <param name="Contact">What the author can do about this match (only in the author's matches list): confirm it, wait for the answer, the e-mail addresses were exchanged ... Absent on the redirect page and in the staff view.</param>
 internal sealed record MatchCardResponse(
     Guid ListingId,
     MatchKind Kind,
@@ -32,7 +33,8 @@ internal sealed record MatchCardResponse(
     int ScorePercent,
     string DistanceBand,
     int DaysApart,
-    IReadOnlyList<string> Reasons)
+    IReadOnlyList<string> Reasons,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MatchContactResponse? Contact = null)
 {
     public static MatchCardResponse From(MatchCardView view)
     {
@@ -50,7 +52,51 @@ internal sealed record MatchCardResponse(
             view.ScorePercent,
             view.DistanceBand,
             view.DaysApart,
-            view.Reasons);
+            view.Reasons,
+            view.Contact is null ? null : MatchContactResponse.From(view.Contact));
+    }
+}
+
+/// <summary>The contact state of a match card (FEAT-029): what the author's confirm control shows. It is the same rule the confirm endpoint applies, so the control and the refusal agree.</summary>
+/// <param name="State">Available (the confirm control is shown), Waiting (a request about this listing is open), CoolDown (an earlier request ended without acceptance less than 24 hours ago), Exchanged (the e-mail addresses were exchanged) or Received (the other person already marked the pair as a match and their request is open).</param>
+/// <param name="ConfirmedAt">When the author first confirmed this pair; absent when they never did.</param>
+/// <param name="AvailableAgainAt">For CoolDown: when a new request may be sent.</param>
+/// <param name="ReceivedRequestId">For Received: the open request of the other person, to answer in "My contact requests".</param>
+internal sealed record MatchContactResponse(
+    MatchContactState State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ConfirmedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? AvailableAgainAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ReceivedRequestId)
+{
+    public static MatchContactResponse From(MatchContactView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+
+        return new MatchContactResponse(view.State, view.ConfirmedAt, view.AvailableAgainAt, view.ReceivedRequestId);
+    }
+}
+
+/// <summary>The body of <c>POST /api/listings/{id}/matches/{counterpartId}/confirmation</c>.</summary>
+/// <param name="Consent">Must be <c>true</c>: you agree to share your e-mail address if the other author accepts.</param>
+/// <param name="ConsentVersion">The version of the match consent text you saw; 1 today.</param>
+internal sealed record ConfirmMatchBody(bool Consent, int ConsentVersion);
+
+/// <summary>The answer of a match confirmation.</summary>
+/// <param name="Status">Sent (a request was sent, 201) or AlreadyConfirmed (you confirmed this pair before and the request is still open or was accepted; nothing was sent, 200).</param>
+/// <param name="RequestId">The request that was sent, or the open or accepted one a repeat points at; absent when there is none to name.</param>
+/// <param name="ConfirmedAt">When you first confirmed this pair.</param>
+/// <param name="ExpiresAt">When the sent request expires (the other author has 7 days); absent for AlreadyConfirmed.</param>
+internal sealed record MatchConfirmationResponse(
+    MatchConfirmationStatus Status,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RequestId,
+    DateTimeOffset ConfirmedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ExpiresAt)
+{
+    public static MatchConfirmationResponse From(MatchConfirmationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new MatchConfirmationResponse(result.Status, result.RequestId, result.ConfirmedAt, result.ExpiresAt);
     }
 }
 

@@ -295,4 +295,18 @@ public static partial class MainLog
     /// <summary>Rows of the creation ledger older than the keep time were deleted (a count only).</summary>
     [LoggerMessage(EventId = 8849, Level = LogLevel.Information, Message = "{Count} creation ledger rows pruned.")]
     public static partial void CreationLedgerPruned(ILogger logger, int count);
+
+    // Match confirmation (FEAT-029, EventIds 8854-8856). Ids and codes only: never an address or a listing title.
+
+    /// <summary>The author of a listing confirmed a match and a request was sent (own listing, counterpart, request, kind, outcome).</summary>
+    [LoggerMessage(EventId = 8854, Level = LogLevel.Information, Message = "Match of listing {ListingId} with {CounterpartListingId} confirmed: request {RequestId}, kind {Kind}, outcome {Outcome}.")]
+    public static partial void MatchConfirmed(ILogger logger, Guid listingId, Guid counterpartListingId, Guid requestId, string kind, string outcome);
+
+    /// <summary>A match confirmation was refused by a rule (the stable problem code).</summary>
+    [LoggerMessage(EventId = 8855, Level = LogLevel.Information, Message = "Match confirmation by {UserId} refused ({Code}).")]
+    public static partial void MatchConfirmRefused(ILogger logger, Guid userId, string code);
+
+    /// <summary>A match was confirmed again while the request is still open or accepted: nothing was written.</summary>
+    [LoggerMessage(EventId = 8856, Level = LogLevel.Debug, Message = "Match of listing {ListingId} with {CounterpartListingId} was confirmed already; nothing written.")]
+    public static partial void MatchConfirmRepeat(ILogger logger, Guid listingId, Guid counterpartListingId);
 }

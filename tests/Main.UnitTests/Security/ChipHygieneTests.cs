@@ -204,11 +204,11 @@ public sealed class ChipHygieneTests : IDisposable
             var chipLogger = new FakeLogger<GetChipMatchesHandler>();
             var dismissLogger = new FakeLogger<DismissMatchHandler>();
             var options = Options.Create(new ChipMatchingOptions());
-            await new GetListingMatchesHandler(queries.Object, chip.Object, Mock.Of<IAiResultsReader>(), Mock.Of<IMatchSeen>(), Mock.Of<IMatchDismissals>(), options, Options.Create(new MatchDisplayOptions()), TimeProvider.System, metrics, matchesLogger)
+            await new GetListingMatchesHandler(queries.Object, chip.Object, Mock.Of<IAiResultsReader>(), Mock.Of<IMatchSeen>(), Mock.Of<IMatchDismissals>(), MatchContactStubs.NoConfirmations(), MatchContactStubs.NoRequests(), Options.Create(new Main.Application.ContactRequests.ContactRequestsOptions()), options, Options.Create(new MatchDisplayOptions()), TimeProvider.System, metrics, matchesLogger)
                 .HandleAsync(ListingBuilder.AuthorId, own.Id, 0, Ct);
             await new GetChipMatchesHandler(queries.Object, chip.Object, Mock.Of<IMatchSeen>(), options, TimeProvider.System, metrics, chipLogger)
                 .HandleAsync(ListingBuilder.AuthorId, own.Id, Ct);
-            await new DismissMatchHandler(queries.Object, chip.Object, dismissals.Object, Mock.Of<IAiResultsReader>(), new ChipFanOut(chip.Object, Mock.Of<IOutbox>(), Mock.Of<IAiSignals>(), options, metrics, new FakeLogger<ChipFanOut>()), Mock.Of<IUnitOfWork>(), Mock.Of<IListingStateSignal>(), TimeProvider.System, metrics, dismissLogger)
+            await new DismissMatchHandler(queries.Object, chip.Object, dismissals.Object, MatchContactStubs.NoConfirmations(), Mock.Of<IAiResultsReader>(), new ChipFanOut(chip.Object, Mock.Of<IOutbox>(), Mock.Of<IAiSignals>(), options, metrics, new FakeLogger<ChipFanOut>()), Mock.Of<IUnitOfWork>(), Mock.Of<IListingStateSignal>(), TimeProvider.System, metrics, dismissLogger)
                 .HandleAsync(ListingBuilder.AuthorId, own.Id, Guid.NewGuid(), Ct);
             _logs.AddRange(matchesLogger.Collector.GetSnapshot());
             _logs.AddRange(chipLogger.Collector.GetSnapshot());
