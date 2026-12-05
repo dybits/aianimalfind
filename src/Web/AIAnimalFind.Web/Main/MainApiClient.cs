@@ -68,6 +68,7 @@ internal sealed partial class MainApiClient(
     internal const string DeclineContactOperation = "decline-contact-request";
     internal const string WithdrawContactOperation = "withdraw-contact-request";
     internal const string GetEmailPreferencesOperation = "get-email-preferences";
+    internal const string ConfirmMatchOperation = "confirm-match";
     internal const string SetEmailPreferencesOperation = "set-email-preferences";
 
     /// <summary>The largest JSON answer read from the contact request endpoints (they return a few small cards).</summary>
@@ -304,6 +305,17 @@ internal sealed partial class MainApiClient(
     {
         var message = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{id:D}/matches/{counterpartId:D}/dismissal");
         return await SendAsync<bool>(message, DismissMatchOperation, options.Value.Timeout, HttpStatusCode.NoContent, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<MatchConfirmationWire>> ConfirmMatchAsync(Guid id, Guid counterpartId, bool consent, int consentVersion, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, $"api/listings/{id:D}/matches/{counterpartId:D}/confirmation")
+        {
+            Content = JsonContent.Create(new ConfirmMatchWire(consent, consentVersion), options: _json),
+        };
+
+        // A new request answers 201, a repeat 200 (see HandleAsync).
+        return await SendAsync<MatchConfirmationWire>(message, ConfirmMatchOperation, options.Value.Timeout, HttpStatusCode.Created, requireToken: true, cancellationToken, MaxContactResponseBytes);
     }
 
     public async Task<MainResult<bool>> UndoDismissalAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken)
@@ -588,7 +600,8 @@ internal sealed partial class MainApiClient(
     {
         var status = (int)response.StatusCode;
 
-        if (response.StatusCode == successStatus)
+        // A match confirmation answers 201 when a request was sent and 200 for a repeat; both carry the same body.
+        if (response.StatusCode == successStatus || (operation == ConfirmMatchOperation && response.StatusCode == HttpStatusCode.OK))
         {
             if (successStatus == HttpStatusCode.NoContent)
             {
@@ -632,7 +645,7 @@ internal sealed partial class MainApiClient(
             WebLog.MainCallFailed(logger, operation, status, "unexpected-status", null, problem.TraceId);
         }
 
-        return MainResult<T>.Failed(new MainFailure(status, problem.Code, problem.FieldErrors, retryAfter, problem.TraceId, null, problem.AvailableAgainAt));
+        return MainResult<T>.Failed(new MainFailure(status, problem.Code, problem.FieldErrors, retryAfter, problem.TraceId, null, problem.AvailableAgainAt, problem.RequestId));
     }
 
     private static bool IsExpectedFailure(int status) =>
@@ -675,7 +688,7 @@ internal sealed partial class MainApiClient(
     /// Reads only the problem type (reduced to Main's stable code), the field errors (only well-formed field names and codes) and the
     /// trace id. Titles, details and anything else are never read, so none of Main's text can reach a page.
     /// </summary>
-    private static async Task<(string? Code, IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId, DateTimeOffset? AvailableAgainAt)> ReadProblemAsync(
+    private static async Task<(string? Code, IReadOnlyDictionary<string, string[]> FieldErrors, string? TraceId, DateTimeOffset? AvailableAgainAt, Guid? RequestId)> ReadProblemAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
@@ -684,7 +697,7 @@ internal sealed partial class MainApiClient(
             var wire = await response.Content.ReadFromJsonAsync<MainProblemWire>(_json, cancellationToken);
             if (wire is null)
             {
-                return (null, MainFailure.NoFieldErrors, null, null);
+                return (null, MainFailure.NoFieldErrors, null, null, null);
             }
 
             var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -702,13 +715,17 @@ internal sealed partial class MainApiClient(
                 }
             }
 
-            return (CodeOf(wire.Type), errors, SafeTraceId(wire.TraceId), ParseTime(wire.AvailableAgainAt));
+            return (CodeOf(wire.Type), errors, SafeTraceId(wire.TraceId), ParseTime(wire.AvailableAgainAt), ParseId(wire.RequestId));
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return (null, MainFailure.NoFieldErrors, null, null);
+            return (null, MainFailure.NoFieldErrors, null, null, null);
         }
     }
+
+    /// <summary>Reads the id of the request a refused match confirmation points at; anything that is not a GUID is ignored.</summary>
+    private static Guid? ParseId(JsonElement? value) =>
+        value is { ValueKind: JsonValueKind.String } element && Guid.TryParse(element.GetString(), out var id) && id != Guid.Empty ? id : null;
 
     /// <summary>Reads the "try again at" time of a refused contact request; anything that is not a date and time is ignored.</summary>
     private static DateTimeOffset? ParseTime(JsonElement? value) =>

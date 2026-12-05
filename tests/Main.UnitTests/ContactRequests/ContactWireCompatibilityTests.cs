@@ -511,6 +511,8 @@ public sealed class ContactWireCompatibilityTests
         public int? AttachedCount { get; init; }
 
         public string? EmailDelivery { get; init; }
+
+        public string? Origin { get; init; }
     }
 
     private sealed class WireSummary
@@ -538,6 +540,8 @@ public sealed class ContactWireCompatibilityTests
 
         public string? EmailDelivery { get; init; }
 
+        public string? Origin { get; init; }
+
         public bool IsAuthorView => Box is null ? Attached is not null : string.Equals(Box, "received", StringComparison.Ordinal);
     }
 
@@ -556,6 +560,8 @@ public sealed class ContactWireCompatibilityTests
 
         public JsonElement? AvailableAgainAt { get; init; }
 
+        public JsonElement? RequestId { get; init; }
+
         public Dictionary<string, string[]?>? Errors { get; init; }
 
         public string? TraceId { get; init; }
@@ -564,5 +570,116 @@ public sealed class ContactWireCompatibilityTests
     private sealed class WireListing
     {
         public bool? Contactable { get; init; }
+    }
+
+    private sealed class WireMatchContact
+    {
+        public string? State { get; init; }
+
+        public DateTimeOffset? ConfirmedAt { get; init; }
+
+        public DateTimeOffset? AvailableAgainAt { get; init; }
+
+        public Guid? ReceivedRequestId { get; init; }
+    }
+
+    private sealed class WireMatchCard
+    {
+        public Guid ListingId { get; init; }
+
+        public string? Kind { get; init; }
+
+        public WireMatchContact? Contact { get; init; }
+    }
+
+    private sealed class WireConfirmation
+    {
+        public string? Status { get; init; }
+
+        public Guid? RequestId { get; init; }
+
+        public DateTimeOffset ConfirmedAt { get; init; }
+
+        public DateTimeOffset? ExpiresAt { get; init; }
+    }
+
+    // ---- FEAT-029: the match confirmation and the origin ----
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-2/S1")]
+    public void TheOrigin_IsReadByWeb_AndAnOldPayloadWithoutItStillReads()
+    {
+        var item = ContactRequestViewMapper.ListItem(new ContactRequestRow(_requestId, Guid.NewGuid(), Guid.NewGuid(), ContactRequestStatus.Open, null, _now.AddDays(-1), _now.AddDays(6), null, CardRow(_target), 2, ContactRequestOrigin.MatchConfirmation), ContactBox.Received, _now);
+        var detail = ContactRequestViewMapper.Detail(new ContactRequestDetailRow(Row(ContactRequestStatus.Open), [CardRow(_own1)]), ContactBox.Received, _now);
+
+        Read<ContactRequestListItem, WireItem>(item).Origin.ShouldBe("MatchConfirmation");
+        Read<ContactRequestDetail, WireDetail>(detail).Origin.ShouldBe("ListingContact");
+        JsonSerializer.Deserialize<WireItem>("""{"id":"cccccccc-0000-0000-0000-000000000001","status":"Open","createdAt":"2026-10-27T10:00:00+00:00"}""", _web)!.Origin.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void TheMatchCardContact_IsReadByWeb()
+    {
+        var at = new DateTimeOffset(2026, 10, 12, 9, 0, 0, TimeSpan.Zero);
+        var response = new Main.Api.Features.Matches.MatchCardResponse(
+            _target, Main.Application.Listings.Matches.MatchKind.Chip, "T", ListingType.Found, Species.Cat, new DateOnly(2026, 10, 14), "A", null, 100, "Under1Km", 1, ["SameMicrochip"],
+            new Main.Api.Features.Matches.MatchContactResponse(Main.Application.Listings.Matches.MatchContactState.CoolDown, at, at.AddDays(1), null));
+
+        var wire = Read<Main.Api.Features.Matches.MatchCardResponse, WireMatchCard>(response);
+
+        wire.Contact.ShouldNotBeNull().State.ShouldBe("CoolDown");
+        wire.Contact.ConfirmedAt.ShouldBe(at);
+        wire.Contact.AvailableAgainAt.ShouldBe(at.AddDays(1));
+        wire.Contact.ReceivedRequestId.ShouldBeNull();
+        Json(response).ShouldNotContain("receivedRequestId");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void ACardWithoutAContactState_LeavesTheMemberOut()
+    {
+        var response = new Main.Api.Features.Matches.MatchCardResponse(
+            _target, Main.Application.Listings.Matches.MatchKind.Chip, "T", ListingType.Found, Species.Cat, new DateOnly(2026, 10, 14), "A", null, 100, "Under1Km", 1, ["SameMicrochip"]);
+
+        Json(response).ShouldNotContain("contact");
+        Read<Main.Api.Features.Matches.MatchCardResponse, WireMatchCard>(response).Contact.ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void TheConfirmationAnswer_IsReadByWeb_ForSentAndForARepeat()
+    {
+        var sent = Read<Main.Api.Features.Matches.MatchConfirmationResponse, WireConfirmation>(
+            new Main.Api.Features.Matches.MatchConfirmationResponse(Main.Application.Listings.Matches.MatchConfirmationStatus.Sent, _requestId, _now, _now.AddDays(7)));
+        var repeat = Read<Main.Api.Features.Matches.MatchConfirmationResponse, WireConfirmation>(
+            new Main.Api.Features.Matches.MatchConfirmationResponse(Main.Application.Listings.Matches.MatchConfirmationStatus.AlreadyConfirmed, null, _now, null));
+
+        (sent.Status, sent.RequestId, sent.ConfirmedAt, sent.ExpiresAt).ShouldBe(("Sent", _requestId, _now, _now.AddDays(7)));
+        (repeat.Status, repeat.RequestId, repeat.ExpiresAt).ShouldBe(("AlreadyConfirmed", null, null));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S7")]
+    public void TheRequestIdOfAReceivedMatch_IsReadByWebFromTheProblem()
+    {
+        var problem = Main.Api.Hosting.MainProblems.Conflict("match-request-received", requestId: _requestId);
+
+        var wire = JsonSerializer.Deserialize<WireProblem>(JsonSerializer.Serialize(problem.ProblemDetails, JsonForTests.Options), _web)!;
+
+        wire.Type.ShouldEndWith("/match-request-received");
+        wire.RequestId.ShouldNotBeNull().GetString().ShouldBe(_requestId.ToString("D"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-029/US-1/S1")]
+    public void TheConfirmRoute_AndTheBodyWebSends_AreTheOnesMainReads()
+    {
+        Main.Api.Features.Matches.MatchesEndpoints.ConfirmationRoute.ShouldBe("/{id:guid}/matches/{counterpartId:guid}/confirmation");
+        Main.Api.Features.Matches.MatchesEndpoints.GroupPrefix.ShouldBe("/api/listings");
+
+        var body = JsonSerializer.Deserialize<Main.Api.Features.Matches.ConfirmMatchBody>("""{"consent":true,"consentVersion":1}""", _web)!;
+
+        body.ShouldBe(new Main.Api.Features.Matches.ConfirmMatchBody(true, 1));
     }
 }

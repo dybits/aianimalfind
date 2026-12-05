@@ -115,6 +115,12 @@ internal interface IMainApiClient
     /// <summary><c>POST /api/listings/{id}/matches/{counterpartId}/dismissal</c>: "not the same animal"; success is 204.</summary>
     Task<MainResult<bool>> DismissMatchAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// <c>POST /api/listings/{id}/matches/{counterpartId}/confirmation</c> (FEAT-029): "this is my pet" with the consent and its version; success is 201 (a request was sent) or 200
+    /// (<c>AlreadyConfirmed</c>, nothing was sent).
+    /// </summary>
+    Task<MainResult<MatchConfirmationWire>> ConfirmMatchAsync(Guid id, Guid counterpartId, bool consent, int consentVersion, CancellationToken cancellationToken);
+
     /// <summary><c>DELETE /api/listings/{id}/matches/{counterpartId}/dismissal</c>: puts the counterpart back; success is 204.</summary>
     Task<MainResult<bool>> UndoDismissalAsync(Guid id, Guid counterpartId, CancellationToken cancellationToken);
 

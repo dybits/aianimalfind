@@ -27,6 +27,10 @@ else if (_detail is not null)
 
     <p>
         <span class="badge" data-status>@ContactTexts.StatusText(_detail.Status, _author)</span>
+        @if (_detail.IsMatchConfirmation)
+        {
+            <span class="badge badge-match" data-origin="match">@ContactTexts.MatchLabel</span>
+        }
         <span class="hint" data-dates>@Dates()</span>
     </p>
 
@@ -51,6 +55,11 @@ else if (_detail is not null)
                 }
             </ul>
         </section>
+    }
+
+    @if (_detail.IsMatchConfirmation && _open)
+    {
+        <p class="notice" role="note" data-match-wording>@(_author ? ContactTexts.MatchRequestAuthorText : ContactTexts.MatchRequestRequesterText)</p>
     }
 
     @if (_open)

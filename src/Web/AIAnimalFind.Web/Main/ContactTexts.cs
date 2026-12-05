@@ -112,6 +112,11 @@ internal static class ContactTexts
     public const string DeliverySent = "The e-mail was sent.";
     public const string DeliveryFailed = "We could not send the e-mail. Please try again later.";
 
+    // Requests that came from a match confirmation (FEAT-029).
+    public const string MatchLabel = "Match";
+    public const string MatchRequestAuthorText = "Someone marked your listing as a match. No e-mail or phone is shared until you accept.";
+    public const string MatchRequestRequesterText = "You said this is a match. Your e-mail address is shared only if they accept.";
+
     // What a page says after an answer (the notice is one of the fixed names below, never free text).
     public const string NoticeAccepted = "You shared your e-mail address. The requester gets it by e-mail, and you get theirs.";
     public const string NoticeDeclined = "The request was declined. Nothing was shared.";
