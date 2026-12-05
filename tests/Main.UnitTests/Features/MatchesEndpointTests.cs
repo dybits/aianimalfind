@@ -64,13 +64,14 @@ public sealed class MatchesEndpointTests : IDisposable
         new(_queries.Object, _chip.Object, _seen.Object, Options.Create(new ChipMatchingOptions()), TimeProvider.System, Metrics, new FakeLogger<GetChipMatchesHandler>());
 
     private GetListingMatchesHandler MatchesHandler() =>
-        new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, Options.Create(new ChipMatchingOptions()), Options.Create(new MatchDisplayOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
+        new(_queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, MatchContactStubs.NoConfirmations(), MatchContactStubs.NoRequests(), Options.Create(new Main.Application.ContactRequests.ContactRequestsOptions()), Options.Create(new ChipMatchingOptions()), Options.Create(new MatchDisplayOptions()), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
 
     private DismissMatchHandler DismissHandler()
     {
         _unitOfWork.Setup(u => u.RunAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
             .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>((operation, token) => operation(token));
         _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _unitOfWork.Setup(u => u.AcquireUserQuotaLockAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _dismissals.Setup(d => d.AddAsync(_own.Id, _counterpart, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var outbox = new Mock<IOutbox>();
         var signals = new Mock<IAiSignals>();
@@ -78,6 +79,7 @@ public sealed class MatchesEndpointTests : IDisposable
             _queries.Object,
             _chip.Object,
             _dismissals.Object,
+            MatchContactStubs.NoConfirmations(),
             _results.Object,
             new ChipFanOut(_chip.Object, outbox.Object, signals.Object, Options.Create(new ChipMatchingOptions()), Metrics, new FakeLogger<ChipFanOut>()),
             _unitOfWork.Object,

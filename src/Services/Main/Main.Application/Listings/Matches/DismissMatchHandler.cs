@@ -11,12 +11,14 @@ namespace Main.Application.Listings.Matches;
 /// counterpart that is a live chip match of this listing can be dismissed (decision D5; the vector branch arrives with the vector part of the
 /// feature); everything else, including a counterpart that is not the caller's to know about, answers the same 404 <c>match-not-found</c>.
 /// Dismissing twice is a success. The dismissal and a refresh of the own listing (outbox row and signal bump, so a lifted hold resumes the
-/// analysis) happen in one transaction.
+/// analysis) happen in one transaction. A pair the author already confirmed (FEAT-029, BR-8) cannot be dismissed: the check runs inside the transaction under the
+/// same per-user lock the confirmation takes, so a parallel confirm and dismiss cannot both win (409 <c>match-confirmed</c>).
 /// </summary>
 public sealed class DismissMatchHandler(
     IListingQueries queries,
     IChipMatchQueries chipQueries,
     IMatchDismissals dismissals,
+    IMatchConfirmations confirmations,
     IAiResultsReader results,
     ChipFanOut chipFanOut,
     IUnitOfWork unitOfWork,
@@ -53,9 +55,26 @@ public sealed class DismissMatchHandler(
             }
 
             var now = time.GetUtcNow();
+            OperationResult<bool>? refused = null;
             await unitOfWork.RunAsync(
                 async token =>
                 {
+                    // The operation may run again after a transient fault: start from nothing every time.
+                    refused = null;
+
+                    // The confirmation takes the same lock, so the check below sees every confirmation that committed before this dismissal.
+                    if (!await unitOfWork.AcquireUserQuotaLockAsync(userId, token))
+                    {
+                        refused = OperationResult<bool>.Conflict(ResultCodes.TryAgain);
+                        return false;
+                    }
+
+                    if (await confirmations.GetAsync(listingId, counterpartId, token) is not null)
+                    {
+                        refused = OperationResult<bool>.Conflict(ResultCodes.MatchConfirmed);
+                        return false;
+                    }
+
                     await dismissals.AddAsync(listingId, counterpartId, now, token);
                     if (isChip)
                     {
@@ -67,6 +86,16 @@ public sealed class DismissMatchHandler(
                     return true;
                 },
                 cancellationToken);
+
+            if (refused is not null)
+            {
+                if (refused.Code == ResultCodes.MatchConfirmed)
+                {
+                    metrics.MatchDismissal("refused-confirmed");
+                }
+
+                return refused;
+            }
 
             if (isChip)
             {

@@ -1,4 +1,5 @@
 using Main.Application.Abstractions;
+using Main.Application.ContactRequests;
 using Main.Application.Listings.ChipMatching;
 using Main.Application.Observability;
 using Main.Application.Results;
@@ -19,6 +20,9 @@ public sealed class GetListingMatchesHandler(
     IAiResultsReader results,
     IMatchSeen seen,
     IMatchDismissals dismissals,
+    IMatchConfirmations confirmations,
+    IContactRequestQueries contactQueries,
+    IOptions<ContactRequestsOptions> contactOptions,
     IOptions<ChipMatchingOptions> options,
     IOptions<MatchDisplayOptions> display,
     TimeProvider time,
@@ -49,13 +53,19 @@ public sealed class GetListingMatchesHandler(
             await seen.MarkSeenAsync(listingId, time.GetUtcNow(), cancellationToken);
 
             var page = await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals, found.Items, tier, display.Value, cancellationToken);
+
+            // The contact state of every shown card (FEAT-029): the same rule as the confirm endpoint; nothing is written here.
+            var chipCards = found.Items.Select(row => MatchCards.ChipCard(row, own)).ToList();
+            var shownIds = chipCards.Concat(page.Items).Select(card => card.ListingId).Distinct().ToList();
+            var withContact = await MatchCards.WithContactAsync([.. chipCards, .. page.Items], userId, listingId, shownIds, confirmations, contactQueries, time, contactOptions.Value, cancellationToken);
+
             metrics.MatchesRequest("matches");
             return OperationResult<ListingMatchesView>.Ok(new ListingMatchesView(
                 state,
                 read.Status == AiResultsStatus.Read ? read.Document?.Notice : null,
-                [.. found.Items.Select(row => MatchCards.ChipCard(row, own))],
+                [.. withContact.Take(chipCards.Count)],
                 more,
-                page.Items,
+                [.. withContact.Skip(chipCards.Count)],
                 page.ShownTier,
                 page.HiddenCount,
                 page.NextTier));

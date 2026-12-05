@@ -136,7 +136,7 @@ public sealed class MainMetrics
         _erasureUnreadable = meter.CreateCounter<long>("main.erasure.unreadable_rows", unit: "{row}", description: "ListingErasedV1 outbox rows that could not be read and were closed without a tombstone.");
         _chipHoldsPublished = meter.CreateCounter<long>("main.chip.holds_published", unit: "{document}", description: "State documents published with the analysis hold.");
         _matchesRequests = meter.CreateCounter<long>("main.matches.requests", unit: "{request}", description: "Match list requests, by kind (chip, matches).");
-        _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo).");
+        _matchDismissals = meter.CreateCounter<long>("main.matches.dismissals", unit: "{dismissal}", description: "Dismissals and undos, by kind (dismiss, undo, refused-confirmed).");
         _matchConfirmations = meter.CreateCounter<long>("main.matches.confirmations", unit: "{confirmation}", description: "Match confirmations (FEAT-029), by kind (chip, ai) and outcome (stored, resent, repeat).");
         _matchConfirmRefused = meter.CreateCounter<long>("main.matches.confirm_refused", unit: "{request}", description: "Match confirmations refused by a rule, by problem code (FEAT-029).");
         _matchNotices = meter.CreateCounter<long>("main.match_notices", unit: "{notice}", description: "Match notices, by source (chip, ai), outcome (pending, queued, skipped, carried, lapsed) and skip reason code.");
