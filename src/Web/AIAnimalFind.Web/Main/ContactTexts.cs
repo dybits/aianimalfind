@@ -114,7 +114,8 @@ internal static class ContactTexts
 
     // Requests that came from a match confirmation (FEAT-029).
     public const string MatchLabel = "Match";
-    public const string MatchRequestAuthorText = "Someone marked your listing as a match. No e-mail or phone is shared until you accept.";
+    // The "nothing is shared until you accept" note follows on the page (NothingSharedUntilAccept), so it is not repeated here.
+    public const string MatchRequestAuthorText = "Someone marked your listing as a match.";
     public const string MatchRequestRequesterText = "You said this is a match. Your e-mail address is shared only if they accept.";
 
     // What a page says after an answer (the notice is one of the fixed names below, never free text).

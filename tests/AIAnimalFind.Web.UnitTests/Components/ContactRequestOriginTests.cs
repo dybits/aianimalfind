@@ -101,9 +101,11 @@ public sealed class ContactRequestOriginTests : WebTestContext
         var cut = RenderDetail("MatchConfirmation", author: true);
 
         cut.Find("[data-origin=match]").TextContent.ShouldBe("Match");
-        cut.Find("[data-match-wording]").TextContent.ShouldBe("Someone marked your listing as a match. No e-mail or phone is shared until you accept.");
+        cut.Find("[data-match-wording]").TextContent.ShouldBe("Someone marked your listing as a match.");
         cut.Find("[data-attached-section]").TextContent.ShouldContain("Found dog");
+        // The "nothing is shared" sentence is on the page exactly once (found in the local manual check).
         cut.Find("[data-nothing-shared]").ShouldNotBeNull();
+        cut.Markup.Split("No e-mail or phone is shared until you accept").Length.ShouldBe(2);
     }
 
     [Fact]
