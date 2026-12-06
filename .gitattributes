@@ -2,3 +2,4 @@
 *.sh text eol=lf
 # Vendored third-party files are stored byte for byte: their SHA-256 values are recorded in the README (FEAT-008, ADR-0019).
 src/Web/AIAnimalFind.Web/wwwroot/lib/** -text
+contracts/openapi/** text eol=lf
