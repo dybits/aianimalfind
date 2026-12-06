@@ -57,11 +57,5 @@ internal static class StaffEligibilityView
     };
 
     /// <summary>The value of the <c>data-user-eligibility</c> attribute.</summary>
-    public static string Code(StaffState state) => state switch
-    {
-        StaffState.Eligible => "Eligible",
-        StaffState.EmailNotVerified => "EmailNotVerified",
-        StaffState.GoogleEmailNotAuthoritative => "GoogleEmailNotAuthoritative",
-        _ => "Unknown",
-    };
+    public static string Code(StaffState state) => state.ToString();
 }

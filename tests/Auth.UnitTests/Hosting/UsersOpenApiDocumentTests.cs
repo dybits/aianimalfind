@@ -142,6 +142,9 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         item.ContainsKey("emailProvenByGoogle").ShouldBeFalse();
     }
 
+    private static List<string> TagNames(JsonNode document) =>
+        [.. document["tags"]!.AsArray().Select(tag => tag!["name"]!.GetValue<string>())];
+
     private static string ContractFile(params string[] parts) =>
         Path.GetFullPath(Path.Combine([AppContext.BaseDirectory, "..", "..", "..", "..", "..", "contracts", .. parts]));
 
@@ -155,7 +158,17 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         text.ShouldContain("staffEligibility");
         text.ShouldNotContain("emailProvenByGoogle");
         committed["components"]!["schemas"]!["StaffEligibility"]!["enum"]!.ToJsonString().ShouldBe(_document["components"]!["schemas"]!["StaffEligibility"]!["enum"]!.ToJsonString());
-        committed["components"]!["schemas"]!["UserSummaryResponse"]!.ToJsonString().ShouldBe(_document["components"]!["schemas"]!["UserSummaryResponse"]!.ToJsonString());
+        // The whole schema set is pinned (not only the users schemas). The test host runs with Google sign-in off, so that one request schema is absent there.
+        var committedSchemas = committed["components"]!["schemas"]!.AsObject().Where(pair => pair.Key != "GoogleSignInRequest").ToList();
+        var generatedSchemas = _document["components"]!["schemas"]!.AsObject().Select(pair => pair).ToList();
+        committedSchemas.Select(pair => pair.Key).ShouldBe(generatedSchemas.Select(pair => pair.Key), ignoreOrder: true);
+        foreach (var pair in generatedSchemas)
+        {
+            committed["components"]!["schemas"]![pair.Key]!.ToJsonString().ShouldBe(pair.Value!.ToJsonString(), $"schema {pair.Key}: run the OpenAPI export and contracts/build-docs.ps1 after changing a DTO");
+        }
+
+        // The order of the tags follows the endpoint mapping order, which differs between the test host and the real host: compare as a set.
+        TagNames(committed).ShouldBe(TagNames(_document), ignoreOrder: true);
         foreach (var (path, method) in new[] { (ListPath, "get"), (GrantPath, "post"), (RevokePath, "delete") })
         {
             committed["paths"]![path]![method]!.ToJsonString().ShouldBe(_document["paths"]![path]![method]!.ToJsonString(), "run the OpenAPI export and contracts/build-docs.ps1 after changing an endpoint");

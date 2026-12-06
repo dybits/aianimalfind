@@ -199,10 +199,10 @@ public sealed partial class AcceptanceTraceabilityTests
         [3] = 2,
     };
 
-    // FEAT-030 scenarios whose Auth part has at least one unit test. Not here: US-1/S8 (reload after verification is a page behaviour, Web test).
+    // FEAT-030 scenarios whose Auth part has at least one unit test.
     private static readonly string[] _feature030CoveredByUnitTests =
     [
-        "FEAT-030/US-1/S1", "FEAT-030/US-1/S2", "FEAT-030/US-1/S3", "FEAT-030/US-1/S4", "FEAT-030/US-1/S5", "FEAT-030/US-1/S6", "FEAT-030/US-1/S7", "FEAT-030/US-1/S9",
+        "FEAT-030/US-1/S1", "FEAT-030/US-1/S2", "FEAT-030/US-1/S3", "FEAT-030/US-1/S4", "FEAT-030/US-1/S5", "FEAT-030/US-1/S6", "FEAT-030/US-1/S7", "FEAT-030/US-1/S8", "FEAT-030/US-1/S9",
         "FEAT-030/US-2/S1", "FEAT-030/US-2/S2",
         "FEAT-030/US-3/S1", "FEAT-030/US-3/S2",
     ];

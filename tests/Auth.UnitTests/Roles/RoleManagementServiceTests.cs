@@ -145,6 +145,31 @@ public sealed class RoleManagementServiceTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-030/US-1/S8")]
+    public async Task Grant_RefusedAsNotVerified_ThenVerified_SecondGrantApplies_NoStickyState()
+    {
+        Lock();
+        ActorRoles(RoleNames.User, RoleNames.Admin);
+        Target();
+        _roles.SetupSequence(repository => repository.GetRolesAsync(_target, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([RoleNames.User])
+            .ReturnsAsync([RoleNames.User])
+            .ReturnsAsync([RoleNames.User, RoleNames.Moderator]);
+        _roles.SetupSequence(repository => repository.GetStaffEligibilityAsync(_target, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StaffEligibility.EmailNotVerified)
+            .ReturnsAsync(StaffEligibility.Eligible);
+        _roles.Setup(repository => repository.AddToRoleAsync(_target, RoleNames.Moderator, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        var before = await _service.GrantAsync(_actor, _target, RoleNames.Moderator, Token);
+        var after = await _service.GrantAsync(_actor, _target, RoleNames.Moderator, Token);
+
+        before.Outcome.ShouldBe(RoleChangeOutcome.NotEligible);
+        before.Eligibility.ShouldBe(StaffEligibility.EmailNotVerified);
+        after.Outcome.ShouldBe(RoleChangeOutcome.Applied);
+        _roles.Verify(repository => repository.AddToRoleAsync(_target, RoleNames.Moderator, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-003/US-5/S5")]
     [Trait("AC", "FEAT-030/US-1/S7")]
     public async Task Grant_ToAnUnknownUser_IsNotFoundAndNothingIsWritten()

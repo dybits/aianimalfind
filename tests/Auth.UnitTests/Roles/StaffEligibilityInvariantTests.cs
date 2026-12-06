@@ -17,7 +17,11 @@ public sealed partial class StaffEligibilityInvariantTests
         "ChangeEmailAsync",
         "AddPasswordAsync",
         "ResetPasswordAsync",
+        "ConfirmEmailAsync",
     ];
+
+    // Writers of GoogleEmailAuthoritative (ADR-0041): only the Google create/link/returning flow.
+    private static readonly string[] _authorityWriters = ["GoogleAccountService.cs"];
 
     // The only files that may write EmailConfirmed = true: the Google create/link flows and our verification link (ADR-0041 I3).
     private static readonly string[] _confirmedWriters =
@@ -31,6 +35,13 @@ public sealed partial class StaffEligibilityInvariantTests
 
     [GeneratedRegex(@"\bSetEmailConfirmedAsync\s*\(")]
     private static partial Regex ConfirmedSetter();
+
+    [GeneratedRegex(@"\bGoogleEmailAuthoritative\s*=(?!=)")]
+    private static partial Regex AuthorityWrite();
+
+    // EmailConfirmed set through an expression, not a literal: SetProperty(x => x.EmailConfirmed, ...), EmailConfirmed = someValue.
+    [GeneratedRegex(@"SetProperty\([^,)]*\bEmailConfirmed\s*,|\bEmailConfirmed\s*=(?!=)")]
+    private static partial Regex ConfirmedAnyWrite();
 
     private static IEnumerable<string> AuthSources()
     {
@@ -54,10 +65,15 @@ public sealed partial class StaffEligibilityInvariantTests
         {
             found.AddRange(_forbiddenCalls.Where(call => text.Contains(call, StringComparison.Ordinal)).Select(call => $"{name}: {call}"));
 
-            var writesConfirmed = ConfirmedTrue().IsMatch(text) || ConfirmedSetter().IsMatch(text);
+            var writesConfirmed = ConfirmedTrue().IsMatch(text) || ConfirmedSetter().IsMatch(text) || ConfirmedAnyWrite().IsMatch(text);
             if (writesConfirmed && !_confirmedWriters.Contains(name, StringComparer.Ordinal))
             {
                 found.Add($"{name}: writes EmailConfirmed = true");
+            }
+
+            if (AuthorityWrite().IsMatch(text) && !_authorityWriters.Contains(name, StringComparer.Ordinal))
+            {
+                found.Add($"{name}: writes GoogleEmailAuthoritative");
             }
         }
 
@@ -87,10 +103,19 @@ public sealed partial class StaffEligibilityInvariantTests
     [InlineData("await manager.ResetPasswordAsync(user, token, pwd);", "Evil.cs: ResetPasswordAsync")]
     [InlineData("user.EmailConfirmed = true;", "Evil.cs: writes EmailConfirmed = true")]
     [InlineData("await store.SetEmailConfirmedAsync(user, true, ct);", "Evil.cs: writes EmailConfirmed = true")]
+    [InlineData("await manager.ConfirmEmailAsync(user, token);", "Evil.cs: ConfirmEmailAsync")]
+    [InlineData("s => s.SetProperty(u => u.EmailConfirmed, flag)", "Evil.cs: writes EmailConfirmed = true")]
+    [InlineData("user.EmailConfirmed = flag;", "Evil.cs: writes EmailConfirmed = true")]
+    [InlineData("user.GoogleEmailAuthoritative = true;", "Evil.cs: writes GoogleEmailAuthoritative")]
     public void Scanner_FlagsEachForbiddenPattern_AndAllowsTheKnownWriters(string code, string expected)
     {
         Violations([("Evil.cs", code)]).ShouldBe([expected]);
         Violations([("Unrelated.cs", "var confirmed = user.EmailConfirmed;")]).ShouldBeEmpty();
+
+        if (expected.EndsWith("GoogleEmailAuthoritative", StringComparison.Ordinal))
+        {
+            Violations([("GoogleAccountService.cs", code)]).ShouldBeEmpty();
+        }
 
         if (expected.EndsWith("EmailConfirmed = true", StringComparison.Ordinal))
         {

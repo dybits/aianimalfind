@@ -62,6 +62,7 @@
             @foreach (var user in _users)
             {
                 var own = IsOwn(user);
+                var staff = StaffEligibilityView.Of(user);
                 <li class="user-card" data-user>
                     <p class="user-email"><strong data-user-email>@user.Email</strong></p>
                     <dl class="user-facts">
@@ -75,7 +76,7 @@
                         <dt>Sign-in methods</dt>
                         <dd data-user-methods>@string.Join(", ", user.SignInMethods ?? [])</dd>
                         <dt>@UiText.UsersStaffRolesLabel</dt>
-                        <dd data-user-eligibility="@StaffEligibilityView.Code(StaffEligibilityView.Of(user))">@StaffEligibilityView.Label(StaffEligibilityView.Of(user))</dd>
+                        <dd data-user-eligibility="@StaffEligibilityView.Code(staff)">@StaffEligibilityView.Label(staff)</dd>
                         <dt>Registered</dt>
                         <dd>@user.CreatedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
                     </dl>
@@ -95,16 +96,16 @@
                                     <a class="button secondary" href="@ConfirmLink(RoleChange.Revoke, role, user)" aria-label="@UiText.UsersActionLabel("revoke", role) (@user.Email)" data-action="revoke-@role">@UiText.UsersActionLabel("revoke", role)</a>
                                 }
                             }
-                            else if (StaffEligibilityView.Of(user) == StaffState.Eligible && !Implied(user, role))
+                            else if (staff == StaffState.Eligible && !Implied(user, role))
                             {
                                 <a class="button" href="@ConfirmLink(RoleChange.Grant, role, user)" aria-label="@UiText.UsersActionLabel("grant", role) (@user.Email)" data-action="grant-@role">@UiText.UsersActionLabel("grant", role)</a>
                             }
                         }
                     </div>
 
-                    @if (StaffEligibilityView.Of(user) != StaffState.Eligible && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
+                    @if (staff != StaffState.Eligible && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
                     {
-                        <p class="hint" data-not-eligible>@StaffEligibilityView.Hint(StaffEligibilityView.Of(user))</p>
+                        <p class="hint" data-not-eligible>@StaffEligibilityView.Hint(staff)</p>
                     }
 
                     @if (_query.Confirm is { } confirm && confirm.UserId == user.Id)
