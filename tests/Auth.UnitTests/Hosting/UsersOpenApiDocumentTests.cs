@@ -142,6 +142,39 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         item.ContainsKey("emailProvenByGoogle").ShouldBeFalse();
     }
 
+    private static string ContractFile(params string[] parts) =>
+        Path.GetFullPath(Path.Combine([AppContext.BaseDirectory, "..", "..", "..", "..", "..", "contracts", .. parts]));
+
+    [Fact]
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    public void CommittedJson_CarriesStaffEligibilityNotEmailProvenByGoogle_AndMatchesTheGeneratedUserOperations()
+    {
+        var text = File.ReadAllText(ContractFile("openapi", "auth.v1.json"));
+        var committed = JsonNode.Parse(text)!;
+
+        text.ShouldContain("staffEligibility");
+        text.ShouldNotContain("emailProvenByGoogle");
+        committed["components"]!["schemas"]!["StaffEligibility"]!["enum"]!.ToJsonString().ShouldBe(_document["components"]!["schemas"]!["StaffEligibility"]!["enum"]!.ToJsonString());
+        committed["components"]!["schemas"]!["UserSummaryResponse"]!.ToJsonString().ShouldBe(_document["components"]!["schemas"]!["UserSummaryResponse"]!.ToJsonString());
+        foreach (var (path, method) in new[] { (ListPath, "get"), (GrantPath, "post"), (RevokePath, "delete") })
+        {
+            committed["paths"]![path]![method]!.ToJsonString().ShouldBe(_document["paths"]![path]![method]!.ToJsonString(), "run the OpenAPI export and contracts/build-docs.ps1 after changing an endpoint");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    public void CommittedYamlAndReferencePage_DescribeStaffEligibility()
+    {
+        var yaml = File.ReadAllText(ContractFile("openapi", "auth.v1.yaml"));
+        var html = File.ReadAllText(ContractFile("reference", "auth.html"));
+
+        yaml.ShouldContain("staffEligibility");
+        yaml.ShouldNotContain("emailProvenByGoogle");
+        html.ShouldContain("staffEligibility");
+        html.ShouldNotContain("emailProvenByGoogle");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-003/US-10/S3")]
     public void List_DocumentsTheFourQueryParametersAndTheirLimits()
