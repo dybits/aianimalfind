@@ -27,8 +27,8 @@ public sealed class ListUsersTests : IDisposable
 
     private ListUsersHandler Handler() => new(_directory.Object, _harness.Audit);
 
-    private static UserDirectoryItem Item(string email, bool password, bool google, bool proven, params string[] roles) =>
-        new(Guid.NewGuid(), email, roles, proven, password, google, new DateTimeOffset(2026, 10, 4, 12, 0, 0, TimeSpan.Zero));
+    private static UserDirectoryItem Item(string email, bool password, bool google, StaffEligibility eligibility, params string[] roles) =>
+        new(Guid.NewGuid(), email, roles, eligibility, password, google, new DateTimeOffset(2026, 10, 4, 12, 0, 0, TimeSpan.Zero));
 
     // ---- validator ----
 
@@ -139,11 +139,12 @@ public sealed class ListUsersTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-003/US-10/S1")]
-    public async Task Handle_MatchingUsers_AreMappedWithRolesInOrderSignInMethodsAndTheProvenFlag()
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    public async Task Handle_MatchingUsers_AreMappedWithRolesInOrderSignInMethodsAndTheStaffEligibility()
     {
-        var google = Item("ben@gmail.com", password: false, google: true, proven: true, RoleNames.Moderator, RoleNames.User);
-        var both = Item("benita@outlook.com", password: true, google: true, proven: false, RoleNames.User);
-        var password = Item("bernd@example.com", password: true, google: false, proven: false, RoleNames.User);
+        var google = Item("ben@gmail.com", password: false, google: true, eligibility: StaffEligibility.Eligible, RoleNames.Moderator, RoleNames.User);
+        var both = Item("benita@outlook.com", password: true, google: true, eligibility: StaffEligibility.GoogleEmailNotAuthoritative, RoleNames.User);
+        var password = Item("bernd@example.com", password: true, google: false, eligibility: StaffEligibility.EmailNotVerified, RoleNames.User);
         _directory.Setup(directory => directory.SearchAsync(It.IsAny<UserDirectoryQuery>(), Token)).ReturnsAsync(new UserDirectoryPage([google, both, password], 41));
 
         var result = await Handler().HandleAsync(TestPrincipals.Admin(), new ListUsersRequest("ben", null, 2, 3), Token);
@@ -153,9 +154,10 @@ public sealed class ListUsersTests : IDisposable
         page.Items.Select(item => item.Email).ShouldBe(["ben@gmail.com", "benita@outlook.com", "bernd@example.com"]);
         page.Items[0].Roles.ShouldBe(["User", "Moderator"]);
         page.Items[0].SignInMethods.ShouldBe(["google"]);
-        page.Items[0].EmailProvenByGoogle.ShouldBeTrue();
+        page.Items[0].StaffEligibility.ShouldBe(StaffEligibility.Eligible);
         page.Items[1].SignInMethods.ShouldBe(["password", "google"]);
-        page.Items[1].EmailProvenByGoogle.ShouldBeFalse();
+        page.Items[1].StaffEligibility.ShouldBe(StaffEligibility.GoogleEmailNotAuthoritative);
+        page.Items[2].StaffEligibility.ShouldBe(StaffEligibility.EmailNotVerified);
         page.Items[2].SignInMethods.ShouldBe(["password"]);
         page.Items[0].Id.ShouldBe(google.Id);
     }
@@ -197,7 +199,7 @@ public sealed class ListUsersTests : IDisposable
     public async Task Handle_EveryLookup_IsAuditedWithTheFilterKindAndTheResultCountButNeverTheTermOrTheList(string? email, string? role, UserLookupFilter kind)
     {
         _directory.Setup(directory => directory.SearchAsync(It.IsAny<UserDirectoryQuery>(), Token))
-            .ReturnsAsync(new UserDirectoryPage([Item("ben@gmail.com", false, true, true, RoleNames.User), Item("bea@gmail.com", false, true, true, RoleNames.User)], 7));
+            .ReturnsAsync(new UserDirectoryPage([Item("ben@gmail.com", false, true, StaffEligibility.Eligible, RoleNames.User), Item("bea@gmail.com", false, true, StaffEligibility.Eligible, RoleNames.User)], 7));
 
         await Handler().HandleAsync(TestPrincipals.Admin(), new ListUsersRequest(email, role, null, null), Token);
 
@@ -212,6 +214,7 @@ public sealed class ListUsersTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-003/US-10/S5")]
+    [Trait("AC", "FEAT-030/US-2/S2")]
     public async Task Handle_TokenWithoutAValidSubject_Is403AndNeverQueriesTheDirectory()
     {
         var result = await Handler().HandleAsync(TestPrincipals.WithoutSubject(), new ListUsersRequest(null, null, null, null), Token);
@@ -238,10 +241,10 @@ public sealed class ListUsersTests : IDisposable
             }
         }
 
-        JsonSerializer.Serialize(new UserSummaryResponse(Guid.NewGuid(), "a@b.c", ["User"], true, ["google"], DateTimeOffset.UnixEpoch))
+        JsonSerializer.Serialize(new UserSummaryResponse(Guid.NewGuid(), "a@b.c", ["User"], StaffEligibility.Eligible, ["google"], DateTimeOffset.UnixEpoch))
             .ShouldNotContain("Password", Case.Sensitive);
         typeof(UserSummaryResponse).GetProperties().Select(property => property.Name)
-            .ShouldBe(["Id", "Email", "Roles", "EmailProvenByGoogle", "SignInMethods", "CreatedAt"]);
+            .ShouldBe(["Id", "Email", "Roles", "StaffEligibility", "SignInMethods", "CreatedAt"]);
     }
 
     // ---- the directory queries, translated to SQL text without a database ----
@@ -289,6 +292,7 @@ public sealed class ListUsersTests : IDisposable
         sql.ShouldContain("@p int = 40");
         sql.ShouldContain("@p1 int = 20");
         sql.ShouldContain("OFFSET @p ROWS FETCH NEXT @p1 ROWS ONLY");
+        sql.ShouldContain("[EmailConfirmed]");
         sql.ShouldContain("[GoogleEmailAuthoritative]");
         sql.ShouldContain("[auth].[UserLogins]");
         sql.ShouldNotContain("[PasswordHash],"); // the hash itself is never selected, only whether it exists

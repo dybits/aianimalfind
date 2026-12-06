@@ -189,6 +189,27 @@ public sealed partial class AcceptanceTraceabilityTests
     [GeneratedRegex(@"^FEAT-013/US-(?<story>\d+)/S(?<scenario>\d+)$")]
     private static partial Regex Feature013ScenarioTag();
 
+    // FEAT-030 (01-story.md): US-1 9 scenarios (S1 grant Moderator, S2 grant Admin, S3 unverified refused, S4 Google non-authoritative refused,
+    // S5 Google authoritative still eligible, S6 loses eligibility before the click, S7 deleted before the click, S8 eligible after reload,
+    // S9 non-Admins), US-2 2 scenarios (S1 lookup shows the state, S2 Admin only), US-3 2 scenarios (S1 hand-verified, S2 Google keeps its record).
+    private static readonly Dictionary<int, int> _feature030ScenarioCounts = new()
+    {
+        [1] = 9,
+        [2] = 2,
+        [3] = 2,
+    };
+
+    // FEAT-030 scenarios whose Auth part has at least one unit test. Not here: US-1/S8 (reload after verification is a page behaviour, Web test).
+    private static readonly string[] _feature030CoveredByUnitTests =
+    [
+        "FEAT-030/US-1/S1", "FEAT-030/US-1/S2", "FEAT-030/US-1/S3", "FEAT-030/US-1/S4", "FEAT-030/US-1/S5", "FEAT-030/US-1/S6", "FEAT-030/US-1/S7", "FEAT-030/US-1/S9",
+        "FEAT-030/US-2/S1", "FEAT-030/US-2/S2",
+        "FEAT-030/US-3/S1", "FEAT-030/US-3/S2",
+    ];
+
+    [GeneratedRegex(@"^FEAT-030/US-(?<story>\d+)/S(?<scenario>\d+)$")]
+    private static partial Regex Feature030ScenarioTag();
+
     [GeneratedRegex(@"^FEAT-\d+/")]
     private static partial Regex AnyFeaturePrefix();
 
@@ -244,6 +265,10 @@ public sealed partial class AcceptanceTraceabilityTests
         else if (tag.StartsWith("FEAT-013/", StringComparison.Ordinal))
         {
             ValidateFeatureTag(tag, Feature013ScenarioTag(), @"^FEAT-013/(BR-\d+|NFR-[A-Za-z]+)$", _feature013ScenarioCounts);
+        }
+        else if (tag.StartsWith("FEAT-030/", StringComparison.Ordinal))
+        {
+            ValidateFeatureTag(tag, Feature030ScenarioTag(), @"^FEAT-030/(BR-\d+|NFR-[A-Za-z]+)$", _feature030ScenarioCounts);
         }
         else
         {
@@ -320,7 +345,19 @@ public sealed partial class AcceptanceTraceabilityTests
         _feature013CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-030/NFR-Traceability")]
+    public void Feature030Scenarios_ThatAuthTestsMustCover_EachHaveAtLeastOneTaggedTest()
+    {
+        var tags = AllTags().ToHashSet();
+
+        _feature030CoveredByUnitTests.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
     [Theory]
+    [InlineData("FEAT-030/US-1/S10")]
+    [InlineData("FEAT-030/US-4/S1")]
+    [InlineData("FEAT-030/X")]
     [InlineData("FEAT-013/US-1/S7")]
     [InlineData("FEAT-013/US-4/S8")]
     [InlineData("FEAT-013/US-5/S3")]
@@ -368,6 +405,9 @@ public sealed partial class AcceptanceTraceabilityTests
     [InlineData("FEAT-013/US-4/S7")]
     [InlineData("FEAT-013/BR-8")]
     [InlineData("FEAT-013/NFR-Privacy")]
+    [InlineData("FEAT-030/US-1/S9")]
+    [InlineData("FEAT-030/US-3/S2")]
+    [InlineData("FEAT-030/NFR-Audit")]
     [InlineData("FEAT-012/NFR-Privacy")]
     public void FeatureValidation_AcceptsScenariosOfTheFeatureStories(string tag)
     {

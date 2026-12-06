@@ -14,7 +14,7 @@ public sealed record UserDirectoryQuery(string? EmailPrefix, string? Role, int P
 /// <param name="Id">The account id.</param>
 /// <param name="Email">The stored email.</param>
 /// <param name="Roles">The roles held, least to most privileged.</param>
-/// <param name="EmailProvenByGoogle">True when the account has a Google login that came from an authoritative email (eligible for Moderator and Admin).</param>
+/// <param name="StaffEligibility">Whether the account's email is proven well enough for Moderator or Admin (ADR-0041).</param>
 /// <param name="HasPassword">Whether the account can sign in with a password.</param>
 /// <param name="HasGoogleLogin">Whether the account has a Google login.</param>
 /// <param name="CreatedAt">When the account was created (UTC).</param>
@@ -22,7 +22,7 @@ public sealed record UserDirectoryItem(
     Guid Id,
     string Email,
     IReadOnlyList<string> Roles,
-    bool EmailProvenByGoogle,
+    StaffEligibility StaffEligibility,
     bool HasPassword,
     bool HasGoogleLogin,
     DateTimeOffset CreatedAt);

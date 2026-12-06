@@ -43,8 +43,10 @@ public sealed class RoleManagementServiceTests
     private void TargetRoles(params string[] roles) =>
         _roles.Setup(repository => repository.GetRolesAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(roles);
 
-    private void Eligible(bool eligible) =>
-        _roles.Setup(repository => repository.IsEligibleForStaffRoleAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(eligible);
+    private void Eligible(bool eligible) => Eligibility(eligible ? StaffEligibility.Eligible : StaffEligibility.EmailNotVerified);
+
+    private void Eligibility(StaffEligibility eligibility) =>
+        _roles.Setup(repository => repository.GetStaffEligibilityAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(eligibility);
 
     private void AdminCount(int count) =>
         _roles.Setup(repository => repository.CountUsersInRoleAsync(RoleNames.Admin, It.IsAny<CancellationToken>())).ReturnsAsync(count);
@@ -61,7 +63,7 @@ public sealed class RoleManagementServiceTests
         _roles.InSequence(sequence).Setup(repository => repository.GetRolesAsync(_actor, It.IsAny<CancellationToken>())).ReturnsAsync([RoleNames.User, RoleNames.Admin]);
         _roles.InSequence(sequence).Setup(repository => repository.FindMemberAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(new RoleMember(_target, TargetEmail));
         _roles.InSequence(sequence).Setup(repository => repository.GetRolesAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync([RoleNames.User]);
-        _roles.InSequence(sequence).Setup(repository => repository.IsEligibleForStaffRoleAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _roles.InSequence(sequence).Setup(repository => repository.GetStaffEligibilityAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(StaffEligibility.Eligible);
         _roles.InSequence(sequence).Setup(repository => repository.AddToRoleAsync(_target, RoleNames.Moderator, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _roles.InSequence(sequence).Setup(repository => repository.GetRolesAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync([RoleNames.User, RoleNames.Moderator]);
 
@@ -79,6 +81,7 @@ public sealed class RoleManagementServiceTests
 
     [Fact]
     [Trait("AC", "FEAT-003/US-5/S2")]
+    [Trait("AC", "FEAT-030/US-1/S2")]
     public async Task Grant_AdminToAModerator_AddsAdminWithoutTouchingTheStampOrTheSessions()
     {
         Lock();
@@ -110,25 +113,31 @@ public sealed class RoleManagementServiceTests
         result.Changed.ShouldBeFalse();
         result.Roles.ShouldBe([RoleNames.User, RoleNames.Moderator]);
         _roles.Verify(repository => repository.AddToRoleAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-        _roles.Verify(repository => repository.IsEligibleForStaffRoleAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _roles.Verify(repository => repository.GetStaffEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _sessions.VerifyNoOtherCalls();
         _transactions.Rollbacks.ShouldBe(1);
         _transactions.Commits.ShouldBe(0);
     }
 
-    [Fact]
+    [Theory]
     [Trait("AC", "FEAT-003/US-5/S6")]
-    public async Task Grant_ToAnAccountWithoutAnAuthoritativeGoogleEmail_IsNotEligibleAndNothingIsWritten()
+    [Trait("AC", "FEAT-030/US-1/S3")]
+    [Trait("AC", "FEAT-030/US-1/S4")]
+    [Trait("AC", "FEAT-030/US-1/S6")]
+    [InlineData(StaffEligibility.EmailNotVerified)]
+    [InlineData(StaffEligibility.GoogleEmailNotAuthoritative)]
+    public async Task Grant_ToAnAccountWithoutAProvenEmail_IsNotEligibleCarriesTheReasonAndNothingIsWritten(StaffEligibility reason)
     {
         Lock();
         ActorRoles(RoleNames.User, RoleNames.Admin);
         Target();
         TargetRoles(RoleNames.User);
-        Eligible(false);
+        Eligibility(reason);
 
         var result = await _service.GrantAsync(_actor, _target, RoleNames.Moderator, Token);
 
         result.Outcome.ShouldBe(RoleChangeOutcome.NotEligible);
+        result.Eligibility.ShouldBe(reason);
         result.TargetEmail.ShouldBe(TargetEmail);
         result.Roles.ShouldBeEmpty();
         _roles.Verify(repository => repository.AddToRoleAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -137,6 +146,7 @@ public sealed class RoleManagementServiceTests
 
     [Fact]
     [Trait("AC", "FEAT-003/US-5/S5")]
+    [Trait("AC", "FEAT-030/US-1/S7")]
     public async Task Grant_ToAnUnknownUser_IsNotFoundAndNothingIsWritten()
     {
         Lock();
@@ -376,6 +386,7 @@ public sealed class RoleManagementServiceTests
         {
             var user = await Identity.AddUserAsync(email, "Sunny-Meadow-42", RoleNames.User);
             user.GoogleEmailAuthoritative = true;
+            user.EmailConfirmed = true;
             Identity.Store.SeedLogin(user, "Google", "sub-" + email);
             await Identity.UserManager.AddToRoleAsync(user, RoleNames.Admin);
             return user;

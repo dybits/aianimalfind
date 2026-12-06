@@ -59,18 +59,28 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
             Request: null,
             Response: new JsonObject
             {
-                ["items"] = new JsonArray(new JsonObject
-                {
-                    ["id"] = "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
-                    ["email"] = "ben@gmail.com",
-                    ["roles"] = new JsonArray("User", "Moderator"),
-                    ["emailProvenByGoogle"] = true,
-                    ["signInMethods"] = new JsonArray("google"),
-                    ["createdAt"] = "2026-10-04T12:00:00+00:00",
-                }),
+                ["items"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["id"] = "6a1c3f7e-2b54-4d0a-9f3e-0c8d1e2f3a4b",
+                        ["email"] = "ben@gmail.com",
+                        ["roles"] = new JsonArray("User", "Moderator"),
+                        ["staffEligibility"] = "Eligible",
+                        ["signInMethods"] = new JsonArray("google"),
+                        ["createdAt"] = "2026-10-04T12:00:00+00:00",
+                    },
+                    new JsonObject
+                    {
+                        ["id"] = "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a",
+                        ["email"] = "anna.k@example.com",
+                        ["roles"] = new JsonArray("User"),
+                        ["staffEligibility"] = "EmailNotVerified",
+                        ["signInMethods"] = new JsonArray("password"),
+                        ["createdAt"] = "2026-10-05T09:30:00+00:00",
+                    }),
                 ["page"] = 1,
                 ["pageSize"] = 20,
-                ["total"] = 1,
+                ["total"] = 2,
             }),
         [GrantRoleEndpoint.Name] = new(
             "200",

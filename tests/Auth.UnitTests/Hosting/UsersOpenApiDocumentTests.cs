@@ -129,10 +129,17 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         var content = Operation(ListPath, "get")["responses"]!["200"]!["content"]!["application/json"]!;
         var item = content["examples"]!["Example"]!["value"]!["items"]![0]!.AsObject();
 
-        item.Select(pair => pair.Key).ShouldBe(["id", "email", "roles", "emailProvenByGoogle", "signInMethods", "createdAt"], ignoreOrder: true);
+        item.Select(pair => pair.Key).ShouldBe(["id", "email", "roles", "staffEligibility", "signInMethods", "createdAt"], ignoreOrder: true);
         content["examples"]!["Example"]!["value"]!.AsObject().Select(pair => pair.Key).ShouldBe(["items", "page", "pageSize", "total"], ignoreOrder: true);
         var schema = _document["components"]!["schemas"]!["UserSummaryResponse"]!["properties"]!.AsObject().Select(pair => pair.Key).ToList();
-        schema.ShouldBe(["id", "email", "roles", "emailProvenByGoogle", "signInMethods", "createdAt"], ignoreOrder: true);
+        schema.ShouldBe(["id", "email", "roles", "staffEligibility", "signInMethods", "createdAt"], ignoreOrder: true);
+        _document["components"]!["schemas"]!["UserSummaryResponse"]!["required"]!.AsArray().Select(node => node!.GetValue<string>()).ShouldContain("staffEligibility");
+        _document["components"]!["schemas"]!["StaffEligibility"]!["enum"]!.AsArray().Select(node => node!.GetValue<string>())
+            .ShouldBe(["Eligible", "EmailNotVerified", "GoogleEmailNotAuthoritative"], ignoreOrder: true);
+        content["examples"]!["Example"]!["value"]!["items"]!.AsArray().Select(node => node!["staffEligibility"]!.GetValue<string>())
+            .ShouldBe(["Eligible", "EmailNotVerified"]);
+        _document["components"]!["schemas"]!["UserSummaryResponse"]!["properties"]!["staffEligibility"]!["$ref"]!.GetValue<string>().ShouldBe("#/components/schemas/StaffEligibility");
+        item.ContainsKey("emailProvenByGoogle").ShouldBeFalse();
     }
 
     [Fact]
@@ -156,7 +163,7 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         var grant = Operation(GrantPath, "post")["responses"]!["409"]!["content"]!["application/problem+json"]!["examples"]!;
 
         revoke["LastAdmin"]!["value"]!["detail"]!.GetValue<string>().ShouldBe("The last Admin cannot be removed.");
-        grant["RoleNotEligible"]!["value"]!["detail"]!.GetValue<string>().ShouldBe("The user has not verified their email with Google.");
+        grant["RoleNotEligible"]!["value"]!["detail"]!.GetValue<string>().ShouldBe("The user's email address is not proven: it must be verified with the link we sent, or come from a Google sign-in that Google vouches for.");
         grant["RoleChangeInProgress"]!["value"]!["detail"]!.GetValue<string>().ShouldBe("Another role change is in progress. Try again.");
     }
 

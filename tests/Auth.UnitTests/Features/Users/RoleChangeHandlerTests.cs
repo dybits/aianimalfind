@@ -140,22 +140,24 @@ public sealed class RoleChangeHandlerTests : IDisposable
     [Fact]
     [Trait("AC", "FEAT-003/US-5/S6")]
     [Trait("AC", "FEAT-003/US-11/S1")]
-    public async Task Grant_ToAnAccountWithoutAnAuthoritativeGoogleEmail_Is409AndTheRefusalIsAudited()
+    public async Task Grant_ToAnAccountWithoutAProvenEmail_Is409AndTheRefusalIsAuditedWithTheEligibility()
     {
-        _service.Setup(service => service.GrantAsync(ActorId, _target, "Moderator", Token)).ReturnsAsync(RoleChangeResult.NotEligible("ben@outlook.com"));
+        _service.Setup(service => service.GrantAsync(ActorId, _target, "Moderator", Token)).ReturnsAsync(RoleChangeResult.NotEligible("ben@outlook.com", StaffEligibility.GoogleEmailNotAuthoritative));
 
         var result = await GrantAsync("Moderator");
 
         var problem = result.Result.ShouldBeOfType<ProblemHttpResult>();
         problem.StatusCode.ShouldBe(409);
-        problem.ProblemDetails.Detail.ShouldBe("The user has not verified their email with Google.");
+        problem.ProblemDetails.Detail.ShouldBe("The user's email address is not proven: it must be verified with the link we sent, or come from a Google sign-in that Google vouches for.");
         AuditIds.ShouldBe([1503]);
         _harness.AuditRecords.Single().Message.ShouldContain("Reason=NotEligible");
+        _harness.AuditRecords.Single().Message.ShouldContain("Eligibility=GoogleEmailNotAuthoritative");
     }
 
     [Fact]
     [Trait("AC", "FEAT-003/US-5/S11")]
     [Trait("AC", "FEAT-003/US-11/S1")]
+    [Trait("AC", "FEAT-030/US-1/S9")]
     public async Task Grant_CallerWhoLostAdminUnderTheLock_Is403AndTheDeniedCallIsAudited()
     {
         _service.Setup(service => service.GrantAsync(ActorId, _target, "Admin", Token)).ReturnsAsync(RoleChangeResult.Forbidden());
