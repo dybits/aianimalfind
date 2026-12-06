@@ -2714,7 +2714,7 @@
             "nullable": true
           }
         },
-        "description": "Request to delete the caller's own account. Send the member that `GET /api/auth/me/deletion` asked for and nothing else:\r\nan account with a password sends `password`, an account without one (Google only) sends `confirmationWord`."
+        "description": "Request to delete the caller's own account. Send the member that `GET /api/auth/me/deletion` asked for and nothing else:\nan account with a password sends `password`, an account without one (Google only) sends `confirmationWord`."
       },
       "DeleteAccountResponse": {
         "required": [
@@ -2730,7 +2730,7 @@
           },
           "dataErasure": {
             "type": "string",
-            "description": "`Completed`: Main confirmed that it erased the listings, photos and report texts of the account. `Pending`: Main could not be\r\nreached in time; the account is already gone and the erasure is repeated automatically (at the latest within 30 days)."
+            "description": "`Completed`: Main confirmed that it erased the listings, photos and report texts of the account. `Pending`: Main could not be\nreached in time; the account is already gone and the erasure is repeated automatically (at the latest within 30 days)."
           }
         },
         "description": "The account is deleted. This is the point of no return; nothing can be undone."
@@ -2766,10 +2766,10 @@
           },
           "nonceVerifier": {
             "type": "string",
-            "description": "The random secret (32 random bytes, base64url, 43 characters) whose SHA-256 hash, base64url encoded, was the `nonce` of\r\nthe Google sign-in. It proves that the caller started this sign-in and makes the token single use."
+            "description": "The random secret (32 random bytes, base64url, 43 characters) whose SHA-256 hash, base64url encoded, was the `nonce` of\nthe Google sign-in. It proves that the caller started this sign-in and makes the token single use."
           }
         },
-        "description": "Google sign-in request: the ID token the client received from Google Identity Services and the secret it hashed into\r\nthe `nonce` of that Google request. Any other field is ignored; a client can never name a role."
+        "description": "Google sign-in request: the ID token the client received from Google Identity Services and the secret it hashed into\nthe `nonce` of that Google request. Any other field is ignored; a client can never name a role."
       },
       "GrantRoleRequest": {
         "required": [
@@ -3199,7 +3199,7 @@
             "format": "date-time"
           }
         },
-        "description": "A user as an Admin sees them in the lookup. There is deliberately no password hash, security stamp, lockout state or token\r\nmember: the response cannot leak what the type does not have."
+        "description": "A user as an Admin sees them in the lookup. There is deliberately no password hash, security stamp, lockout state or token\nmember: the response cannot leak what the type does not have."
       },
       "VerificationEmailOutcome": {
         "enum": [

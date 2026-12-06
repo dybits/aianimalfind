@@ -142,6 +142,9 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         item.ContainsKey("emailProvenByGoogle").ShouldBeFalse();
     }
 
+    /// <summary>The node as JSON text with line breaks in descriptions as LF: XML doc comments carry the source files' line endings (CRLF on Windows, LF in CI).</summary>
+    private static string Lf(JsonNode node) => node.ToJsonString().Replace("\\r\\n", "\\n", StringComparison.Ordinal);
+
     private static List<string> TagNames(JsonNode document) =>
         [.. document["tags"]!.AsArray().Select(tag => tag!["name"]!.GetValue<string>())];
 
@@ -164,14 +167,14 @@ public sealed class UsersOpenApiDocumentTests : IAsyncLifetime
         committedSchemas.Select(pair => pair.Key).ShouldBe(generatedSchemas.Select(pair => pair.Key), ignoreOrder: true);
         foreach (var pair in generatedSchemas)
         {
-            committed["components"]!["schemas"]![pair.Key]!.ToJsonString().ShouldBe(pair.Value!.ToJsonString(), $"schema {pair.Key}: run the OpenAPI export and contracts/build-docs.ps1 after changing a DTO");
+            Lf(committed["components"]!["schemas"]![pair.Key]!).ShouldBe(Lf(pair.Value!), $"schema {pair.Key}: run the OpenAPI export and contracts/build-docs.ps1 after changing a DTO");
         }
 
         // The order of the tags follows the endpoint mapping order, which differs between the test host and the real host: compare as a set.
         TagNames(committed).ShouldBe(TagNames(_document), ignoreOrder: true);
         foreach (var (path, method) in new[] { (ListPath, "get"), (GrantPath, "post"), (RevokePath, "delete") })
         {
-            committed["paths"]![path]![method]!.ToJsonString().ShouldBe(_document["paths"]![path]![method]!.ToJsonString(), "run the OpenAPI export and contracts/build-docs.ps1 after changing an endpoint");
+            Lf(committed["paths"]![path]![method]!).ShouldBe(Lf(_document["paths"]![path]![method]!), "run the OpenAPI export and contracts/build-docs.ps1 after changing an endpoint");
         }
     }
 
