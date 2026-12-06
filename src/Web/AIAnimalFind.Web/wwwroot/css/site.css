@@ -3677,8 +3677,52 @@ body > .site-footer {
   font-size: 0.875rem;
 }
 
-.reasons li::before {
-  content: "‚2  ";
+/* FEAT-031: a small inline picture in front of each reason of a match card (MatchReasonIcon). No generated content: the old glyph rule is gone. */
+.match-reasons li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.reason-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+/* FEAT-031: one vertical rhythm for the controls under a match card (confirm control, its panel, "Not the same animal"). No overflow rule: the focus ring is never clipped. */
+.match-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+
+.match-actions > *,
+.match-actions form,
+.match-actions p {
+  margin: 0;
+}
+
+.match-actions > [data-contact-state],
+.match-confirm {
+  align-self: stretch;
+}
+
+.match-confirm > form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+
+/* FEAT-031: the "Add a photo" link of the NoPhoto notice keeps a 44 px target. */
+.notice a.add-photo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* FEAT-025: the match e-mail switch on the account page: a 44 px target, label beside the box, wraps on a phone. */
