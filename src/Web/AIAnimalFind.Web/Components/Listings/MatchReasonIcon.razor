@@ -1,0 +1,27 @@
+@* The small picture in front of one match reason (FEAT-031). The ONE place that maps a reason code to a drawing: inline SVG, decorative only (the reason text
+   next to it carries the meaning), filled with currentColor so it follows the text colour and the forced-colours mode. No font, emoji or image file. *@
+<svg class="reason-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" data-reason-icon="@Code"><path fill="currentColor" fill-rule="evenodd" d="@PathOf(Code)" /></svg>
+
+@code {
+    private const string Chip = "M5 1.5h1.5V4H5zM9.5 1.5H11V4H9.5zM5 12h1.5v2.5H5zM9.5 12H11v2.5H9.5zM1.5 5H4v1.5H1.5zM1.5 9.5H4V11H1.5zM12 5h2.5v1.5H12zM12 9.5h2.5V11H12zM4 4h8v8H4zM6 6v4h4V6z";
+    private const string Paw = "M3.5 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM6 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM10 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM12.5 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM8 7c-2.2 0-4 2-4 3.7 0 1.2.9 1.8 2 1.8.8 0 1.2-.3 2-.3s1.2.3 2 .3c1.1 0 2-.6 2-1.8C12 9 10.2 7 8 7z";
+    private const string Eye = "M8 3C4.5 3 2 6 1 8c1 2 3.5 5 7 5s6-3 7-5c-1-2-3.5-5-7-5zM8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z";
+    private const string Pin = "M8 1.5A4.5 4.5 0 0 0 3.5 6C3.5 9.2 8 14.5 8 14.5S12.5 9.2 12.5 6A4.5 4.5 0 0 0 8 1.5zM8 7.7a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4z";
+    private const string Clock = "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 3.5a.8.8 0 0 1 .8.8V8l2.4 1.4a.8.8 0 1 1-.8 1.4L7.6 9.1A.8.8 0 0 1 7.2 8.4V4.3A.8.8 0 0 1 8 3.5z";
+    private const string Dot = "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5z";
+
+    /// <summary>The reason code the picture stands for.</summary>
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>The path data for a reason code; any other known code gets a neutral dot.</summary>
+    internal static string PathOf(string? code) => code switch
+    {
+        "SameMicrochip" => Chip,
+        "SameSpecies" => Paw,
+        "SimilarAppearance" or "VerySimilarAppearance" => Eye,
+        "Nearby" => Pin,
+        "CloseInTime" => Clock,
+        _ => Dot,
+    };
+}
