@@ -43,12 +43,17 @@ public sealed class GetListingMatchesHandler(
             var found = await chipQueries.FindForListingAsync(listingId, take, cancellationToken);
             var more = found.HasMore ? await chipQueries.CountMoreAsync(listingId, take, cancellationToken) : 0;
 
-            var read = await results.ReadMatchesAsync(listingId, cancellationToken);
+            // No photo: the AI side has nothing to analyse, so its document is not read at all (FEAT-031).
+            var hasPhotos = own.Photos.Count > 0;
+            var read = hasPhotos
+                ? await results.ReadMatchesAsync(listingId, cancellationToken)
+                : AiResultsRead.NotFound;
 
             var state = MatchStateMapper.Map(
                 read.Document?.AnalysisState,
                 hasLiveChipMatch: found.Items.Count > 0,
-                documentReadable: read.Status != AiResultsStatus.Unreadable);
+                documentReadable: read.Status != AiResultsStatus.Unreadable,
+                hasPhotos: hasPhotos);
 
             await seen.MarkSeenAsync(listingId, time.GetUtcNow(), cancellationToken);
 

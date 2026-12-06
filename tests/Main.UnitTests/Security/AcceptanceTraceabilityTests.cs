@@ -161,6 +161,15 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-031/", StringComparison.Ordinal))
+        {
+            // FEAT-031 (01-story.md): US-1..US-4.
+            tag.ShouldMatch(
+                @"^FEAT-031/(US-[1-4](/S\d+)?|BR-\d+|NFR-[A-Za-z]+|T\d+)$",
+                "FEAT-031 tags are FEAT-031/US-n(/Sk), FEAT-031/BR-n, FEAT-031/NFR-x or FEAT-031/Tn");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-026/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(

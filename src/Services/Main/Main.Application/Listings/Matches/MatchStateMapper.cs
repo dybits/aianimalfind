@@ -13,6 +13,9 @@ public static class MatchAnalysisStates
     /// <summary>The AI side holds its analysis because of a chip match and the chip match is live: AI analysis has not started.</summary>
     public const string NotStartedChipMatch = "NotStartedChipMatch";
 
+    /// <summary>The listing has no photo, so the AI side has nothing to analyse. Decided by Main from its own photo count, never read from the AI document.</summary>
+    public const string NoPhoto = "NoPhoto";
+
     /// <summary>The result document could not be read; chip matches are still shown.</summary>
     public const string Unavailable = "Unavailable";
 
@@ -36,8 +39,14 @@ public static class MatchStateMapper
     /// <param name="documentState">The <c>analysisState</c> of the result document; <see langword="null"/> when there is no document.</param>
     /// <param name="hasLiveChipMatch">The listing has a live, not dismissed chip match.</param>
     /// <param name="documentReadable">False when the document exists but could not be read (storage failure, invalid content).</param>
-    public static string Map(string? documentState, bool hasLiveChipMatch, bool documentReadable)
+    /// <param name="hasPhotos">The listing has at least one photo; with none the state is always <c>NoPhoto</c> (FEAT-031).</param>
+    public static string Map(string? documentState, bool hasLiveChipMatch, bool documentReadable, bool hasPhotos)
     {
+        if (!hasPhotos)
+        {
+            return MatchAnalysisStates.NoPhoto;
+        }
+
         if (!documentReadable)
         {
             return MatchAnalysisStates.Unavailable;
