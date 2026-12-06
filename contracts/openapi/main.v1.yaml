@@ -1885,7 +1885,7 @@ paths:
       tags:
         - Matches
       summary: Matches of my listing
-      description: 'Returns the matches of the signed-in user''s own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions, best first (each with a score percentage, a distance band, the days apart and reason codes; at most 50). The suggestions are grouped in tiers by score: tier 0 holds 30 % and more, then 20 to 29 %, 10 to 19 % and 5 to 9 %; below 5 % nothing is ever returned. By default only tier 0 is returned; the optional query parameter tier adds the weaker groups (tier N returns tiers 0 to N). shownTier is the highest tier returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.'
+      description: 'Returns the matches of the signed-in user''s own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions, best first (each with a score percentage, a distance band, the days apart and reason codes; at most 50). The suggestions are grouped in tiers by score: tier 0 holds 30 % and more, then 20 to 29 %, 10 to 19 % and 5 to 9 %; below 5 % nothing is ever returned. By default only tier 0 is returned; the optional query parameter tier adds the weaker groups (tier N returns tiers 0 to N). shownTier is the highest tier returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). A listing without any photo has the state NoPhoto: Main decides it from its own photo count, reads no AI result and returns no AI suggestions (chip matches are still returned). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.'
       operationId: GetListingMatches
       parameters:
         - name: id
@@ -1938,6 +1938,15 @@ paths:
                   summary: The AI analysis finished and found nothing yet
                   value:
                     analysisState: Analysed
+                    chipItems: []
+                    moreChipMatches: 0
+                    items: []
+                    shownTier: 0
+                    hiddenCount: 0
+                NoPhoto:
+                  summary: The listing has no photo, so no AI suggestions are made until the author adds one
+                  value:
+                    analysisState: NoPhoto
                     chipItems: []
                     moreChipMatches: 0
                     items: []
@@ -4821,7 +4830,7 @@ paths:
       tags:
         - Moderation
       summary: Get the matches of a listing as staff
-      description: 'Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, reason SameMicrochip) and every AI suggestion of 5 % or more at once, best first (no tiers, at most 50: shownTier is the last tier, hiddenCount 0), with the analysis state, in the same shape as the author''s view but without the author''s dismissals and without marking anything as seen. The chip number is never part of the response. Unknown and deleted listings answer 404 listing-not-found. The role is checked against Auth on every call.'
+      description: 'Returns the matches of any listing that is not deleted, in any status, for a Moderator or Admin: the chip matches (score 100, reason SameMicrochip) and every AI suggestion of 5 % or more at once, best first (no tiers, at most 50: shownTier is the last tier, hiddenCount 0), with the analysis state, in the same shape as the author''s view but without the author''s dismissals and without marking anything as seen. A listing without any photo has the analysis state NoPhoto and no AI suggestions (chip matches are still returned). The chip number is never part of the response. Unknown and deleted listings answer 404 listing-not-found. The role is checked against Auth on every call.'
       operationId: GetStaffMatches
       parameters:
         - name: id
@@ -6325,7 +6334,7 @@ components:
       properties:
         analysisState:
           type: string
-          description: Pending, Analysing, Analysed, Unusable, Failed, Disabled, NotStartedChipMatch (a chip match is live, so the AI analysis has not started) or Unavailable (the AI result could not be read; the chip entries are still returned).
+          description: Pending, Analysing, Analysed, Unusable, Failed, Disabled, NotStartedChipMatch (a chip match is live, so the AI analysis has not started), NoPhoto (the listing has no photo, so there is nothing to analyse; no AI suggestions are returned, chip matches still are) or Unavailable (the AI result could not be read; the chip entries are still returned).
         notice:
           type: string
           description: Absent, or DifferentAnimalPhoto.

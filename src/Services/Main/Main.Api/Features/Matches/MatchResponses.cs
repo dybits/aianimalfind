@@ -114,7 +114,7 @@ internal sealed record ChipMatchesResponse(IReadOnlyList<MatchCardResponse> Item
 }
 
 /// <summary>The matches of a listing: chip entries first, the analysis state, then the AI suggestions.</summary>
-/// <param name="AnalysisState">Pending, Analysing, Analysed, Unusable, Failed, Disabled, NotStartedChipMatch (a chip match is live, so the AI analysis has not started) or Unavailable (the AI result could not be read; the chip entries are still returned).</param>
+/// <param name="AnalysisState">Pending, Analysing, Analysed, Unusable, Failed, Disabled, NotStartedChipMatch (a chip match is live, so the AI analysis has not started), NoPhoto (the listing has no photo, so there is nothing to analyse; no AI suggestions are returned, chip matches still are) or Unavailable (the AI result could not be read; the chip entries are still returned).</param>
 /// <param name="Notice">Absent, or DifferentAnimalPhoto.</param>
 /// <param name="ChipItems">At most five chip matches.</param>
 /// <param name="MoreChipMatches">How many more chip matches exist.</param>

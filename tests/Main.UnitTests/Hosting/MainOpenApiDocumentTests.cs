@@ -487,6 +487,24 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         examples["ChipMatch"]!["value"]!["chipItems"]![0]!["reasons"]![0]!.GetValue<string>().ShouldBe("SameMicrochip");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-031/US-1/S1")]
+    public void Matches_DescribesTheNoPhotoStateAndGivesAnExample()
+    {
+        var operation = Operation("/api/listings/{id}/matches", "get");
+        var examples = operation["responses"]!["200"]!["content"]!["application/json"]!["examples"]!;
+
+        operation["description"]!.GetValue<string>().ShouldContain("NoPhoto");
+        examples["NoPhoto"]!["value"]!["analysisState"]!.GetValue<string>().ShouldBe("NoPhoto");
+        Operation("/api/moderation/listings/{id}/matches", "get")["description"]!.GetValue<string>().ShouldContain("NoPhoto");
+        _document["components"]!["schemas"]!["ListingMatchesResponse"]!["properties"]!["analysisState"]!["description"]!.GetValue<string>().ShouldContain("NoPhoto");
+
+        // The committed contract carries the same text (regenerated after the change).
+        var committed = JsonNode.Parse(File.ReadAllText(ContractFile("openapi", "main.v1.json")))!;
+        committed["components"]!["schemas"]!["ListingMatchesResponse"]!["properties"]!["analysisState"]!["description"]!.GetValue<string>().ShouldContain("NoPhoto");
+        committed["paths"]!["/api/listings/{id}/matches"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["NoPhoto"].ShouldNotBeNull();
+    }
+
     [Theory]
     [Trait("AC", "FEAT-017/US-7/S1")]
     [InlineData("post", "201")]

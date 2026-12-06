@@ -80,6 +80,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     "200",
                     (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
                     ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)),
+                    ("NoPhoto", "The listing has no photo, so no AI suggestions are made until the author adds one", ListingMatches("NoPhoto", withChip: false)),
                     ("AiSuggestions", "The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)", AiSuggestions(hidden: 3, next: 1)),
                     ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", RevealedTier()),
                     ("ContactStates", "Every card of the author's list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received", ContactStates()));
