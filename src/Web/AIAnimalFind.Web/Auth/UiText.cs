@@ -378,6 +378,7 @@ internal static class UiText
     public const string UsersStaffUnknown = "Not possible right now";
     public const string UsersHintEmailNotVerified = "Cannot be promoted until the user opens the verification link we sent (they can ask for a new one after signing in).";
     public const string UsersHintGoogleNotAuthoritative = "Cannot be promoted: this account was created with Google from an address Google does not vouch for (not Gmail and not the organisation's own Google Workspace domain).";
+    public const string UsersSignInCheck = "Make sure the person can sign in to this account before granting a staff role.";
     public const string UsersHintUnknown = "Cannot be promoted right now. Reload the page.";
     public const string UsersChangeInProgress = "Another role change is in progress. Try again.";
     public const string UsersOwnAdminWarning = "You will lose Admin access and be signed out.";

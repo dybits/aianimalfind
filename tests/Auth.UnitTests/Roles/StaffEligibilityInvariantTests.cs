@@ -20,6 +20,23 @@ public sealed partial class StaffEligibilityInvariantTests
         "ConfirmEmailAsync",
     ];
 
+    // Files that may remove Google logins: none today (an erasure deletes the whole account, see EfAccountErasureStore, and is listed on purpose).
+    private static readonly string[] _loginRemovers = ["EfAccountErasureStore.cs"];
+
+    // Files that may assign an email: account creation (register, Google create), the schema migrations that create the columns, and
+    // three types that carry an email of their own (the deletion confirmation row and its migration, the Google token validation DTO),
+    // not the stored email of an account.
+    private static readonly string[] _emailWriters =
+    [
+        "RegisterHandler.cs",
+        "GoogleAccountService.cs",
+        "20261004203705_InitialAuthSchema.cs",
+        "20261031162146_AddDeletionConfirmations.cs",
+        "DeletionConfirmation.cs",
+        "EfDeletionConfirmationStore.cs",
+        "GoogleIdTokenValidationResult.cs",
+    ];
+
     // Writers of GoogleEmailAuthoritative (ADR-0041): only the Google create/link/returning flow.
     private static readonly string[] _authorityWriters = ["GoogleAccountService.cs"];
 
@@ -28,6 +45,7 @@ public sealed partial class StaffEligibilityInvariantTests
     [
         "GoogleAccountService.cs",
         "EmailVerificationService.cs",
+        "20261004203705_InitialAuthSchema.cs", // creates the column (EmailConfirmed = table.Column<bool>), writes no value
     ];
 
     [GeneratedRegex(@"\bEmailConfirmed\s*=\s*true\b")]
@@ -43,6 +61,18 @@ public sealed partial class StaffEligibilityInvariantTests
     [GeneratedRegex(@"SetProperty\([^,)]*\bEmailConfirmed\s*,|\bEmailConfirmed\s*=(?!=)")]
     private static partial Regex ConfirmedAnyWrite();
 
+    // Raw SQL / migrations: [EmailConfirmed] = 1.
+    [GeneratedRegex(@"\[EmailConfirmed\]\s*=\s*1\b")]
+    private static partial Regex BracketedConfirmed();
+
+    // A Google login removed without RemoveLoginAsync: UserLogins.Remove / RemoveRange / ExecuteDelete, or raw DELETE FROM ...UserLogins.
+    [GeneratedRegex(@"UserLogins\s*\.\s*(Remove|RemoveRange)\b|UserLogins\b[^;]*ExecuteDelete|DELETE\s+FROM\s+\[?auth\]?\.\[?UserLogins", RegexOptions.IgnoreCase)]
+    private static partial Regex LoginRemoval();
+
+    // A direct assignment of the stored email (property or bracketed column), not a comparison or an expression-bodied member.
+    [GeneratedRegex(@"(?<![A-Za-z])(Normalized)?Email\s*=(?![=>])|\[(Normalized)?Email\]\s*=(?!=)")]
+    private static partial Regex EmailAssign();
+
     private static IEnumerable<string> AuthSources()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -54,8 +84,7 @@ public sealed partial class StaffEligibilityInvariantTests
         directory.ShouldNotBeNull("The repository root (AIAnimalFind.slnx) was not found.");
         var separator = Path.DirectorySeparatorChar;
         return Directory.EnumerateFiles(Path.Combine(directory.FullName, "src", "Services", "Auth"), "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{separator}obj{separator}") && !path.Contains($"{separator}bin{separator}"))
-            .Where(path => !path.Contains($"{separator}Migrations{separator}"));
+            .Where(path => !path.Contains($"{separator}obj{separator}") && !path.Contains($"{separator}bin{separator}"));
     }
 
     private static List<string> Violations(IEnumerable<(string Name, string Text)> sources)
@@ -65,10 +94,20 @@ public sealed partial class StaffEligibilityInvariantTests
         {
             found.AddRange(_forbiddenCalls.Where(call => text.Contains(call, StringComparison.Ordinal)).Select(call => $"{name}: {call}"));
 
-            var writesConfirmed = ConfirmedTrue().IsMatch(text) || ConfirmedSetter().IsMatch(text) || ConfirmedAnyWrite().IsMatch(text);
+            var writesConfirmed = ConfirmedTrue().IsMatch(text) || ConfirmedSetter().IsMatch(text) || ConfirmedAnyWrite().IsMatch(text) || BracketedConfirmed().IsMatch(text);
             if (writesConfirmed && !_confirmedWriters.Contains(name, StringComparer.Ordinal))
             {
                 found.Add($"{name}: writes EmailConfirmed = true");
+            }
+
+            if (LoginRemoval().IsMatch(text) && !_loginRemovers.Contains(name, StringComparer.Ordinal))
+            {
+                found.Add($"{name}: removes a login");
+            }
+
+            if (EmailAssign().IsMatch(text) && !_emailWriters.Contains(name, StringComparer.Ordinal))
+            {
+                found.Add($"{name}: assigns the stored email");
             }
 
             if (AuthorityWrite().IsMatch(text) && !_authorityWriters.Contains(name, StringComparer.Ordinal))
@@ -107,6 +146,14 @@ public sealed partial class StaffEligibilityInvariantTests
     [InlineData("s => s.SetProperty(u => u.EmailConfirmed, flag)", "Evil.cs: writes EmailConfirmed = true")]
     [InlineData("user.EmailConfirmed = flag;", "Evil.cs: writes EmailConfirmed = true")]
     [InlineData("user.GoogleEmailAuthoritative = true;", "Evil.cs: writes GoogleEmailAuthoritative")]
+    [InlineData("migrationBuilder.Sql(\"UPDATE auth.Users SET [EmailConfirmed] = 1\");", "Evil.cs: writes EmailConfirmed = true")]
+    [InlineData("db.UserLogins.Remove(login);", "Evil.cs: removes a login")]
+    [InlineData("db.UserLogins.RemoveRange(logins);", "Evil.cs: removes a login")]
+    [InlineData("await db.UserLogins.Where(x => x.UserId == id).ExecuteDeleteAsync(ct);", "Evil.cs: removes a login")]
+    [InlineData("migrationBuilder.Sql(\"DELETE FROM auth.UserLogins\");", "Evil.cs: removes a login")]
+    [InlineData("user.Email = other;", "Evil.cs: assigns the stored email")]
+    [InlineData("user.NormalizedEmail = other;", "Evil.cs: assigns the stored email")]
+    [InlineData("migrationBuilder.Sql(\"UPDATE auth.Users SET [Email] = 'x'\");", "Evil.cs: assigns the stored email")]
     public void Scanner_FlagsEachForbiddenPattern_AndAllowsTheKnownWriters(string code, string expected)
     {
         Violations([("Evil.cs", code)]).ShouldBe([expected]);

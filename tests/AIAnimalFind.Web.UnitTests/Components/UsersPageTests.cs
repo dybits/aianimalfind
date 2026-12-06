@@ -342,6 +342,36 @@ public sealed class UsersPageTests : WebTestContext
         cut.Find("[data-not-eligible]").TextContent.ShouldBe(hint);
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-030/SEC-030-01")]
+    [InlineData("Eligible", "Password", true)]
+    [InlineData("Eligible", "Google", false)]
+    [InlineData("EmailNotVerified", "Password", false)]
+    [InlineData("GoogleEmailNotAuthoritative", "Google", false)]
+    public void Row_SignInCheckHint_OnlyForAnEligibleAccountWithAPassword(string state, string method, bool shown)
+    {
+        _list = [Anna() with { StaffEligibility = state, SignInMethods = [method] }];
+
+        var cut = RenderPage();
+
+        cut.FindAll("[data-signin-check]").Count.ShouldBe(shown ? 1 : 0);
+        if (shown)
+        {
+            cut.Find("[data-signin-check]").TextContent.ShouldBe("Make sure the person can sign in to this account before granting a staff role.");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-030/SEC-030-01")]
+    public void Row_SignInCheckHint_NotShownWhenNoGrantIsOffered()
+    {
+        _list = [Anna("Admin") with { SignInMethods = ["Password", "Google"] }];
+
+        var cut = RenderPage();
+
+        cut.FindAll("[data-signin-check]").ShouldBeEmpty();
+    }
+
     [Fact]
     [Trait("AC", "FEAT-030/US-1/S1")]
     public void Row_VerifiedPasswordUser_OffersBothGrantsAndNoHint()

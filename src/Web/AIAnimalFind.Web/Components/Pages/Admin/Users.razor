@@ -103,6 +103,11 @@
                         }
                     </div>
 
+                    @if (staff == StaffState.Eligible && HasPassword(user) && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
+                    {
+                        <p class="hint" data-signin-check>@UiText.UsersSignInCheck</p>
+                    }
+
                     @if (staff != StaffState.Eligible && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
                     {
                         <p class="hint" data-not-eligible>@StaffEligibilityView.Hint(staff)</p>
@@ -335,6 +340,8 @@
         Guid.TryParse(HttpContext?.User.FindFirst(SessionCookie.SubjectClaim)?.Value, out var caller) && caller == userId;
 
     private bool IsOwn(UserSummaryWire user) => IsCaller(user.Id);
+
+    private static bool HasPassword(UserSummaryWire user) => (user.SignInMethods ?? []).Contains("password", StringComparer.OrdinalIgnoreCase);
 
     private static bool Holds(UserSummaryWire user, string role) => (user.Roles ?? []).Contains(role, StringComparer.Ordinal);
 
