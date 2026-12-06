@@ -35,10 +35,17 @@ internal sealed class InMemoryRoleMembershipRepository(UserManager<AppUser> user
     public Task<int> CountUsersInRoleAsync(string role, CancellationToken cancellationToken) =>
         Task.FromResult(store.Users.Count(user => store.RolesOf(user.Id).Contains(role)));
 
-    public Task<bool> IsEligibleForStaffRoleAsync(Guid userId, CancellationToken cancellationToken) =>
-        Task.FromResult(
-            store.Users.FirstOrDefault(user => user.Id == userId) is { GoogleEmailAuthoritative: true }
-            && store.LoginsOf(userId).Any(login => login.Provider == GoogleAccountService.LoginProvider));
+    public Task<StaffEligibility> GetStaffEligibilityAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = store.Users.FirstOrDefault(candidate => candidate.Id == userId);
+        return Task.FromResult(
+            user is null
+                ? StaffEligibility.EmailNotVerified
+                : StaffEligibilityRule.Evaluate(
+                    user.EmailConfirmed,
+                    store.LoginsOf(userId).Any(login => login.Provider == GoogleAccountService.LoginProvider),
+                    user.GoogleEmailAuthoritative));
+    }
 
     public async Task AddToRoleAsync(Guid userId, string role, CancellationToken cancellationToken)
     {

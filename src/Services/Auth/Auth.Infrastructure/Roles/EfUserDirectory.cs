@@ -38,7 +38,7 @@ internal sealed class EfUserDirectory(AuthDbContext db, ILookupNormalizer normal
                 row.Id,
                 row.Email,
                 RoleNames.InCanonicalOrder(rolesByUser[row.Id]),
-                EmailProvenByGoogle: row.GoogleEmailAuthoritative && row.HasGoogleLogin,
+                StaffEligibilityRule.Evaluate(row.EmailConfirmed, row.HasGoogleLogin, row.GoogleEmailAuthoritative),
                 row.HasPassword,
                 row.HasGoogleLogin,
                 row.CreatedAt))
@@ -78,11 +78,12 @@ internal sealed class EfUserDirectory(AuthDbContext db, ILookupNormalizer normal
             .Select(user => new Row(
                 user.Id,
                 user.Email ?? string.Empty,
+                user.EmailConfirmed,
                 user.GoogleEmailAuthoritative,
                 user.PasswordHash != null,
                 db.UserLogins.Any(login => login.UserId == user.Id && login.LoginProvider == GoogleAccountService.LoginProvider),
                 user.CreatedAt));
 
     /// <summary>The columns read for a listed user. No hash, stamp, lockout or token column is among them.</summary>
-    internal sealed record Row(Guid Id, string Email, bool GoogleEmailAuthoritative, bool HasPassword, bool HasGoogleLogin, DateTimeOffset CreatedAt);
+    internal sealed record Row(Guid Id, string Email, bool EmailConfirmed, bool GoogleEmailAuthoritative, bool HasPassword, bool HasGoogleLogin, DateTimeOffset CreatedAt);
 }

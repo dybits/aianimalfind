@@ -187,7 +187,7 @@ public sealed class RoleSemanticsTests : IDisposable
 
         var refused = await GrantAsync(admin, passwordUser.Id, "Moderator");
 
-        refused.Result.ShouldBeOfType<ProblemHttpResult>().ProblemDetails.Detail.ShouldBe("The user has not verified their email with Google.");
+        refused.Result.ShouldBeOfType<ProblemHttpResult>().ProblemDetails.Detail.ShouldBe("The user's email address is not proven: it must be verified with the link we sent, or come from a Google sign-in that Google vouches for.");
         _flow.Identity.Store.RolesOf(passwordUser.Id).ShouldBe([RoleNames.User]);
         _flow.Audit.AuditRecords.Select(record => record.Id.Id).ShouldContain(1503);
     }

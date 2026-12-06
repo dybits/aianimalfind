@@ -13,7 +13,7 @@ namespace Auth.Infrastructure.Roles;
 /// <item>the target exists, else <see cref="RoleChangeOutcome.NotFound"/>;</item>
 /// <item>idempotence: granting a held role or revoking a missing one is a no-op, nothing is written;</item>
 /// <item>revoking Admin while only one Admin exists is <see cref="RoleChangeOutcome.LastAdmin"/> (also for the Admin themselves);</item>
-/// <item>granting needs an eligible target (Google login from an authoritative email), else <see cref="RoleChangeOutcome.NotEligible"/>;</item>
+/// <item>granting needs a target with a proven email (ADR-0041), else <see cref="RoleChangeOutcome.NotEligible"/>;</item>
 /// <item>apply: a grant adds the role only; a revoke removes it, changes the target's security stamp and revokes every active session of the target.</item>
 /// </list>
 /// The commit happens only for an applied change. Auditing is the caller's job and happens after the commit, so a failing audit sink
@@ -84,9 +84,10 @@ public sealed class RoleManagementService(
 
         if (grant)
         {
-            if (!await roles.IsEligibleForStaffRoleAsync(targetId, cancellationToken))
+            var eligibility = await roles.GetStaffEligibilityAsync(targetId, cancellationToken);
+            if (eligibility != StaffEligibility.Eligible)
             {
-                return RoleChangeResult.NotEligible(target.Email);
+                return RoleChangeResult.NotEligible(target.Email, eligibility);
             }
 
             await roles.AddToRoleAsync(targetId, role, cancellationToken);

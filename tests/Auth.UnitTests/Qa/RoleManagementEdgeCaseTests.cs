@@ -191,7 +191,7 @@ public sealed class RoleManagementEdgeCaseTests : IDisposable
         h.Roles.Setup(r => r.GetRolesAsync(TestPrincipals.AdminId, It.IsAny<CancellationToken>())).ReturnsAsync([RoleNames.User, RoleNames.Admin]);
         h.Roles.Setup(r => r.FindMemberAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(new RoleMember(_target, "old@gmail.com"));
         h.Roles.Setup(r => r.GetRolesAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync([RoleNames.User]);
-        h.Roles.Setup(r => r.IsEligibleForStaffRoleAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(() => eligible);
+        h.Roles.Setup(r => r.GetStaffEligibilityAsync(_target, It.IsAny<CancellationToken>())).ReturnsAsync(() => eligible ? StaffEligibility.Eligible : StaffEligibility.EmailNotVerified);
         h.Roles.Setup(r => r.AddToRoleAsync(_target, RoleNames.Moderator, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
         var before = await h.Service.GrantAsync(TestPrincipals.AdminId, _target, RoleNames.Moderator, Token);
@@ -216,7 +216,7 @@ public sealed class RoleManagementEdgeCaseTests : IDisposable
         var result = await h.Service.GrantAsync(TestPrincipals.AdminId, _target, RoleNames.Moderator, Token);
 
         result.Outcome.ShouldBe(RoleChangeOutcome.NoOp);
-        h.Roles.Verify(r => r.IsEligibleForStaffRoleAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Roles.Verify(r => r.GetStaffEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class RoleManagementEdgeCaseTests : IDisposable
         var result = await h.Service.RevokeAsync(TestPrincipals.AdminId, _target, RoleNames.Admin, Token);
 
         result.Outcome.ShouldBe(RoleChangeOutcome.Applied);
-        h.Roles.Verify(r => r.IsEligibleForStaffRoleAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Roles.Verify(r => r.GetStaffEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -626,7 +626,7 @@ public sealed class RoleManagementEdgeCaseTests : IDisposable
             RoleChangeResult.Forbidden(),
             RoleChangeResult.NotFound(),
             RoleChangeResult.LastAdmin(email),
-            RoleChangeResult.NotEligible(email),
+            RoleChangeResult.NotEligible(email, StaffEligibility.EmailNotVerified),
             RoleChangeResult.LockTimeout(),
         ];
 

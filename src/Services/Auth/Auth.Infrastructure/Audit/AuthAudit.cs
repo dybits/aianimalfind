@@ -1,6 +1,7 @@
 using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
 using Auth.Infrastructure.Google;
+using Auth.Infrastructure.Roles;
 using Microsoft.Extensions.Logging;
 
 namespace Auth.Infrastructure.Audit;
@@ -225,7 +226,7 @@ public sealed partial class AuthAudit
     /// 1503: a role change was refused. The role name is written only when it is a real role: an invalid name is user input and is
     /// never logged (<paramref name="role"/> is ignored for <see cref="RoleRefusalReason.InvalidRole"/>).
     /// </summary>
-    public void RoleChangeRefused(RoleOperation operation, RoleRefusalReason reason, Guid actorId, Guid? targetId, string? targetEmail, string? role) =>
+    public void RoleChangeRefused(RoleOperation operation, RoleRefusalReason reason, Guid actorId, Guid? targetId, string? targetEmail, string? role, StaffEligibility? eligibility = null) =>
         Write(1503, () =>
         {
             _metrics.RoleChange(MetricName(operation), "refused");
@@ -235,6 +236,7 @@ public sealed partial class AuthAudit
                     _logger,
                     operation,
                     reason,
+                    reason == RoleRefusalReason.NotEligible && eligibility is { } state ? state.ToString() : "-",
                     actorId,
                     targetId,
                     EmailMasker.Mask(targetEmail),
@@ -515,8 +517,8 @@ public sealed partial class AuthAudit
     [LoggerMessage(EventId = 1502, Level = LogLevel.Warning, Message = "Role revoked. ActorId={ActorId} TargetId={TargetId} MaskedEmail={MaskedEmail} Role={Role} SessionsRevoked={SessionsRevoked} ClientIp={ClientIp}")]
     private static partial void LogRoleRevoked(ILogger logger, Guid actorId, Guid targetId, string maskedEmail, string role, int sessionsRevoked, string clientIp);
 
-    [LoggerMessage(EventId = 1503, Level = LogLevel.Warning, Message = "Role change refused. Operation={Operation} Reason={Reason} ActorId={ActorId} TargetId={TargetId} MaskedEmail={MaskedEmail} Role={Role} ClientIp={ClientIp}")]
-    private static partial void LogRoleChangeRefused(ILogger logger, RoleOperation operation, RoleRefusalReason reason, Guid actorId, Guid? targetId, string maskedEmail, string role, string clientIp);
+    [LoggerMessage(EventId = 1503, Level = LogLevel.Warning, Message = "Role change refused. Operation={Operation} Reason={Reason} Eligibility={Eligibility} ActorId={ActorId} TargetId={TargetId} MaskedEmail={MaskedEmail} Role={Role} ClientIp={ClientIp}")]
+    private static partial void LogRoleChangeRefused(ILogger logger, RoleOperation operation, RoleRefusalReason reason, string eligibility, Guid actorId, Guid? targetId, string maskedEmail, string role, string clientIp);
 
     [LoggerMessage(EventId = 1504, Level = LogLevel.Warning, Message = "Role management denied: the caller is not an Admin. Operation={Operation} ActorId={ActorId} TargetId={TargetId} Role={Role} ClientIp={ClientIp}")]
     private static partial void LogRoleManagementDenied(ILogger logger, RoleOperation operation, Guid? actorId, Guid? targetId, string role, string clientIp);

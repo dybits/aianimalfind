@@ -13,9 +13,9 @@ namespace AIAnimalFind.Web.UnitTests.Auth.Users;
 public sealed class AuthUsersClientTests
 {
     private const string PageJson = """
-        {"items":[{"id":"5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","email":"anna.k@gmail.com","roles":["User","Moderator"],"emailProvenByGoogle":true,
+        {"items":[{"id":"5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","email":"anna.k@gmail.com","roles":["User","Moderator"],"staffEligibility":"Eligible",
           "signInMethods":["Google"],"createdAt":"2026-10-01T10:00:00+00:00"},
-         {"id":"6f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","email":"pavel@example.com","roles":["User"],"emailProvenByGoogle":false,
+         {"id":"6f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","email":"pavel@example.com","roles":["User"],"staffEligibility":"EmailNotVerified",
           "signInMethods":["Password"],"createdAt":"2026-10-02T10:00:00+00:00"}],
          "page":1,"pageSize":20,"total":2}
         """;
@@ -57,8 +57,8 @@ public sealed class AuthUsersClientTests
         result.Value.Total.ShouldBe(2);
         result.Value.Items![0].Email.ShouldBe("anna.k@gmail.com");
         result.Value.Items[0].Roles.ShouldBe(["User", "Moderator"]);
-        result.Value.Items[0].EmailProvenByGoogle.ShouldBeTrue();
-        result.Value.Items[1].EmailProvenByGoogle.ShouldBeFalse();
+        result.Value.Items[0].StaffEligibility.ShouldBe("Eligible");
+        result.Value.Items[1].StaffEligibility.ShouldBe("EmailNotVerified");
         result.Value.Items[1].SignInMethods.ShouldBe(["Password"]);
         result.Value.Items[0].CreatedAt.ShouldBe(new DateTimeOffset(2026, 10, 1, 10, 0, 0, TimeSpan.Zero));
     }
@@ -376,6 +376,19 @@ public sealed class AuthUsersClientTests
 
         page.Items.ShouldBeNull();
         page.Total.ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    public async Task List_OldAuthWithoutStaffEligibility_OrAnUnknownValue_IsReadAsNotEligible()
+    {
+        const string json = """{"items":[{"id":"5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","email":"a@b.c","roles":["User"],"emailProvenByGoogle":true,"signInMethods":["Google"],"createdAt":"2026-10-01T10:00:00+00:00"},{"id":"6f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10","email":"d@e.f","roles":["User"],"staffEligibility":"FromTheFuture","signInMethods":["Password"],"createdAt":"2026-10-01T10:00:00+00:00"}],"page":1,"pageSize":20,"total":2}""";
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, json);
+
+        var items = (await Create(handler).ListAsync(null, null, 1, 20, Ct)).Value.Items!;
+
+        items[0].StaffEligibility.ShouldBeNull();
+        items.Select(StaffEligibilityView.Of).ShouldAllBe(state => state == StaffState.Unknown);
     }
 
     [Fact]

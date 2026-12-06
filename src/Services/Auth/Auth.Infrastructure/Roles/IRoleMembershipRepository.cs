@@ -30,10 +30,11 @@ public interface IRoleMembershipRepository
     Task<int> CountUsersInRoleAsync(string role, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Whether the account may be granted Moderator or Admin (D3, SEC-F3-02): it has a Google login <b>and</b> that login came
-    /// from an authoritative email (Gmail or a matching Workspace domain), the same rule as linking and the bootstrap.
+    /// Whether the account may be granted Moderator or Admin (ADR-0041): its email is proven, i.e. confirmed and, when it has a
+    /// Google login, that login came from an authoritative email. A missing account is <see cref="StaffEligibility.EmailNotVerified"/>
+    /// (fail closed).
     /// </summary>
-    Task<bool> IsEligibleForStaffRoleAsync(Guid userId, CancellationToken cancellationToken);
+    Task<StaffEligibility> GetStaffEligibilityAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Adds the role to the account. The caller has checked that the account does not hold it.</summary>
     Task AddToRoleAsync(Guid userId, string role, CancellationToken cancellationToken);

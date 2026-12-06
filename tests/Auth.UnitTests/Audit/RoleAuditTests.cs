@@ -1,4 +1,5 @@
 using Auth.Infrastructure.Audit;
+using Auth.Infrastructure.Roles;
 using Auth.UnitTests.TestSupport;
 using Microsoft.Extensions.Logging;
 
@@ -64,9 +65,24 @@ public sealed class RoleAuditTests : IDisposable
         record.Id.Id.ShouldBe(1503);
         record.Level.ShouldBe(LogLevel.Warning);
         record.Message.ShouldContain($"Reason={reason}");
+        record.Message.ShouldContain("Eligibility=-");
         record.Message.ShouldContain("Operation=Revoke");
         record.Message.ShouldContain("Role=Admin");
         record.Message.ShouldContain("b***@gmail.com");
+        record.Message.ShouldNotContain(Email);
+    }
+
+    [Theory]
+    [InlineData(StaffEligibility.EmailNotVerified)]
+    [InlineData(StaffEligibility.GoogleEmailNotAuthoritative)]
+    [Trait("AC", "FEAT-030/NFR-Audit")]
+    public void RoleChangeRefused_NotEligible_CarriesTheEligibilityAndNoClearEmail(StaffEligibility eligibility)
+    {
+        _harness.Audit.RoleChangeRefused(RoleOperation.Grant, RoleRefusalReason.NotEligible, _actor, _target, Email, "Moderator", eligibility);
+
+        var record = _harness.AuditRecords.ShouldHaveSingleItem();
+        record.Message.ShouldContain("Reason=NotEligible");
+        record.Message.ShouldContain($"Eligibility={eligibility}");
         record.Message.ShouldNotContain(Email);
     }
 
