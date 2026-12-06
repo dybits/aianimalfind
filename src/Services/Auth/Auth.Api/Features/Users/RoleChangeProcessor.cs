@@ -83,7 +83,7 @@ internal sealed class RoleChangeProcessor(IRoleManagementService roles, AuthAudi
                 return Problems.LastAdmin();
 
             case RoleChangeOutcome.NotEligible:
-                audit.RoleChangeRefused(operation, RoleRefusalReason.NotEligible, actorId, targetId, result.TargetEmail, role);
+                audit.RoleChangeRefused(operation, RoleRefusalReason.NotEligible, actorId, targetId, result.TargetEmail, role, result.Eligibility);
                 return Problems.RoleNotEligible();
 
             case RoleChangeOutcome.LockTimeout:

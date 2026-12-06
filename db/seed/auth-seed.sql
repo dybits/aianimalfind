@@ -50,7 +50,7 @@ VALUES
     (@mia, @roleUser), (@mia, @roleModerator),
     (@adam, @roleUser), (@adam, @roleAdmin);
 
--- Staff accounts also have a Google identity (a staff role requires a verified Google e-mail).
+-- Staff accounts also have a Google identity (a staff role needs a proven e-mail, ADR-0041: here Google-verified; a password account would need the verification link).
 INSERT INTO auth.UserLogins (LoginProvider, ProviderKey, ProviderDisplayName, UserId)
 VALUES
     (N'Google', N'seed-google-subject-000000000004', N'Google', @mia),

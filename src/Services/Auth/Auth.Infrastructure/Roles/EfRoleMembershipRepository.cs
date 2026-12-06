@@ -47,8 +47,13 @@ internal sealed class EfRoleMembershipRepository(AuthDbContext db) : IRoleMember
     public Task<int> CountUsersInRoleAsync(string role, CancellationToken cancellationToken) =>
         MembersOf(role).CountAsync(cancellationToken);
 
-    public Task<bool> IsEligibleForStaffRoleAsync(Guid userId, CancellationToken cancellationToken) =>
-        EligibleAccounts(userId).AnyAsync(cancellationToken);
+    public async Task<StaffEligibility> GetStaffEligibilityAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var facts = await EligibilityFacts(userId).FirstOrDefaultAsync(cancellationToken);
+        return facts is null
+            ? StaffEligibility.EmailNotVerified
+            : StaffEligibilityRule.Evaluate(facts.EmailConfirmed, facts.HasGoogleLogin, facts.GoogleEmailAuthoritative);
+    }
 
     public async Task AddToRoleAsync(Guid userId, string role, CancellationToken cancellationToken)
     {
@@ -94,14 +99,18 @@ internal sealed class EfRoleMembershipRepository(AuthDbContext db) : IRoleMember
             .AsNoTracking()
             .Join(db.Roles.Where(candidate => candidate.Name == role), link => link.RoleId, candidate => candidate.Id, (link, _) => link.UserId);
 
-    /// <summary>The account (zero or one row) when it has a Google login and that login came from an authoritative email.</summary>
-    internal IQueryable<Guid> EligibleAccounts(Guid userId) =>
+    /// <summary>The three facts of the staff-eligibility rule for one account (zero or one row).</summary>
+    internal IQueryable<EligibilityRow> EligibilityFacts(Guid userId) =>
         db.Users
             .AsNoTracking()
-            .Where(user => user.Id == userId
-                && user.GoogleEmailAuthoritative
-                && db.UserLogins.Any(login => login.UserId == user.Id && login.LoginProvider == GoogleAccountService.LoginProvider))
-            .Select(user => user.Id);
+            .Where(user => user.Id == userId)
+            .Select(user => new EligibilityRow(
+                user.EmailConfirmed,
+                user.GoogleEmailAuthoritative,
+                db.UserLogins.Any(login => login.UserId == user.Id && login.LoginProvider == GoogleAccountService.LoginProvider)));
+
+    /// <summary>The columns the staff-eligibility rule reads.</summary>
+    internal sealed record EligibilityRow(bool EmailConfirmed, bool GoogleEmailAuthoritative, bool HasGoogleLogin);
 
     private async Task<Guid> RoleIdAsync(string role, CancellationToken cancellationToken) =>
         await db.Roles

@@ -18,7 +18,7 @@ public enum RoleChangeOutcome
     /// <summary>The revoke would remove the last Admin. Nothing changed.</summary>
     LastAdmin,
 
-    /// <summary>The target account has no authoritative Google email (D3, SEC-F3-02). Nothing changed.</summary>
+    /// <summary>The target account's email is not proven (ADR-0041: not verified, or a non-authoritative Google email). Nothing changed.</summary>
     NotEligible,
 
     /// <summary>Another role change held the application lock for more than 5 seconds. Nothing changed; try again.</summary>
@@ -41,6 +41,9 @@ public sealed record RoleChangeResult
 
     /// <summary>The stored email of the target, for the masked audit entry (null when the target is unknown).</summary>
     public string? TargetEmail { get; private init; }
+
+    /// <summary>Why a grant was refused as <see cref="RoleChangeOutcome.NotEligible"/>; <see langword="null"/> for every other outcome.</summary>
+    public StaffEligibility? Eligibility { get; private init; }
 
     /// <summary>How many refresh sessions the revoke ended (only for an applied revoke).</summary>
     public int SessionsRevoked { get; private init; }
@@ -65,7 +68,8 @@ public sealed record RoleChangeResult
     public static RoleChangeResult LastAdmin(string? targetEmail) => new(RoleChangeOutcome.LastAdmin) { TargetEmail = targetEmail };
 
     /// <summary>The target is not eligible for a staff role.</summary>
-    public static RoleChangeResult NotEligible(string? targetEmail) => new(RoleChangeOutcome.NotEligible) { TargetEmail = targetEmail };
+    public static RoleChangeResult NotEligible(string? targetEmail, StaffEligibility eligibility) =>
+        new(RoleChangeOutcome.NotEligible) { TargetEmail = targetEmail, Eligibility = eligibility };
 
     /// <summary>The role lock timed out.</summary>
     public static RoleChangeResult LockTimeout() => new(RoleChangeOutcome.LockTimeout);

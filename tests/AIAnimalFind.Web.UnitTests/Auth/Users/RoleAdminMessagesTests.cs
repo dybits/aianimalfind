@@ -12,7 +12,7 @@ public sealed class RoleAdminMessagesTests
     [Trait("AC", "FEAT-009/US-1/S5")]
     [Trait("AC", "FEAT-009/US-1/S7")]
     [InlineData("last-admin", "The last Admin cannot be removed.")]
-    [InlineData("role-not-eligible", "Cannot be promoted: the email has not been verified with Google. The user must sign in with Google once.")]
+    [InlineData("role-not-eligible", "This user cannot be promoted: their e-mail address is not proven. The list has been reloaded.")]
     [InlineData("role-change-in-progress", "Another role change is in progress. Try again.")]
     public void Map_409_KnownCodes_HaveTheirText_AndReloadTheList(string code, string text)
     {

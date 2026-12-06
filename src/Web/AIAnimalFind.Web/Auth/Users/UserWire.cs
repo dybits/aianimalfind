@@ -4,14 +4,14 @@ namespace AIAnimalFind.Web.Auth.Users;
 /// <param name="Id">The user id.</param>
 /// <param name="Email">The email address (shown to Admins only).</param>
 /// <param name="Roles">The held roles.</param>
-/// <param name="EmailProvenByGoogle">True when Google proved the email (the rule for Moderator and Admin).</param>
+/// <param name="StaffEligibility">Whether the email is proven for Moderator and Admin: <c>Eligible</c>, <c>EmailNotVerified</c> or <c>GoogleEmailNotAuthoritative</c> (read through <see cref="StaffEligibilityView"/>; missing or unknown means not eligible).</param>
 /// <param name="SignInMethods">How the user signs in (for example Password, Google).</param>
 /// <param name="CreatedAt">When the account was created.</param>
 internal sealed record UserSummaryWire(
     Guid Id,
     string? Email,
     string[]? Roles,
-    bool EmailProvenByGoogle,
+    string? StaffEligibility,
     string[]? SignInMethods,
     DateTimeOffset CreatedAt);
 

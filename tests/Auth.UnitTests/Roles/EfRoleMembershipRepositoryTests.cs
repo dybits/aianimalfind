@@ -33,12 +33,13 @@ public sealed class EfRoleMembershipRepositoryTests : IDisposable
     }
 
     [Fact]
-    [Trait("AC", "FEAT-003/US-5/S6")]
-    public void EligibleAccounts_RequiresAGoogleLoginAndTheAuthoritativeRecord()
+    [Trait("AC", "FEAT-030/US-1/S1")]
+    public void EligibilityFacts_ReadsTheConfirmedFlagTheAuthorityAndAGoogleLogin()
     {
-        var sql = new EfRoleMembershipRepository(_db).EligibleAccounts(Guid.NewGuid()).ToQueryString();
+        var sql = new EfRoleMembershipRepository(_db).EligibilityFacts(Guid.NewGuid()).ToQueryString();
 
-        sql.ShouldContain("[GoogleEmailAuthoritative] = CAST(1 AS bit)");
+        sql.ShouldContain("[EmailConfirmed]");
+        sql.ShouldContain("[GoogleEmailAuthoritative]");
         sql.ShouldContain("EXISTS");
         sql.ShouldContain("[auth].[UserLogins]");
         sql.ShouldContain("[LoginProvider] = N'Google'");

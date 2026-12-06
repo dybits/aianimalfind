@@ -29,7 +29,7 @@ internal static class Problems
     internal const string NotFoundType = "https://tools.ietf.org/html/rfc9110#section-15.5.5";
     internal const string UserNotFoundDetail = "User not found.";
     internal const string LastAdminDetail = "The last Admin cannot be removed.";
-    internal const string RoleNotEligibleDetail = "The user has not verified their email with Google.";
+    internal const string RoleNotEligibleDetail = "The user's email address is not proven: it must be verified with the link we sent, or come from a Google sign-in that Google vouches for.";
     internal const string RoleChangeInProgressDetail = "Another role change is in progress. Try again.";
     internal const string InvalidRoleMessage = "Role must be Moderator or Admin.";
     internal const string LastAdminType = "https://aianimalfind.dev/problems/last-admin";
@@ -135,7 +135,7 @@ internal static class Problems
         detail: LastAdminDetail,
         type: LastAdminType);
 
-    /// <summary>Moderator and Admin need an account whose Google login came from an authoritative email (D3).</summary>
+    /// <summary>Moderator and Admin need an account whose email is proven (ADR-0041).</summary>
     public static ProblemHttpResult RoleNotEligible() => TypedResults.Problem(
         statusCode: StatusCodes.Status409Conflict,
         title: "Conflict",

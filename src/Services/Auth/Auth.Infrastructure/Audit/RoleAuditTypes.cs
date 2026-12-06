@@ -19,7 +19,7 @@ public enum RoleRefusalReason
     /// <summary>The revoke would remove the last Admin.</summary>
     LastAdmin,
 
-    /// <summary>The target has no authoritative Google email (D3).</summary>
+    /// <summary>The target's email is not proven (ADR-0041): not verified, or a Google email Google does not vouch for. The audit entry names which.</summary>
     NotEligible,
 
     /// <summary>The role name is not exactly Moderator or Admin (the invalid text is never logged).</summary>

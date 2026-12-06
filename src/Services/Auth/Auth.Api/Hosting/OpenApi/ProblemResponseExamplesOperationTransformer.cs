@@ -270,7 +270,7 @@ internal sealed class ProblemResponseExamplesOperationTransformer : IOpenApiOper
             Problem(404, "Not Found", Problems.NotFoundType, Problems.UserNotFoundDetail)),
         "409" when operationId is GrantRoleEndpoint.Name => (
             "RoleNotEligible",
-            "The user has no Google login from an authoritative email",
+            "The user's email address is not proven",
             Problem(409, "Conflict", Problems.RoleNotEligibleType, Problems.RoleNotEligibleDetail)),
         "409" when operationId is RevokeRoleEndpoint.Name => (
             "LastAdmin",

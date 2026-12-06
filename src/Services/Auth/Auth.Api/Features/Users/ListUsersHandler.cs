@@ -42,7 +42,7 @@ internal sealed class ListUsersHandler(IUserDirectory directory, AuthAudit audit
                 user.Id,
                 user.Email,
                 RoleNames.InCanonicalOrder(user.Roles),
-                user.EmailProvenByGoogle,
+                user.StaffEligibility,
                 SignInMethods(user),
                 user.CreatedAt))
             .ToList();
