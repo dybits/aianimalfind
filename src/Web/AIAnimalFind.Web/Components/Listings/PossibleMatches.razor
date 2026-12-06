@@ -72,7 +72,13 @@
 
         @if (UiText.AnalysisStateText(_matches.AnalysisState) is { } stateText)
         {
-            <p class="notice" role="status" data-analysis-state="@_matches.AnalysisState">@stateText</p>
+            <p class="notice" role="status" data-analysis-state="@_matches.AnalysisState">
+                @stateText
+                @if (_matches.AnalysisState == "NoPhoto")
+                {
+                    <a class="add-photo" href="/listings/@ListingId.ToString("D")/edit#photos" data-add-photo>@UiText.AddPhotoLink</a>
+                }
+            </p>
         }
 
         @if (_matches.Notice == "DifferentAnimalPhoto")

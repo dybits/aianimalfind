@@ -580,6 +580,8 @@ internal static class UiText
     public const string AnalysisDisabled = "AI suggestions are switched off for now.";
     public const string AnalysisNotStartedChipMatch = "A listing with the same microchip was found. AI photo analysis is not started.";
     public const string AnalysisUnavailable = "AI suggestions are not available right now.";
+    public const string AnalysisNoPhoto = "Add a photo so we can look for matches.";
+    public const string AddPhotoLink = "Add a photo";
     public const string DifferentAnimalNotice = "One of your photos seems to show a different animal and is not used.";
 
     /// <summary>"and 3 more" under the cards of the redirect page.</summary>
@@ -631,7 +633,8 @@ internal static class UiText
         "Failed" => AnalysisFailed,
         "Disabled" => AnalysisDisabled,
         "NotStartedChipMatch" => AnalysisNotStartedChipMatch,
+        "NoPhoto" => AnalysisNoPhoto,
         "Unavailable" => AnalysisUnavailable,
-        _ => AnalysisPending,
+        _ => AnalysisUnavailable,
     };
 }
