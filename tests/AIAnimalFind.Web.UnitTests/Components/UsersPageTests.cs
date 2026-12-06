@@ -51,16 +51,16 @@ public sealed class UsersPageTests : WebTestContext
     private int AdminCount() => _list.Count(u => (u.Roles ?? []).Contains("Admin"));
 
     private static UserSummaryWire Anna(params string[] roles) =>
-        new(_anna, "anna.k@gmail.com", roles.Length == 0 ? ["User"] : ["User", .. roles], true, ["Google"], new DateTimeOffset(2026, 10, 1, 10, 0, 0, TimeSpan.Zero));
+        new(_anna, "anna.k@gmail.com", roles.Length == 0 ? ["User"] : ["User", .. roles], "Eligible", ["Google"], new DateTimeOffset(2026, 10, 1, 10, 0, 0, TimeSpan.Zero));
 
     private static UserSummaryWire Pavel() =>
-        new(_pavel, "pavel@example.com", ["User"], false, ["Password"], new DateTimeOffset(2026, 10, 2, 10, 0, 0, TimeSpan.Zero));
+        new(_pavel, "pavel@example.com", ["User"], "EmailNotVerified", ["Password"], new DateTimeOffset(2026, 10, 2, 10, 0, 0, TimeSpan.Zero));
 
     private static UserSummaryWire Mark(params string[] roles) =>
-        new(_mark, "mark@gmail.com", ["User", .. roles], true, ["Google"], new DateTimeOffset(2026, 10, 3, 10, 0, 0, TimeSpan.Zero));
+        new(_mark, "mark@gmail.com", ["User", .. roles], "Eligible", ["Google"], new DateTimeOffset(2026, 10, 3, 10, 0, 0, TimeSpan.Zero));
 
     private static UserSummaryWire Me(params string[] roles) =>
-        new(_me, "admin@example.com", ["User", .. roles], true, ["Google"], new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero));
+        new(_me, "admin@example.com", ["User", .. roles], "Eligible", ["Google"], new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero));
 
     private static UsersFailure Failure(int status, string? code = null, TimeSpan? retryAfter = null) => new(status, code, retryAfter, null, null);
 
@@ -123,9 +123,12 @@ public sealed class UsersPageTests : WebTestContext
         cards[0].QuerySelector("[data-user-email]")!.TextContent.ShouldBe("anna.k@gmail.com");
         cards[0].QuerySelector("[data-user-roles]")!.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ShouldBe(["User", "Moderator"]);
         cards[0].QuerySelector("[data-user-methods]")!.TextContent.ShouldBe("Google");
-        cards[0].QuerySelector("[data-user-google]")!.TextContent.ShouldBe("yes");
+        cards[0].QuerySelector("[data-user-eligibility]")!.GetAttribute("data-user-eligibility").ShouldBe("Eligible");
+        cards[0].QuerySelector("[data-user-eligibility]")!.TextContent.ShouldBe("Can be granted");
         cards[0].TextContent.ShouldContain("1 October 2026");
-        cards[1].QuerySelector("[data-user-google]")!.TextContent.ShouldBe("no");
+        cards[1].QuerySelector("[data-user-eligibility]")!.GetAttribute("data-user-eligibility").ShouldBe("EmailNotVerified");
+        cards[1].QuerySelector("[data-user-eligibility]")!.TextContent.ShouldBe("Not possible: e-mail not verified");
+        cards[0].TextContent.ShouldContain("Staff roles");
         cards[1].QuerySelector("[data-user-methods]")!.TextContent.ShouldBe("Password");
         cut.Find("[data-users-total]").TextContent.ShouldBe("2 users");
         _users.Verify(u => u.ListAsync("anna", null, 1, 20, Any), Times.Once);
@@ -309,14 +312,47 @@ public sealed class UsersPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-009/US-1/S7")]
-    public void Row_PasswordOnlyUser_HasNoGrantButtons_AndTheExplanation()
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    public void Row_UnverifiedPasswordUser_HasNoGrantButtons_AndTheVerificationHint()
     {
         _list = [Pavel()];
 
         var cut = RenderPage();
 
         cut.FindAll("[data-action]").ShouldBeEmpty();
-        cut.Find("[data-not-eligible]").TextContent.ShouldBe("Cannot be promoted: the email has not been verified with Google. The user must sign in with Google once.");
+        cut.Find("[data-user-eligibility]").GetAttribute("data-user-eligibility").ShouldBe("EmailNotVerified");
+        cut.Find("[data-not-eligible]").TextContent.ShouldBe("Cannot be promoted until the user opens the verification link we sent (they can ask for a new one after signing in).");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-030/US-1/S4")]
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    [InlineData("GoogleEmailNotAuthoritative", "Not possible: Google does not vouch for this address", "Cannot be promoted: this account was created with Google from an address Google does not vouch for (not Gmail and not the organisation's own Google Workspace domain).")]
+    [InlineData("SomethingNew", "Not possible right now", "Cannot be promoted right now. Reload the page.")]
+    [InlineData(null, "Not possible right now", "Cannot be promoted right now. Reload the page.")]
+    public void Row_NonAuthoritativeOrUnknownState_HasNoGrantButtons_AndItsOwnText(string? state, string label, string hint)
+    {
+        _list = [Pavel() with { StaffEligibility = state }];
+
+        var cut = RenderPage();
+
+        cut.FindAll("[data-action]").ShouldBeEmpty();
+        cut.Find("[data-user-eligibility]").TextContent.ShouldBe(label);
+        cut.Find("[data-user-eligibility]").GetAttribute("data-user-eligibility").ShouldBe(state is null or "SomethingNew" ? "Unknown" : state);
+        cut.Find("[data-not-eligible]").TextContent.ShouldBe(hint);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-030/US-1/S1")]
+    public void Row_VerifiedPasswordUser_OffersBothGrantsAndNoHint()
+    {
+        _list = [Anna() with { SignInMethods = ["Password"] }];
+
+        var cut = RenderPage();
+
+        cut.FindAll("[data-action]").Select(a => a.GetAttribute("data-action")).ShouldBe(["grant-Moderator", "grant-Admin"]);
+        cut.FindAll("[data-not-eligible]").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain("data-user-google");
     }
 
     // ---- confirm step ----
@@ -431,7 +467,7 @@ public sealed class UsersPageTests : WebTestContext
         await PostAsync(cut, _pavel.ToString("D"), "grant", "Moderator");
 
         var result = cut.Find("[data-role-result]");
-        result.TextContent.ShouldBe("Cannot be promoted: the email has not been verified with Google. The user must sign in with Google once.");
+        result.TextContent.ShouldBe("This user cannot be promoted: their e-mail address is not proven. The list has been reloaded.");
         result.GetAttribute("role").ShouldBe("alert");
         cut.Find("[data-user-roles]").TextContent.ShouldNotContain("Moderator");
     }
@@ -803,7 +839,7 @@ public sealed class UsersPageTests : WebTestContext
     {
         _list =
         [
-            new UserSummaryWire(_anna, "<script>alert(1)</script>@e.com", ["User", "<b>Evil</b>"], true, ["<i>x</i>"], DateTimeOffset.UnixEpoch),
+            new UserSummaryWire(_anna, "<script>alert(1)</script>@e.com", ["User", "<b>Evil</b>"], "Eligible", ["<i>x</i>"], DateTimeOffset.UnixEpoch),
         ];
 
         var cut = RenderPage();
@@ -836,7 +872,7 @@ public sealed class UsersPageTests : WebTestContext
 
         cut.FindAll("table").ShouldBeEmpty();
         cut.FindAll("ul.user-list > li.user-card").Count.ShouldBe(2);
-        cut.FindAll("[data-user] dl dt").Select(d => d.TextContent).Distinct().ShouldBe(["Roles", "Sign-in methods", "Email verified by Google", "Registered"]);
+        cut.FindAll("[data-user] dl dt").Select(d => d.TextContent).Distinct().ShouldBe(["Roles", "Sign-in methods", "Staff roles", "Registered"]);
         cut.FindAll(".badge").ShouldAllBe(b => b.TextContent.Length > 0);
         cut.Find("a[data-action=revoke-Moderator]").GetAttribute("aria-label").ShouldBe("Revoke Moderator (anna.k@gmail.com)");
     }

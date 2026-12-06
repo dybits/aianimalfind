@@ -370,7 +370,15 @@ internal static class UiText
     public const string UsersTooManyRequests = "Too many requests, wait a moment.";
     public const string UsersNoLongerExists = "That user no longer exists.";
     public const string UsersLastAdmin = "The last Admin cannot be removed.";
-    public const string UsersNotEligible = "Cannot be promoted: the email has not been verified with Google. The user must sign in with Google once.";
+    public const string UsersNotEligible = "This user cannot be promoted: their e-mail address is not proven. The list has been reloaded.";
+    public const string UsersStaffRolesLabel = "Staff roles";
+    public const string UsersStaffEligible = "Can be granted";
+    public const string UsersStaffEmailNotVerified = "Not possible: e-mail not verified";
+    public const string UsersStaffGoogleNotAuthoritative = "Not possible: Google does not vouch for this address";
+    public const string UsersStaffUnknown = "Not possible right now";
+    public const string UsersHintEmailNotVerified = "Cannot be promoted until the user opens the verification link we sent (they can ask for a new one after signing in).";
+    public const string UsersHintGoogleNotAuthoritative = "Cannot be promoted: this account was created with Google from an address Google does not vouch for (not Gmail and not the organisation's own Google Workspace domain).";
+    public const string UsersHintUnknown = "Cannot be promoted right now. Reload the page.";
     public const string UsersChangeInProgress = "Another role change is in progress. Try again.";
     public const string UsersOwnAdminWarning = "You will lose Admin access and be signed out.";
     public const string UsersOwnModeratorWarning = "You will be signed out.";

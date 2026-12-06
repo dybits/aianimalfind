@@ -74,8 +74,8 @@
                         </dd>
                         <dt>Sign-in methods</dt>
                         <dd data-user-methods>@string.Join(", ", user.SignInMethods ?? [])</dd>
-                        <dt>Email verified by Google</dt>
-                        <dd data-user-google>@(user.EmailProvenByGoogle ? "yes" : "no")</dd>
+                        <dt>@UiText.UsersStaffRolesLabel</dt>
+                        <dd data-user-eligibility="@StaffEligibilityView.Code(StaffEligibilityView.Of(user))">@StaffEligibilityView.Label(StaffEligibilityView.Of(user))</dd>
                         <dt>Registered</dt>
                         <dd>@user.CreatedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</dd>
                     </dl>
@@ -95,16 +95,16 @@
                                     <a class="button secondary" href="@ConfirmLink(RoleChange.Revoke, role, user)" aria-label="@UiText.UsersActionLabel("revoke", role) (@user.Email)" data-action="revoke-@role">@UiText.UsersActionLabel("revoke", role)</a>
                                 }
                             }
-                            else if (user.EmailProvenByGoogle && !Implied(user, role))
+                            else if (StaffEligibilityView.Of(user) == StaffState.Eligible && !Implied(user, role))
                             {
                                 <a class="button" href="@ConfirmLink(RoleChange.Grant, role, user)" aria-label="@UiText.UsersActionLabel("grant", role) (@user.Email)" data-action="grant-@role">@UiText.UsersActionLabel("grant", role)</a>
                             }
                         }
                     </div>
 
-                    @if (!user.EmailProvenByGoogle && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
+                    @if (StaffEligibilityView.Of(user) != StaffState.Eligible && _managedRoles.Any(role => !Holds(user, role) && !Implied(user, role)))
                     {
-                        <p class="hint" data-not-eligible>@UiText.UsersNotEligible</p>
+                        <p class="hint" data-not-eligible>@StaffEligibilityView.Hint(StaffEligibilityView.Of(user))</p>
                     }
 
                     @if (_query.Confirm is { } confirm && confirm.UserId == user.Id)

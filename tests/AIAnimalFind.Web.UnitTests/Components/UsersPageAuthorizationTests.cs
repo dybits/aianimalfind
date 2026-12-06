@@ -46,7 +46,7 @@ public sealed class UsersPageAuthorizationTests : WebTestContext
         SessionTicketFactory.CreatePrincipal(new AuthMe(Guid.NewGuid(), "anna.k@example.com", roles), "sid-users-0123456789");
 
     private static UsersResult<UserPageWire> OneUser() =>
-        UsersResult<UserPageWire>.Success(new UserPageWire([new UserSummaryWire(_anna, "anna.k@gmail.com", ["User"], true, ["Google"], DateTimeOffset.UnixEpoch)], 1, 20, 1));
+        UsersResult<UserPageWire>.Success(new UserPageWire([new UserSummaryWire(_anna, "anna.k@gmail.com", ["User"], "Eligible", ["Google"], DateTimeOffset.UnixEpoch)], 1, 20, 1));
 
     private void ListReturns(UsersResult<UserPageWire> result) =>
         _users.Setup(u => u.ListAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int>(), It.IsAny<int>(), Any)).ReturnsAsync(result);
