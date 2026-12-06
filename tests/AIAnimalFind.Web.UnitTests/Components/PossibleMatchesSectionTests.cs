@@ -186,6 +186,8 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         var link = notice.QuerySelector("a[data-add-photo]")!;
         link.GetAttribute("href").ShouldBe($"/listings/{_id:D}/edit#photos");
         link.TextContent.Trim().ShouldBe("Add a photo");
+        // The sentence and the link are separated by a space ("matches.Add a photo" was found in the local manual check).
+        notice.TextContent.ShouldContain("matches. Add a photo");
     }
 
     [Fact]
