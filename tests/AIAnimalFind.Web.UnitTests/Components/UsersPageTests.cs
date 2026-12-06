@@ -355,6 +355,34 @@ public sealed class UsersPageTests : WebTestContext
         cut.Markup.ShouldNotContain("data-user-google");
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-030/US-2/S1")]
+    [Trait("AC", "FEAT-030/US-1/S8")]
+    public void Rows_ThreeStates_ShowTextStatusEachAndGrantButtonsOnlyOnTheEligibleOne()
+    {
+        var google = Pavel() with { StaffEligibility = "GoogleEmailNotAuthoritative", SignInMethods = ["Google"] };
+        _list = [Anna() with { SignInMethods = ["Password"] }, Pavel(), google];
+
+        var cut = RenderPage();
+
+        var cards = cut.FindAll("[data-user]");
+        cards.Select(card => card.QuerySelector("[data-user-eligibility]")!.TextContent).ShouldBe(
+            ["Can be granted", "Not possible: e-mail not verified", "Not possible: Google does not vouch for this address"]);
+        cards.Select(card => card.QuerySelectorAll("[data-action]").Length).ShouldBe([2, 0, 0]);
+        cards.Select(card => card.QuerySelector("[data-user-methods]")!.TextContent).ShouldBe(["Password", "Password", "Google"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-030/US-1/S4")]
+    public void Row_NotEligibleHolderOfARole_StillOffersRevoke()
+    {
+        _list = [Pavel() with { Roles = ["User", "Moderator"] }];
+
+        var cut = RenderPage();
+
+        cut.FindAll("[data-action]").Select(a => a.GetAttribute("data-action")).ShouldBe(["revoke-Moderator"]);
+    }
+
     // ---- confirm step ----
 
     [Fact]

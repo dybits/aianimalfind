@@ -155,6 +155,20 @@ public sealed class RoleChangeHandlerTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-030/US-1/S3")]
+    public async Task Grant_ToAnUnverifiedAccount_Is409AndAuditedAsRefusedNotGranted()
+    {
+        _service.Setup(service => service.GrantAsync(ActorId, _target, "Moderator", Token)).ReturnsAsync(RoleChangeResult.NotEligible("new@example.com", StaffEligibility.EmailNotVerified));
+
+        var result = await GrantAsync("Moderator");
+
+        result.Result.ShouldBeOfType<ProblemHttpResult>().StatusCode.ShouldBe(409);
+        AuditIds.ShouldBe([1503]);
+        _harness.AuditRecords.Single().Message.ShouldContain("Eligibility=EmailNotVerified");
+        _harness.AuditRecords.Single().Message.ShouldNotContain("new@example.com");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-003/US-5/S11")]
     [Trait("AC", "FEAT-003/US-11/S1")]
     [Trait("AC", "FEAT-030/US-1/S9")]
