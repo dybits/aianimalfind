@@ -41,7 +41,8 @@ internal static class MatchesEndpoints
         "returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is " +
         "hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). " +
         "The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot " +
-        "be read the state is Unavailable and the chip matches are still returned (this is not an error). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.";
+        "be read the state is Unavailable and the chip matches are still returned (this is not an error). A listing without any photo has the state NoPhoto: Main decides it from its own photo count, " +
+        "reads no AI result and returns no AI suggestions (chip matches are still returned). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.";
 
     private const string DismissDescription =
         "Hides one counterpart from the signed-in author's own list (\"Not the same animal\"). It never affects the counterpart's author. Only a counterpart that is " +

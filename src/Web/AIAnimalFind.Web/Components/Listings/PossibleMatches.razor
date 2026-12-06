@@ -72,7 +72,14 @@
 
         @if (UiText.AnalysisStateText(_matches.AnalysisState) is { } stateText)
         {
-            <p class="notice" role="status" data-analysis-state="@_matches.AnalysisState">@stateText</p>
+            <p class="notice" role="status" data-analysis-state="@_matches.AnalysisState">
+                @stateText
+                @if (_matches.AnalysisState == "NoPhoto")
+                {
+                    @* A real space between the sentence and the link: Razor drops the line break between them (found in the local manual check). *@
+                    @(" ")<a class="add-photo" href="/listings/@ListingId.ToString("D")/edit#photos" data-add-photo>@UiText.AddPhotoLink</a>
+                }
+            </p>
         }
 
         @if (_matches.Notice == "DifferentAnimalPhoto")

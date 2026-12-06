@@ -89,7 +89,34 @@ public sealed class MatchStateMapperTests
     [InlineData("Held", true, false, "Unavailable")]
     public void Map_FullTable(string? documentState, bool chip, bool readable, string expected)
     {
-        MatchStateMapper.Map(documentState, chip, readable).ShouldBe(expected);
+        MatchStateMapper.Map(documentState, chip, readable, hasPhotos: true).ShouldBe(expected);
+    }
+
+    // FEAT-031 US-1: a listing without a photo is always NoPhoto, whatever the document, the chip match or the readability say.
+    [Theory]
+    [Trait("AC", "FEAT-031/US-1/S1")]
+    [InlineData(null, false, true)]
+    [InlineData("Held", false, true)]
+    [InlineData("Pending", false, true)]
+    [InlineData("Disabled", false, true)]
+    [InlineData("Analysed", false, true)]
+    [InlineData("Analysed", true, true)]
+    [InlineData(null, true, true)]
+    [InlineData(null, false, false)]
+    [InlineData("Analysed", true, false)]
+    public void Map_NoPhotos_IsAlwaysNoPhoto(string? documentState, bool chip, bool readable)
+    {
+        MatchStateMapper.Map(documentState, chip, readable, hasPhotos: false).ShouldBe("NoPhoto");
+    }
+
+    // The state is Main's own decision: a document that carries it is not trusted.
+    [Theory]
+    [Trait("AC", "FEAT-031/US-1/S1")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Map_DocumentCarryingNoPhoto_WithPhotos_IsUnavailable(bool chip)
+    {
+        MatchStateMapper.Map("NoPhoto", chip, true, hasPhotos: true).ShouldBe("Unavailable");
     }
 }
 

@@ -904,6 +904,21 @@ public sealed class ModerationPagesTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-031/US-1/S4")]
+    public void Staff_Section_NoPhoto_ShowsTheSameTextWithoutALink()
+    {
+        StaffReturns(Staff());
+        _main.Setup(m => m.GetStaffMatchesAsync(_listingId, Any)).ReturnsAsync(MainResult<ListingMatchesWire>.Success(
+            new ListingMatchesWire { AnalysisState = "NoPhoto", ChipItems = [], Items = [] }));
+
+        var cut = RenderStaff();
+
+        var hint = cut.Find("[data-staff-matches] [data-analysis-state=NoPhoto]");
+        hint.TextContent.ShouldBe(UiText.AnalysisNoPhoto);
+        cut.FindAll("[data-staff-matches] a[data-add-photo]").ShouldBeEmpty();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-022/US-5/S12")]
     public void Staff_Section_ShowsEverySuggestionInTheOrderMainGave_WithNoRevealControl()
     {

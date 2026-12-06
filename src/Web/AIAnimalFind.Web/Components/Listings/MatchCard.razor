@@ -24,13 +24,16 @@
         </p>
         <p class="match-score" data-score><strong>@Card.ScorePercent.ToString(CultureInfo.InvariantCulture)%</strong></p>
         <p class="hint" data-why>@UiText.WhyThisMatch</p>
-        <ul class="reasons" aria-label="@UiText.WhyThisMatch">
+        <ul class="reasons match-reasons" aria-label="@UiText.WhyThisMatch">
             @foreach (var reason in KnownReasons)
             {
-                <li data-reason="@reason.Code">@reason.Text</li>
+                <li data-reason="@reason.Code"><MatchReasonIcon Code="@reason.Code" /><span>@reason.Text</span></li>
             }
         </ul>
-        @Actions
+        @if (Actions is not null)
+        {
+            <div class="match-actions" data-match-actions>@Actions</div>
+        }
     </div>
 </li>
 

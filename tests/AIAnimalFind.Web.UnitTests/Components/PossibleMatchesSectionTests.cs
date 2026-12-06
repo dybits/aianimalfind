@@ -155,7 +155,8 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
     [InlineData("Pending", "We are still analysing your photo")]
     [InlineData("Analysing", "We are still analysing your photo")]
     [InlineData("Held", "We are still analysing your photo")]
-    [InlineData("SomeFutureState", "We are still analysing your photo")]
+    [InlineData("SomeFutureState", "AI suggestions are not available right now")]
+    [InlineData("NoPhoto", "Add a photo so we can look for matches.")]
     [InlineData("Unusable", "We could not use this photo; add a clearer photo")]
     [InlineData("Unavailable", "AI suggestions are not available right now")]
     public void Section_State_Texts_AndChipCardsStillShown(string state, string text)
@@ -167,6 +168,75 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
 
         cut.Find("[data-analysis-state]").TextContent.ShouldContain(text);
         cut.FindAll("[data-chip-matches] [data-match-card]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-031/US-1/S1")]
+    public void Section_NoPhoto_ShowsTheTextAndTheLinkToTheEditPhotos_NotTheAnalysingText()
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(Matches("NoPhoto"));
+
+        var cut = RenderDetails();
+
+        var notice = cut.Find("[data-analysis-state=NoPhoto]");
+        notice.GetAttribute("role").ShouldBe("status");
+        notice.TextContent.ShouldContain("Add a photo so we can look for matches.");
+        notice.TextContent.ShouldNotContain("still analysing");
+        var link = notice.QuerySelector("a[data-add-photo]")!;
+        link.GetAttribute("href").ShouldBe($"/listings/{_id:D}/edit#photos");
+        link.TextContent.Trim().ShouldBe("Add a photo");
+        // The sentence and the link are separated by a space ("matches.Add a photo" was found in the local manual check).
+        notice.TextContent.ShouldContain("matches. Add a photo");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-031/US-1/S2")]
+    public void Section_NoPhoto_WithAChipMatch_ShowsTheChipCardBeforeTheText()
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(Matches("NoPhoto", Card()));
+
+        var cut = RenderDetails();
+
+        var section = cut.Find("[data-possible-matches]").InnerHtml;
+        section.IndexOf("data-chip-matches", StringComparison.Ordinal).ShouldBeLessThan(section.IndexOf("data-analysis-state=\"NoPhoto\"", StringComparison.Ordinal));
+        cut.FindAll("[data-chip-matches] [data-match-card]").Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-031/US-1/S3")]
+    [InlineData("Pending")]
+    [InlineData("Analysing")]
+    [InlineData("Unusable")]
+    [InlineData("Unavailable")]
+    public void Section_OtherStates_HaveNoAddPhotoLink(string state)
+    {
+        ListingReturns(Listing(author: true));
+        MatchesReturn(Matches(state));
+
+        RenderDetails().FindAll("a[data-add-photo]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-031/US-1/S1")]
+    [InlineData("NoPhoto", "Add a photo so we can look for matches.")]
+    [InlineData("Pending", "We are still analysing your photo.")]
+    [InlineData("Analysing", "We are still analysing your photo.")]
+    [InlineData("Held", "We are still analysing your photo.")]
+    [InlineData("Disabled", "AI suggestions are switched off for now.")]
+    [InlineData("Bogus", "AI suggestions are not available right now.")]
+    [InlineData(null, "AI suggestions are not available right now.")]
+    public void AnalysisStateText_MapsStates_UnknownIsUnavailable(string? state, string expected)
+    {
+        UiText.AnalysisStateText(state).ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-031/US-1/S3")]
+    public void AnalysisStateText_Analysed_HasNothingToSay()
+    {
+        UiText.AnalysisStateText("Analysed").ShouldBeNull();
     }
 
     [Fact]

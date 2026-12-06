@@ -34,8 +34,11 @@ public sealed class GetStaffMatchesHandler(
             var take = options.Value.RedirectTake;
             var found = await chipQueries.FindForStaffAsync(listingId, take, cancellationToken);
             var more = found.HasMore ? await chipQueries.CountMoreForStaffAsync(listingId, take, cancellationToken) : 0;
-            var read = await results.ReadMatchesAsync(listingId, cancellationToken);
-            var state = MatchStateMapper.Map(read.Document?.AnalysisState, found.Items.Count > 0, read.Status != AiResultsStatus.Unreadable);
+            var hasPhotos = own.Photos.Count > 0;
+            var read = hasPhotos
+                ? await results.ReadMatchesAsync(listingId, cancellationToken)
+                : AiResultsRead.NotFound;
+            var state = MatchStateMapper.Map(read.Document?.AnalysisState, found.Items.Count > 0, read.Status != AiResultsStatus.Unreadable, hasPhotos);
 
             var page = await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals: null, found.Items, tier: null, display.Value, cancellationToken);
             metrics.MatchesRequest("staff");
