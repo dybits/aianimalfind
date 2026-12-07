@@ -612,6 +612,8 @@ internal static class UiText
         "VerySimilarAppearance" => "Very similar appearance",
         "Nearby" => "Nearby",
         "CloseInTime" => "Close in time",
+        "DifferentColour" => "Different colour",
+        "DifferentSize" => "Different size",
         _ => null,
     };
 

@@ -73,7 +73,7 @@
     <li>Separately, the species you chose and what you wrote as the description, breed, colour, size and collar are sent to Anthropic as text, so the model can pick out facts about the animal. Before that, e-mail addresses, phone numbers, links and @@names are removed from the text. The title, the place text, the chip number, the location, your name, your e-mail address and your account are never sent.</li>
     <li>What the model found is combined into one English text per listing and sent to Microsoft Azure OpenAI, which turns it into a list of numbers (a "vector") that lets us compare listings.</li>
     <li>The findings, the text and the vector are stored in our own database on Microsoft Azure, and, while the listing is active, also the cleaned copy of what you wrote.</li>
-    <li>We compare lost with found listings by how similar the texts are, the distance between the approximate locations (never the exact point), the dates and the species, and suggest possible matches with a score. Listings with the same chip number are shown first; chip numbers are compared only inside our own database and are never sent to an AI service.</li>
+    <li>We compare lost with found listings by how similar the texts are, the distance between the approximate locations (never the exact point), the dates and the species, and suggest possible matches with a score. The score is lowered when the AI is confident that the colour or the size of the two animals clearly differs; the suggestion then says "Different colour" or "Different size". Listings with the same chip number are shown first; chip numbers are compared only inside our own database and are never sent to an AI service.</li>
     <li>The suggested matches of a listing are shown only to the person who published it, on that listing's page, and to staff. Suggestions can be wrong. Nothing is changed automatically; for very likely matches each listing owner gets a notice by e-mail about their own listing (see "E-mails we send"), and nobody is told who the other person is.</li>
     <li>When a listing is closed or removed, its AI data is hidden at once and deleted 30 days later. When you delete a listing, its AI data is normally deleted within 24 hours (as soon as our services run again if one is down).</li>
     <li>When you delete your account, the AI data of all your listings (the findings, the cleaned copy of your text, the vector and the match suggestions, including where your listings appeared in other people's suggestions) is normally deleted within 24 hours after your listings are erased; if one of our services is down, as soon as it runs again.</li>
@@ -85,5 +85,5 @@
 
 @code {
     /// <summary>Changed by hand together with a new revision in PrivacyPageTests (Q3).</summary>
-    internal static readonly DateOnly LastUpdated = new(2026, 12, 5);
+    internal static readonly DateOnly LastUpdated = new(2026, 12, 7);
 }

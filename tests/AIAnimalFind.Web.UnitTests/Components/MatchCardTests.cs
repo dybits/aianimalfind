@@ -33,6 +33,8 @@ public sealed class MatchCardTests : WebTestContext
     [InlineData("VerySimilarAppearance", "Very similar appearance")]
     [InlineData("Nearby", "Nearby")]
     [InlineData("CloseInTime", "Close in time")]
+    [InlineData("DifferentColour", "Different colour")]
+    [InlineData("DifferentSize", "Different size")]
     public void Reason_KnownCode_HasOneHiddenSvgAndItsTextOutsideTheSvg(string code, string text)
     {
         var cut = Render<MatchCard>(p => p.Add(c => c.Card, Card(code)));
@@ -57,6 +59,18 @@ public sealed class MatchCardTests : WebTestContext
         paths.Distinct().Count().ShouldBe(5);
         MatchReasonIcon.PathOf("VerySimilarAppearance").ShouldBe(MatchReasonIcon.PathOf("SimilarAppearance"));
         MatchReasonIcon.PathOf("SomethingElse").ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-2/S1")]
+    public void Reason_TheTwoConflictCodes_ShareOneDrawingOfTheirOwn_AndTheTextCarriesTheMeaning()
+    {
+        string[] others = ["SameMicrochip", "SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime"];
+
+        MatchReasonIcon.PathOf("DifferentColour").ShouldBe(MatchReasonIcon.PathOf("DifferentSize"));
+        others.Select(MatchReasonIcon.PathOf).ShouldNotContain(MatchReasonIcon.PathOf("DifferentColour"));
+        UiText.MatchReasonText("DifferentColour").ShouldBe("Different colour");
+        UiText.MatchReasonText("DifferentSize").ShouldBe("Different size");
     }
 
     [Fact]
