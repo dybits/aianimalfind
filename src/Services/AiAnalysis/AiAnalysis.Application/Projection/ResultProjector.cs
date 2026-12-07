@@ -137,6 +137,7 @@ public sealed class ResultProjector(
             AnalysisState = state.ToString(),
             Notice = notice == ListingNotice.None ? null : notice.ToString(),
             Matches = items,
+            Recomputed = RecomputeScope.IsActive,
         };
     }
 }

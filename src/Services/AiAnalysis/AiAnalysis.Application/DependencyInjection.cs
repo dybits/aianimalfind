@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<ListingEraser>();
         services.AddScoped<ErasureGuard>();
         services.AddScoped<ReconcileListingHandler>();
+        services.AddScoped<MatchRescoreSweep>();
         services.AddScoped<DailyMaintenanceHandler>();
 
         return services;

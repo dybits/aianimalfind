@@ -26,7 +26,8 @@ public sealed class DailyMaintenanceHandler(
     AiMetrics metrics,
     TimeProvider time,
     ILogger<DailyMaintenanceHandler> logger,
-    IOptions<AiOptions>? options = null)
+    IOptions<AiOptions>? options = null,
+    MatchRescoreSweep? rescore = null)
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -45,7 +46,10 @@ public sealed class DailyMaintenanceHandler(
             AiLog.ErasureTombstonesPending(logger, erasures.BlobNames.Count);
         }
 
-        if (!markerDue && letters.Count == 0 && erasures.BlobNames.Count == 0)
+        // Storage only as well (FEAT-032): the scoring fingerprint against the control blob. A difference is the fourth reason to open the database.
+        var rescoreDue = rescore is not null && await rescore.IsDueAsync(cancellationToken);
+
+        if (!markerDue && letters.Count == 0 && erasures.BlobNames.Count == 0 && !rescoreDue)
         {
             AiLog.MaintenanceIdle(logger, due is null ? "no marker, no dead letters and no erasure tombstones" : "the marker is in the future");
             return;
@@ -109,6 +113,12 @@ public sealed class DailyMaintenanceHandler(
                     resumed++;
                 }
             }
+        }
+
+        if (rescoreDue)
+        {
+            // After the resumed work, so the lease-based chain runs finish first; works while the AI is switched off (no language-model call is made).
+            await rescore!.RunAsync(cancellationToken);
         }
 
         var next = await repository.GetNextDueAsync(cancellationToken);
