@@ -207,7 +207,7 @@ public sealed partial class MatchQuerySqlTests
         query.From.ShouldBe(date.AddDays(fromDays));
         query.To.ShouldBe(date.AddDays(toDays));
         query.RadiusMetres.ShouldBe(541_000d);
-        query.Take.ShouldBe(60);
+        query.Take.ShouldBe(100);
         query.Rank.ShouldBe(RankParameters.From(_options));
     }
 }

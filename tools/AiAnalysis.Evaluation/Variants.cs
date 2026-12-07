@@ -14,16 +14,20 @@ internal static class Variants
     public const string SimilarityOnlyName = "similarity-only";
     public const string FullName = "full";
 
+    // The built-in variants compare the formula on the synthetic set, whose cosines were made for the pre-FEAT-032 scale (0.30 / 0.90).
+    private const double LegacyFloor = 0.30;
+    private const double LegacyCeiling = 0.90;
+
     /// <summary>
     /// The picture decides: the mildest valid losses (2 % per 15 km, 2 % per 14 days, a 60-day half life before the loss), so distance and time only
     /// break ties. The filters of the service still apply. (The multiplicative score has no "weight 0".)
     /// </summary>
     public static Variant SimilarityOnly() => new(
         SimilarityOnlyName,
-        new MatchingOptions { DistanceLossPerStep = 0.02, LateLossPerStep = 0.02, EarlyHalfLifeDays = 60 });
+        new MatchingOptions { DistanceLossPerStep = 0.02, LateLossPerStep = 0.02, EarlyHalfLifeDays = 60, SimilarityFloor = LegacyFloor, SimilarityCeiling = LegacyCeiling });
 
-    /// <summary>The formula of the service with its defaults.</summary>
-    public static Variant Full() => new(FullName, new MatchingOptions());
+    /// <summary>The formula of the service with its decay defaults and the pre-FEAT-032 similarity scale.</summary>
+    public static Variant Full() => new(FullName, new MatchingOptions { SimilarityFloor = LegacyFloor, SimilarityCeiling = LegacyCeiling });
 
     public static IReadOnlyList<Variant> BuiltIn() => [SimilarityOnly(), Full()];
 

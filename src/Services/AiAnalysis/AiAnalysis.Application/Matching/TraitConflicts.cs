@@ -27,6 +27,14 @@ public readonly record struct TraitConflict(bool Colour, bool Size)
 /// </summary>
 public static class TraitConflicts
 {
+    /// <summary>The conflicts between two listings, with the minimum confidences of the options.</summary>
+    public static TraitConflict Evaluate(ConflictTraits a, ConflictTraits b, MatchingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return Evaluate(a, b, options.MinConflictConfidence, options.ColourEvidenceMinConfidence);
+    }
+
     /// <summary>The conflicts between two listings.</summary>
     /// <param name="a">One listing.</param>
     /// <param name="b">The other listing.</param>

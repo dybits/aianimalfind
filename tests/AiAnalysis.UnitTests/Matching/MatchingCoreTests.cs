@@ -6,9 +6,10 @@ namespace AiAnalysis.UnitTests.Matching;
 
 public sealed class HybridScorerTests
 {
-    private static readonly MatchingOptions _o = new();
+    /// <summary>The pre-FEAT-032 scale: these worked examples are written for floor 0.30 / ceiling 0.90 (the new defaults are tested in HybridScorerCalibrationTests).</summary>
+    private static readonly MatchingOptions _o = new() { SimilarityFloor = 0.30, SimilarityCeiling = 0.90 };
 
-    /// <summary>The cosine distance that gives an appearance of exactly <paramref name="appearance"/> with the default floor 0.30 / ceiling 0.90.</summary>
+    /// <summary>The cosine distance that gives an appearance of exactly <paramref name="appearance"/> with floor 0.30 / ceiling 0.90.</summary>
     private static double Cosine(double appearance) => 1 - 0.30 - (appearance * 0.60);
 
     [Fact]
@@ -433,7 +434,7 @@ public sealed class MatchingOptionsValidatorTests
         var o = new MatchingOptions();
 
         (o.TopK, o.MaxStored, o.DistanceStepKm, o.DistanceLossPerStep, o.LateStepDays, o.LateLossPerStep, o.EarlyHalfLifeDays, o.StoredMinScore, o.MaxCounterpartRewrites)
-            .ShouldBe((60, 50, 15, 0.08, 14, 0.07, 7, 0.05, 100));
+            .ShouldBe((100, 50, 15, 0.08, 14, 0.07, 7, 0.05, 100));
     }
 
     [Theory]

@@ -38,7 +38,7 @@ public sealed class MatchBoundTests
     [Trait("AC", "FEAT-022/US-4/S2")]
     public void NeverNarrowerThanThePerfectMatchDistance()
     {
-        var o = new MatchingOptions();
+        var o = new MatchingOptions { SimilarityFloor = 0.30, SimilarityCeiling = 0.90 };
         var (radius, _, _) = MatchBound.For(o);
 
         // A perfect appearance at the last whole kilometre inside the bound still reaches the stored minimum.
@@ -76,7 +76,7 @@ public sealed class MatchBoundTests
     [MemberData(nameof(Grid))]
     public void Property_OneUnitBeyondTheBoundIsNeverStored_AndAtTheBoundItStillCan(double step, double loss, double half, double lateStep, double lateLoss, double min)
     {
-        var o = new MatchingOptions { DistanceStepKm = step, DistanceLossPerStep = loss, EarlyHalfLifeDays = half, LateStepDays = lateStep, LateLossPerStep = lateLoss, StoredMinScore = min };
+        var o = new MatchingOptions { DistanceStepKm = step, DistanceLossPerStep = loss, EarlyHalfLifeDays = half, LateStepDays = lateStep, LateLossPerStep = lateLoss, StoredMinScore = min, SimilarityFloor = 0.30, SimilarityCeiling = 0.90 };
         if (!new MatchingOptionsValidator().Validate(null, o).Succeeded)
         {
             return;
@@ -101,7 +101,7 @@ public sealed class MatchBoundTests
     [Trait("AC", "FEAT-022/US-4/S1")]
     public void RankParameters_FollowTheOptions_AndAreOneSourceForSqlAndScorer()
     {
-        var p = RankParameters.From(new MatchingOptions());
+        var p = RankParameters.From(new MatchingOptions { SimilarityFloor = 0.30, SimilarityCeiling = 0.90 });
 
         p.SimFloor.ShouldBe(0.30);
         p.SimRange.ShouldBe(0.60, 1e-12);

@@ -135,7 +135,8 @@ internal sealed class ChainHarness : IDisposable
 
     public FakeMatchQuery MatchQuery { get; } = new();
 
-    public MatchingOptions Matching { get; } = new();
+    /// <summary>The pre-FEAT-032 scale (0.30 / 0.90): the runner tests use hand-made cosine distances that were written for it.</summary>
+    public MatchingOptions Matching { get; } = new() { SimilarityFloor = 0.30, SimilarityCeiling = 0.90 };
 
     public ResultProjector Projector { get; }
 

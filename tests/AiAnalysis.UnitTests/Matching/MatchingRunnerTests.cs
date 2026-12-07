@@ -225,7 +225,7 @@ public sealed class MatchingRunnerTests : IDisposable
 
         var run = await _h.Matcher.RunAsync(own, Ct);
 
-        _h.MatchQuery.Requests.Single().Take.ShouldBe(60);
+        _h.MatchQuery.Requests.Single().Take.ShouldBe(100);
         run.Candidates.ShouldBe(60);
         _h.MatchRepo.Pairs.Count.ShouldBe(50);
         var best = _h.MatchRepo.Pairs.Max(pair => pair.Score);
