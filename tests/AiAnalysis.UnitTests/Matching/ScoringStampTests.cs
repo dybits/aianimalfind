@@ -1,7 +1,7 @@
+using AiAnalysis.Application.Abstractions;
 using AiAnalysis.Application.Chain;
 using AiAnalysis.Application.Matching;
 using AiAnalysis.Application.Projection;
-using AiAnalysis.Application.Abstractions;
 using AiAnalysis.UnitTests.Application;
 using AiAnalysis.UnitTests.TestSupport;
 using Microsoft.Extensions.Options;
