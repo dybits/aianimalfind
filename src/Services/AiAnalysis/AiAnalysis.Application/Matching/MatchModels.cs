@@ -81,8 +81,8 @@ public sealed record CandidateListing(
     byte[] AuthorRef,
     string ModelId);
 
-/// <summary>The components and the score of one pair.</summary>
-public sealed record ScoreParts(double Similarity, double Geo, double Time, double Score);
+/// <summary>The components and the score of one pair. <see cref="Similarity"/> is the unpenalised appearance; <see cref="Score"/> includes the conflict factor.</summary>
+public sealed record ScoreParts(double Similarity, double Geo, double Time, double Score, TraitConflict Conflict = default);
 
 /// <summary>
 /// The port of the vector query (an exact search after the hard filters). The implementation is one constant, fully parameterised statement;
