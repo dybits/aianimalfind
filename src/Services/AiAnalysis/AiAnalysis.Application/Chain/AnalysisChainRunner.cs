@@ -502,8 +502,9 @@ public sealed class AnalysisChainRunner(
         var hash = EmbeddingText.Hash(text);
         listing.SetTraits(merged, hash, now);
 
+        var embeddingId = EmbeddingText.EmbeddingId(embeddings.ModelId);
         var current = listing.Embedding;
-        if (current is not null && current.ModelId == embeddings.ModelId && current.TraitsHash.AsSpan().SequenceEqual(hash))
+        if (current is not null && current.ModelId == embeddingId && current.TraitsHash.AsSpan().SequenceEqual(hash))
         {
             return false;
         }
@@ -511,8 +512,8 @@ public sealed class AnalysisChainRunner(
         var vector = await embeddings.EmbedAsync(text, cancellationToken);
         await repository.AddEmbeddingCallAsync(DailySchedule.DayOf(now), cancellationToken);
         metrics.EmbeddingCall();
-        listing.SetEmbedding(embeddings.ModelId, vector, hash, now);
-        AiLog.EmbeddingMade(logger, listing.ListingId, embeddings.ModelId);
+        listing.SetEmbedding(embeddingId, vector, hash, now);
+        AiLog.EmbeddingMade(logger, listing.ListingId, embeddingId);
         return true;
     }
 

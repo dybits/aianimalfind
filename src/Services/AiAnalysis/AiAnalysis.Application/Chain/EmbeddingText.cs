@@ -14,6 +14,23 @@ public static class EmbeddingText
 {
     private const string Unknown = "unknown";
 
+    /// <summary>
+    /// The version of the text format (FEAT-032, ADR-0042). Version 1 is the labelled text and keeps the bare model id as the stored embedding id;
+    /// any other version is part of the id, so vectors made from different texts are never compared by the SQL <c>ModelId</c> filter.
+    /// </summary>
+    public const int Version = 1;
+
+    /// <summary>The id stored with an embedding: the provider's model id for text version 1, <c>"{model}/t{version}"</c> otherwise.</summary>
+    public static string EmbeddingId(string modelId) => EmbeddingId(modelId, Version);
+
+    /// <summary>The embedding id for a given text version (the rule behind <see cref="EmbeddingId(string)"/>; also what the tests pin for version 2).</summary>
+    public static string EmbeddingId(string modelId, int version)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(modelId);
+
+        return version == 1 ? modelId : string.Create(CultureInfo.InvariantCulture, $"{modelId}/t{version}");
+    }
+
     /// <summary>Builds the text. When <paramref name="authorFacts"/> holds facts they follow as <c> Reporter notes: {facts}</c> (ADR-0026); without them the text is exactly the pre-FEAT-016 text.</summary>
     public static string Build(MergedTraits traits, string? authorFacts = null)
     {

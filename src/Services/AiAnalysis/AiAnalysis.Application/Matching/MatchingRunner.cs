@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AiAnalysis.Application.Abstractions;
+using AiAnalysis.Application.Chain;
 using AiAnalysis.Application.Observability;
 using AiAnalysis.Domain;
 using Microsoft.Extensions.Logging;
@@ -42,7 +43,7 @@ public sealed class MatchingRunner(
         var existing = await pairs.GetPairsOfAsync(listing.ListingId, cancellationToken);
 
         var embedding = listing.Embedding;
-        if (listing.Status != AiListingStatus.Active || embedding is null || embedding.ModelId != embeddings.ModelId)
+        if (listing.Status != AiListingStatus.Active || embedding is null || embedding.ModelId != EmbeddingText.EmbeddingId(embeddings.ModelId))
         {
             var result = await DropAllAsync(listing, existing, cancellationToken);
             Record(listing, result, started);
