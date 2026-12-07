@@ -366,6 +366,12 @@ public interface IAiRepository
 
     /// <summary>The earliest time anything is due (a deferred photo or a purge); <see langword="null"/> when nothing waits.</summary>
     Task<DateTimeOffset?> GetNextDueAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Up to <paramref name="take"/> Active listings after <paramref name="after"/> in listing-id order (database order), with the id of their stored
+    /// embedding. Read only, ids only (the rescoring sweep, FEAT-032).
+    /// </summary>
+    Task<IReadOnlyList<RescoreListing>> GetRescoreListingsAsync(Guid? after, int take, CancellationToken cancellationToken);
 }
 
 /// <summary>What the document of a counterpart needs of its listing (FEAT-017).</summary>
@@ -380,6 +386,32 @@ public interface IMatchTraitSource
     /// <summary>The traits of the given listings (at most the own listing plus <c>Matching:TopK</c> candidates).</summary>
     Task<IReadOnlyDictionary<Guid, AiAnalysis.Application.Matching.ConflictTraits>> GetAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// The progress of the rescoring sweep (FEAT-032, ADR-0042), kept in the control blob <c>ai-control/match-scoring.json</c>: storage only, so the daily
+/// run can tell whether a sweep is due without opening the database.
+/// </summary>
+/// <param name="Fingerprint">The scoring fingerprint the sweep works toward (<c>ScoringFingerprint</c>).</param>
+/// <param name="Phase">1 = re-embed listings whose embedding id is old, 2 = match every Active listing again.</param>
+/// <param name="Cursor">The last listing id handled in the phase (listings are visited in id order); <see langword="null"/> at the start.</param>
+/// <param name="Completed">True when both phases finished for <paramref name="Fingerprint"/>.</param>
+/// <param name="UpdatedAt">When the state was written (UTC).</param>
+public sealed record ScoringControlState(string Fingerprint, int Phase, Guid? Cursor, bool Completed, DateTimeOffset UpdatedAt);
+
+/// <summary>The control blob of the rescoring sweep. Only the daily maintenance run writes it.</summary>
+public interface IScoringControlStore
+{
+    /// <summary>The recorded state; <see langword="null"/> when there is none (or it is unreadable: the sweep then runs).</summary>
+    Task<ScoringControlState?> ReadAsync(CancellationToken cancellationToken);
+
+    /// <summary>Replaces the state.</summary>
+    Task WriteAsync(ScoringControlState state, CancellationToken cancellationToken);
+}
+
+/// <summary>An Active listing as the rescoring sweep sees it.</summary>
+/// <param name="ListingId">The listing.</param>
+/// <param name="EmbeddingId">The id of its stored embedding; <see langword="null"/> when it has none.</param>
+public sealed record RescoreListing(Guid ListingId, string? EmbeddingId);
 
 /// <summary>The stored pairs (<c>ai.MatchCandidates</c>). Derived data; every method is a bounded, batched statement (no round trip per row).</summary>
 public interface IMatchRepository

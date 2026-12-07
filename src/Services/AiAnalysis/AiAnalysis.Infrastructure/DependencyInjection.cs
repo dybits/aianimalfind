@@ -82,6 +82,8 @@ public static class DependencyInjection
             ServiceClient(provider, StateStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.ResultsContainer)));
         services.AddSingleton<IMaintenanceMarker>(provider => new BlobMaintenanceMarker(
             ServiceClient(provider, FunctionStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.ControlContainer)));
+        services.AddSingleton<IScoringControlStore>(provider => new BlobScoringControlStore(
+            ServiceClient(provider, FunctionStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.ControlContainer)));
         services.AddSingleton<IDeadLetterReader>(provider => new BlobDeadLetterReader(
             ServiceClient(provider, new Uri(provider.GetRequiredService<IOptions<DeadLetterStorageOptions>>().Value.BlobServiceUri!, UriKind.Absolute))
                 .GetBlobContainerClient(provider.GetRequiredService<IOptions<DeadLetterStorageOptions>>().Value.ContainerName)));

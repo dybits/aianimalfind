@@ -223,6 +223,48 @@ internal sealed class BlobAiResultsWriter(BlobContainerClient container) : IAiRe
     }
 }
 
+/// <summary>The control blob <c>ai-control/match-scoring.json</c> of the rescoring sweep (FEAT-032): an unconditional overwrite, because only the daily run writes it.</summary>
+internal sealed class BlobScoringControlStore(BlobContainerClient container) : IScoringControlStore
+{
+    internal const string BlobName = "match-scoring.json";
+
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
+    public async Task<ScoringControlState?> ReadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await container.GetBlobClient(BlobName).DownloadContentAsync(cancellationToken);
+            var document = JsonSerializer.Deserialize<ControlDocument>(response.Value.Content.ToArray(), _json);
+            return document is { Fingerprint: { Length: > 0 } fingerprint }
+                ? new ScoringControlState(fingerprint, document.Phase, document.Cursor, document.Completed, document.UpdatedAt)
+                : null;
+        }
+        catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        catch (JsonException)
+        {
+            // A damaged control blob counts as "nothing recorded": the sweep runs again (idempotent).
+            return null;
+        }
+    }
+
+    public async Task WriteAsync(ScoringControlState state, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        var document = new ControlDocument(state.Fingerprint, state.Phase, state.Cursor, state.Completed, state.UpdatedAt);
+        await container.GetBlobClient(BlobName).UploadAsync(
+            BinaryData.FromBytes(JsonSerializer.SerializeToUtf8Bytes(document, _json)),
+            new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = "application/json" } },
+            cancellationToken);
+    }
+
+    private sealed record ControlDocument(string Fingerprint, int Phase, Guid? Cursor, bool Completed, DateTimeOffset UpdatedAt);
+}
+
 /// <summary>The marker blob <c>ai-control/next-due.json</c> in the function's own storage account.</summary>
 internal sealed class BlobMaintenanceMarker(BlobContainerClient container) : IMaintenanceMarker
 {
