@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The embedding experiment of FEAT-032 (ADR-0042, architecture 8.6): turns the one read-only export of the K1 listings into a labelled set. It rebuilds the
+    merged traits of every listing, builds the embedding text with the product's own EmbeddingText.Build (so the evaluated text is exactly the shipped text),
+    embeds it with the product's Azure OpenAI provider and writes the set that AiAnalysis.Evaluation reads. It is not part of the product: no service
+    references it, it is not packed or published. The only network call is the embedding request, signed in with the developer's az login (AzureCliCredential):
+    no key, no Key Vault, no secret.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <RootNamespace>AiAnalysis.EmbeddingExperiment</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Domain\AiAnalysis.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Application\AiAnalysis.Application.csproj" />
+    <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Infrastructure\AiAnalysis.Infrastructure.csproj" />
+    <ProjectReference Include="..\AiAnalysis.Evaluation\AiAnalysis.Evaluation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiAnalysis.Evaluation.UnitTests" />
+  </ItemGroup>
+
+</Project>

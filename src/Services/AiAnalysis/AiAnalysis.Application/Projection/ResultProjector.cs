@@ -19,13 +19,14 @@ public sealed class ResultProjector(
     IOptions<MatchingOptions> options,
     TimeProvider time,
     AiMetrics metrics,
-    ILogger<ResultProjector> logger)
+    ILogger<ResultProjector> logger,
+    ScoringStamp? stamp = null)
 {
     /// <summary>Builds the document of a listing without matches (pure apart from the clock).</summary>
-    public ListingMatchesV1 Build(AiListing listing) => Build(listing, []);
+    public ListingMatchesV1 Build(AiListing listing) => Build(listing, [], null);
 
     /// <summary>Builds the document of a listing with its pairs (pure apart from the clock).</summary>
-    public ListingMatchesV1 Build(AiListing listing, IReadOnlyList<MatchCandidate> listingPairs)
+    public ListingMatchesV1 Build(AiListing listing, IReadOnlyList<MatchCandidate> listingPairs, string? scoring = null)
     {
         ArgumentNullException.ThrowIfNull(listing);
 
@@ -35,7 +36,8 @@ public sealed class ResultProjector(
             listing.Embedding?.ModelId,
             listing.AnalysisState,
             listing.Notice,
-            listingPairs);
+            listingPairs,
+            scoring);
     }
 
     /// <summary>Writes the document of the listing, with the best pairs it has now.</summary>
@@ -44,7 +46,7 @@ public sealed class ResultProjector(
         ArgumentNullException.ThrowIfNull(listing);
 
         var top = await pairs.GetTopPairsAsync([listing.ListingId], options.Value.MaxStored, cancellationToken);
-        await writer.WriteMatchesAsync(Build(listing, top.TryGetValue(listing.ListingId, out var own) ? own : []), cancellationToken);
+        await writer.WriteMatchesAsync(Build(listing, top.TryGetValue(listing.ListingId, out var own) ? own : [], await CurrentScoringAsync(cancellationToken)), cancellationToken);
     }
 
     /// <summary>
@@ -87,6 +89,8 @@ public sealed class ResultProjector(
         }
     }
 
+    private async Task<string?> CurrentScoringAsync(CancellationToken cancellationToken) => stamp is null ? null : await stamp.CurrentAsync(cancellationToken);
+
     private async Task RewriteAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken, Guid? excluding = null)
     {
         var settings = options.Value;
@@ -96,6 +100,7 @@ public sealed class ResultProjector(
             return;
         }
 
+        var scoring = await CurrentScoringAsync(cancellationToken);
         var top = await pairs.GetTopPairsAsync([.. rows.Select(row => row.ListingId)], settings.MaxStored, cancellationToken);
         foreach (var row in rows)
         {
@@ -106,14 +111,14 @@ public sealed class ResultProjector(
                 own = [.. own.Where(pair => pair.CounterpartOf(row.ListingId) != erased)];
             }
 
-            var document = Document(row.ListingId, row.SourceVersion, row.EmbeddingModelId, row.AnalysisState, row.Notice, own);
+            var document = Document(row.ListingId, row.SourceVersion, row.EmbeddingModelId, row.AnalysisState, row.Notice, own, scoring);
             await writer.WriteMatchesAsync(document, cancellationToken);
         }
 
         metrics.DocumentsRewritten(rows.Count);
     }
 
-    private ListingMatchesV1 Document(Guid listingId, long sourceVersion, string? modelId, AnalysisState state, ListingNotice notice, IReadOnlyList<MatchCandidate> listingPairs)
+    private ListingMatchesV1 Document(Guid listingId, long sourceVersion, string? modelId, AnalysisState state, ListingNotice notice, IReadOnlyList<MatchCandidate> listingPairs, string? scoring = null)
     {
         var items = listingPairs
             .OrderByDescending(pair => pair.Score)
@@ -137,6 +142,8 @@ public sealed class ResultProjector(
             AnalysisState = state.ToString(),
             Notice = notice == ListingNotice.None ? null : notice.ToString(),
             Matches = items,
+            Recomputed = RecomputeScope.IsActive,
+            Scoring = scoring,
         };
     }
 }

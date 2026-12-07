@@ -275,7 +275,7 @@ public sealed class MatchMailPlannerTests : IDisposable
         scope.ServiceProvider.GetRequiredService<IMatchMailPass>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IMatchNoticeStore>().ShouldBeOfType<EfMatchNoticeStore>();
         scope.ServiceProvider.GetRequiredService<IMatchMailContextLookup>().ShouldBeOfType<EfMatchMailContextLookup>();
-        provider.GetRequiredService<IOptions<MatchEmailOptions>>().Value.StrongScorePercent.ShouldBe(80);
+        provider.GetRequiredService<IOptions<MatchEmailOptions>>().Value.StrongScorePercent.ShouldBe(70);
 
         // The listing delete takes the ledger store as an optional argument: the real composition must inject it, or the ledger rows of a deleted listing would stay.
         var handler = scope.ServiceProvider.GetRequiredService<Main.Application.Listings.Delete.DeleteListingHandler>();

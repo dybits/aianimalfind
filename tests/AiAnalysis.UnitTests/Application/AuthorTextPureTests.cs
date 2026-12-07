@@ -157,7 +157,7 @@ public sealed class AuthorTextPureTests : IDisposable
     [Trait("AC", "FEAT-016/US-1/S3")]
     public void EmbeddingText_WithoutFacts_IsTheUnchangedPreFeatureText()
     {
-        const string golden = "animal. Breed guess: unknown. Colours: unknown. Size: unknown. Collar: unknown. Markings: none. A dog.";
+        const string golden = "animal. A dog.";
 
         EmbeddingText.Build(_merged).ShouldBe(golden);
         EmbeddingText.Build(_merged, null).ShouldBe(golden);
@@ -171,7 +171,7 @@ public sealed class AuthorTextPureTests : IDisposable
     public void EmbeddingText_WithFacts_AppendsTheReporterNotes()
     {
         EmbeddingText.Build(_merged, "brown dog, torn left ear")
-            .ShouldBe("animal. Breed guess: unknown. Colours: unknown. Size: unknown. Collar: unknown. Markings: none. A dog. Reporter notes: brown dog, torn left ear");
+            .ShouldBe("animal. A dog. brown dog, torn left ear.");
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class AuthorTextPureTests : IDisposable
     {
         var text = EmbeddingText.Build(_merged, "one\nTwo\r\n  three");
 
-        text.ShouldEndWith("Reporter notes: one Two three");
+        text.ShouldEndWith(" one Two three.");
         text.ShouldNotContain("\n");
         EmbeddingText.Hash(text).ShouldNotBe(EmbeddingText.Hash(EmbeddingText.Build(_merged, "other")));
         EmbeddingText.Hash(text).ShouldBe(EmbeddingText.Hash(EmbeddingText.Build(_merged, "one Two three")));

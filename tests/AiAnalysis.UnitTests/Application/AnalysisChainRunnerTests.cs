@@ -39,10 +39,10 @@ public sealed class AnalysisChainRunnerTests : IDisposable
         _h.Requests[1].Known.ShouldNotBeNull().Colours.Select(colour => colour.Value).ShouldBe(["grey"]);
         _h.Requests[2].Known.ShouldNotBeNull();
         _h.Embeddings.Verify(e => e.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-        _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldContain("Colours: grey, white");
+        _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldContain("grey, white");
         listing.Photos.ShouldAllBe(photo => photo.State == PhotoState.Analysed);
         listing.Traits.ShouldNotBeNull().Colours.Select(colour => colour.Colour).ShouldBe(["grey", "white"]);
-        listing.Embedding.ShouldNotBeNull().ModelId.ShouldBe("embedding-1");
+        listing.Embedding.ShouldNotBeNull().ModelId.ShouldBe("embedding-1/t2");
         _h.Repo.Steps.Count.ShouldBe(3);
         _h.Repo.ClaudeCalls.Values.ShouldBe([3]);
         _h.Repo.EmbeddingCalls.Values.ShouldBe([1]);
@@ -61,7 +61,7 @@ public sealed class AnalysisChainRunnerTests : IDisposable
         document.AnalysisState.ShouldBe("Analysed");
         document.Notice.ShouldBeNull();
         document.Matches.ShouldBeEmpty();
-        document.ModelId.ShouldBe("embedding-1");
+        document.ModelId.ShouldBe("embedding-1/t2");
         document.SourceVersion.ShouldBe(1);
     }
 

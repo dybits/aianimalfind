@@ -57,7 +57,7 @@ public sealed class AuthorContextStepTests : IDisposable
 
         _h.Calls.ShouldBe(2);
         _h.ContextRequests.ShouldHaveSingleItem().ShouldBe(new ContextExtractionRequest(SpeciesKind.Dog, _text));
-        _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldEndWith(" Reporter notes: " + ChainHarness.DefaultFacts);
+        _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldEndWith(" " + ChainHarness.DefaultFacts + ".");
         listing.Context.ShouldNotBeNull().Outcome.ShouldBe(ContextOutcome.Facts);
         listing.Context.AuthorFacts.ShouldBe(ChainHarness.DefaultFacts);
         listing.Context.PromptVersion.ShouldBe("context-1");
@@ -78,7 +78,7 @@ public sealed class AuthorContextStepTests : IDisposable
         _h.ContextRequests.ShouldBeEmpty();
         listing.Context.ShouldBeNull();
         _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldNotContain("Reporter notes");
-        _h.EmbeddedTexts.Single().ShouldBe("dog. Breed guess: unknown. Colours: grey. Size: unknown. Collar: unknown. Markings: none. A grey animal.");
+        _h.EmbeddedTexts.Single().ShouldBe("dog. grey. A grey animal.");
         listing.Traits!.TraitsHash.ShouldBe(AiAnalysis.Application.Chain.EmbeddingText.Hash(_h.EmbeddedTexts.Single()));
     }
 
@@ -100,7 +100,7 @@ public sealed class AuthorContextStepTests : IDisposable
         _h.Calls.ShouldBe(photoCalls);
         _h.ContextRequests.Count.ShouldBe(2);
         _h.EmbeddedTexts.Count.ShouldBe(2);
-        _h.EmbeddedTexts.Last().ShouldEndWith("Reporter notes: brown dog with a torn left ear");
+        _h.EmbeddedTexts.Last().ShouldEndWith(" brown dog with a torn left ear.");
         listing.Context!.AuthorFacts.ShouldBe("brown dog with a torn left ear");
     }
 
@@ -193,7 +193,7 @@ public sealed class AuthorContextStepTests : IDisposable
 
         _h.ContextRequests.Count.ShouldBe(2);
         listing.ContextDueAt.ShouldBeNull();
-        _h.EmbeddedTexts.Last().ShouldEndWith("Reporter notes: edited facts");
+        _h.EmbeddedTexts.Last().ShouldEndWith(" edited facts.");
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class AuthorContextStepTests : IDisposable
 
         listing.AnalysisState.ShouldBe(AnalysisState.Analysed);
         _h.ContextRequests.ShouldHaveSingleItem();
-        _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldEndWith("Reporter notes: " + ChainHarness.DefaultFacts);
+        _h.EmbeddedTexts.ShouldHaveSingleItem().ShouldEndWith(" " + ChainHarness.DefaultFacts + ".");
     }
 
     [Fact]
@@ -263,8 +263,8 @@ public sealed class AuthorContextStepTests : IDisposable
         listing.AnalysisState.ShouldBe(AnalysisState.Analysed);
         listing.Notice.ShouldBe(ListingNotice.None);
         listing.Traits!.Colours.Select(colour => colour.Colour).ShouldBe(["black"]);
-        _h.EmbeddedTexts.Single().ShouldContain("Colours: black");
-        _h.EmbeddedTexts.Single().ShouldEndWith("Reporter notes: reporter says white dog");
+        _h.EmbeddedTexts.Single().ShouldContain(". black.");
+        _h.EmbeddedTexts.Single().ShouldEndWith(" reporter says white dog.");
     }
 
     // ---- photo edits (US-8/S3, S4) ----

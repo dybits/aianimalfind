@@ -19,7 +19,7 @@ public sealed class MatchingRunnerTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private AiListing Own(ListingKind kind = ListingKind.Lost, string model = "embedding-1", bool embedding = true)
+    private AiListing Own(ListingKind kind = ListingKind.Lost, string model = "embedding-1/t2", bool embedding = true)
     {
         var listing = _h.SeedListing(1);
         if (kind == ListingKind.Found)
@@ -39,7 +39,7 @@ public sealed class MatchingRunnerTests : IDisposable
     {
         var listing = AiListing.Create(id ?? Guid.NewGuid());
         listing.ApplyState(1, status, ChainHarness.Now.AddDays(-1), kind, SpeciesKind.Dog, date ?? _date, new GeoPoint(54.7, 25.3), Enumerable.Repeat((byte)9, 32).ToArray());
-        listing.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        listing.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         listing.SetAnalysisState(AnalysisState.Analysed, ListingNotice.None);
         _h.Repo.Seed(listing, 1);
         return listing;
@@ -79,7 +79,7 @@ public sealed class MatchingRunnerTests : IDisposable
         run.AffectedCounterparts.ShouldBe([other.ListingId]);
         var pair = _h.MatchRepo.Pairs.ShouldHaveSingleItem();
         pair.Score.ShouldBeGreaterThan(0.9m);
-        pair.ModelId.ShouldBe("embedding-1");
+        pair.ModelId.ShouldBe("embedding-1/t2");
         (await _h.MatchRepo.GetPairsOfAsync(own.ListingId, Ct)).Count.ShouldBe(1);
         (await _h.MatchRepo.GetPairsOfAsync(other.ListingId, Ct)).Count.ShouldBe(1);
     }
@@ -158,7 +158,7 @@ public sealed class MatchingRunnerTests : IDisposable
     {
         var own = Own(embedding: false);
         var other = Counterpart();
-        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1/t2", ChainHarness.Now));
 
         var run = await _h.Matcher.RunAsync(own, Ct);
 
@@ -187,7 +187,7 @@ public sealed class MatchingRunnerTests : IDisposable
     {
         var own = Own();
         var other = Counterpart();
-        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1/t2", ChainHarness.Now));
         own.ApplyState(5, AiListingStatus.Closed, ChainHarness.Now, own.ListingType, own.Species, own.OccurredOn, own.Location, own.AuthorRef);
 
         var run = await _h.Matcher.RunAsync(own, Ct);
@@ -202,7 +202,7 @@ public sealed class MatchingRunnerTests : IDisposable
     {
         var own = Own();
         var other = Counterpart();
-        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1/t2", ChainHarness.Now));
         _h.MatchQuery.Failure = new TimeoutException("db");
 
         await Should.ThrowAsync<TimeoutException>(() => _h.Matcher.RunAsync(own, Ct));
@@ -225,7 +225,7 @@ public sealed class MatchingRunnerTests : IDisposable
 
         var run = await _h.Matcher.RunAsync(own, Ct);
 
-        _h.MatchQuery.Requests.Single().Take.ShouldBe(60);
+        _h.MatchQuery.Requests.Single().Take.ShouldBe(100);
         run.Candidates.ShouldBe(60);
         _h.MatchRepo.Pairs.Count.ShouldBe(50);
         var best = _h.MatchRepo.Pairs.Max(pair => pair.Score);
@@ -301,7 +301,7 @@ public sealed class MatchingRunnerTests : IDisposable
         var own = Own();
         var oldCounterpart = Counterpart();
         var fresh = Counterpart();
-        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, oldCounterpart.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, oldCounterpart.ListingId, 0.9m, 0.9m, 100, 0, 1, "embedding-1/t2", ChainHarness.Now));
         _h.MatchQuery.Rows.Add(Row(fresh.ListingId, distance: 0.1, metres: 50_000, date: _date.AddDays(2)));
 
         var run = await _h.Matcher.RunAsync(own, Ct);
@@ -332,7 +332,7 @@ public sealed class MatchingRunnerTests : IDisposable
     // ---- projector ----
 
     private static MatchCandidate Pair(Guid lost, Guid found, decimal score, int days = 2, int mask = 7, int metres = 500) =>
-        new(lost, found, score, 0.9m, metres, days, mask, "embedding-1", ChainHarness.Now);
+        new(lost, found, score, 0.9m, metres, days, mask, "embedding-1/t2", ChainHarness.Now);
 
     [Fact]
     [Trait("AC", "FEAT-017/US-8/S4")]

@@ -225,6 +225,22 @@ internal sealed class EfAiRepository(AiDbContext db, TimeProvider time) : IAiRep
             .Select(listing => listing.ListingId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<RescoreListing>> GetRescoreListingsAsync(Guid? after, int take, CancellationToken cancellationToken)
+    {
+        var query = db.Listings.AsNoTracking().Where(listing => listing.Status == AiListingStatus.Active);
+        if (after is { } cursor)
+        {
+            // Guid.CompareTo is translated to the database's own uniqueidentifier order, the same one OrderBy uses.
+            query = query.Where(listing => listing.ListingId.CompareTo(cursor) > 0);
+        }
+
+        return await query
+            .OrderBy(listing => listing.ListingId)
+            .Take(take)
+            .Select(listing => new RescoreListing(listing.ListingId, listing.Embedding != null ? listing.Embedding.ModelId : null))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var waiting = await (from photo in db.Photos.AsNoTracking()

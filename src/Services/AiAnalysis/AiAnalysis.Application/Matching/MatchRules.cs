@@ -22,7 +22,8 @@ public static class MatchWindow
 }
 
 /// <summary>
-/// The score of a pair (pure, ADR-0034): <c>appearance x G x T</c>. The factors do not depend on which side asked, so the score is symmetric.
+/// The score of a pair (pure, ADR-0034, ADR-0042): <c>appearance x G x T x C</c>. The factors do not depend on which side asked, so the score is symmetric.
+/// <c>C = ColourConflictFactor^colourConflict x SizeConflictFactor^sizeConflict</c> (1 without a trait conflict).
 /// <c>G = (1 - DistanceLossPerStep)^(km / DistanceStepKm)</c>; <c>T = (1 - LateLossPerStep)^(days / LateStepDays)</c> when the Found date is not
 /// before the Lost date, else <c>0.5^(|days| / EarlyHalfLifeDays)</c>. This is the only authority for the stored score.
 /// </summary>
@@ -31,8 +32,9 @@ public static class HybridScorer
     /// <param name="cosineDistance">The cosine distance of the two vectors (0 identical, 2 opposite).</param>
     /// <param name="distanceMetres">Metres between the public points.</param>
     /// <param name="daysFoundMinusLost">The Found date minus the Lost date in days (negative when found before the loss).</param>
-    /// <param name="options">The decay settings and the similarity range.</param>
-    public static ScoreParts Score(double cosineDistance, double distanceMetres, double daysFoundMinusLost, MatchingOptions options)
+    /// <param name="options">The decay settings, the similarity range and the conflict factors.</param>
+    /// <param name="conflict">The trait conflicts of the pair (none by default).</param>
+    public static ScoreParts Score(double cosineDistance, double distanceMetres, double daysFoundMinusLost, MatchingOptions options, TraitConflict conflict = default)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -42,8 +44,17 @@ public static class HybridScorer
             ? Math.Pow(1 - options.LateLossPerStep, daysFoundMinusLost / options.LateStepDays)
             : Math.Pow(0.5, -daysFoundMinusLost / options.EarlyHalfLifeDays);
 
-        var score = Math.Round(appearance * geo * time, 3, MidpointRounding.AwayFromZero);
-        return new ScoreParts(appearance, geo, time, Math.Clamp(score, 0, 1));
+        var factor = ConflictFactor(conflict, options);
+        var score = Math.Round(appearance * geo * time * factor, 3, MidpointRounding.AwayFromZero);
+        return new ScoreParts(appearance, geo, time, Math.Clamp(score, 0, 1), conflict);
+    }
+
+    /// <summary>The conflict factor <c>C</c>: 1 without a conflict, otherwise the product of the factors of the conflicting traits.</summary>
+    public static double ConflictFactor(TraitConflict conflict, MatchingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return (conflict.Colour ? options.ColourConflictFactor : 1) * (conflict.Size ? options.SizeConflictFactor : 1);
     }
 
     /// <summary>Whether a rounded score is stored: from <see cref="MatchingOptions.StoredMinScore"/> (0.050 yes, 0.049 no).</summary>
@@ -70,15 +81,24 @@ public static class ReasonCodes
         (MatchReasonCodes.VerySimilarAppearance, 4),
         (MatchReasonCodes.Nearby, 8),
         (MatchReasonCodes.CloseInTime, 16),
+        (MatchReasonCodes.DifferentColour, 32),
+        (MatchReasonCodes.DifferentSize, 64),
     ];
 
-    /// <summary>The codes that apply. Species is a hard filter, so <c>SameSpecies</c> is always there; "very similar" replaces "similar".</summary>
+    /// <summary>
+    /// The codes that apply. Species is a hard filter, so <c>SameSpecies</c> is always there; "very similar" replaces "similar". A pair with a trait
+    /// conflict never carries a similar-appearance code and gets <c>DifferentColour</c> and/or <c>DifferentSize</c> instead (FEAT-032).
+    /// </summary>
     public static IReadOnlyList<string> Of(ScoreParts parts, double distanceMetres, int daysApart)
     {
         ArgumentNullException.ThrowIfNull(parts);
 
         var codes = new List<string> { MatchReasonCodes.SameSpecies };
-        if (parts.Similarity >= VerySimilarThreshold)
+        if (parts.Conflict.Any)
+        {
+            // No "similar" code for a pair the AI is confident differs in a strong trait.
+        }
+        else if (parts.Similarity >= VerySimilarThreshold)
         {
             codes.Add(MatchReasonCodes.VerySimilarAppearance);
         }
@@ -95,6 +115,16 @@ public static class ReasonCodes
         if (Math.Abs(daysApart) <= CloseDays)
         {
             codes.Add(MatchReasonCodes.CloseInTime);
+        }
+
+        if (parts.Conflict.Colour)
+        {
+            codes.Add(MatchReasonCodes.DifferentColour);
+        }
+
+        if (parts.Conflict.Size)
+        {
+            codes.Add(MatchReasonCodes.DifferentSize);
         }
 
         return codes;

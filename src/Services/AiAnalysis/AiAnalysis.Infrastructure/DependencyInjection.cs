@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IAiRepository>(provider => provider.GetRequiredService<EfAiRepository>());
         services.AddScoped<IMatchRepository, EfMatchRepository>();
         services.AddScoped<AiAnalysis.Application.Matching.IMatchQuery, EfMatchQuery>();
+        services.AddScoped<IMatchTraitSource, EfMatchTraitSource>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<EfAiRepository>());
 
         services.AddSingleton<IListingStateReader>(provider => new BlobListingStateReader(
@@ -80,6 +81,8 @@ public static class DependencyInjection
         services.AddSingleton<IAiResultsWriter>(provider => new BlobAiResultsWriter(
             ServiceClient(provider, StateStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<StateStorageOptions>>().Value.ResultsContainer)));
         services.AddSingleton<IMaintenanceMarker>(provider => new BlobMaintenanceMarker(
+            ServiceClient(provider, FunctionStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.ControlContainer)));
+        services.AddSingleton<IScoringControlStore>(provider => new BlobScoringControlStore(
             ServiceClient(provider, FunctionStorageUri(provider)).GetBlobContainerClient(provider.GetRequiredService<IOptions<FunctionStorageOptions>>().Value.ControlContainer)));
         services.AddSingleton<IDeadLetterReader>(provider => new BlobDeadLetterReader(
             ServiceClient(provider, new Uri(provider.GetRequiredService<IOptions<DeadLetterStorageOptions>>().Value.BlobServiceUri!, UriKind.Absolute))

@@ -109,3 +109,17 @@ internal sealed class FakeMatchQuery : IMatchQuery
         return Failure is null ? Task.FromResult<IReadOnlyList<MatchCandidateRow>>([.. Rows]) : Task.FromException<IReadOnlyList<MatchCandidateRow>>(Failure);
     }
 }
+
+/// <summary>Scripted traits for the conflict rule: a listing that is not set up has none (no conflict).</summary>
+internal sealed class FakeMatchTraitSource : IMatchTraitSource
+{
+    public Dictionary<Guid, ConflictTraits> Traits { get; } = [];
+
+    public List<IReadOnlyCollection<Guid>> Requests { get; } = [];
+
+    public Task<IReadOnlyDictionary<Guid, ConflictTraits>> GetAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken)
+    {
+        Requests.Add([.. listingIds]);
+        return Task.FromResult<IReadOnlyDictionary<Guid, ConflictTraits>>(listingIds.Where(Traits.ContainsKey).Distinct().ToDictionary(id => id, id => Traits[id]));
+    }
+}

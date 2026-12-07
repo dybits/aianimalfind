@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<AiMetrics>();
         services.AddSingleton<AiAvailability>();
 
+        services.AddSingleton<ScoringStamp>();
         services.AddScoped<UsageGuard>();
         services.AddScoped<MatchingRunner>();
         services.AddScoped<ResultProjector>();
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ListingEraser>();
         services.AddScoped<ErasureGuard>();
         services.AddScoped<ReconcileListingHandler>();
+        services.AddScoped<MatchRescoreSweep>();
         services.AddScoped<DailyMaintenanceHandler>();
 
         return services;

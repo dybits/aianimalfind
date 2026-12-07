@@ -254,6 +254,13 @@ internal sealed class FakeAiRepository : IAiRepository, IUnitOfWork
     public Task<IReadOnlyList<Guid>> GetPurgeDueAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Guid>>([.. _listings.Values.Where(listing => listing.PurgeAfter <= now).Select(listing => listing.ListingId)]);
 
+    public Task<IReadOnlyList<RescoreListing>> GetRescoreListingsAsync(Guid? after, int take, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RescoreListing>>([.. _listings.Values
+            .Where(listing => listing.Status == AiListingStatus.Active && (after is not { } cursor || listing.ListingId.CompareTo(cursor) > 0))
+            .OrderBy(listing => listing.ListingId)
+            .Take(take)
+            .Select(listing => new RescoreListing(listing.ListingId, listing.Embedding?.ModelId))]);
+
     public Task<IReadOnlyList<Guid>> GetResumableAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Guid>>([.. _listings.Values
             .Where(listing => listing.Status == AiListingStatus.Active

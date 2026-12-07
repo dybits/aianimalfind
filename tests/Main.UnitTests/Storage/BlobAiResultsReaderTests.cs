@@ -161,6 +161,34 @@ public sealed class BlobAiResultsReaderTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-032/US-2/S1")]
+    public async Task Read_EntriesWithTheConflictCodes_AreKept_AndRecomputedIsMapped()
+    {
+        var entries = new[]
+        {
+            new ListingMatchItemV1(_counterpart, 0.12, "Under1Km", 1, ["SameSpecies", "DifferentColour", "DifferentSize"]),
+        };
+        Returns(Json(Document(entries) with { Recomputed = true }));
+
+        var read = await Reader().ReadMatchesAsync(_listing, Ct);
+
+        var document = read.Document.ShouldNotBeNull();
+        document.Matches.ShouldHaveSingleItem().Reasons.ShouldBe(["SameSpecies", "DifferentColour", "DifferentSize"]);
+        document.Recomputed.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S4")]
+    public async Task Read_NoRecomputedMember_ReadsAsFalse()
+    {
+        Returns(Json(Document([new ListingMatchItemV1(_counterpart, 0.9, "Under1Km", 1, ["SameSpecies"])])));
+
+        var read = await Reader().ReadMatchesAsync(_listing, Ct);
+
+        read.Document.ShouldNotBeNull().Recomputed.ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-017/US-9/S5")]
     public async Task Read_Timeout_Unreadable()
     {

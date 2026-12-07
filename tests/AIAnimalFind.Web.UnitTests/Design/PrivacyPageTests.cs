@@ -56,6 +56,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 2), "3EA174768D15774AA8B17F00AC50C191DFEEF35AA1201D7EE88393FED3C4BAF3"),
         // FEAT-029 revision 3: "this is my pet" sends a contact request worded as a match; the match e-mail; which matches you confirmed or hid are kept with the listing; erasure lists the confirmations.
         (new DateOnly(2026, 12, 5), "5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E"),
+        // FEAT-032: the AI section says the score is lowered when the AI is confident that the colour or the size clearly differs.
+        (new DateOnly(2026, 12, 7), "777095EB2528CD39018372C8EE7F92AD7900D382A4C59416357CC1A0B9233AB4"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -193,8 +195,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 5 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("5 December 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 7 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("7 December 2026");
     }
 
     [Fact]
@@ -499,11 +501,23 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-029/NFR-Privacy")]
-    public void EarlierRevisions_AreKept_AndTheNewOneIsOnDecemberFifth()
+    public void EarlierRevisions_AreKept_AndTheFeat029RevisionIsOnDecemberFifth()
     {
-        _revisions.Length.ShouldBeGreaterThanOrEqualTo(13);
-        _revisions[^2].Date.ShouldBe(new DateOnly(2026, 12, 2));
-        _revisions[^1].Date.ShouldBe(new DateOnly(2026, 12, 5));
-        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 5));
+        _revisions.Length.ShouldBeGreaterThanOrEqualTo(14);
+        _revisions[^3].Date.ShouldBe(new DateOnly(2026, 12, 2));
+        _revisions[^2].Date.ShouldBe(new DateOnly(2026, 12, 5));
+        _revisions[^2].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-2/S1")]
+    public void AiSection_SaysTheScoreIsLoweredWhenTheColourOrSizeClearlyDiffers_AndTheDateIsDecemberSeventh()
+    {
+        var text = Collapse(Page().Find("li:contains('We compare lost with found listings')").TextContent);
+
+        text.ShouldContain("The score is lowered when the AI is confident that the colour or the size of the two animals clearly differs");
+        text.ShouldContain("\"Different colour\" or \"Different size\"");
+        _revisions[^1].Date.ShouldBe(new DateOnly(2026, 12, 7));
+        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 7));
     }
 }

@@ -63,9 +63,9 @@ public sealed class ListingStateHoldContractTests
 
     [Fact]
     [Trait("AC", "FEAT-017/US-8/S5")]
-    public void MatchReasonCodes_AreTheSixFixedValues()
+    public void MatchReasonCodes_AreTheEightFixedValues()
     {
-        MatchReasonCodes.All.ShouldBe(["SameMicrochip", "SameSpecies", "SimilarAppearance", "VerySimilarAppearance", "Nearby", "CloseInTime"]);
+        MatchReasonCodes.All.ShouldBe(["SameMicrochip", "SameSpecies", "SimilarAppearance", "VerySimilarAppearance", "Nearby", "CloseInTime", "DifferentColour", "DifferentSize"]);
     }
 
     [Fact]

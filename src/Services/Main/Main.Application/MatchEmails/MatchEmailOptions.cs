@@ -18,7 +18,7 @@ public sealed class MatchEmailOptions
     public bool Enabled { get; set; } = true;
 
     /// <summary>The whole percentage (as the match card shows it) from which an AI pair is strong. 50 to 100.</summary>
-    public int StrongScorePercent { get; set; } = 80;
+    public int StrongScorePercent { get; set; } = 70;
 
     /// <summary>The most AI-match mails one recipient gets per UTC day. 1 to 10.</summary>
     public int AiDailyCapPerRecipient { get; set; } = 3;

@@ -273,7 +273,7 @@ public sealed class EvaluationToolTests
 
         custom.Options.DistanceLossPerStep.ShouldBe(0.05);
         custom.Options.StoredMinScore.ShouldBe(0.1);
-        custom.Options.TopK.ShouldBe(60);
+        custom.Options.TopK.ShouldBe(100);
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", """{"distanceLossPerStep":0.9}"""));
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", """{"unknownMember":1}"""));
         Should.Throw<LabelledSetException>(() => Variants.Parse("bad", "nope"));

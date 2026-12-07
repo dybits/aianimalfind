@@ -470,6 +470,22 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "FEAT-032/US-3/S5")]
+    public void Reasons_AreDocumentedWithTheTwoConflictCodes_AndTheStaffExampleShowsOne_InTheGeneratedAndTheCommittedContract()
+    {
+        var committed = JsonNode.Parse(File.ReadAllText(ContractFile("openapi", "main.v1.json")))!;
+        foreach (var document in new[] { _document, committed })
+        {
+            document["components"]!["schemas"]!["MatchCardResponse"]!["properties"]!["reasons"]!["description"]!.GetValue<string>().ShouldContain("DifferentColour, DifferentSize");
+            var items = document["paths"]!["/api/moderation/listings/{id}/matches"]!["get"]!["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["StaffMatches"]!["value"]!["items"]!.AsArray();
+            items.Select(item => item!["reasons"]!.AsArray().Select(reason => reason!.GetValue<string>()).ToList())
+                .ShouldContain(reasons => reasons.Contains("DifferentColour") && !reasons.Contains("SimilarAppearance") && !reasons.Contains("VerySimilarAppearance"));
+        }
+
+        _document["paths"]!.AsObject().SelectMany(path => path.Value!.AsObject()).Count().ShouldBe(31);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-017/US-9/S3")]
     public void Dismiss_404HasBothTheListingAndTheMatchExample()
     {

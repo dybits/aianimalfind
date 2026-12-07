@@ -198,9 +198,9 @@ public sealed class MatchEmailsPassTests : IDisposable
 
     [Theory]
     [Trait("AC", "FEAT-025/US-2")]
-    [InlineData(0.794, 0)]
-    [InlineData(0.795, 1)]
-    [InlineData(0.80, 1)]
+    [InlineData(0.694, 0)]
+    [InlineData(0.695, 1)]
+    [InlineData(0.70, 1)]
     [InlineData(1.0, 1)]
     public async Task Scan_StrongLine_IsTheShownWholePercentage(double score, int expectedNotices)
     {
@@ -494,7 +494,7 @@ public sealed class MatchEmailsPassTests : IDisposable
     [Trait("AC", "FEAT-025/US-2")]
     public async Task Queue_AiNoticeBelowTheLine_IsSkippedNoLongerStrong()
     {
-        var notice = AddPending(MatchNoticeSource.Ai, _a, _b, percent: 79);
+        var notice = AddPending(MatchNoticeSource.Ai, _a, _b, percent: 69);
 
         await _world.Queue.RunAsync(Ct);
 

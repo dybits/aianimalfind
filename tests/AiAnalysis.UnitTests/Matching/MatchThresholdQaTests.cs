@@ -19,10 +19,10 @@ public sealed class MatchThresholdQaTests : IDisposable
     private (AiListing Own, AiListing Other) Seed()
     {
         var own = _h.SeedListing(1);
-        own.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        own.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         var other = AiListing.Create(Guid.NewGuid());
         other.ApplyState(1, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), ListingKind.Found, SpeciesKind.Dog, _date, new GeoPoint(54.7, 25.3), Enumerable.Repeat((byte)9, 32).ToArray());
-        other.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        other.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         other.SetAnalysisState(AnalysisState.Analysed, ListingNotice.None);
         _h.Repo.Seed(other, 1);
         return (own, other);

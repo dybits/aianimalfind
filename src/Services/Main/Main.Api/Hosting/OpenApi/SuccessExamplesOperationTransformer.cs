@@ -452,6 +452,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         response["items"] = new JsonArray(
             VectorCard(82, 3, "From1To5Km", "SameSpecies", "SimilarAppearance", "Nearby", "CloseInTime"),
             VectorCard(24, 20, "Over20Km", "SameSpecies"),
+            VectorCard(12, 2, "Under1Km", "SameSpecies", "Nearby", "CloseInTime", "DifferentColour"),
             VectorCard(7, 90, "Over20Km", "SameSpecies"));
         response["shownTier"] = 3;
         return response;

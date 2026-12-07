@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AiAnalysis.Evaluation.UnitTests" />
+    <InternalsVisibleTo Include="AiAnalysis.EmbeddingExperiment" />
+    <InternalsVisibleTo Include="AiAnalysis.UnitTests" />
   </ItemGroup>
 
 </Project>

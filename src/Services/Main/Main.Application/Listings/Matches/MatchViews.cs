@@ -18,7 +18,7 @@ public static class MatchReasons
     public const string SameMicrochip = "SameMicrochip";
 
     /// <summary>Every code of the contract (a test pins that this equals <c>MatchReasonCodes.All</c>). A code outside the list drops the entry.</summary>
-    public static readonly IReadOnlyList<string> All = ["SameMicrochip", "SameSpecies", "SimilarAppearance", "VerySimilarAppearance", "Nearby", "CloseInTime"];
+    public static readonly IReadOnlyList<string> All = ["SameMicrochip", "SameSpecies", "SimilarAppearance", "VerySimilarAppearance", "Nearby", "CloseInTime", "DifferentColour", "DifferentSize"];
 }
 
 /// <summary>

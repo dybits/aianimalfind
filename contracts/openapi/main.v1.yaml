@@ -4891,6 +4891,22 @@ paths:
                         occurredOn: '2026-10-14'
                         areaText: Vilnius, Antakalnis
                         thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 12
+                        distanceBand: Under1Km
+                        daysApart: 2
+                        reasons:
+                          - SameSpecies
+                          - Nearby
+                          - CloseInTime
+                          - DifferentColour
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
                         scorePercent: 7
                         distanceBand: Over20Km
                         daysApart: 90
@@ -6509,7 +6525,7 @@ components:
           type: array
           items:
             type: string
-          description: 'Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime. Clients ignore codes they do not know.'
+          description: 'Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime, DifferentColour, DifferentSize (the AI is confident the colour or the size clearly differs; the score is lowered and the similar-appearance codes are absent). Clients ignore codes they do not know.'
         contact:
           type: object
           allOf:

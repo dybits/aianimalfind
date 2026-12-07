@@ -31,6 +31,7 @@
     <Project Path="src/Services/AiAnalysis/AiAnalysis.Infrastructure/AiAnalysis.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/AiAnalysis.EmbeddingExperiment/AiAnalysis.EmbeddingExperiment.csproj" />
     <Project Path="tools/AiAnalysis.Evaluation/AiAnalysis.Evaluation.csproj" />
     <Project Path="tools/AIAnimalFind.Migrator/AIAnimalFind.Migrator.csproj" />
   </Folder>

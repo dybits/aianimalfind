@@ -106,8 +106,23 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9201, Level = LogLevel.Debug, Message = "Listing {ListingId}: analysis is on hold (live chip match); no call was made.")]
     public static partial void AnalysisHeld(ILogger logger, Guid listingId);
 
-    [LoggerMessage(EventId = 9202, Level = LogLevel.Information, Message = "Listing {ListingId}: matching found {Candidates} candidates, stored {Stored}, deleted {Deleted} pairs in {DurationMs} ms.")]
-    public static partial void MatchingDone(ILogger logger, Guid listingId, int candidates, int stored, int deleted, long durationMs);
+    [LoggerMessage(EventId = 9202, Level = LogLevel.Information, Message = "Listing {ListingId}: matching found {Candidates} candidates, stored {Stored}, deleted {Deleted} pairs ({Penalised} lowered by a trait conflict) in {DurationMs} ms.")]
+    public static partial void MatchingDone(ILogger logger, Guid listingId, int candidates, int stored, int deleted, int penalised, long durationMs);
+
+    [LoggerMessage(EventId = 9204, Level = LogLevel.Information, Message = "Rescoring sweep started for scoring fingerprint {Fingerprint}: phase {Phase}, cursor {Cursor}.")]
+    public static partial void RescoreStarted(ILogger logger, string fingerprint, int phase, Guid? cursor);
+
+    [LoggerMessage(EventId = 9205, Level = LogLevel.Information, Message = "Rescoring sweep {Result}: {Ok} listings done, {Failed} failed, {Skipped} skipped; phase {Phase}.")]
+    public static partial void RescoreFinished(ILogger logger, string result, int ok, int failed, int skipped, int phase);
+
+    [LoggerMessage(EventId = 9206, Level = LogLevel.Information, Message = "Rescoring sweep: listing {ListingId} skipped ({Reason}).")]
+    public static partial void RescoreSkipped(ILogger logger, Guid listingId, string reason);
+
+    [LoggerMessage(EventId = 9207, Level = LogLevel.Warning, Message = "Rescoring sweep: listing {ListingId} failed ({ExceptionType}); the sweep stays open and tries again tomorrow.")]
+    public static partial void RescoreFailed(ILogger logger, Guid listingId, string exceptionType);
+
+    [LoggerMessage(EventId = 9208, Level = LogLevel.Warning, Message = "Rescoring sweep: listing {ListingId} failed {Failures} times ({ExceptionType}); it is skipped for this scoring fingerprint so the sweep can finish.")]
+    public static partial void RescoreGaveUp(ILogger logger, Guid listingId, int failures, string exceptionType);
 
     [LoggerMessage(EventId = 9203, Level = LogLevel.Warning, Message = "{Affected} counterpart documents are affected; only {Cap} are rewritten now, the rest heal at their next cycle.")]
     public static partial void CounterpartRewriteCapped(ILogger logger, int affected, int cap);
