@@ -67,10 +67,10 @@ public sealed class HideAndPurgeMatchingTests : IDisposable
         var own = _h.SeedListing(1);
         var other = AiListing.Create(_counterpartId);
         other.ApplyState(1, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), ListingKind.Found, SpeciesKind.Dog, new DateOnly(2026, 10, 19), new GeoPoint(54.7, 25.3), new byte[32]);
-        other.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        other.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         other.SetAnalysisState(AnalysisState.Analysed, ListingNotice.None);
         _h.Repo.Seed(other, 1);
-        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 7, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(own.ListingId, other.ListingId, 0.9m, 0.9m, 100, 0, 7, "embedding-1/t2", ChainHarness.Now));
         return (own, other);
     }
 

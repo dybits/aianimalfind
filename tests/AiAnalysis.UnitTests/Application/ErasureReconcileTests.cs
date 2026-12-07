@@ -72,14 +72,14 @@ public sealed class ErasureReconcileTests : IDisposable
     {
         var other = AiListing.Create(id);
         other.ApplyState(version, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), ListingKind.Found, SpeciesKind.Dog, new DateOnly(2026, 10, 19), new GeoPoint(54.7, 25.3), new byte[32]);
-        other.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        other.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         other.SetAnalysisState(AnalysisState.Analysed, ListingNotice.None);
         _h.Repo.Seed(other, 1);
         return other;
     }
 
     private void SeedPairWith(Guid counterpart, Guid? own = null) =>
-        _h.MatchRepo.Seed(new MatchCandidate(own ?? ChainHarness.ListingId, counterpart, 0.9m, 0.9m, 100, 0, 7, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(own ?? ChainHarness.ListingId, counterpart, 0.9m, 0.9m, 100, 0, 7, "embedding-1/t2", ChainHarness.Now));
 
     // ---- the erasure tombstone ----
 
@@ -301,7 +301,7 @@ public sealed class ErasureReconcileTests : IDisposable
         SeedCounterpart(third);
         SeedPairWith(lonely);
         SeedPairWith(busy);
-        _h.MatchRepo.Seed(new MatchCandidate(third, busy, 0.8m, 0.8m, 100, 0, 7, "embedding-1", ChainHarness.Now));
+        _h.MatchRepo.Seed(new MatchCandidate(third, busy, 0.8m, 0.8m, 100, 0, 7, "embedding-1/t2", ChainHarness.Now));
         ServeErased();
 
         await Handler().HandleAsync(_name, Ct);

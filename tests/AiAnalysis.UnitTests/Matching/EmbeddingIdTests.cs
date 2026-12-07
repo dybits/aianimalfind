@@ -16,10 +16,10 @@ public sealed class EmbeddingIdTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-032/arch-5.4")]
-    public void Version1_KeepsTheBareModelId_SoNothingReEmbeds()
+    public void Version1_KeepsTheBareModelId_AndTheShippedVersion2ComposesIt()
     {
-        EmbeddingText.Version.ShouldBe(1);
-        EmbeddingText.EmbeddingId("text-embedding-3-small").ShouldBe("text-embedding-3-small");
+        EmbeddingText.Version.ShouldBe(2);
+        EmbeddingText.EmbeddingId("text-embedding-3-small").ShouldBe("text-embedding-3-small/t2");
         EmbeddingText.EmbeddingId("text-embedding-3-small", 1).ShouldBe("text-embedding-3-small");
     }
 
@@ -39,10 +39,10 @@ public sealed class EmbeddingIdTests : IDisposable
     public async Task Matching_DropsThePairsOfAListingWhoseEmbeddingIdIsNotTheCurrentOne()
     {
         var own = _h.SeedListing(1);
-        own.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        own.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         var other = AiListing.Create(Guid.NewGuid());
         other.ApplyState(1, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), ListingKind.Found, SpeciesKind.Dog, own.OccurredOn, own.Location, Enumerable.Repeat((byte)9, 32).ToArray());
-        other.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        other.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         _h.Repo.Seed(other, 1);
         _h.MatchQuery.Rows.Add(new MatchCandidateRow(other.ListingId, own.OccurredOn, 0.05, 500));
         await _h.Matcher.RunAsync(own, Ct);

@@ -58,7 +58,7 @@ public sealed class ChainPrimitivesTests
             [],
             0);
 
-        EmbeddingText.Build(merged).ShouldBe("cat. Breed guess: tabby. Colours: grey, white. Size: small. Collar: yes red collar. Markings: white paws. A grey tabby cat.");
+        EmbeddingText.Build(merged).ShouldBe("cat. tabby. grey, white. small. red collar. white paws. A grey tabby cat.");
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class ChainPrimitivesTests
 
         var text = EmbeddingText.Build(merged);
 
-        text.ShouldBe("animal. Breed guess: unknown. Colours: unknown. Size: unknown. Collar: unknown. Markings: none. Line one. Line two. End.");
+        text.ShouldBe("animal. Line one. Line two. End.");
     }
 
     [Fact]

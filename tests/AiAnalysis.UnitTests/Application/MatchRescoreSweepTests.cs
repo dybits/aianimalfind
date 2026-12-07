@@ -70,7 +70,7 @@ public sealed class MatchRescoreSweepTests : IDisposable
     private static Guid ListingGuid(int n) => Guid.Parse($"00000000-0000-0000-0000-{n:D12}");
 
     /// <summary>An Active listing with a current embedding (and a work row) that the sweep can match.</summary>
-    private AiListing Seed(int n, ListingKind kind = ListingKind.Lost, string embeddingId = "embedding-1")
+    private AiListing Seed(int n, ListingKind kind = ListingKind.Lost, string embeddingId = "embedding-1/t2")
     {
         var listing = AiListing.Create(ListingGuid(n));
         listing.ApplyState(1, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), kind, SpeciesKind.Dog, _date, new GeoPoint(54.7, 25.3), Enumerable.Repeat((byte)n, 32).ToArray());
@@ -254,7 +254,7 @@ public sealed class MatchRescoreSweepTests : IDisposable
 
         _h.Calls.ShouldBe(modelCalls);
         _h.EmbeddedTexts.Count.ShouldBe(embeddedBefore + 1);
-        (await _h.Repo.GetListingAsync(ChainHarness.ListingId, Ct))!.Embedding!.ModelId.ShouldBe("embedding-2");
+        (await _h.Repo.GetListingAsync(ChainHarness.ListingId, Ct))!.Embedding!.ModelId.ShouldBe("embedding-2/t2");
         _h.Written.ShouldAllBe(document => document.Recomputed);
         var phases = _control.Writes.Select(state => (state.Phase, state.Completed)).ToList();
         phases.IndexOf((2, false)).ShouldBeGreaterThan(-1);
@@ -314,7 +314,7 @@ public sealed class MatchRescoreSweepTests : IDisposable
         var control = new FakeScoringControlStore();
         var listing = AiListing.Create(ListingGuid(9));
         listing.ApplyState(1, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), ListingKind.Lost, SpeciesKind.Dog, _date, new GeoPoint(54.7, 25.3), Enumerable.Repeat((byte)9, 32).ToArray());
-        listing.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        listing.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         listing.EnsureWork();
         off.Repo.Seed(listing, 1);
         var sweep = new MatchRescoreSweep(control, off.Repo, off.Runner, off.Matcher, off.Projector, off.ErasureGuard, off.Embeddings.Object, Options.Create(off.Matching), Options.Create(off.Ai), off.Time, off.Metrics, _log);

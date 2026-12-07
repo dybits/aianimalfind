@@ -51,12 +51,12 @@ public sealed class ErasureQaEdgeTests : IDisposable
     {
         var listing = AiListing.Create(id);
         listing.ApplyState(1, status, ChainHarness.Now.AddDays(-1), ListingKind.Lost, SpeciesKind.Dog, new DateOnly(2026, 10, 19), new GeoPoint(54.7, 25.3), Enumerable.Repeat(author, 32).ToArray());
-        listing.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        listing.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         listing.SetAnalysisState(AnalysisState.Analysed, ListingNotice.None);
         return listing;
     }
 
-    private static MatchCandidate Pair(Guid a, Guid b) => new(a, b, 0.9m, 0.9m, 100, 0, 7, "embedding-1", ChainHarness.Now);
+    private static MatchCandidate Pair(Guid a, Guid b) => new(a, b, 0.9m, 0.9m, 100, 0, 7, "embedding-1/t2", ChainHarness.Now);
 
     [Fact]
     [Trait("AC", "FEAT-026/US-1/S1")]

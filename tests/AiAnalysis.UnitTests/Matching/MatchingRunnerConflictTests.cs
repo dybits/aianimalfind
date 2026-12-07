@@ -27,7 +27,7 @@ public sealed class MatchingRunnerConflictTests : IDisposable
             listing.ApplyState(2, AiListingStatus.Active, listing.StatusSince, ListingKind.Found, listing.Species, listing.OccurredOn, listing.Location, listing.AuthorRef);
         }
 
-        listing.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        listing.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         return listing;
     }
 
@@ -35,7 +35,7 @@ public sealed class MatchingRunnerConflictTests : IDisposable
     {
         var listing = AiListing.Create(Guid.NewGuid());
         listing.ApplyState(1, AiListingStatus.Active, ChainHarness.Now.AddDays(-1), kind, SpeciesKind.Dog, _date, new GeoPoint(54.7, 25.3), Enumerable.Repeat((byte)9, 32).ToArray());
-        listing.SetEmbedding("embedding-1", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
+        listing.SetEmbedding("embedding-1/t2", new float[ListingEmbedding.Dimensions], new byte[32], ChainHarness.Now);
         listing.SetAnalysisState(AnalysisState.Analysed, ListingNotice.None);
         _h.Repo.Seed(listing, 1);
         return listing;
