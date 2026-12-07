@@ -272,7 +272,7 @@ public sealed class ContractsAndPromptTests
         using var metrics = new AiMetrics(factory);
 
         names.ShouldBe(
-            ["ai.context.calls", "ai.context.reused", "ai.context.deferred", "ai.context.injection_suspected", "ai.context.output_scrubbed", "ai.analysis.held", "ai.match.runs", "ai.match.pairs_stored", "ai.match.pairs_deleted", "ai.match.documents_rewritten", "ai.erasure.purged", "ai.erasure.failed", "ai.erasure.late_result_purged", "ai.erasure.tombstones_pending", "ai.match.duration", "ai.photos.analysed", "ai.photos.failed", "ai.photos.skipped", "ai.photos.capped", "ai.photos.deferred", "ai.photos.flagged", "ai.claude.calls", "ai.claude.tokens", "ai.cost.microusd", "ai.embedding.calls", "ai.merge.conflicts", "ai.chain.duration", "ai.claude.duration"],
+            ["ai.context.calls", "ai.context.reused", "ai.context.deferred", "ai.context.injection_suspected", "ai.context.output_scrubbed", "ai.analysis.held", "ai.match.runs", "ai.match.pairs_stored", "ai.match.pairs_deleted", "ai.match.documents_rewritten", "ai.match.conflicts", "ai.erasure.purged", "ai.erasure.failed", "ai.erasure.late_result_purged", "ai.erasure.tombstones_pending", "ai.match.duration", "ai.photos.analysed", "ai.photos.failed", "ai.photos.skipped", "ai.photos.capped", "ai.photos.deferred", "ai.photos.flagged", "ai.claude.calls", "ai.claude.tokens", "ai.cost.microusd", "ai.embedding.calls", "ai.merge.conflicts", "ai.chain.duration", "ai.claude.duration"],
             ignoreOrder: true);
     }
 }

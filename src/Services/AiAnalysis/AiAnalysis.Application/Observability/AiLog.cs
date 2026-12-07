@@ -106,8 +106,8 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9201, Level = LogLevel.Debug, Message = "Listing {ListingId}: analysis is on hold (live chip match); no call was made.")]
     public static partial void AnalysisHeld(ILogger logger, Guid listingId);
 
-    [LoggerMessage(EventId = 9202, Level = LogLevel.Information, Message = "Listing {ListingId}: matching found {Candidates} candidates, stored {Stored}, deleted {Deleted} pairs in {DurationMs} ms.")]
-    public static partial void MatchingDone(ILogger logger, Guid listingId, int candidates, int stored, int deleted, long durationMs);
+    [LoggerMessage(EventId = 9202, Level = LogLevel.Information, Message = "Listing {ListingId}: matching found {Candidates} candidates, stored {Stored}, deleted {Deleted} pairs ({Penalised} lowered by a trait conflict) in {DurationMs} ms.")]
+    public static partial void MatchingDone(ILogger logger, Guid listingId, int candidates, int stored, int deleted, int penalised, long durationMs);
 
     [LoggerMessage(EventId = 9203, Level = LogLevel.Warning, Message = "{Affected} counterpart documents are affected; only {Cap} are rewritten now, the rest heal at their next cycle.")]
     public static partial void CounterpartRewriteCapped(ILogger logger, int affected, int cap);

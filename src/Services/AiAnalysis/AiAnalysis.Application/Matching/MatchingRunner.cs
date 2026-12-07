@@ -12,7 +12,8 @@ namespace AiAnalysis.Application.Matching;
 /// <param name="Candidates">How many candidates the query returned.</param>
 /// <param name="Stored">How many pairs were inserted or changed.</param>
 /// <param name="Deleted">How many pairs were deleted.</param>
-public sealed record MatchRunResult(IReadOnlyList<Guid> AffectedCounterparts, int Candidates, int Stored, int Deleted)
+/// <param name="Penalised">How many of the kept pairs were lowered by a trait conflict.</param>
+public sealed record MatchRunResult(IReadOnlyList<Guid> AffectedCounterparts, int Candidates, int Stored, int Deleted, int Penalised = 0)
 {
     public static MatchRunResult Nothing { get; } = new([], 0, 0, 0);
 }
@@ -26,6 +27,7 @@ public sealed record MatchRunResult(IReadOnlyList<Guid> AffectedCounterparts, in
 public sealed class MatchingRunner(
     IMatchQuery query,
     IMatchRepository pairs,
+    IMatchTraitSource traits,
     ITextEmbeddingProvider embeddings,
     IOptions<MatchingOptions> options,
     TimeProvider time,
@@ -50,18 +52,23 @@ public sealed class MatchingRunner(
         var settings = options.Value;
         var rows = await query.GetCandidatesAsync(MatchQuery.For(listing, settings), cancellationToken);
         var now = time.GetUtcNow();
+        var traitsById = rows.Count == 0 ? new Dictionary<Guid, ConflictTraits>() : await ReadTraitsAsync(listing.ListingId, rows, cancellationToken);
+        var ownTraits = traitsById.GetValueOrDefault(listing.ListingId, ConflictTraits.None);
 
         var fresh = new List<MatchCandidate>();
+        var conflicts = new List<TraitConflict>();
         foreach (var row in rows)
         {
             var days = listing.ListingType == ListingKind.Lost ? row.OccurredOn.DayNumber - listing.OccurredOn.DayNumber : listing.OccurredOn.DayNumber - row.OccurredOn.DayNumber;
-            var parts = HybridScorer.Score(row.CosineDistance, row.DistanceMetres, days, settings);
+            var conflict = TraitConflicts.Evaluate(ownTraits, traitsById.GetValueOrDefault(row.ListingId, ConflictTraits.None), settings);
+            var parts = HybridScorer.Score(row.CosineDistance, row.DistanceMetres, days, settings, conflict);
             if (!HybridScorer.IsStored(parts.Score, settings))
             {
                 continue;
             }
 
             var reasons = ReasonCodes.Of(parts, row.DistanceMetres, days);
+            conflicts.Add(parts.Conflict);
             var (lost, found) = listing.ListingType == ListingKind.Lost ? (listing.ListingId, row.ListingId) : (row.ListingId, listing.ListingId);
             fresh.Add(new MatchCandidate(
                 lost,
@@ -107,9 +114,19 @@ public sealed class MatchingRunner(
         // ones whose pair changed: when an earlier write of a counterpart document failed, the retried trigger sees unchanged pairs and would
         // otherwise never repair it. The changed ones come first, so the cap per run (MaxCounterpartRewrites) drops unchanged ones first.
         var unchanged = kept.Select(pair => pair.CounterpartOf(listing.ListingId)).Where(id => !affected.Contains(id)).Distinct().Order();
-        var outcome = new MatchRunResult([.. affected.Order(), .. unchanged], rows.Count, toWrite.Count, stale.Count);
+        var penalised = conflicts.Count(conflict => conflict.Any);
+        metrics.TraitConflict("colour", conflicts.Count(conflict => conflict.Colour));
+        metrics.TraitConflict("size", conflicts.Count(conflict => conflict.Size));
+        var outcome = new MatchRunResult([.. affected.Order(), .. unchanged], rows.Count, toWrite.Count, stale.Count, penalised);
         Record(listing, outcome, started);
         return outcome;
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, ConflictTraits>> ReadTraitsAsync(Guid listingId, IReadOnlyList<MatchCandidateRow> rows, CancellationToken cancellationToken)
+    {
+        var ids = new List<Guid>(rows.Count + 1) { listingId };
+        ids.AddRange(rows.Select(row => row.ListingId));
+        return await traits.GetAsync(ids, cancellationToken);
     }
 
     private async Task<MatchRunResult> DropAllAsync(AiListing listing, IReadOnlyList<MatchCandidate> existing, CancellationToken cancellationToken)
@@ -129,6 +146,6 @@ public sealed class MatchingRunner(
         metrics.MatchRun(elapsed.TotalMilliseconds);
         metrics.PairsStored(result.Stored);
         metrics.PairsDeleted(result.Deleted);
-        AiLog.MatchingDone(logger, listing.ListingId, result.Candidates, result.Stored, result.Deleted, (long)elapsed.TotalMilliseconds);
+        AiLog.MatchingDone(logger, listing.ListingId, result.Candidates, result.Stored, result.Deleted, result.Penalised, (long)elapsed.TotalMilliseconds);
     }
 }

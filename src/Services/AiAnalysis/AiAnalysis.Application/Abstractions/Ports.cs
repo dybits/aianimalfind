@@ -371,6 +371,16 @@ public interface IAiRepository
 /// <summary>What the document of a counterpart needs of its listing (FEAT-017).</summary>
 public sealed record CounterpartDocRow(Guid ListingId, long SourceVersion, AnalysisState AnalysisState, ListingNotice Notice, string? EmbeddingModelId, AiListingStatus Status);
 
+/// <summary>
+/// The strong traits of listings (size and colours with their confidences) for the trait-conflict rule (FEAT-032). Read only; one bounded batch,
+/// no round trip per listing. A listing without stored traits is simply missing from the answer.
+/// </summary>
+public interface IMatchTraitSource
+{
+    /// <summary>The traits of the given listings (at most the own listing plus <c>Matching:TopK</c> candidates).</summary>
+    Task<IReadOnlyDictionary<Guid, AiAnalysis.Application.Matching.ConflictTraits>> GetAsync(IReadOnlyCollection<Guid> listingIds, CancellationToken cancellationToken);
+}
+
 /// <summary>The stored pairs (<c>ai.MatchCandidates</c>). Derived data; every method is a bounded, batched statement (no round trip per row).</summary>
 public interface IMatchRepository
 {

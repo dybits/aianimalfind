@@ -29,6 +29,7 @@ public sealed class AiMetrics : IDisposable
     private readonly Counter<long> _pairsStored;
     private readonly Counter<long> _pairsDeleted;
     private readonly Counter<long> _documentsRewritten;
+    private readonly Counter<long> _conflicts;
     private readonly Counter<long> _erasurePurged;
     private readonly Counter<long> _erasureFailed;
     private readonly Counter<long> _erasureLate;
@@ -67,6 +68,7 @@ public sealed class AiMetrics : IDisposable
         _erasureLate = _meter.CreateCounter<long>("ai.erasure.late_result_purged", description: "Runs that wrote data after the account was erased and purged it again.");
         _meter.CreateObservableGauge("ai.erasure.tombstones_pending", () => Volatile.Read(ref _erasurePending), description: "Erasure tombstones found at the start of the last daily run.");
         _documentsRewritten = _meter.CreateCounter<long>("ai.match.documents_rewritten", description: "Counterpart result documents rewritten because a pair changed.");
+        _conflicts = _meter.CreateCounter<long>("ai.match.conflicts", description: "Scored pairs lowered by a trait conflict, by trait (colour or size).");
         _matchDuration = _meter.CreateHistogram<double>("ai.match.duration", unit: "ms", description: "Duration of one matching run.");
         _chainDuration = _meter.CreateHistogram<double>("ai.chain.duration", unit: "ms", description: "Duration of one chain run.");
         _claudeDuration = _meter.CreateHistogram<double>("ai.claude.duration", unit: "ms", description: "Duration of one model call.");
@@ -127,6 +129,14 @@ public sealed class AiMetrics : IDisposable
     {
         _matchRuns.Add(1);
         _matchDuration.Record(durationMs);
+    }
+
+    public void TraitConflict(string trait, int count)
+    {
+        if (count > 0)
+        {
+            _conflicts.Add(count, new KeyValuePair<string, object?>("trait", trait));
+        }
     }
 
     public void PairsStored(int count)

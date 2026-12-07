@@ -98,7 +98,7 @@ internal sealed class ChainHarness : IDisposable
         Projector = new ResultProjector(Results.Object, MatchRepo, Options.Create(Matching), Time, Metrics, ProjectorLogger);
         Eraser = EraserFor(Results.Object);
         ErasureGuard = new ErasureGuard(StateReader.Object, Eraser, Metrics, ErasureGuardLogger);
-        Matcher = new MatchingRunner(MatchQuery, MatchRepo, Embeddings.Object, Options.Create(Matching), Time, Metrics, MatcherLogger);
+        Matcher = new MatchingRunner(MatchQuery, MatchRepo, TraitSource, Embeddings.Object, Options.Create(Matching), Time, Metrics, MatcherLogger);
         Availability = new AiAvailability(Options.Create(Ai), Options.Create(Key), AvailabilityLogger);
         Guard = new UsageGuard(Availability, Repo, Options.Create(Ai), Time, Metrics);
         Runner = new AnalysisChainRunner(
@@ -134,6 +134,8 @@ internal sealed class ChainHarness : IDisposable
     public FakeMatchRepository MatchRepo { get; }
 
     public FakeMatchQuery MatchQuery { get; } = new();
+
+    public FakeMatchTraitSource TraitSource { get; } = new();
 
     /// <summary>The pre-FEAT-032 scale (0.30 / 0.90): the runner tests use hand-made cosine distances that were written for it.</summary>
     public MatchingOptions Matching { get; } = new() { SimilarityFloor = 0.30, SimilarityCeiling = 0.90 };
