@@ -94,5 +94,5 @@ internal static class Ranking
         return null;
     }
 
-    private static byte[] AuthorBytes(string authorRef) => SHA256.HashData(Encoding.UTF8.GetBytes(authorRef));
+    internal static byte[] AuthorBytes(string authorRef) => SHA256.HashData(Encoding.UTF8.GetBytes(authorRef));
 }

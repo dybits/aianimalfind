@@ -74,3 +74,75 @@ WHERE l.Status = 1
 
 `vector` comes out as a JSON array text (`[0.1, ...]`). Success of the live check (manual check M-17.5 in `docs/deploy-backlog.md`): the true
 counterpart is in the top 5 for at least 7 of the 10 seeded pairs with the `full` variant.
+
+## K1 calibration (FEAT-032, ADR-0042)
+
+The K1 data is 20 true Lost/Found pairs and 10 distractor Found listings (dogs, Vilnius, 0 to 8 days apart), published as test listings. The
+calibration chooses the similarity floor and ceiling of `MatchingOptions` for **one embedding text and one model**; a new text or a new model
+needs a new calibration. Nothing here runs against Azure except the two read-only steps below, and the K1 files stay **outside the
+repository** (`Diplom/Thesis/k1/`): the export holds ids, the public points and the vectors of test listings.
+
+### 1. One read-only export of the K1 listings (L1, SELECT only)
+
+`k1-export.json` is the result of this query on the dev `ai` database, run as the developer (Entra, `az login`; no SQL password, no write). Replace
+the id list with the ids of `Diplom/Thesis/k1/listings.json` and of the reported Lost listing (`2f8ed93f-f31e-4301-2351-08df53c40f06`).
+
+```sql
+SELECT l.ListingId                                   AS id,
+       l.ListingType                                 AS listingType,
+       l.Species                                     AS species,
+       CONVERT(varchar(10), l.OccurredOn, 23)        AS occurredOn,
+       l.Location.Lat                                AS lat,
+       l.Location.Long                               AS lon,
+       CONVERT(varchar(64), l.AuthorRef, 2)          AS authorRef,
+       t.DetectedSpecies                             AS detectedSpecies,
+       t.SpeciesConfidence                           AS speciesConfidence,
+       t.BreedGuess                                  AS breedGuess,
+       t.BreedConfidence                             AS breedConfidence,
+       t.Size                                        AS size,
+       t.SizeConfidence                              AS sizeConfidence,
+       t.Collar                                      AS collar,
+       t.CollarDescription                           AS collarDescription,
+       t.CollarConfidence                            AS collarConfidence,
+       t.Markings                                    AS markings,
+       t.MarkingsConfidence                          AS markingsConfidence,
+       t.Description                                 AS description,
+       CONVERT(varchar(64), t.TraitsHash, 2)         AS traitsHash,
+       c.AuthorFacts                                 AS authorFacts,
+       (SELECT k.Ordinal AS ordinal, k.Colour AS colour, k.Confidence AS confidence, k.IsAlternative AS isAlternative
+          FROM ai.ListingTraitColours AS k WHERE k.ListingId = l.ListingId ORDER BY k.Ordinal FOR JSON PATH) AS colours
+FROM ai.Listings AS l
+LEFT JOIN ai.ListingTraits   AS t ON t.ListingId = l.ListingId
+LEFT JOIN ai.ListingContexts AS c ON c.ListingId = l.ListingId AND c.Outcome = 1   -- only a usable fact string enters the embedding text
+WHERE l.ListingId IN (/* the 50 K1 ids and the reported Lost id */)
+ORDER BY l.ListingId
+FOR JSON PATH, INCLUDE_NULL_VALUES;
+```
+
+It reads no vector: the embedding text is rebuilt from the traits, and the tool checks that the rebuilt text of the labelled variant has exactly the hash
+the service stored (`traitsHash`), so the rebuild is trusted before any embedding is paid for. (`go-sqlcmd`: `sqlcmd -S <server> -d ai --authentication-method ActiveDirectoryAzCli -i query.sql`.)
+
+### 2. Embed the K1 listings with the branch's own text (L2, about 51 calls per variant)
+
+```
+dotnet run --project tools/AiAnalysis.EmbeddingExperiment -- --export k1-export.json --k1 listings.json --label v1 --dry-run
+dotnet run --project tools/AiAnalysis.EmbeddingExperiment -- --export k1-export.json --k1 listings.json --label v1     --endpoint https://<account>.openai.azure.com/ --deployment text-embedding-3-small     --reported-lost <reported-lost-guid> --reported-found D8 --show-text P1L     --out k1-set-v1.json --fixture-out tests/AiAnalysis.UnitTests/Matching/Fixtures/k1-calibration.json
+```
+
+`--dry-run` makes no embedding call: it only builds the texts and compares their hashes. The embedding call is signed in with `AzureCliCredential`
+(`az login`): no key, no Key Vault, no secret. The text is made by the branch's own `EmbeddingText.Build`, so the evaluated text is exactly the shipped text.
+`k1-set-vN.json` holds the vectors and traits (outside the repository); the fixture holds only labels, cosines, metres, days and the trait words.
+
+### 3. Report and calibration (offline, deterministic)
+
+```
+dotnet run --project tools/AiAnalysis.Evaluation -- --set k1-set-v1.json --calibrate --variant-out tools/AiAnalysis.Evaluation/variants/text-v1.json --csv grid-v1.csv
+dotnet run --project tools/AiAnalysis.Evaluation -- --fixture tests/AiAnalysis.UnitTests/Matching/Fixtures/k1-calibration.json --report --variant tools/AiAnalysis.Evaluation/variants/text-v1.json
+```
+
+`--report` prints the old scale (floor 0.30, ceiling 0.90, no penalty), an optional `--variant` row and, with `--calibrate`, the chosen row: AUC and gap of the
+cosines, top-5 hit rate (cosine only and full score), true pairs shown at 80 percent or more, the tiers of true and unrelated pairs, the reported pair, penalised pair
+counts and the criteria C1 to C7 of the architecture (8.2). `--calibrate` searches floor 0.70 to 0.85 x ceiling 0.90 to 0.97 (step 0.01), then
+`MinConflictConfidence` in 0.7, 0.8, 0.9. Exit code 3 means no grid point meets C1 to C7: nothing is chosen and the table is printed. The same input always
+gives the same output (no randomness, fixed order). `--variant-out` writes the chosen point as a `--variant` file; `--fixture-out` (with `--set`) writes the fixture.
+

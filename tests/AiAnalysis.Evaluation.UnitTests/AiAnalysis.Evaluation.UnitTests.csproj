@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\tools\AiAnalysis.Evaluation\AiAnalysis.Evaluation.csproj" />
+    <ProjectReference Include="..\..\tools\AiAnalysis.EmbeddingExperiment\AiAnalysis.EmbeddingExperiment.csproj" />
   </ItemGroup>
 
 </Project>
