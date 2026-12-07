@@ -87,4 +87,45 @@ public sealed class RecomputedDocumentScanTests : IDisposable
         again.Detected.Pending.ShouldBe(1);
         _world.Store.Notices.Single(n => n.State == MatchNoticeState.Pending).CounterpartListingId.ShouldBe(_c);
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S4")]
+    public async Task OldScaleDocument_At72Percent_WithoutTheScoringFingerprint_QueuesNothing()
+    {
+        Baselined();
+        _world.DocumentWithoutScoring(_a, MatchWorld.Start, (_b, 0.72));
+
+        var result = await _world.Scan.RunAsync(false, Ct);
+
+        result.Detected.Pending.ShouldBe(0);
+        result.Detected.Skipped.ShouldBe(1);
+        _world.Store.Notices.ShouldAllBe(n => n.State != MatchNoticeState.Pending && n.SkipReason == MatchSkipReason.Baseline);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S4")]
+    public async Task NewScaleDocument_At72Percent_WithTheScoringFingerprint_MailsAsToday()
+    {
+        Baselined();
+        _world.Document(_a, MatchWorld.Start, (_b, 0.72));
+
+        var result = await _world.Scan.RunAsync(false, Ct);
+
+        result.Detected.Pending.ShouldBe(1);
+        _world.Store.Notices.Single().ScorePercent.ShouldBe(72);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S4")]
+    public async Task AnOldScalePairBaselinedBeforeTheFingerprintArrived_IsNeverMailedLater()
+    {
+        Baselined();
+        _world.DocumentWithoutScoring(_a, MatchWorld.Start, (_b, 0.72));
+        await _world.Scan.RunAsync(false, Ct);
+
+        _world.Document(_a, MatchWorld.Start.AddMinutes(10), (_b, 0.72));
+        var again = await _world.Scan.RunAsync(false, Ct);
+
+        again.Detected.Pending.ShouldBe(0);
+    }
 }

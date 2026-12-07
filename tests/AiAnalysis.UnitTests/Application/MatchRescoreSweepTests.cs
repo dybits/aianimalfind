@@ -262,6 +262,126 @@ public sealed class MatchRescoreSweepTests : IDisposable
         _control.State.ShouldNotBeNull().Completed.ShouldBeTrue();
     }
 
+    // ---- review fixes: poison listing, phase 1 failure, embedding not refreshed ----
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S1")]
+    public async Task Run_APoisonListing_IsGivenUpAfterThreeNights_SoTheSweepFinishes_AndIsNotDueAgain()
+    {
+        var poison = Seed(2);
+        Seed(1);
+        Seed(3);
+        _h.Results.Setup(r => r.WriteMatchesAsync(It.Is<ListingMatchesV1>(d => d.ListingId == poison.ListingId), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("poison"));
+
+        await Sweep().RunAsync(Ct);
+        _control.State.ShouldNotBeNull().Completed.ShouldBeFalse();
+        _control.State.Failed.ShouldNotBeNull()[poison.ListingId].ShouldBe(1);
+        await Sweep().RunAsync(Ct);
+        _control.State.Completed.ShouldBeFalse();
+        _control.State.Failed![poison.ListingId].ShouldBe(2);
+
+        await Sweep().RunAsync(Ct);
+
+        _control.State.Completed.ShouldBeTrue();
+        _control.State.Failed![poison.ListingId].ShouldBe(3);
+        (await Sweep().IsDueAsync(Ct)).ShouldBeFalse();
+        _log.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9208);
+        _log.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains("poison", StringComparison.Ordinal));
+        _h.Written.Select(document => document.ListingId).ShouldContain(ListingGuid(1));
+        _h.Written.Select(document => document.ListingId).ShouldContain(ListingGuid(3));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S1")]
+    public async Task Run_AGivenUpListing_IsSkippedWithoutBeingTriedAgain()
+    {
+        var poison = Seed(1);
+        _control.State = new ScoringControlState(Fingerprint, 2, null, false, ChainHarness.Now, new Dictionary<Guid, int> { [poison.ListingId] = 3 });
+        _h.MatchQuery.Failure = new InvalidOperationException("must not be called");
+
+        await Sweep().RunAsync(Ct);
+
+        _control.State.ShouldNotBeNull().Completed.ShouldBeTrue();
+        _h.MatchQuery.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S1")]
+    public async Task Run_APhase1Failure_DoesNotBlockPhase2ForTheOtherListings_AndPhase1IsTakenUpAgain()
+    {
+        _h.SeedListing(1);
+        await _h.RunAsync();
+        _h.Embeddings.SetupGet(e => e.ModelId).Returns("embedding-2");
+        var other = Seed(5, embeddingId: "embedding-2/t2");
+        _h.Embeddings.Setup(e => e.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("embedding down"));
+        _h.Written.Clear();
+
+        await Sweep().RunAsync(Ct);
+
+        _h.Written.Select(document => document.ListingId).ShouldContain(other.ListingId);
+        var state = _control.State.ShouldNotBeNull();
+        state.Completed.ShouldBeFalse();
+        state.Phase1Open.ShouldBeTrue();
+        state.Failed.ShouldNotBeNull()[ChainHarness.ListingId].ShouldBe(1);
+        (await Sweep().IsDueAsync(Ct)).ShouldBeTrue();
+
+        // The next night phase 1 works again; when the embedding is back the sweep completes.
+        _h.Embeddings.Setup(e => e.EmbedAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new float[ListingEmbedding.Dimensions]);
+        await Sweep().RunAsync(Ct);
+
+        _control.State.Completed.ShouldBeTrue();
+        _control.State.Phase1Open.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S1")]
+    public async Task Run_ReEmbedThatChangedNothing_IsSkippedNotOk()
+    {
+        _h.SeedListing(1);
+        await _h.RunAsync();
+        _h.Embeddings.SetupGet(e => e.ModelId).Returns("embedding-2");
+        var calls = _h.EmbeddedTexts.Count;
+        // Another invocation holds the lease, so the chain run does nothing and the listing keeps its old embedding id.
+        await _h.Repo.TryAcquireLeaseAsync(ChainHarness.ListingId, Guid.NewGuid(), _h.Time.GetUtcNow(), TimeSpan.FromMinutes(5), Ct);
+        using var metrics = new System.Diagnostics.Metrics.MeterListener();
+        var results = new List<string>();
+        metrics.InstrumentPublished = (instrument, listener) =>
+        {
+            if (instrument.Name == "ai.rescore.listings")
+            {
+                listener.EnableMeasurementEvents(instrument);
+            }
+        };
+        metrics.SetMeasurementEventCallback<long>((_, _, tags, _) => results.Add(tags[0].Value!.ToString()!));
+        metrics.Start();
+
+        await Sweep().RunAsync(Ct);
+
+        _h.EmbeddedTexts.Count.ShouldBe(calls);
+        (await _h.Repo.GetListingAsync(ChainHarness.ListingId, Ct))!.Embedding!.ModelId.ShouldBe("embedding-1/t2");
+        results.ShouldNotContain("ok");
+        results.ShouldContain("skipped");
+        _log.Collector.GetSnapshot().ShouldContain(record => record.Id.Id == 9206 && record.Message.Contains("not refreshed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S1")]
+    public async Task Run_TruncatedInPhase2_LogsPhase2()
+    {
+        for (var n = 1; n <= 2; n++)
+        {
+            Seed(n);
+        }
+
+        _h.Results.Setup(r => r.WriteMatchesAsync(It.IsAny<ListingMatchesV1>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _h.Time.Advance(TimeSpan.FromMinutes(6)))
+            .Returns(Task.CompletedTask);
+
+        await Sweep().RunAsync(Ct);
+
+        _log.Collector.GetSnapshot().Single(record => record.Id.Id == 9205).Message.ShouldContain("phase 2");
+    }
+
     // ---- the daily run ----
 
     private DailyMaintenanceHandler Handler(IAiRepository repository, bool withSweep = true) => new(

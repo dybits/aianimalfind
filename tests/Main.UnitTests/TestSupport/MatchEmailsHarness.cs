@@ -241,13 +241,18 @@ internal sealed class MatchWorld : IDisposable
     public void Document(Guid listing, DateTimeOffset modified, params (Guid Counterpart, double Score)[] matches) => Document(listing, modified, false, matches);
 
     /// <summary>Publishes a result document that the AI service flagged as recomputed (a scoring change, FEAT-032) or not.</summary>
-    public void Document(Guid listing, DateTimeOffset modified, bool recomputed, params (Guid Counterpart, double Score)[] matches)
+    public void Document(Guid listing, DateTimeOffset modified, bool recomputed, params (Guid Counterpart, double Score)[] matches) => Document(listing, modified, recomputed, "test-scoring", matches);
+
+    /// <summary>Publishes a document that may still be on an older scale: it carries no scoring fingerprint (an older service, or a sweep that has not finished).</summary>
+    public void DocumentWithoutScoring(Guid listing, DateTimeOffset modified, params (Guid Counterpart, double Score)[] matches) => Document(listing, modified, false, null, matches);
+
+    private void Document(Guid listing, DateTimeOffset modified, bool recomputed, string? scoring, (Guid Counterpart, double Score)[] matches)
     {
         Feed.Documents.RemoveAll(d => d.ListingId == listing);
         Feed.Documents.Add(new ChangedResult(listing, modified));
         var items = matches.Select(m => new AiMatchItem(m.Counterpart, m.Score, "under-2km", 1, ["lookalike"])).ToList();
         Reader.Setup(r => r.ReadMatchesAsync(listing, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument("done", null, items, recomputed)));
+            .ReturnsAsync(new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument("done", null, items, recomputed, scoring)));
     }
 
     public void Dispose() => _meters.Dispose();

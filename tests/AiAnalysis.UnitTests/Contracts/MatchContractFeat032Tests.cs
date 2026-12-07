@@ -27,4 +27,16 @@ public sealed class MatchContractFeat032Tests
         JsonSerializer.Serialize(document, AiContractJson.Options).ShouldNotContain("recomputed");
         JsonSerializer.Serialize(document with { Recomputed = true }, AiContractJson.Options).ShouldContain("\"recomputed\":true");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3")]
+    public void Scoring_IsOmittedWhenAbsent_AndRoundTripsWhenSet()
+    {
+        const string json = "{\"schemaVersion\":1,\"listingId\":\"11111111-2222-3333-4444-555555555555\",\"sourceVersion\":1,\"computedAt\":\"2026-10-14T12:00:05+00:00\",\"analysisState\":\"Analysed\",\"matches\":[]}";
+        var document = JsonSerializer.Deserialize<ListingMatchesV1>(json, AiContractJson.Options)!;
+
+        document.Scoring.ShouldBeNull();
+        JsonSerializer.Serialize(document, AiContractJson.Options).ShouldNotContain("scoring");
+        JsonSerializer.Deserialize<ListingMatchesV1>(JsonSerializer.Serialize(document with { Scoring = "0123456789abcdef" }, AiContractJson.Options), AiContractJson.Options)!.Scoring.ShouldBe("0123456789abcdef");
+    }
 }

@@ -106,4 +106,25 @@ public sealed class ScoringFingerprintTests
             .ReturnsAsync(Response.FromValue(BlobsModelFactory.BlobDownloadResult(BinaryData.FromString("{\"phase\":1}"), BlobsModelFactory.BlobDownloadDetails(eTag: new ETag("\"m\""))), Mock.Of<Response>()));
         (await store.ReadAsync(Ct)).ShouldBeNull();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-032/US-3/S1")]
+    public async Task Store_RoundTrips_TheFailureCountsAndThePhase1Marker()
+    {
+        var (store, blob) = Store();
+        var id = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var state = new ScoringControlState("0123456789abcdef", 2, id, false, DateTimeOffset.UnixEpoch, new Dictionary<Guid, int> { [id] = 2 }, true, id);
+        BinaryData? written = null;
+        blob.Setup(b => b.UploadAsync(It.IsAny<BinaryData>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<BinaryData, BlobUploadOptions, CancellationToken>((data, _, _) => written = data)
+            .ReturnsAsync(Response.FromValue(BlobsModelFactory.BlobContentInfo(new ETag("\"e\""), DateTimeOffset.UnixEpoch, null, null, null, null, 0), Mock.Of<Response>()));
+        await store.WriteAsync(state, Ct);
+        blob.Setup(b => b.DownloadContentAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Response.FromValue(BlobsModelFactory.BlobDownloadResult(written, BlobsModelFactory.BlobDownloadDetails(eTag: new ETag("\"m\""))), Mock.Of<Response>()));
+
+        var read = (await store.ReadAsync(Ct)).ShouldNotBeNull();
+
+        read.Failed.ShouldNotBeNull()[id].ShouldBe(2);
+        (read.Phase1Open, read.Phase1Cursor, read.Phase, read.Cursor).ShouldBe((true, id, 2, id));
+    }
 }

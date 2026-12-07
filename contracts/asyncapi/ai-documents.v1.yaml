@@ -377,6 +377,11 @@ components:
           description: >-
             `true` when a scoring or text change (not a change of the listing) made AiAnalysis rewrite the document. Main records its strong pairs
             without sending e-mails. Absent means `false`.
+        scoring:
+          type: string
+          description: >-
+            The scoring fingerprint the stored pairs are on. Written only after the rescoring sweep for the current scoring settings has finished, so every
+            pair is on the current scale; absent in older documents and while a sweep is pending. Main sends no match e-mail for a document without it.
         matches:
           type: array
           maxItems: 100

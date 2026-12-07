@@ -40,6 +40,13 @@ public sealed record ListingMatchesV1
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Recomputed { get; init; }
 
+    /// <summary>
+    /// The scoring fingerprint the stored pairs are on (FEAT-032): written only after the rescoring sweep for the current scoring settings has finished, so
+    /// every pair in the document is on the current scale. Absent in documents of an older service, and while a sweep is pending or unfinished. Main sends a
+    /// match e-mail only for a document that carries it (a document without it is recorded without e-mails), so a mixed deploy order can never mail old-scale scores.
+    /// </summary>
+    public string? Scoring { get; init; }
+
     /// <summary>The best counterparts, best first (at most <c>Matching:MaxStored</c> of AiAnalysis, 50 by default; scores from 0.05).</summary>
     public required IReadOnlyList<ListingMatchItemV1> Matches { get; init; }
 }

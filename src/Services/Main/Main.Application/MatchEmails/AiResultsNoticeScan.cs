@@ -174,9 +174,11 @@ internal sealed class AiResultsNoticeScan(
                         await LapseOrRefreshAsync(listingId, strong, token);
                     }
 
-                    // A document the AI service rewrote only because a scoring or text setting changed (FEAT-032) is recorded like the baseline: its strong
-                    // pairs become Skipped/baseline and nothing is queued, so a recomputation never mails a pair. Pending notices still lapse (above).
-                    result = result.Plus(await detector.RecordAsync(MatchNoticeSource.Ai, found, baseline || document.Recomputed, token));
+                    // A document the AI service rewrote only because a scoring or text setting changed (FEAT-032), and a document that does not carry the
+                    // scoring fingerprint (an older service, or a sweep for the current settings has not finished), is recorded like the baseline: its strong
+                    // pairs become Skipped/baseline and nothing is queued, so neither a recomputation nor a deploy in any order mails a pair on the wrong scale.
+                    // Pending notices still lapse (above).
+                    result = result.Plus(await detector.RecordAsync(MatchNoticeSource.Ai, found, baseline || document.Recomputed || string.IsNullOrEmpty(document.Scoring), token));
 
                     // Saved per document: the next document may name the same pair from the other side, and the existence check reads the database.
                     await unitOfWork.SaveChangesAsync(token);

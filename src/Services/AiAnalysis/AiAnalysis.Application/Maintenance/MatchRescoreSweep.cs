@@ -45,6 +45,9 @@ public sealed class MatchRescoreSweep(
         return state is not { Completed: true } || state.Fingerprint != CurrentFingerprint();
     }
 
+    /// <summary>A listing that fails this many times for one scoring fingerprint is skipped from then on, so the sweep can finish.</summary>
+    internal const int MaxFailuresPerListing = 3;
+
     /// <summary>Runs the sweep when it is due, until it is finished or the budget is used up.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -61,15 +64,29 @@ public sealed class MatchRescoreSweep(
             : new ScoringControlState(fingerprint, 1, null, false, time.GetUtcNow());
         AiLog.RescoreStarted(logger, fingerprint, state.Phase, state.Cursor);
 
+        var failures = new Dictionary<Guid, int>(state.Failed ?? new Dictionary<Guid, int>());
+        var phase1Open = state.Phase1Open;
+        var phase1Cursor = state.Phase1Cursor;
+        var progress = new Progress();
         var budget = matching.Value.RescoreBudget;
         var started = time.GetTimestamp();
-        int ok = 0, failed = 0, skipped = 0;
         var outcome = "completed";
+        var lastPhase = state.Phase;
 
-        for (var phase = state.Phase; phase <= 2 && outcome == "completed"; phase++)
+        // A phase 1 that ended with a failed listing is taken up again first; phase 2 then starts from the beginning (it is idempotent).
+        var firstPhase = phase1Open ? 1 : state.Phase;
+        var firstCursor = phase1Open ? phase1Cursor : state.Cursor;
+
+        async Task SaveAsync(int phase, Guid? cursor, bool completed) =>
+            await control.WriteAsync(
+                new ScoringControlState(fingerprint, phase, cursor, completed, time.GetUtcNow(), failures.Count == 0 ? null : new Dictionary<Guid, int>(failures), phase1Open, phase1Cursor),
+                cancellationToken);
+
+        for (var phase = firstPhase; phase <= 2 && outcome == "completed"; phase++)
         {
-            var cursor = phase == state.Phase ? state.Cursor : null; // Where the next page starts.
-            var recorded = cursor;                                   // Everything up to here is done (frozen at the first failure).
+            lastPhase = phase;
+            var cursor = phase == firstPhase ? firstCursor : null; // Where the next page starts.
+            var recorded = cursor;                                 // Everything up to here is done (frozen at the first failure).
             var phaseFailed = false;
             var emptyPage = false;
             while (!emptyPage && outcome == "completed")
@@ -84,19 +101,19 @@ public sealed class MatchRescoreSweep(
                         break;
                     }
 
-                    var result = await HandleAsync(phase, item, embeddingId, cancellationToken);
+                    var result = await HandleAsync(phase, item, embeddingId, failures, cancellationToken);
                     switch (result)
                     {
                         case Result.Ok:
-                            ok++;
+                            progress.Ok++;
                             metrics.ListingRescored("ok");
                             break;
                         case Result.Skipped:
-                            skipped++;
+                            progress.Skipped++;
                             metrics.ListingRescored("skipped");
                             break;
                         case Result.Failed:
-                            failed++;
+                            progress.Failed++;
                             phaseFailed = true;
                             metrics.ListingRescored("failed");
                             break;
@@ -108,7 +125,7 @@ public sealed class MatchRescoreSweep(
 
                 if (!emptyPage)
                 {
-                    await control.WriteAsync(new ScoringControlState(fingerprint, phase, recorded, false, time.GetUtcNow()), cancellationToken);
+                    await SaveAsync(phase, recorded, false);
                 }
             }
 
@@ -117,24 +134,35 @@ public sealed class MatchRescoreSweep(
                 break;
             }
 
-            if (phaseFailed)
+            if (phase == 1)
+            {
+                // A failure in phase 1 does not hold phase 2 back for the other listings; phase 1 is taken up again at the next run.
+                phase1Open = phaseFailed;
+                phase1Cursor = phaseFailed ? recorded : null;
+                await SaveAsync(2, null, false);
+                continue;
+            }
+
+            if (phaseFailed || phase1Open)
             {
                 outcome = "failed";
-                state = new ScoringControlState(fingerprint, phase, recorded, false, time.GetUtcNow());
-                await control.WriteAsync(state, cancellationToken);
+                await SaveAsync(2, recorded, false);
                 break;
             }
 
-            state = new ScoringControlState(fingerprint, phase + 1, null, false, time.GetUtcNow());
-            if (phase == 2)
-            {
-                state = state with { Phase = 2, Completed = true };
-            }
-
-            await control.WriteAsync(state, cancellationToken);
+            await SaveAsync(2, null, true);
         }
 
-        AiLog.RescoreFinished(logger, outcome, ok, failed, skipped, state.Phase);
+        AiLog.RescoreFinished(logger, outcome, progress.Ok, progress.Failed, progress.Skipped, lastPhase);
+    }
+
+    private sealed class Progress
+    {
+        public int Ok { get; set; }
+
+        public int Failed { get; set; }
+
+        public int Skipped { get; set; }
     }
 
     private enum Result
@@ -147,8 +175,14 @@ public sealed class MatchRescoreSweep(
 
     private string CurrentFingerprint() => ScoringFingerprint.Compute(matching.Value, EmbeddingText.EmbeddingId(embeddings.ModelId));
 
-    private async Task<Result> HandleAsync(int phase, RescoreListing item, string embeddingId, CancellationToken cancellationToken)
+    private async Task<Result> HandleAsync(int phase, RescoreListing item, string embeddingId, Dictionary<Guid, int> failures, CancellationToken cancellationToken)
     {
+        if (failures.TryGetValue(item.ListingId, out var earlier) && earlier >= MaxFailuresPerListing)
+        {
+            AiLog.RescoreSkipped(logger, item.ListingId, "failed too often for this scoring fingerprint");
+            return Result.Skipped;
+        }
+
         try
         {
             using var scope = RecomputeScope.Begin();
@@ -158,6 +192,14 @@ public sealed class MatchRescoreSweep(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            var count = failures.GetValueOrDefault(item.ListingId) + 1;
+            failures[item.ListingId] = count;
+            if (count >= MaxFailuresPerListing)
+            {
+                AiLog.RescoreGaveUp(logger, item.ListingId, count, exception.GetType().Name);
+                return Result.Skipped;
+            }
+
             AiLog.RescoreFailed(logger, item.ListingId, exception.GetType().Name);
             return Result.Failed;
         }
@@ -172,7 +214,18 @@ public sealed class MatchRescoreSweep(
         }
 
         await runner.RunAsync(item.ListingId, cancellationToken);
-        return Result.Ok;
+
+        // The run may have done nothing (a chip-match hold, the lease held by another invocation, the embedding step blocked): count the listing as done only when
+        // it now has the current embedding id.
+        repository.ResetTracking();
+        var listing = await repository.GetListingAsync(item.ListingId, cancellationToken);
+        if (listing?.Embedding?.ModelId == embeddingId)
+        {
+            return Result.Ok;
+        }
+
+        AiLog.RescoreSkipped(logger, item.ListingId, "the embedding was not refreshed (held, busy or switched off)");
+        return Result.Skipped;
     }
 
     /// <summary>Phase 2: the matching and the documents of a listing with a current embedding, under its lease.</summary>

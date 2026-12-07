@@ -396,7 +396,10 @@ public interface IMatchTraitSource
 /// <param name="Cursor">The last listing id handled in the phase (listings are visited in id order); <see langword="null"/> at the start.</param>
 /// <param name="Completed">True when both phases finished for <paramref name="Fingerprint"/>.</param>
 /// <param name="UpdatedAt">When the state was written (UTC).</param>
-public sealed record ScoringControlState(string Fingerprint, int Phase, Guid? Cursor, bool Completed, DateTimeOffset UpdatedAt);
+/// <param name="Failed">How often each listing failed in this sweep (a listing that reached the cap is skipped from then on, so one poison listing cannot keep the sweep open); <see langword="null"/> when none failed.</param>
+/// <param name="Phase1Open">True when phase 1 ended with a failed listing below the cap: the next run goes back to phase 1 at <paramref name="Phase1Cursor"/> before phase 2.</param>
+/// <param name="Phase1Cursor">Where phase 1 starts again when <paramref name="Phase1Open"/> (everything before it is done); <see langword="null"/> = from the start.</param>
+public sealed record ScoringControlState(string Fingerprint, int Phase, Guid? Cursor, bool Completed, DateTimeOffset UpdatedAt, IReadOnlyDictionary<Guid, int>? Failed = null, bool Phase1Open = false, Guid? Phase1Cursor = null);
 
 /// <summary>The control blob of the rescoring sweep. Only the daily maintenance run writes it.</summary>
 public interface IScoringControlStore

@@ -237,7 +237,7 @@ internal sealed class BlobScoringControlStore(BlobContainerClient container) : I
             var response = await container.GetBlobClient(BlobName).DownloadContentAsync(cancellationToken);
             var document = JsonSerializer.Deserialize<ControlDocument>(response.Value.Content.ToArray(), _json);
             return document is { Fingerprint: { Length: > 0 } fingerprint }
-                ? new ScoringControlState(fingerprint, document.Phase, document.Cursor, document.Completed, document.UpdatedAt)
+                ? new ScoringControlState(fingerprint, document.Phase, document.Cursor, document.Completed, document.UpdatedAt, document.Failed is { Count: > 0 } ? document.Failed : null, document.Phase1Open, document.Phase1Cursor)
                 : null;
         }
         catch (RequestFailedException exception) when (exception.Status == (int)HttpStatusCode.NotFound)
@@ -255,14 +255,14 @@ internal sealed class BlobScoringControlStore(BlobContainerClient container) : I
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        var document = new ControlDocument(state.Fingerprint, state.Phase, state.Cursor, state.Completed, state.UpdatedAt);
+        var document = new ControlDocument(state.Fingerprint, state.Phase, state.Cursor, state.Completed, state.UpdatedAt, state.Failed is { Count: > 0 } ? state.Failed.ToDictionary(entry => entry.Key, entry => entry.Value) : null, state.Phase1Open, state.Phase1Cursor);
         await container.GetBlobClient(BlobName).UploadAsync(
             BinaryData.FromBytes(JsonSerializer.SerializeToUtf8Bytes(document, _json)),
             new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = "application/json" } },
             cancellationToken);
     }
 
-    private sealed record ControlDocument(string Fingerprint, int Phase, Guid? Cursor, bool Completed, DateTimeOffset UpdatedAt);
+    private sealed record ControlDocument(string Fingerprint, int Phase, Guid? Cursor, bool Completed, DateTimeOffset UpdatedAt, Dictionary<Guid, int>? Failed = null, bool Phase1Open = false, Guid? Phase1Cursor = null);
 }
 
 /// <summary>The marker blob <c>ai-control/next-due.json</c> in the function's own storage account.</summary>

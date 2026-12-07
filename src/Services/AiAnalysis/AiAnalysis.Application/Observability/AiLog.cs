@@ -121,6 +121,9 @@ public static partial class AiLog
     [LoggerMessage(EventId = 9207, Level = LogLevel.Warning, Message = "Rescoring sweep: listing {ListingId} failed ({ExceptionType}); the sweep stays open and tries again tomorrow.")]
     public static partial void RescoreFailed(ILogger logger, Guid listingId, string exceptionType);
 
+    [LoggerMessage(EventId = 9208, Level = LogLevel.Warning, Message = "Rescoring sweep: listing {ListingId} failed {Failures} times ({ExceptionType}); it is skipped for this scoring fingerprint so the sweep can finish.")]
+    public static partial void RescoreGaveUp(ILogger logger, Guid listingId, int failures, string exceptionType);
+
     [LoggerMessage(EventId = 9203, Level = LogLevel.Warning, Message = "{Affected} counterpart documents are affected; only {Cap} are rewritten now, the rest heal at their next cycle.")]
     public static partial void CounterpartRewriteCapped(ILogger logger, int affected, int cap);
 }
