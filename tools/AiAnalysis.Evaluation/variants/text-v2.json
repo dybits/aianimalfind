@@ -1,0 +1,7 @@
+{
+  "similarityFloor": 0.72,
+  "similarityCeiling": 0.90,
+  "minConflictConfidence": 0.7,
+  "colourConflictFactor": 0.5,
+  "sizeConflictFactor": 0.7
+}
