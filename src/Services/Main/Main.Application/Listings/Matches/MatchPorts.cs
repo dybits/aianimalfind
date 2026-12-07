@@ -17,7 +17,11 @@ public enum AiResultsStatus
 public sealed record AiMatchItem(Guid CounterpartListingId, double Score, string DistanceBand, int DaysApart, IReadOnlyList<string> Reasons);
 
 /// <summary>The part of the result document Main uses.</summary>
-public sealed record AiMatchesDocument(string AnalysisState, string? Notice, IReadOnlyList<AiMatchItem> Matches);
+/// <param name="AnalysisState">The analysis state of the listing.</param>
+/// <param name="Notice">The notice, when the document carries one.</param>
+/// <param name="Matches">The counterparts.</param>
+/// <param name="Recomputed">True when the AI service rewrote the document because a scoring or text setting changed, not because a listing changed (FEAT-032): its strong pairs are recorded without e-mails.</param>
+public sealed record AiMatchesDocument(string AnalysisState, string? Notice, IReadOnlyList<AiMatchItem> Matches, bool Recomputed = false);
 
 /// <summary>The result of <see cref="IAiResultsReader.ReadMatchesAsync"/>.</summary>
 public sealed record AiResultsRead(AiResultsStatus Status, AiMatchesDocument? Document)

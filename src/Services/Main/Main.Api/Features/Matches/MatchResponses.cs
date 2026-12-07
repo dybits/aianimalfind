@@ -19,7 +19,7 @@ namespace Main.Api.Features.Matches;
 /// <param name="ScorePercent">0 to 100; a chip match is 100.</param>
 /// <param name="DistanceBand">Under1Km, From1To5Km, From5To20Km or Over20Km (from the two public points).</param>
 /// <param name="DaysApart">The difference of the two dates in days (0 or more).</param>
-/// <param name="Reasons">Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime. Clients ignore codes they do not know.</param>
+/// <param name="Reasons">Reason codes: SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime, DifferentColour, DifferentSize (the AI is confident the colour or the size clearly differs; the score is lowered and the similar-appearance codes are absent). Clients ignore codes they do not know.</param>
 /// <param name="Contact">What the author can do about this match (only in the author's matches list): confirm it, wait for the answer, the e-mail addresses were exchanged ... Absent on the redirect page and in the staff view.</param>
 internal sealed record MatchCardResponse(
     Guid ListingId,

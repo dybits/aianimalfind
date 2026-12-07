@@ -95,7 +95,7 @@ internal sealed class BlobAiResultsReader(BlobContainerClient container, TimePro
             .Select(item => new AiMatchItem(item.CounterpartListingId, item.Score, item.DistanceBand, item.DaysApart, [.. item.Reasons]))
             .ToList();
 
-        return new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument(document.AnalysisState, document.Notice, items));
+        return new AiResultsRead(AiResultsStatus.Read, new AiMatchesDocument(document.AnalysisState, document.Notice, items, document.Recomputed));
     }
 
     private static bool IsValid(ListingMatchItemV1 item) =>

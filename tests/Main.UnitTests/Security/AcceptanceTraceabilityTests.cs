@@ -161,6 +161,15 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-032/", StringComparison.Ordinal))
+        {
+            // FEAT-032 (01-story.md): US-1, US-2 and US-3 with up to twelve scenarios each; arch-n.n names a rule of the architecture document.
+            tag.ShouldMatch(
+                @"^FEAT-032/(US-[1-3](/S([1-9]|1[0-2]))?|BR-\d+|NFR-[A-Za-z]+|arch-\d+(\.\d+)?)$",
+                "FEAT-032 tags are FEAT-032/US-n/Sk, FEAT-032/BR-n, FEAT-032/NFR-x or FEAT-032/arch-n.n");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-031/", StringComparison.Ordinal))
         {
             // FEAT-031 (01-story.md): US-1..US-4.

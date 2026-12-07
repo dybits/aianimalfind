@@ -21,7 +21,8 @@ public sealed record ScanResult(int Documents, DetectResult Detected, bool Faile
 /// and turns their strong pairs (whole shown percentage at or above <see cref="MatchEmailOptions.StrongScorePercent"/>, the FEAT-022 rounding) into
 /// pending notices for both authors (FEAT-025 US-2). A pending notice whose pair is no longer strong in the listing's own document lapses; the shown
 /// percentage of a still strong one is refreshed. The counterpart is re-checked against Main's own listings (opposite type, other author, Active) by the
-/// eligibility rules, never trusted from the document. In baseline mode (no cursor yet) every strong pair is recorded as skipped and nothing is queued (BR-11).
+/// eligibility rules, never trusted from the document. In baseline mode (no cursor yet) every strong pair is recorded as skipped and nothing is queued (BR-11);
+/// the same holds for a document flagged <c>recomputed</c> (FEAT-032), except that the scan cursor and the lapse of pending notices work as in a normal pass.
 /// </summary>
 internal sealed class AiResultsNoticeScan(
     IAiResultsChangeFeed feed,
@@ -173,7 +174,9 @@ internal sealed class AiResultsNoticeScan(
                         await LapseOrRefreshAsync(listingId, strong, token);
                     }
 
-                    result = result.Plus(await detector.RecordAsync(MatchNoticeSource.Ai, found, baseline, token));
+                    // A document the AI service rewrote only because a scoring or text setting changed (FEAT-032) is recorded like the baseline: its strong
+                    // pairs become Skipped/baseline and nothing is queued, so a recomputation never mails a pair. Pending notices still lapse (above).
+                    result = result.Plus(await detector.RecordAsync(MatchNoticeSource.Ai, found, baseline || document.Recomputed, token));
 
                     // Saved per document: the next document may name the same pair from the other side, and the existence check reads the database.
                     await unitOfWork.SaveChangesAsync(token);
