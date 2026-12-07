@@ -21,6 +21,12 @@ public static class MatchReasonCodes
     /// <summary>At most 3 days apart.</summary>
     public const string CloseInTime = "CloseInTime";
 
+    /// <summary>The AI is confident both animals have clearly different primary colours (FEAT-032). Replaces the appearance reasons.</summary>
+    public const string DifferentColour = "DifferentColour";
+
+    /// <summary>The AI is confident one animal is small and the other large (FEAT-032). Replaces the appearance reasons.</summary>
+    public const string DifferentSize = "DifferentSize";
+
     /// <summary>Every defined code.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -30,5 +36,7 @@ public static class MatchReasonCodes
         VerySimilarAppearance,
         Nearby,
         CloseInTime,
+        DifferentColour,
+        DifferentSize,
     ];
 }

@@ -371,6 +371,12 @@ components:
         notice:
           type: string
           enum: [DifferentAnimalPhoto]
+        recomputed:
+          type: boolean
+          default: false
+          description: >-
+            `true` when a scoring or text change (not a change of the listing) made AiAnalysis rewrite the document. Main records its strong pairs
+            without sending e-mails. Absent means `false`.
         matches:
           type: array
           maxItems: 100
@@ -392,7 +398,7 @@ components:
           minimum: 0
           maximum: 1
           description: >-
-            The match score, 3 decimals: appearance x distance factor x time factor (each from 0 to 1; ADR-0034). Never below 0.05 in a
+            The match score, 3 decimals: appearance x distance factor x time factor x trait-conflict factor (each from 0 to 1; ADR-0034, ADR-0042). Never below 0.05 in a
             stored pair. A chip match (decided live in Main) is not in this document.
         distanceBand:
           type: string
@@ -404,4 +410,4 @@ components:
           description: Reason codes the user interface turns into text.
           items:
             type: string
-            enum: [SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime]
+            enum: [SameMicrochip, SameSpecies, SimilarAppearance, VerySimilarAppearance, Nearby, CloseInTime, DifferentColour, DifferentSize]
