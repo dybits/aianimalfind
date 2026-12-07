@@ -6,6 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\tools\AiAnalysis.Evaluation\AiAnalysis.Evaluation.csproj" />
     <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Domain\AiAnalysis.Domain.csproj" />
     <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Application\AiAnalysis.Application.csproj" />
     <ProjectReference Include="..\..\src\Services\AiAnalysis\AiAnalysis.Infrastructure\AiAnalysis.Infrastructure.csproj" />

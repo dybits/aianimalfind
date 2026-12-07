@@ -786,6 +786,13 @@
       "aianalysis.domain": {
         "type": "Project"
       },
+      "aianalysis.evaluation": {
+        "type": "Project",
+        "dependencies": {
+          "AiAnalysis.Application": "[1.0.0, )",
+          "AiAnalysis.Domain": "[1.0.0, )"
+        }
+      },
       "aianalysis.functions": {
         "type": "Project",
         "dependencies": {

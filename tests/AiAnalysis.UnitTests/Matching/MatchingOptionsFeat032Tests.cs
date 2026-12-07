@@ -15,7 +15,7 @@ public sealed class MatchingOptionsFeat032Tests
 
         _v.Validate(null, o).Succeeded.ShouldBeTrue();
         (o.TopK, o.MinConflictConfidence, o.ColourConflictFactor, o.SizeConflictFactor, o.ColourEvidenceMinConfidence, o.RescoreBudget)
-            .ShouldBe((100, 0.8, 0.5, 0.7, 0.5, TimeSpan.FromMinutes(5)));
+            .ShouldBe((100, 0.7, 0.5, 0.7, 0.5, TimeSpan.FromMinutes(5)));
     }
 
     [Theory]

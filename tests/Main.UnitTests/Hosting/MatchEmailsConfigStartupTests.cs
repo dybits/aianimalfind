@@ -28,7 +28,7 @@ public sealed class MatchEmailsConfigStartupTests
 
         Should.NotThrow(provider.EnsureOptionsAreValid);
         var options = provider.GetRequiredService<IOptions<MatchEmailOptions>>().Value;
-        options.StrongScorePercent.ShouldBe(80);
+        options.StrongScorePercent.ShouldBe(70);
         options.AiDailyCapPerRecipient.ShouldBe(3);
         options.MaxMatchMailsQueuedPerHour.ShouldBe(4);
         options.CarryMaxAgeDays.ShouldBe(14);
@@ -59,7 +59,7 @@ public sealed class MatchEmailsConfigStartupTests
         using var shipped = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "appsettings.json")));
         var section = shipped.RootElement.GetProperty("MatchEmails");
 
-        section.GetProperty("StrongScorePercent").GetInt32().ShouldBe(80);
+        section.GetProperty("StrongScorePercent").GetInt32().ShouldBe(70);
         section.GetProperty("AiDailyCapPerRecipient").GetInt32().ShouldBe(3);
         section.GetProperty("MaxMatchMailsQueuedPerHour").GetInt32().ShouldBe(4);
         section.EnumerateObject().Select(property => property.Name).ShouldAllBe(name => !name.Contains("Key", StringComparison.OrdinalIgnoreCase) && !name.Contains("Secret", StringComparison.OrdinalIgnoreCase) && !name.Contains("Password", StringComparison.OrdinalIgnoreCase));

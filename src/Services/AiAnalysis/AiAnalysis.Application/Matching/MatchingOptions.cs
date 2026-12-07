@@ -40,13 +40,13 @@ public sealed class MatchingOptions
     /// A cosine similarity at or below this counts as 0 similarity. Calibrated on the K1 set for the shipped embedding text and model (FEAT-032);
     /// a new text or model needs a new calibration. Never below 0.30, so no score rises against the pre-FEAT-032 scale.
     /// </summary>
-    public double SimilarityFloor { get; set; } = 0.75;
+    public double SimilarityFloor { get; set; } = 0.72;
 
     /// <summary>A cosine similarity at or above this counts as full similarity (see <see cref="SimilarityFloor"/>). Never below 0.90.</summary>
-    public double SimilarityCeiling { get; set; } = 0.95;
+    public double SimilarityCeiling { get; set; } = 0.90;
 
     /// <summary>The least confidence of a primary colour or a size that can raise a trait conflict (FEAT-032; weaker traits are never read).</summary>
-    public double MinConflictConfidence { get; set; } = 0.8;
+    public double MinConflictConfidence { get; set; } = 0.7;
 
     /// <summary>The factor of the score when the primary colours clearly differ (0.5 halves it).</summary>
     public double ColourConflictFactor { get; set; } = 0.5;
