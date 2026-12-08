@@ -127,3 +127,31 @@ internal sealed record AuditEntryResponse(
 /// <summary>The body of the three moderator actions.</summary>
 /// <param name="Reason">1 to 500 characters; shown to the author for a removal and kept in the audit trail.</param>
 internal sealed record ModerationReasonRequest(string? Reason);
+
+/// <summary>The match feedback of the last 12 ISO weeks (FEAT-034): counts only, no identifier, name or location.</summary>
+/// <param name="Weeks">Exactly 12 weeks, newest first, zero-filled.</param>
+/// <param name="GeneratedAt">The time the counts were read.</param>
+internal sealed record MatchFeedbackWeeklyResponse(IReadOnlyList<MatchFeedbackWeekResponse> Weeks, DateTimeOffset GeneratedAt)
+{
+    public static MatchFeedbackWeeklyResponse From(Main.Application.Moderation.MatchFeedback.MatchFeedbackWeeklyView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+
+        return new MatchFeedbackWeeklyResponse(
+            [.. view.Weeks.Select(week => new MatchFeedbackWeekResponse(
+                week.Week,
+                week.WeekStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                week.Confirmed,
+                week.Rejected,
+                week.IsPartial))],
+            view.GeneratedAt);
+    }
+}
+
+/// <summary>One ISO week of match feedback.</summary>
+/// <param name="Week">The ISO 8601 week label (ISO year), for example <c>2026-W50</c>.</param>
+/// <param name="WeekStart">The Monday of the week, UTC, <c>yyyy-MM-dd</c>.</param>
+/// <param name="Confirmed">Matches confirmed ("this is my pet") in the week, one per side.</param>
+/// <param name="Rejected">Matches rejected ("not my pet") in the week that still stand.</param>
+/// <param name="Partial">True only for the current week, which is not over yet.</param>
+internal sealed record MatchFeedbackWeekResponse(string Week, string WeekStart, int Confirmed, int Rejected, bool Partial);

@@ -175,6 +175,7 @@ internal static class MainApiHostingExtensions
         services.AddScoped<DeleteListingHandler>();
         services.AddScoped<ReportListingHandler>();
         services.AddScoped<GetModerationQueueHandler>();
+        services.AddScoped<Main.Application.Moderation.MatchFeedback.GetMatchFeedbackWeeklyHandler>();
         services.AddScoped<GetStaffListingHandler>();
         services.AddScoped<ModerationActionRunner>();
         services.AddScoped<RemoveListingHandler>();

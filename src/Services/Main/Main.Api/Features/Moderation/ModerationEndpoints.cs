@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Main.Api.Hosting;
 using Main.Application.Moderation;
+using Main.Application.Moderation.MatchFeedback;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Main.Api.Features.Moderation;
@@ -22,6 +23,7 @@ internal static class ModerationEndpoints
     public const string RemoveRoute = "/listings/{id:guid}/remove";
     public const string RestoreRoute = "/listings/{id:guid}/restore";
     public const string DismissRoute = "/listings/{id:guid}/dismiss-reports";
+    public const string MatchFeedbackRoute = "/match-feedback/weekly";
 
     public const string QueueName = "GetModerationQueue";
     public const string StaffListingName = "GetStaffListing";
@@ -29,6 +31,7 @@ internal static class ModerationEndpoints
     public const string RemoveName = "RemoveListing";
     public const string RestoreName = "RestoreListing";
     public const string DismissName = "DismissListingReports";
+    public const string MatchFeedbackName = "GetMatchFeedbackWeekly";
 
     internal const int DefaultPage = 1;
     internal const int DefaultPageSize = 20;
@@ -154,6 +157,26 @@ internal static class ModerationEndpoints
             .RequireRateLimiting(RateLimitPolicies.Moderation)
             .WithNoStore();
 
+        group.MapGet(MatchFeedbackRoute, MatchFeedbackAsync)
+            .WithName(MatchFeedbackName)
+            .WithSummary("Get weekly match feedback counts")
+            .WithDescription(
+                "Returns, for a Moderator or Admin, how many matches users confirmed (\"this is my pet\") and rejected (\"not my pet\") in each of " +
+                "the last 12 ISO weeks (Monday 00:00 UTC to the next Monday 00:00 UTC), newest first, always exactly 12 weeks with zeros for " +
+                "weeks without feedback. The current week is partial. A confirmation counts once per side, so both owners confirming a pair is 2; " +
+                "a rejection counts when it was given and stays counted only while it stands: an undone rejection, an erased account and a deleted " +
+                "listing drop out on the next read. Only counts are returned, no identifiers. The role is checked against Auth on every call: a " +
+                "revoked Moderator gets 403 although the token is still valid, and 503 role-check-unavailable means Auth could not be asked; " +
+                "503 database-unavailable means the database could not be reached.")
+            .Produces<MatchFeedbackWeeklyResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(MainPolicies.Moderator)
+            .RequireRateLimiting(RateLimitPolicies.Moderation)
+            .WithNoStore();
+
         return endpoints;
     }
 
@@ -167,6 +190,11 @@ internal static class ModerationEndpoints
 
         return result.IsSuccess ? TypedResults.Ok(ModerationQueueResponse.From(result.Value)) : MainProblems.FromFailure(result);
     }
+
+    internal static async Task<IResult> MatchFeedbackAsync(
+        [FromServices] GetMatchFeedbackWeeklyHandler handler,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(MatchFeedbackWeeklyResponse.From(await handler.HandleAsync(cancellationToken)));
 
     internal static async Task<IResult> StaffListingAsync(
         Guid id,
