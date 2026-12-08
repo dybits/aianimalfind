@@ -7,13 +7,20 @@ namespace AIAnimalFind.Web.UnitTests.Auth;
 
 public sealed class SessionRefreshCoordinatorTests
 {
+    public SessionRefreshCoordinatorTests() => _state = new SessionRefreshState(_time);
+
     private static readonly Guid _userId = Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10");
 
     private readonly Mock<IAuthApiClient> _client = new(MockBehavior.Strict);
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
 
+    private readonly SessionRefreshState _state;
+
+    // Created once, before any parallel call: a lazy ??= here would race and give two tabs two different states.
+    private SessionRefreshState State => _state;
+
     private SessionRefreshCoordinator Create(SessionOptions? options = null) =>
-        new(_client.Object, Options.Create(options ?? new SessionOptions()), _time);
+        new(_client.Object, State, Options.Create(options ?? new SessionOptions()));
 
     private static AuthTokenPair Pair(string suffix) => new($"AT-{suffix}", $"RT-{suffix}", 900, 1000);
 
@@ -59,7 +66,7 @@ public sealed class SessionRefreshCoordinatorTests
         results.Cast<SessionRefreshResult.Refreshed>().First().Me!.Roles.ShouldBe(["User", "Moderator"]);
         _client.Verify(c => c.RefreshAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         _client.Verify(c => c.MeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-        coordinator.ActiveGateCount.ShouldBe(0);
+        State.ActiveGateCount.ShouldBe(0);
     }
 
     [Fact]
@@ -336,7 +343,7 @@ public sealed class SessionRefreshCoordinatorTests
         var late = await coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None);
         late.ShouldBe(result);
         _client.Verify(c => c.RefreshAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-        coordinator.ActiveGateCount.ShouldBe(0);
+        State.ActiveGateCount.ShouldBe(0);
     }
 
     [Fact]
@@ -351,7 +358,7 @@ public sealed class SessionRefreshCoordinatorTests
         await coordinator.RefreshAsync("sid-1", "RT-1", CancellationToken.None);
         await coordinator.RefreshAsync("sid-2", "RT-x", CancellationToken.None);
 
-        coordinator.ActiveGateCount.ShouldBe(0);
+        State.ActiveGateCount.ShouldBe(0);
     }
 
     [Fact]
@@ -376,7 +383,7 @@ public sealed class SessionRefreshCoordinatorTests
 
         held.SetResult(AuthResult<AuthTokenPair>.Success(Pair("new")));
         await holder;
-        coordinator.ActiveGateCount.ShouldBe(0);
+        State.ActiveGateCount.ShouldBe(0);
     }
 
     [Fact]
@@ -396,8 +403,9 @@ public sealed class SessionRefreshCoordinatorTests
 
         await Should.ThrowAsync<ArgumentException>(async () => await coordinator.RefreshAsync("", "RT", CancellationToken.None));
         await Should.ThrowAsync<ArgumentException>(async () => await coordinator.RefreshAsync("sid", "", CancellationToken.None));
-        Should.Throw<ArgumentNullException>(() => new SessionRefreshCoordinator(_client.Object, null!, _time));
-        Should.Throw<ArgumentNullException>(() => new SessionRefreshCoordinator(_client.Object, Options.Create(new SessionOptions()), null!));
+        Should.Throw<ArgumentNullException>(() => new SessionRefreshCoordinator(_client.Object, State, null!));
+        Should.Throw<ArgumentNullException>(() => new SessionRefreshCoordinator(_client.Object, null!, Options.Create(new SessionOptions())));
+        Should.Throw<ArgumentNullException>(() => new SessionRefreshState(null!));
     }
 
     [Fact]
