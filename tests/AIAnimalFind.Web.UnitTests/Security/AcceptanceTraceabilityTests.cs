@@ -551,6 +551,17 @@ public sealed partial class AcceptanceTraceabilityTests
 
     [Fact]
     [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Feat034Us1_EveryWebScenarioHasAtLeastOneTaggedTest()
+    {
+        // FEAT-034 has 13 scenarios; the other test assembly covers the rest (page vs. endpoint, handler and window).
+        string[] scenarios = ["S1", "S4", "S5", "S8", "S11", "S12", "S13"];
+        var tags = AllTags().ToHashSet();
+
+        scenarios.Select(scenario => $"FEAT-034/US-1/{scenario}").Where(tag => !tags.Contains(tag)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
     public void Feature005StoryCounts_AreTheFiftyFiveScenariosOfTheStories()
     {
         AllFeature005Scenarios().Count.ShouldBe(55);
