@@ -59,6 +59,9 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/moderation/reports</c>; a Moderator or Admin (Main asks Auth for the current role on every call).</summary>
     Task<MainResult<ModerationQueueWire>> GetModerationQueueAsync(int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/moderation/match-feedback/weekly</c>: confirmations and rejections of the last 12 ISO weeks; a Moderator or Admin (FEAT-034).</summary>
+    Task<MainResult<MatchFeedbackWeeklyWire>> GetMatchFeedbackWeeklyAsync(CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/moderation/listings/{id}</c>: the staff view of a listing in any status.</summary>
     Task<MainResult<StaffListingWire>> GetStaffListingAsync(Guid id, CancellationToken cancellationToken);
 

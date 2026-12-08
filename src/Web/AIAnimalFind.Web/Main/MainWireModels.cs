@@ -234,6 +234,28 @@ internal sealed class ModerationQueueItemWire
 
 internal sealed record ReasonCountWire(string? Reason, int Count);
 
+/// <summary>The match feedback of the last 12 ISO weeks (what Web reads of <c>GET /api/moderation/match-feedback/weekly</c>): counts only.</summary>
+internal sealed class MatchFeedbackWeeklyWire
+{
+    public List<MatchFeedbackWeekWire>? Weeks { get; init; }
+
+    public DateTimeOffset GeneratedAt { get; init; }
+}
+
+/// <summary>One ISO week of match feedback; <see cref="WeekStart"/> is the Monday (UTC).</summary>
+internal sealed class MatchFeedbackWeekWire
+{
+    public string? Week { get; init; }
+
+    public DateOnly WeekStart { get; init; }
+
+    public int Confirmed { get; init; }
+
+    public int Rejected { get; init; }
+
+    public bool Partial { get; init; }
+}
+
 /// <summary>A listing as staff see it: the staff shape, every report and the audit trail. Personal data (emails): never printed.</summary>
 internal sealed class StaffListingWire
 {

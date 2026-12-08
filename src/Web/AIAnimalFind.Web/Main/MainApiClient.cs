@@ -55,6 +55,7 @@ internal sealed partial class MainApiClient(
     internal const string DeleteOperation = "delete-listing";
     internal const string ReportOperation = "report-listing";
     internal const string QueueOperation = "moderation-queue";
+    internal const string MatchFeedbackOperation = "match-feedback-weekly";
     internal const string StaffListingOperation = "staff-listing";
     internal const string RemoveOperation = "remove-listing";
     internal const string RestoreOperation = "restore-listing";
@@ -161,6 +162,12 @@ internal sealed partial class MainApiClient(
     {
         var message = new HttpRequestMessage(HttpMethod.Get, $"api/moderation/reports?page={page}&pageSize={pageSize}");
         return await SendAsync<ModerationQueueWire>(message, QueueOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
+    }
+
+    public async Task<MainResult<MatchFeedbackWeeklyWire>> GetMatchFeedbackWeeklyAsync(CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/moderation/match-feedback/weekly");
+        return await SendAsync<MatchFeedbackWeeklyWire>(message, MatchFeedbackOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
     public async Task<MainResult<StaffListingWire>> GetStaffListingAsync(Guid id, CancellationToken cancellationToken)
