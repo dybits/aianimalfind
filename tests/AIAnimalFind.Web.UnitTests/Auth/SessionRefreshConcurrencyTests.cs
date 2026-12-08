@@ -13,7 +13,12 @@ public sealed class SessionRefreshConcurrencyTests
     private readonly Mock<IAuthApiClient> _client = new(MockBehavior.Strict);
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
 
-    private SessionRefreshCoordinator Create() => new(_client.Object, Options.Create(new SessionOptions()), _time);
+    private SessionRefreshState? _state;
+
+    private SessionRefreshState State => _state ??= new SessionRefreshState(_time);
+
+    /// <summary>A new coordinator per call, all over one shared state: like one scoped coordinator per request.</summary>
+    private SessionRefreshCoordinator Create() => new(_client.Object, State, Options.Create(new SessionOptions()));
 
     [Fact]
     [Trait("AC", "FEAT-004/US-4/S4")]
@@ -29,11 +34,9 @@ public sealed class SessionRefreshConcurrencyTests
             });
         _client.Setup(c => c.MeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(AuthResult<AuthMe>.Success(new AuthMe(_userId, "anna.k@example.com", ["User"])));
-        var coordinator = Create();
-
         var calls = Enumerable.Range(0, 50)
             .SelectMany(session => Enumerable.Range(0, 8).Select(_ => (Session: session, Task: Task.Run(
-                () => coordinator.RefreshAsync($"sid-{session}", $"RT-{session}", CancellationToken.None),
+                () => Create().RefreshAsync($"sid-{session}", $"RT-{session}", CancellationToken.None),
                 TestContext.Current.CancellationToken))))
             .ToList();
         await Task.WhenAll(calls.Select(c => c.Task)).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
@@ -46,7 +49,7 @@ public sealed class SessionRefreshConcurrencyTests
             group.Select(c => ((SessionRefreshResult.Refreshed)c.Task.Result).Tokens.RefreshToken).Distinct().ShouldBe([$"new-RT-{group.Key}"]);
         }
 
-        coordinator.ActiveGateCount.ShouldBe(0);
+        State.ActiveGateCount.ShouldBe(0);
     }
 
     [Fact]
@@ -64,12 +67,12 @@ public sealed class SessionRefreshConcurrencyTests
         var coordinator = Create();
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8)
-                .Select(_ => Task.Run(() => coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None), TestContext.Current.CancellationToken)))
+                .Select(_ => Task.Run(() => Create().RefreshAsync("sid-1", "RT-old", CancellationToken.None), TestContext.Current.CancellationToken)))
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         calls.ShouldBe(1);
         results.ShouldAllBe(r => r is SessionRefreshResult.Deferred);
-        coordinator.ActiveGateCount.ShouldBe(0);
+        State.ActiveGateCount.ShouldBe(0);
 
         // A later page load after the back-off asks again, and only then.
         _time.Advance(TimeSpan.FromSeconds(31));
@@ -98,7 +101,7 @@ public sealed class SessionRefreshConcurrencyTests
 
         var first = coordinator.RefreshAsync("sid-1", "RT-old", firstTab.Token);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        var second = coordinator.RefreshAsync("sid-1", "RT-old", CancellationToken.None);
+        var second = Create().RefreshAsync("sid-1", "RT-old", CancellationToken.None);
         await firstTab.CancelAsync();
         release.SetResult(AuthResult<AuthTokenPair>.Success(new AuthTokenPair("AT-new", "RT-new", 900, 1000)));
 

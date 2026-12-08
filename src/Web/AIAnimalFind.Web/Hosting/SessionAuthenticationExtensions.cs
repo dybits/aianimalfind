@@ -15,7 +15,9 @@ internal static class SessionAuthenticationExtensions
         services.AddSingleton<IConfigureOptions<CookieAuthenticationOptions>, SessionCookieSetup>();
         services.AddTransient<SessionCookieEvents>();
         services.AddSingleton<SessionTicketFactory>();
-        services.AddSingleton<ISessionRefreshCoordinator, SessionRefreshCoordinator>();
+        // The state must stay a singleton: one refresh per session across requests (BR-4); a scoped state would refresh twice and Auth would revoke the session.
+        services.AddSingleton<SessionRefreshState>();
+        services.AddScoped<ISessionRefreshCoordinator, SessionRefreshCoordinator>();
         services.AddScoped<ISessionVerificationRefresh, SessionVerificationRefresh>();
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<RedirectManager>();

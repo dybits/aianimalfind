@@ -22,41 +22,23 @@ internal interface ISessionRefreshCoordinator
 /// tabs or parallel requests with the same cookie must never both call Auth. Per session id one request refreshes while the
 /// others wait; the result is kept for <c>Session:RefreshResultCacheDuration</c> under the SHA-256 of the consumed refresh token,
 /// so a request that still carries the old token gets the new pair instead of causing a reuse. A transient failure is remembered
-/// for <c>Session:RefreshFailureBackoff</c>. Singleton; in-process (single Web instance, ADR-0011).
+/// for <c>Session:RefreshFailureBackoff</c>. Scoped (it owns the request's typed HTTP client and its cold-start budget); the
+/// process-wide state lives in the singleton <see cref="SessionRefreshState"/>.
 /// </summary>
 internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
 {
-    /// <summary>The most results and back-offs kept; far above any realistic number of sessions on one developer machine.</summary>
-    internal const int MaxEntries = 10_000;
-
     private readonly IAuthApiClient _client;
+    private readonly SessionRefreshState _state;
     private readonly SessionOptions _options;
-    private readonly Lock _gatesLock = new();
-    private readonly Dictionary<string, Gate> _gates = [];
-    private readonly ExpiringStore<string, SessionRefreshResult> _results;
-    private readonly ExpiringStore<string, string> _backoffs;
 
-    public SessionRefreshCoordinator(IAuthApiClient client, IOptions<SessionOptions> options, TimeProvider time)
+    public SessionRefreshCoordinator(IAuthApiClient client, SessionRefreshState state, IOptions<SessionOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(time);
 
         _client = client;
+        _state = state;
         _options = options.Value;
-        _results = new ExpiringStore<string, SessionRefreshResult>(time, MaxEntries);
-        _backoffs = new ExpiringStore<string, string>(time, MaxEntries);
-    }
-
-    /// <summary>The number of per-session locks currently in use (for tests: it returns to zero when all calls are done).</summary>
-    internal int ActiveGateCount
-    {
-        get
-        {
-            lock (_gatesLock)
-            {
-                return _gates.Count;
-            }
-        }
     }
 
     public async Task<SessionRefreshResult> RefreshAsync(string sessionId, string refreshToken, CancellationToken cancellationToken)
@@ -66,24 +48,24 @@ internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
 
         var tokenKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 
-        if (_results.TryGet(tokenKey, out var cached))
+        if (_state.TryGetResult(tokenKey, out var cached))
         {
             return cached;
         }
 
-        var gate = Enter(sessionId);
+        var gate = _state.Enter(sessionId);
         try
         {
             await gate.Semaphore.WaitAsync(cancellationToken);
             try
             {
                 // Another request of this session may have refreshed, or failed, while this one waited.
-                if (_results.TryGet(tokenKey, out cached))
+                if (_state.TryGetResult(tokenKey, out cached))
                 {
                     return cached;
                 }
 
-                if (_backoffs.TryGet(sessionId, out _))
+                if (_state.HasBackoff(sessionId))
                 {
                     return new SessionRefreshResult.Deferred(SessionRefreshResult.DeferredBackoff);
                 }
@@ -91,7 +73,7 @@ internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
                 // Not tied to this request: once the refresh token is sent it is consumed, so the result must be recorded
                 // even when this caller goes away. The client's own timeout bounds the call.
                 var result = await RefreshCoreAsync(refreshToken, CancellationToken.None);
-                Record(sessionId, tokenKey, result);
+                _state.Record(sessionId, tokenKey, result, _options);
                 return result;
             }
             finally
@@ -101,7 +83,7 @@ internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
         }
         finally
         {
-            Leave(sessionId, gate);
+            _state.Leave(sessionId, gate);
         }
     }
 
@@ -140,55 +122,5 @@ internal sealed class SessionRefreshCoordinator : ISessionRefreshCoordinator
 
         // The refresh worked, so the old refresh token is gone: the new pair must be kept (the old claims stay until the next refresh).
         return new SessionRefreshResult.Refreshed(tokens, null);
-    }
-
-    private void Record(string sessionId, string tokenKey, SessionRefreshResult result)
-    {
-        switch (result)
-        {
-            case SessionRefreshResult.Deferred:
-                _backoffs.Set(sessionId, string.Empty, _options.RefreshFailureBackoff);
-                break;
-
-            default:
-                _results.Set(tokenKey, result, _options.RefreshResultCacheDuration);
-                _backoffs.Remove(sessionId);
-                break;
-        }
-    }
-
-    private Gate Enter(string sessionId)
-    {
-        lock (_gatesLock)
-        {
-            if (!_gates.TryGetValue(sessionId, out var gate))
-            {
-                gate = new Gate();
-                _gates[sessionId] = gate;
-            }
-
-            gate.Users++;
-            return gate;
-        }
-    }
-
-    private void Leave(string sessionId, Gate gate)
-    {
-        lock (_gatesLock)
-        {
-            gate.Users--;
-            if (gate.Users == 0)
-            {
-                _gates.Remove(sessionId);
-                gate.Semaphore.Dispose();
-            }
-        }
-    }
-
-    private sealed class Gate
-    {
-        public SemaphoreSlim Semaphore { get; } = new(1, 1);
-
-        public int Users { get; set; }
     }
 }
