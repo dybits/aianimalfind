@@ -85,7 +85,7 @@ repository** (`Diplom/Thesis/k1/`): the export holds ids, the public points and 
 ### 1. One read-only export of the K1 listings (L1, SELECT only)
 
 `k1-export.json` is the result of this query on the dev `ai` database, run as the developer (Entra, `az login`; no SQL password, no write). Replace
-the id list with the ids of `Diplom/Thesis/k1/listings.json` and of the reported Lost listing (`2f8ed93f-f31e-4301-2351-08df53c40f06`).
+the id list with the ids of `Diplom/Thesis/k1/listings.json` and of the reported Lost listing (`<reported-lost-listing-id>`, taken from the feature's local status notes).
 
 ```sql
 SELECT l.ListingId                                   AS id,

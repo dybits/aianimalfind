@@ -91,7 +91,7 @@ internal sealed record K1Row(
 /// </summary>
 internal static class K1Evaluation
 {
-    /// <summary>The reported live pair when the set does not name one: the cosine, distance and age of listing 2f8ed93f against e4474e92 and their traits (status.md).</summary>
+    /// <summary>The reported live pair when the set does not name one: the cosine, distance and age of the reported Lost listing against its Found candidate and their traits (status.md).</summary>
     private static readonly (double Cosine, int Metres, int Days) _reportedFallback = (0.771, 319, 1);
 
     /// <summary>The FEAT-022 display percentage of a score (same rounding as the match card).</summary>
