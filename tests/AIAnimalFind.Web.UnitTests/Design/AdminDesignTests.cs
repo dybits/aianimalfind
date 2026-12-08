@@ -34,10 +34,10 @@ public sealed class AdminDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S12")]
-    public void Bar_ModeratorSeesOnlyReportedListings_AdminSeesBoth()
+    public void Bar_ModeratorSeesTheStaffPages_AdminSeesAllOfThem()
     {
-        RenderLayout("/admin/listings/reports", "Moderator").FindAll("nav.admin-bar[aria-label=Administration] a").Select(a => a.TextContent).ShouldBe(["Reported listings"]);
-        RenderLayout("/admin/listings/reports", "Admin").FindAll("nav.admin-bar a").Select(a => a.TextContent).ShouldBe(["Reported listings", "Users and roles"]);
+        RenderLayout("/admin/listings/reports", "Moderator").FindAll("nav.admin-bar[aria-label=Administration] a").Select(a => a.TextContent).ShouldBe(["Reported listings", "Matching feedback"]);
+        RenderLayout("/admin/listings/reports", "Admin").FindAll("nav.admin-bar a").Select(a => a.TextContent).ShouldBe(["Reported listings", "Matching feedback", "Users and roles"]);
         RenderLayout("/admin/listings/reports", "User").FindAll("nav.admin-bar a").ShouldBeEmpty();
     }
 
@@ -45,6 +45,7 @@ public sealed class AdminDesignTests : WebTestContext
     [Trait("AC", "FEAT-014/S12")]
     [InlineData("/admin/listings/reports", "Reported listings")]
     [InlineData("/admin/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10", "Reported listings")]
+    [InlineData("/admin/match-feedback", "Matching feedback")]
     [InlineData("/admin/users", "Users and roles")]
     [InlineData("/admin/users?q=anna", "Users and roles")]
     public void Bar_MarksTheSectionThePersonIsIn(string path, string current)
@@ -79,7 +80,7 @@ public sealed class AdminDesignTests : WebTestContext
             .Where(t => t.GetCustomAttributes<RouteAttribute>().Any(r => r.Template.StartsWith("/admin", StringComparison.Ordinal)))
             .ToList();
 
-        pages.Count.ShouldBe(4);
+        pages.Count.ShouldBe(5);
         pages.ShouldAllBe(t => t.GetCustomAttribute<LayoutAttribute>()!.LayoutType == typeof(AdminLayout));
         typeof(AdminIndex).Assembly.GetTypes()
             .Where(t => t.GetCustomAttribute<LayoutAttribute>()?.LayoutType == typeof(AdminLayout))

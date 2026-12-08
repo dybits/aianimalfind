@@ -113,6 +113,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         ["/listings/{id:guid}/report"] = new(false, true, null),
         ["/admin/listings/reports"] = new(false, true, "Moderator"),
         ["/admin/listings/{id:guid}"] = new(false, true, "Moderator"),
+        ["/admin/match-feedback"] = new(false, true, "Moderator"),
 
         // FEAT-009: role management (Admin only).
         ["/admin/users"] = new(false, true, "Admin"),
@@ -194,6 +195,7 @@ public sealed class PageAuthorizationMatrixTests : IDisposable
         { "/listings/{id:guid}/report", false, true, true, true },
         { "/admin/listings/reports", false, false, true, true },
         { "/admin/listings/{id:guid}", false, false, true, true },
+        { "/admin/match-feedback", false, false, true, true },
         { "/admin/users", false, false, false, true },
         { "/account/delete", false, true, true, true },
         { "/account/deleted", true, true, true, true },

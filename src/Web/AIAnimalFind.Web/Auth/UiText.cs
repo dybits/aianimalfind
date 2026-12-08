@@ -278,6 +278,14 @@ internal static class UiText
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} open {(count == 1 ? "report" : "reports")}");
 
     public const string NoReportedListings = "No reported listings";
+
+    // Matching feedback (FEAT-034).
+    public const string MatchFeedbackLink = "Matching feedback";
+    public const string MatchFeedbackCaption = "Matching feedback per ISO week (UTC)";
+    public const string MatchFeedbackRule =
+        "Rejected = current \"Not the same animal\" dismissals; confirmed = \"This is my pet\" / \"This is the pet I found\" confirmations. Weeks are ISO weeks in UTC.";
+    public const string MatchFeedbackEmpty = "No match feedback yet";
+    public const string MatchFeedbackSoFar = "so far";
     public const string ModerationUnavailable = "Moderation is temporarily unavailable. Try again later.";
     public const string ModerationReasonRequired = "Enter a reason of at most five hundred characters.";
     public const string ModerationAlreadyRemoved = "This listing is already removed.";

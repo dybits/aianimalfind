@@ -2786,6 +2786,38 @@ body {
   margin: 0;
 }
 
+.feedback-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+.feedback-table caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 0 0 var(--s2);
+}
+
+.feedback-table th,
+.feedback-table td {
+  padding: var(--s2);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.feedback-table th[scope="col"]:nth-child(n + 3),
+.feedback-table td:nth-child(n + 3) {
+  text-align: right;
+}
+
+.feedback-partial {
+  display: block;
+  font-size: var(--t-sm);
+  font-weight: 400;
+}
+
 .queue-row {
   display: grid;
   gap: 0 var(--s4);
