@@ -162,7 +162,8 @@ public sealed class EmbeddingExperimentTests : IDisposable
         await Should.ThrowAsync<ExperimentException>(() => runner.RunAsync(ExportReader.Parse(Export()), K1Files.ReadLabels(K1Listings), null, null, null, Ct));
 
         // A K1 listing is missing from the export.
-        var labels = K1Files.ReadLabels(K1Listings.Replace("}\n}", "},\n\"P2L\": {\"ref\":\"P2L\",\"pair\":2,\"type\":\"Lost\",\"id\":\"44444444-4444-4444-4444-444444444444\"}\n}", StringComparison.Ordinal));
+        // Line-ending neutral: the raw literal follows the checkout (CRLF on Windows).
+        var labels = K1Files.ReadLabels(K1Listings.ReplaceLineEndings("\n").Replace("}\n}", "},\n\"P2L\": {\"ref\":\"P2L\",\"pair\":2,\"type\":\"Lost\",\"id\":\"44444444-4444-4444-4444-444444444444\"}\n}", StringComparison.Ordinal));
         await Should.ThrowAsync<ExperimentException>(() => runner.RunAsync(ExportReader.Parse(Export()), labels, _reported, "P1F", null, Ct));
     }
 
