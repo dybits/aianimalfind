@@ -7,14 +7,17 @@ namespace AIAnimalFind.Web.UnitTests.Auth;
 
 public sealed class SessionRefreshCoordinatorTests
 {
+    public SessionRefreshCoordinatorTests() => _state = new SessionRefreshState(_time);
+
     private static readonly Guid _userId = Guid.Parse("3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10");
 
     private readonly Mock<IAuthApiClient> _client = new(MockBehavior.Strict);
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
 
-    private SessionRefreshState? _state;
+    private readonly SessionRefreshState _state;
 
-    private SessionRefreshState State => _state ??= new SessionRefreshState(_time);
+    // Created once, before any parallel call: a lazy ??= here would race and give two tabs two different states.
+    private SessionRefreshState State => _state;
 
     private SessionRefreshCoordinator Create(SessionOptions? options = null) =>
         new(_client.Object, State, Options.Create(options ?? new SessionOptions()));
