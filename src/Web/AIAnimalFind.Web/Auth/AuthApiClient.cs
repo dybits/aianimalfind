@@ -88,6 +88,9 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
     public Task<AuthResult<AuthTokenPair>> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
     {
         var request = Json(HttpMethod.Post, "api/auth/refresh", new RefreshTokenWire(refreshToken));
+
+        // No retry factory on purpose: a resent refresh token counts as reuse and Auth revokes the session. This also keeps the call off the
+        // request's cold-start deadline, so a refresh that outlives its request (shared via SessionRefreshState) stays safe (FEAT-033).
         return SendAsync(request, RefreshOperation, options.Value.Timeout, HttpStatusCode.OK, ReadTokensAsync, cancellationToken);
     }
 
