@@ -16,9 +16,6 @@ namespace AIAnimalFind.Web.UnitTests.Hosting;
 /// </summary>
 public sealed class ServiceScopeValidationTests
 {
-    /// <summary>Framework-only singletons are not app-owned and may need a running host; they are skipped by namespace.</summary>
-    private static readonly string[] _frameworkNamespaces = ["Microsoft.", "System."];
-
     /// <summary>The real host builder in Development, with the framework's scope validation switched on explicitly.</summary>
     internal static WebApplication BuildApp(Action<IServiceCollection>? configure = null)
     {
@@ -67,8 +64,7 @@ public sealed class ServiceScopeValidationTests
         var appSingletons = descriptors
             .Where(d => d.Lifetime == ServiceLifetime.Singleton
                 && !d.ServiceType.IsGenericTypeDefinition
-                && d.ServiceType.Namespace is { } ns
-                && !_frameworkNamespaces.Any(f => ns.StartsWith(f, StringComparison.Ordinal))
+                // App-owned only: framework singletons may need a running host.
                 && d.ServiceType.Assembly == typeof(SessionRefreshState).Assembly)
             .Select(d => d.ServiceType)
             .Distinct()
