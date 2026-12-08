@@ -362,6 +362,15 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-034/", StringComparison.Ordinal))
+        {
+            // FEAT-034 (01-story.md): US-1 with 13 scenarios.
+            tag.ShouldMatch(
+                @"^FEAT-034/(US-1/S([1-9]|1[0-3])|BR-\d+|NFR-[A-Za-z]+)$",
+                "FEAT-034 tags are FEAT-034/US-1/Sk (S1-13), FEAT-034/BR-n or FEAT-034/NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-033/", StringComparison.Ordinal))
         {
             tag.ShouldMatch(@"^FEAT-033/US-[1-2]/S\d+$", "FEAT-033 tags are FEAT-033/US-n/Sk");
@@ -538,6 +547,17 @@ public sealed partial class AcceptanceTraceabilityTests
     public void Feature008Validation_RejectsOutOfRangeTags(string tag)
     {
         Should.Throw<ShouldAssertException>(() => ValidateTag(tag));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Feat034Us1_EveryWebScenarioHasAtLeastOneTaggedTest()
+    {
+        // FEAT-034 has 13 scenarios; the other test assembly covers the rest (page vs. endpoint, handler and window).
+        string[] scenarios = ["S1", "S4", "S5", "S8", "S11", "S12", "S13"];
+        var tags = AllTags().ToHashSet();
+
+        scenarios.Select(scenario => $"FEAT-034/US-1/{scenario}").Where(tag => !tags.Contains(tag)).ShouldBeEmpty();
     }
 
     [Fact]

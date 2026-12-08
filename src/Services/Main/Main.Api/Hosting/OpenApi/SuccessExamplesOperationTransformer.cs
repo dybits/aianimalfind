@@ -114,6 +114,10 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 AddExamples(operation, "200", (ListExampleName, "One page of reported listings, most reported first", QueuePage()));
                 break;
 
+            case ModerationEndpoints.MatchFeedbackName:
+                AddExamples(operation, "200", ("MatchFeedbackWeekly", "The last 12 ISO weeks, newest first; the current week is partial", MatchFeedbackWeekly()));
+                break;
+
             case ModerationEndpoints.RestoreName:
                 AddExamples(
                     operation,
@@ -505,6 +509,26 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
         });
         response["totalAudit"] = 1;
         return response;
+    }
+
+    private static JsonObject MatchFeedbackWeekly()
+    {
+        var weeks = new JsonArray();
+        var monday = new DateOnly(2026, 12, 7);
+        for (var index = 0; index < 12; index++)
+        {
+            var start = monday.AddDays(-7 * index);
+            weeks.Add(new JsonObject
+            {
+                ["week"] = $"2026-W{50 - index:00}",
+                ["weekStart"] = start.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                ["confirmed"] = index switch { 0 => 2, 1 => 5, _ => 0 },
+                ["rejected"] = index switch { 0 => 1, 1 => 3, _ => 0 },
+                ["partial"] = index == 0,
+            });
+        }
+
+        return new JsonObject { ["weeks"] = weeks, ["generatedAt"] = "2026-12-08T09:30:00+00:00" };
     }
 
     private static JsonObject QueuePage() => new()

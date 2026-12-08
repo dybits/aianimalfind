@@ -45,6 +45,7 @@ public sealed class EndpointMetadataTests : IDisposable
         { "/api/moderation/listings/{id:guid}/remove", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/restore", "POST", false, "moderation", true },
         { "/api/moderation/listings/{id:guid}/dismiss-reports", "POST", false, "moderation", true },
+        { "/api/moderation/match-feedback/weekly", "GET", false, "moderation", true },
         { "/api/listings/{id:guid}/contact-eligibility", "GET", false, "read", true },
         { "/api/contact-requests", "POST", false, "contact", true },
         { "/api/my/contact-requests", "GET", false, "read", true },
@@ -127,6 +128,7 @@ public sealed class EndpointMetadataTests : IDisposable
                 ("/api/moderation/listings/{id:guid}/remove", "POST"),
                 ("/api/moderation/listings/{id:guid}/restore", "POST"),
                 ("/api/moderation/listings/{id:guid}/dismiss-reports", "POST"),
+                ("/api/moderation/match-feedback/weekly", "GET"),
                 ("/api/listings/{id:guid}/contact-eligibility", "GET"),
                 ("/api/contact-requests", "POST"),
                 ("/api/my/contact-requests", "GET"),
@@ -197,7 +199,7 @@ public sealed class EndpointMetadataTests : IDisposable
     {
         var moderation = ApiEndpoints().Where(endpoint => Route(endpoint).StartsWith("/api/moderation", StringComparison.Ordinal)).ToList();
 
-        moderation.Count.ShouldBe(6);
+        moderation.Count.ShouldBe(7);
         foreach (var endpoint in moderation)
         {
             TestApp.AllowsAnonymous(endpoint).ShouldBeFalse();

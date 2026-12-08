@@ -230,7 +230,7 @@ public sealed class QaPr4EdgeCaseTests : IDisposable
         var endpoints = TestApp.Endpoints(_app).Where(e => e.RoutePattern.RawText!.StartsWith("/api/", StringComparison.Ordinal)).ToList();
         var staff = endpoints.Where(e => e.RoutePattern.RawText!.Contains("/moderation/", StringComparison.Ordinal)).ToList();
 
-        staff.Count.ShouldBe(6);
+        staff.Count.ShouldBe(7);
         staff.ShouldAllBe(e => e.Metadata.GetOrderedMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>().Any(a => !string.IsNullOrEmpty(a.Policy)));
         endpoints.Except(staff).ShouldAllBe(e => !e.RoutePattern.RawText!.Contains("moderation", StringComparison.Ordinal));
     }

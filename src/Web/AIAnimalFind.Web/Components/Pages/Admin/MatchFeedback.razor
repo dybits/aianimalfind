@@ -1,0 +1,89 @@
+@page "/admin/match-feedback"
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@layout AdminLayout
+@attribute [Authorize(Policy = SessionCookie.ModeratorPolicy)]
+@* Convenience only (BR-1): the policy checks the ticket role. Main asks Auth for the current role on every call and answers 403 for a
+   revoked Moderator (the access denied page) and 503 when Auth cannot be asked ("Moderation is temporarily unavailable"). Read-only; counts
+   only, no identifier (BR-4). *@
+@inject IMainApiClient MainApi
+@inject MainResultNavigation Navigation
+
+<PageTitle>@UiText.MatchFeedbackLink</PageTitle>
+
+<h1>@UiText.MatchFeedbackLink</h1>
+
+@if (_unavailable)
+{
+    <p class="notice notice-error" role="status" data-moderation-unavailable>@UiText.ModerationUnavailable</p>
+}
+else if (_feedback is not null)
+{
+    <p class="hint" data-feedback-rule>@UiText.MatchFeedbackRule</p>
+
+    @if (_isEmpty)
+    {
+        <p class="notice" data-feedback-empty>@UiText.MatchFeedbackEmpty</p>
+    }
+
+    <table class="feedback-table" data-match-feedback>
+        <caption>@UiText.MatchFeedbackCaption</caption>
+        <thead>
+            <tr>
+                <th scope="col">Week</th>
+                <th scope="col">Starts</th>
+                <th scope="col">Confirmed</th>
+                <th scope="col">Rejected</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var week in _feedback.Weeks ?? [])
+            {
+                <tr>
+                    <th scope="row">
+                        @week.Week
+                        @if (week.Partial)
+                        {
+                            <span class="feedback-partial" data-partial>(@UiText.MatchFeedbackSoFar)</span>
+                        }
+                    </th>
+                    <td>@week.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                    <td>@week.Confirmed.ToString(CultureInfo.InvariantCulture)</td>
+                    <td>@week.Rejected.ToString(CultureInfo.InvariantCulture)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private MatchFeedbackWeeklyWire? _feedback;
+    private bool _unavailable;
+    private bool _isEmpty;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MainApi.GetMatchFeedbackWeeklyAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (result.IsSuccess)
+        {
+            _feedback = result.Value;
+            _isEmpty = (_feedback.Weeks ?? []).All(week => week.Confirmed == 0 && week.Rejected == 0);
+            return;
+        }
+
+        if (HttpContext is not null && await Navigation.TryHandleAsync(HttpContext, result.Failure, "/admin/match-feedback"))
+        {
+            return;
+        }
+
+        _unavailable = true;
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+}
