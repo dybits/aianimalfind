@@ -24,7 +24,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         "/api/listings/{id}/reports", "/api/listings/{id}/chip-matches", "/api/listings/{id}/matches", "/api/listings/{id}/matches/{counterpartId}/dismissal",
         "/api/listings/{id}/matches/{counterpartId}/confirmation",
         "/api/moderation/reports", "/api/moderation/listings/{id}", "/api/moderation/listings/{id}/matches", "/api/moderation/listings/{id}/remove",
-        "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports",
+        "/api/moderation/listings/{id}/restore", "/api/moderation/listings/{id}/dismiss-reports", "/api/moderation/match-feedback/weekly",
         "/api/listings/{id}/contact-eligibility", "/api/contact-requests", "/api/my/contact-requests", "/api/my/contact-requests/summary",
         "/api/my/contact-requests/{id}", "/api/my/contact-requests/{id}/withdraw", "/api/my/contact-requests/{id}/accept", "/api/my/contact-requests/{id}/decline",
     ];
@@ -78,6 +78,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         { "/api/moderation/listings/{id}/remove", "post" },
         { "/api/moderation/listings/{id}/restore", "post" },
         { "/api/moderation/listings/{id}/dismiss-reports", "post" },
+        { "/api/moderation/match-feedback/weekly", "get" },
         { "/api/listings/{id}/contact-eligibility", "get" },
         { "/api/contact-requests", "post" },
         { "/api/my/contact-requests", "get" },
@@ -135,6 +136,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
         Operation("/api/listings/{id}/reopen", "post")["operationId"]!.GetValue<string>().ShouldBe("ReopenListing");
         Operation("/api/listings/{id}/reports", "post")["operationId"]!.GetValue<string>().ShouldBe("ReportListing");
         Operation("/api/moderation/reports", "get")["operationId"]!.GetValue<string>().ShouldBe("GetModerationQueue");
+        Operation("/api/moderation/match-feedback/weekly", "get")["operationId"]!.GetValue<string>().ShouldBe("GetMatchFeedbackWeekly");
         Operation("/api/moderation/listings/{id}", "get")["operationId"]!.GetValue<string>().ShouldBe("GetStaffListing");
         Operation("/api/moderation/listings/{id}/remove", "post")["operationId"]!.GetValue<string>().ShouldBe("RemoveListing");
         Operation("/api/moderation/listings/{id}/restore", "post")["operationId"]!.GetValue<string>().ShouldBe("RestoreListing");
@@ -482,7 +484,7 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
                 .ShouldContain(reasons => reasons.Contains("DifferentColour") && !reasons.Contains("SimilarAppearance") && !reasons.Contains("VerySimilarAppearance"));
         }
 
-        _document["paths"]!.AsObject().SelectMany(path => path.Value!.AsObject()).Count().ShouldBe(31);
+        _document["paths"]!.AsObject().SelectMany(path => path.Value!.AsObject()).Count().ShouldBe(32);
     }
 
     [Fact]
@@ -712,14 +714,39 @@ public sealed class MainOpenApiDocumentTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "FEAT-034/NFR-OpenApi")]
+    [Trait("AC", "FEAT-034/US-1/S10")]
+    public void MatchFeedbackWeekly_IsDocumentedWithTheExampleTheProblemsAndOnlyTheFiveFields()
+    {
+        var operation = Operation("/api/moderation/match-feedback/weekly", "get");
+
+        operation["summary"]!.GetValue<string>().ShouldBe("Get weekly match feedback counts");
+        operation["description"]!.GetValue<string>().ShouldContain("ISO weeks");
+        operation["description"]!.GetValue<string>().ShouldContain("role-check-unavailable");
+        operation["parameters"].ShouldBeNull();
+        operation["security"].ShouldNotBeNull();
+        operation["responses"]!.AsObject().Select(response => response.Key).ShouldBe(["200", "401", "403", "429", "503"], ignoreOrder: true);
+        var weeks = operation["responses"]!["200"]!["content"]!["application/json"]!["examples"]!["MatchFeedbackWeekly"]!["value"]!["weeks"]!.AsArray();
+        weeks.Count.ShouldBe(12);
+        weeks[0]!["partial"]!.GetValue<bool>().ShouldBeTrue();
+        weeks[0]!["week"]!.GetValue<string>().ShouldBe("2026-W50");
+        _document["components"]!["schemas"]!["MatchFeedbackWeekResponse"]!["properties"]!.AsObject().Select(property => property.Key)
+            .ShouldBe(["week", "weekStart", "confirmed", "rejected", "partial"], ignoreOrder: true);
+        foreach (var status in new[] { "401", "403", "429", "503" })
+        {
+            operation["responses"]![status]!["content"]!["application/problem+json"].ShouldNotBeNull();
+        }
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-008/US-5/S4")]
-    public void Document_HasThirtyOneOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
+    public void Document_HasThirtyTwoOperations_EightOfThemTheContactRequestApi_AndNoListingContactOperation()
     {
         var operations = _document["paths"]!.AsObject()
             .SelectMany(path => path.Value!.AsObject().Select(method => (Path: path.Key, Id: method.Value!["operationId"]!.GetValue<string>())))
             .ToList();
 
-        operations.Count.ShouldBe(31);
+        operations.Count.ShouldBe(32);
         operations.ShouldNotContain(operation => operation.Id == "GetListingContact");
         operations.ShouldNotContain(operation => operation.Path.EndsWith("/contact", StringComparison.Ordinal));
     }
