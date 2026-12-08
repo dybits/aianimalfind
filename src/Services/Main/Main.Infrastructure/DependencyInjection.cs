@@ -11,6 +11,7 @@ using Main.Application.Listings.Matches;
 using Main.Application.Listings.Retention;
 using Main.Application.Listings.Search;
 using Main.Application.MatchEmails;
+using Main.Application.Moderation.MatchFeedback;
 using Main.Application.Observability;
 using Main.Application.Photos;
 using Main.Infrastructure.Auth;
@@ -125,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthorDirectory, EfAuthorDirectory>();
         services.AddScoped<IReportRepository, EfReportRepository>();
         services.AddScoped<IModerationQueries, EfModerationQueries>();
+        services.AddScoped<IMatchFeedbackQueries, EfMatchFeedbackQueries>();
         services.AddScoped<IModerationAuditWriter, EfModerationAuditWriter>();
         services.AddScoped<OutboxWriter>();
         services.AddScoped<IOutbox>(provider => provider.GetRequiredService<OutboxWriter>());
