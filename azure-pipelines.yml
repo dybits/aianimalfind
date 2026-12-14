@@ -73,14 +73,7 @@ stages:
             packageType: sdk
             useGlobalJson: true
 
-        - task: Cache@2
-          displayName: Cache NuGet packages
-          inputs:
-            key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/packages.lock.json | **/*.csproj'
-            restoreKeys: |
-              nuget | "$(Agent.OS)"
-            path: $(NUGET_PACKAGES)
-
+        # No Cache@2 on purpose: the clean restore takes about 30 s, and saving the cache filled the agent disk (runs 102, 103).
         - script: dotnet restore AIAnimalFind.slnx --locked-mode
           displayName: Restore (locked mode, packages.lock.json must be up to date)
 
