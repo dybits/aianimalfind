@@ -76,9 +76,9 @@ stages:
         - task: Cache@2
           displayName: Cache NuGet packages
           inputs:
-            key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/packages.lock.json | **/*.csproj'
-            restoreKeys: |
-              nuget | "$(Agent.OS)"
+            # Exact key only: a fallback to an older cache piles old package versions up until the agent disk is full (run 102).
+            # obj/ is excluded because the build generates a csproj there, which changed the key between restore and save.
+            key: 'nuget | "$(Agent.OS)" | **/Directory.Packages.props | **/packages.lock.json | **/*.csproj, !**/obj/**'
             path: $(NUGET_PACKAGES)
 
         - script: dotnet restore AIAnimalFind.slnx --locked-mode
