@@ -14,7 +14,7 @@ public sealed class MapHeadersTests
     private const string EditPath = "/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10/edit";
     private const string Osm = "https://tile.openstreetmap.org";
 
-    private static async Task<IHeaderDictionary> HeadersAsync(string path, MapOptions? map = null, bool googleEnabled = false)
+    private static async Task<IHeaderDictionary> HeadersAsync(string path, MapOptions? map = null, bool googleEnabled = false, int status = 200, string method = "GET")
     {
         var environment = new Mock<IHostEnvironment>();
         environment.SetupGet(e => e.EnvironmentName).Returns("Production");
@@ -22,7 +22,9 @@ public sealed class MapHeadersTests
         var context = new DefaultHttpContext();
         context.Request.Scheme = "https";
         context.Request.Path = path;
+        context.Request.Method = method;
         var response = RecordingResponseFeature.Install(context);
+        context.Response.StatusCode = status;
         var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask, environment.Object, google, map is null ? null : Options.Create(map));
 
         await middleware.InvokeAsync(context);
@@ -75,8 +77,11 @@ public sealed class MapHeadersTests
     [Trait("AC", "FEAT-008/NFR-Policy")]
     [InlineData("/")]
     [InlineData("/login")]
-    [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10")]
     [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10/close")]
+    [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10/")]
+    [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f1")]
+    [InlineData("/listings/not-a-guid")]
+    [InlineData("/listings/{5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10}")]
     [InlineData("/listings/new/")]
     [InlineData("/places/search")]
     [InlineData("/my/listings")]
@@ -88,6 +93,100 @@ public sealed class MapHeadersTests
         headers.ContentSecurityPolicy.ToString().ShouldNotContain("openstreetmap");
         headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
         headers["Permissions-Policy"].ToString().ShouldBe(SecurityHeadersMiddleware.PermissionsPolicy);
+    }
+
+    private const string DetailsPath = "/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10";
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-2")]
+    [InlineData(DetailsPath, "GET")]
+    [InlineData("/LISTINGS/5F0C2B7E-3A41-4D6F-9C1E-2B8A7D4E6F10", "GET")]
+    [InlineData(DetailsPath, "HEAD")]
+    [InlineData(DetailsPath, "POST")]
+    public async Task TheListingPage_Answering200_GetsTheDefaultProfilePlusTheTileOrigin_AndNothingElse(string path, string method)
+    {
+        var headers = await HeadersAsync(path, method: method);
+
+        var csp = headers.ContentSecurityPolicy.ToString();
+        csp.ShouldBe(CspProfiles.DefaultWithTiles(Osm));
+        var details = Directives(csp);
+        var plain = Directives(CspProfiles.Default);
+        details.Keys.ShouldBe(plain.Keys);
+        foreach (var directive in plain.Keys.Where(k => k != "img-src"))
+        {
+            details[directive].ShouldBe(plain[directive], directive);
+        }
+
+        details["img-src"].ShouldBe(["'self'", "data:", Osm]);
+        csp.ShouldNotContain("blob:");
+        headers["Referrer-Policy"].ToString().ShouldBe("strict-origin-when-cross-origin");
+        headers["Permissions-Policy"].ToString().ShouldBe(SecurityHeadersMiddleware.PermissionsPolicy);
+        headers["Cross-Origin-Opener-Policy"].ToString().ShouldBe("same-origin");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-2")]
+    [InlineData(404)]
+    [InlineData(410)]
+    [InlineData(429)]
+    [InlineData(503)]
+    [InlineData(302)]
+    [InlineData(500)]
+    public async Task TheListingPage_AnsweringAnythingButOk_KeepsTheDefaultProfile(int status)
+    {
+        var headers = await HeadersAsync(DetailsPath, status: status);
+
+        headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Default);
+        headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public async Task TheListingPage_WithTheMapSwitchedOffOrAnInvalidTemplate_KeepsTheDefaultProfile()
+    {
+        foreach (var map in new[] { new MapOptions { Enabled = false }, new MapOptions { TileUrlTemplate = "http://evil.example/{z}/{x}/{y}.png" } })
+        {
+            var headers = await HeadersAsync(DetailsPath, map);
+
+            headers.ContentSecurityPolicy.ToString().ShouldBe(CspProfiles.Default);
+            headers["Referrer-Policy"].ToString().ShouldBe("same-origin");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public async Task TheListingPage_WithACustomTemplate_AllowsOnlyThatOrigin()
+    {
+        var csp = (await HeadersAsync(DetailsPath, new MapOptions { TileUrlTemplate = "https://tiles.example.org:8443/maps/{z}/{x}/{y}.png" })).ContentSecurityPolicy.ToString();
+
+        Directives(csp)["img-src"].ShouldBe(["'self'", "data:", "https://tiles.example.org:8443"]);
+        csp.ShouldNotContain("openstreetmap");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void DefaultWithTiles_AddsTheOriginOnce_AndWithoutOneIsTheDefaultProfile()
+    {
+        CspProfiles.DefaultWithTiles(null).ShouldBe(CspProfiles.Default);
+        CspProfiles.DefaultWithTiles(string.Empty).ShouldBe(CspProfiles.Default);
+        CspProfiles.DefaultWithTiles(Osm).Split("openstreetmap").Length.ShouldBe(2);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void IsDetails_IsTheExactGuidPathOnly()
+    {
+        ListingPaths.IsDetails(DetailsPath).ShouldBeTrue();
+        ListingPaths.IsDetails(DetailsPath.ToUpperInvariant()).ShouldBeTrue();
+        ListingPaths.IsDetails(DetailsPath + "/").ShouldBeFalse();
+        ListingPaths.IsDetails(DetailsPath + "/edit").ShouldBeFalse();
+        ListingPaths.IsDetails(DetailsPath + "/close").ShouldBeFalse();
+        ListingPaths.IsDetails("/listings/new").ShouldBeFalse();
+        ListingPaths.IsDetails("/listings/abc").ShouldBeFalse();
+        ListingPaths.IsDetails("/x" + DetailsPath).ShouldBeFalse();
+        ListingPaths.IsDetails(default).ShouldBeFalse();
+        ListingPaths.UsesLocationProfile(DetailsPath).ShouldBeFalse();
+        ListingPaths.IsUploadPath(DetailsPath).ShouldBeFalse();
     }
 
     [Fact]
@@ -146,8 +245,10 @@ public sealed class MapHeadersTests
 
     [Fact]
     [Trait("AC", "FEAT-008/NFR-Policy")]
-    public void UsesMap_IsThePublishEditAndSearchPagesOnly()
+    public void UsesMap_IsThePublishEditSearchAndListingPagesOnly()
     {
+        ListingPaths.UsesMap(DetailsPath).ShouldBeTrue();
+        ListingPaths.UsesMap(DetailsPath + "/close").ShouldBeFalse();
         ListingPaths.UsesMap("/listings/new").ShouldBeTrue();
         ListingPaths.UsesMap("/LISTINGS/New").ShouldBeTrue();
         ListingPaths.UsesMap(EditPath).ShouldBeTrue();
@@ -160,5 +261,44 @@ public sealed class MapHeadersTests
         ListingPaths.UsesMap("/listings/not-a-guid/edit").ShouldBeFalse();
         ListingPaths.UsesMap("/login").ShouldBeFalse();
         ListingPaths.UsesMap(default).ShouldBeFalse();
+    }
+}
+
+/// <summary>FEAT-035: what the script of the read-only map of the listing page may do (static checks of the shipped file; the behaviour in a browser is a manual check).</summary>
+public sealed class ListingMapScriptTests
+{
+    private static string Script() => File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "js", "listing-map.js"));
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void Script_ReadsOnlyTheFourPublicAttributes_AndNeverUsesTheNetworkStorageOrHtml()
+    {
+        var script = Script();
+
+        foreach (var attribute in new[] { "dataset.latitude", "dataset.longitude", "dataset.radiusMetres", "dataset.tileUrl" })
+        {
+            script.ShouldContain(attribute);
+        }
+
+        foreach (var forbidden in new[] { "fetch(", "XMLHttpRequest", "sendBeacon", "localStorage", "sessionStorage", "document.cookie", "innerHTML", "insertAdjacentHTML", "eval(", "geolocation", "marker(", "L.marker" })
+        {
+            script.ShouldNotContain(forbidden, Case.Sensitive);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void Script_StartsLazily_FitsTheCircleWithMaxZoom16_AndDoesNotZoomWithTheWheel()
+    {
+        var script = Script();
+
+        script.ShouldContain("IntersectionObserver");
+        script.ShouldContain("ResizeObserver");
+        script.ShouldContain("const maxZoom = 16;");
+        script.ShouldContain("scrollWheelZoom: false");
+        script.ShouldContain("dragging: !coarsePointer");
+        script.ShouldContain("interactive: false");
+        script.ShouldContain("dashArray");
+        script.ShouldContain("startsWith('https://')");
     }
 }

@@ -44,18 +44,33 @@ internal static partial class ListingPaths
     /// <summary>True when the request path gets the Location profile.</summary>
     public static bool UsesLocationProfile(PathString path) => path.HasValue && (LocationPaths.Contains(path.Value!) || IsEditPath(path.Value!));
 
-    /// <summary>True when the page shows the map picker and so loads Leaflet and gets the tile origin and the referrer policy: the publish page, the edit page and the search page.</summary>
+    /// <summary>True when the page shows a map and so loads Leaflet: the publish page, the edit page, the search page and the page of a listing (read-only map, FEAT-035). Which CSP and referrer policy each gets is decided by the middleware.</summary>
     public static bool UsesMap(PathString path) =>
         path.HasValue
         && (string.Equals(path.Value, NewListing, StringComparison.OrdinalIgnoreCase)
             || string.Equals(path.Value, Search, StringComparison.OrdinalIgnoreCase)
-            || IsEditPath(path.Value!));
+            || IsEditPath(path.Value!)
+            || IsDetails(path));
 
-    private static bool IsEditPath(string path)
+    [GeneratedRegex(
+        @"^/listings/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 100)]
+    private static partial Regex DetailsPath();
+
+    /// <summary>
+    /// True for the page of one listing: exactly <c>/listings/{guid}</c> (plain 8-4-4-4-12 form, any letter case), no sub-path, no trailing slash. It shows the
+    /// read-only map of the public point (FEAT-035), so it loads Leaflet and gets the tile origin in its CSP - for a 200 answer only (see the middleware).
+    /// </summary>
+    public static bool IsDetails(PathString path) => path.HasValue && Matches(DetailsPath(), path.Value!);
+
+    private static bool IsEditPath(string path) => Matches(EditPath(), path);
+
+    private static bool Matches(Regex regex, string path)
     {
         try
         {
-            return EditPath().IsMatch(path);
+            return regex.IsMatch(path);
         }
         catch (RegexMatchTimeoutException)
         {

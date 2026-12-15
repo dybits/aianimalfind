@@ -4015,6 +4015,8 @@ body > .site-footer {
   height: 200px;
   border-radius: 4px;
   overflow: hidden;
+  isolation: isolate;
+  background: var(--paper-2);
 }
 
 .map-text {

@@ -58,6 +58,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 5), "5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E"),
         // FEAT-032: the AI section says the score is lowered when the AI is confident that the colour or the size clearly differs.
         (new DateOnly(2026, 12, 7), "777095EB2528CD39018372C8EE7F92AD7900D382A4C59416357CC1A0B9233AB4"),
+        // FEAT-035: the page of a listing shows a read-only map, so OpenStreetMap is also loaded by reading a listing (sentence in "Outside services").
+        (new DateOnly(2026, 12, 16), "A81B5E568B0357CC698943B2BE077C22E84BEA9C04DBA365F01661ADC186C2F5"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -195,8 +197,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 7 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("7 December 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 16 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("16 December 2026");
     }
 
     [Fact]
@@ -504,9 +506,9 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void EarlierRevisions_AreKept_AndTheFeat029RevisionIsOnDecemberFifth()
     {
         _revisions.Length.ShouldBeGreaterThanOrEqualTo(14);
-        _revisions[^3].Date.ShouldBe(new DateOnly(2026, 12, 2));
-        _revisions[^2].Date.ShouldBe(new DateOnly(2026, 12, 5));
-        _revisions[^2].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
+        _revisions[^4].Date.ShouldBe(new DateOnly(2026, 12, 2));
+        _revisions[^3].Date.ShouldBe(new DateOnly(2026, 12, 5));
+        _revisions[^3].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
     }
 
     [Fact]
@@ -517,7 +519,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
         text.ShouldContain("The score is lowered when the AI is confident that the colour or the size of the two animals clearly differs");
         text.ShouldContain("\"Different colour\" or \"Different size\"");
-        _revisions[^1].Date.ShouldBe(new DateOnly(2026, 12, 7));
-        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 7));
+        _revisions[^2].Date.ShouldBe(new DateOnly(2026, 12, 7));
+        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 16));
     }
 }

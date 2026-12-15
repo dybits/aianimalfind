@@ -65,6 +65,15 @@ internal static class CspProfiles
         string.IsNullOrEmpty(tileOrigin) ? Location : Location.Replace("img-src 'self' data: blob:;", $"img-src 'self' data: blob: {tileOrigin};", StringComparison.Ordinal);
 
     /// <summary>
+    /// The default profile plus the tile origin in <c>img-src</c>, for the page of a listing (FEAT-035, ADR-0019 amendment): that page shows a read-only map but needs
+    /// neither <c>blob:</c> images nor the position, so it does not get <see cref="LocationWithTiles"/>. Nothing else changes: no new script, style or connect origin.
+    /// Without a tile origin it is exactly <see cref="Default"/>.
+    /// </summary>
+    /// <param name="tileOrigin">The scheme and host of the tile server, from <c>MapOptions.TileOrigin</c>; already validated as https.</param>
+    public static string DefaultWithTiles(string? tileOrigin) =>
+        string.IsNullOrEmpty(tileOrigin) ? Default : Default.Replace("img-src 'self' data:;", $"img-src 'self' data: {tileOrigin};", StringComparison.Ordinal);
+
+    /// <summary>
     /// The Referrer-Policy of the pages with the map (ADR-0019): the tile policy requires a Referer, and this sends the site origin only,
     /// never a path with a listing id, to another site.
     /// </summary>

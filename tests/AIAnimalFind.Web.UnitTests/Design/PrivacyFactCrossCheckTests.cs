@@ -27,7 +27,7 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
     [InlineData("/Listings", true)]
     [InlineData("/listings/new", true)]
     [InlineData("/listings/3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10/edit", true)]
-    [InlineData("/listings/3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10", false)]
+    [InlineData("/listings/3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10", true)]
     [InlineData("/", false)]
     [InlineData("/login", false)]
     [InlineData("/register", false)]
@@ -36,9 +36,9 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
     [Trait("AC", "FEAT-015/BR-1")]
     public void OpenStreetMapSentence_MatchesThePagesThatDrawAMap(string path, bool map)
     {
-        // The page says: the search page and the pages where you publish or edit a listing (and by omission not the details page).
+        // The page says: the search page and the pages where you publish or edit a listing (FEAT-035: and the page of a listing, which shows a read-only map).
         ListingPaths.UsesMap(new PathString(path)).ShouldBe(map);
-        PageText().ShouldContain("on the pages with a map (the search page and the pages where you publish or edit a listing)");
+        PageText().ShouldContain("on the pages with a map (the search page, the page of a listing and the pages where you publish or edit a listing)");
     }
 
     [Theory]

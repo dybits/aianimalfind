@@ -16,6 +16,12 @@
     <div class="map-text">
         <h2>@UiText.MapHeading(Type)</h2>
         <p class="hint">@AreaText. @UiText.MapNoteExactPlaceNotPublic</p>
+        @if (ShowMap && Location is not null)
+        {
+            @* The attribution link of OpenStreetMap: hidden here, listing-map.js clones it into the map control when the map is drawn. *@
+            <p class="hint" data-map-attribution-line hidden><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
+        }
+
         @if (!string.IsNullOrWhiteSpace(ExactPointText))
         {
             <p class="only-you" data-only-you><Icon Name="shield" /><span>Only you and the moderators see the exact point: @ExactPointText</span></p>
