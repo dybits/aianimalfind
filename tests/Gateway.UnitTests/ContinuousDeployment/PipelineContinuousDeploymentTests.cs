@@ -29,10 +29,10 @@ public sealed class PipelineContinuousDeploymentTests
 
     [Fact]
     [Trait("AC", "FEAT-020/US-1/S7")]
-    public void Switch_IsCommittedOff_AndEveryCdStageIsCompiledInOnlyWhenItIsOn()
+    public void Switch_IsCommittedOn_AndEveryCdStageIsCompiledInOnlyWhenItIsOn()
     {
-        // The flip PR changes this expectation to 'true' (and only this).
-        Regex.IsMatch(Yaml, @"(?m)^  ContinuousDeployment: 'false'$").ShouldBeTrue();
+        // On since the instance-3 wiring (INFRA-021..024, runbook 4a, 2026-12-15); a move to a new subscription turns it off again (runbook phase 1 step 3).
+        Regex.IsMatch(Yaml, @"(?m)^  ContinuousDeployment: 'true'$").ShouldBeTrue();
 
         var switchAt = Yaml.IndexOf(SwitchLine, StringComparison.Ordinal);
         switchAt.ShouldBeGreaterThan(0);
