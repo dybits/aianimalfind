@@ -1,0 +1,52 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The photos of the listing page as pinned prints (FEAT-035). The selected photo (?photo=n) is the large print and opens the full file; the small prints
+   are the OTHER photos in their order, each one a normal page load with its own ?photo=n. *@
+<section aria-label="Photos" class="board-photos">
+    @if (Photos.Count == 0)
+    {
+        <div class="print print-big tape"><p class="no-photo"><Icon Name="paw" /><span>@UiText.NoPhoto</span></p></div>
+    }
+    else
+    {
+        var current = Photos[CurrentIndex];
+        <a class="print print-big tape" href="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")">
+            <picture>
+                <source media="(min-width: 48em)" srcset="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")" />
+                <img class="photo" src="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "thumb")" alt="@UiText.PhotoAlt(CurrentIndex + 1, Photos.Count, Description)" fetchpriority="high" />
+            </picture>
+        </a>
+
+        var shown = 0;
+        @for (var index = 0; index < Photos.Count; index++)
+        {
+            if (index == CurrentIndex)
+            {
+                continue;
+            }
+
+            var photo = Photos[index];
+            var number = index + 1;
+            <a class="print print-small tape @(shown++ % 2 == 0 ? "print-a" : "print-b")" href="/listings/@ListingId.ToString("D")?photo=@number">
+                <img src="@ListingPhotoProxyEndpoint.PathOf(ListingId, photo.Id, "thumb")" loading="lazy" alt="@UiText.PhotoAlt(number, Photos.Count, Description)" />
+            </a>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid ListingId { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PhotoWire> Photos { get; set; } = [];
+
+    /// <summary>The photo shown large, 0-based (already inside the range).</summary>
+    [Parameter]
+    public int CurrentIndex { get; set; }
+
+    /// <summary>"a found cat": the description for the alternative text.</summary>
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+}

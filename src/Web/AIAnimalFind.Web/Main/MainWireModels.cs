@@ -75,14 +75,14 @@ internal sealed class ListingDetailsWire
     public override string ToString() => "[redacted]";
 }
 
-internal sealed record ApproximateLocationWire(double Latitude, double Longitude, int RadiusMetres);
+public sealed record ApproximateLocationWire(double Latitude, double Longitude, int RadiusMetres);
 
 internal sealed record ExactLocationWire(double Latitude, double Longitude, int RadiusMetres = 0)
 {
     public override string ToString() => "[redacted]";
 }
 
-internal sealed record PhotoWire(Guid Id, int Position);
+public sealed record PhotoWire(Guid Id, int Position);
 
 /// <summary>Where a found animal is now: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c>; the name is the public name of the shelter or clinic.</summary>
 public sealed record WhereNowWire(string? Kind, string? Name);

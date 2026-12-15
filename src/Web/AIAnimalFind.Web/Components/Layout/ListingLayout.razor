@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+@using AIAnimalFind.Web.Auth
+@* The layout of the listing page (FEAT-035, D5): the site header and the "Back to listings" strip are one night picture, for every state of the page
+   (found, not found, gone, throttled, unavailable, waking). The picture is the background of .night-top (CSS), so the unverified-e-mail banner below it
+   cannot cut it in two. SiteHeader is the shared component, unchanged; its colours are overridden in CSS under .night-top only. *@
+
+<SkipLink />
+<div class="listing-shell">
+    <div class="night-top">
+        <SiteHeader />
+        <div class="night-strip">
+            <div class="wrap-wide band-inner">
+                <p class="crumb"><a class="link-back" href="/listings"><Icon Name="chev-left" />@UiText.BackToListings</a></p>
+            </div>
+        </div>
+    </div>
+    <UnverifiedBanner />
+    <main id="main" tabindex="-1" class="page-bleed">
+        @Body
+    </main>
+    <SiteFooter />
+</div>

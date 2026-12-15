@@ -194,6 +194,7 @@ public sealed class HeaderFooterTests : WebTestContext
     {
         Render<MainLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x")).FindAll("footer.site-footer").Count.ShouldBe(1);
         Render<BleedLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x")).FindAll("footer.site-footer").Count.ShouldBe(1);
+        Render<ListingLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x")).FindAll("footer.site-footer").Count.ShouldBe(1);
         Render<AdminLayout>(p => p.AddCascadingValue(State(User("a@example.com", "Admin"))).Add(l => l.Body, "x")).FindAll("footer").ShouldBeEmpty();
     }
 

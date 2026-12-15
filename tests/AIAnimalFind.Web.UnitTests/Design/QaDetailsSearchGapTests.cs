@@ -81,8 +81,8 @@ public sealed class QaDetailsSearchGapTests : WebTestContext
     {
         var cut = RenderDetails(3, query);
 
-        cut.Find("a.hero-photo").GetAttribute("href").ShouldBe(FullOf(expected));
-        cut.FindAll(".gallery a[aria-current]").Count.ShouldBe(1);
+        cut.Find("a.print-big").GetAttribute("href").ShouldBe(FullOf(expected));
+        cut.FindAll("a.print-small").Count.ShouldBe(2);
         cut.FindAll("script").ShouldBeEmpty();
         cut.Markup.ShouldNotContain("alert(1)");
     }
@@ -93,9 +93,9 @@ public sealed class QaDetailsSearchGapTests : WebTestContext
     {
         var cut = RenderDetails(3, "?photo=2&photo=3");
 
-        var href = cut.Find("a.hero-photo").GetAttribute("href");
+        var href = cut.Find("a.print-big").GetAttribute("href");
         new[] { FullOf(2), FullOf(3) }.ShouldContain(href);
-        cut.FindAll(".gallery a[aria-current]").Count.ShouldBe(1);
+        cut.FindAll("a.print-small").Count.ShouldBe(2);
     }
 
     [Theory]
@@ -110,8 +110,8 @@ public sealed class QaDetailsSearchGapTests : WebTestContext
 
         var requested = int.Parse(query[(query.IndexOf('=') + 1)..], System.Globalization.CultureInfo.InvariantCulture);
         var expected = requested >= 1 && requested <= photos ? requested : 1;
-        cut.Find("a.hero-photo").GetAttribute("href").ShouldBe(FullOf(expected));
-        cut.FindAll(".gallery").Count.ShouldBe(photos > 1 ? 1 : 0);
+        cut.Find("a.print-big").GetAttribute("href").ShouldBe(FullOf(expected));
+        cut.FindAll("a.print-small").Count.ShouldBe(photos - 1);
     }
 
     [Fact]
@@ -120,9 +120,9 @@ public sealed class QaDetailsSearchGapTests : WebTestContext
     {
         var cut = RenderDetails(0, "?photo=2");
 
-        cut.Find("div.hero-photo p.no-photo").ShouldNotBeNull();
-        cut.FindAll("a.hero-photo").ShouldBeEmpty();
-        cut.FindAll(".gallery").ShouldBeEmpty();
+        cut.Find("div.print-big p.no-photo").ShouldNotBeNull();
+        cut.FindAll("a.print-big").ShouldBeEmpty();
+        cut.FindAll(".print-small").ShouldBeEmpty();
     }
 
     // ---- filter chips

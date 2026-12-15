@@ -1,0 +1,162 @@
+using System.Reflection;
+using AIAnimalFind.Web.Auth;
+using AIAnimalFind.Web.Components.Layout;
+using AIAnimalFind.Web.Components.Listings;
+using AIAnimalFind.Web.Components.Pages.Listings;
+using AIAnimalFind.Web.Main;
+using AIAnimalFind.Web.UnitTests.TestSupport;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+
+namespace AIAnimalFind.Web.UnitTests.Design;
+
+/// <summary>FEAT-035 slice 1: the pinned board of the listing page - the description note and its collapse, the details strip, the layout of every state.</summary>
+public sealed class ListingBoardTests : WebTestContext
+{
+    private static readonly Guid _listingId = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
+    private static readonly Guid _photoA = Guid.Parse("a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47");
+    private static readonly Guid _photoB = Guid.Parse("b4e0f2d5-8c63-4a19-9f74-2d1e6b0c3f58");
+    private static readonly Guid _photoC = Guid.Parse("c5f10306-9d74-4b2a-80a5-3e2f7c1d4a69");
+
+    private readonly Mock<IMainApiClient> _main = new();
+    private readonly DefaultHttpContext _http = new();
+
+    public ListingBoardTests()
+    {
+        Services.AddSingleton(_main.Object);
+        Services.AddSingleton<RedirectManager>();
+        Services.AddSingleton<MainResultNavigation>();
+        MainClientDefaults.NoMatches(_main);
+        _main.Setup(m => m.GetContactEligibilityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
+    }
+
+    private static ListingDetailsWire Listing(int photos = 3, string? description = "Friendly", bool details = true, bool author = false) => new()
+    {
+        Id = _listingId,
+        Title = "Found cat - Antakalnis",
+        Type = "Found",
+        Species = "Cat",
+        Status = "Active",
+        AreaText = "Vilnius, Antakalnis",
+        ApproximateLocation = new ApproximateLocationWire(54.7233, 25.3327, 500),
+        OccurredOn = new DateOnly(2026, 10, 14),
+        Description = description,
+        Breed = details ? "Mixed" : null,
+        Photos = [.. new[] { new PhotoWire(_photoA, 0), new PhotoWire(_photoB, 1), new PhotoWire(_photoC, 2) }.Take(photos)],
+        Viewer = new ViewerWire(author, false),
+        ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198) : null,
+    };
+
+    private IRenderedComponent<ListingDetails> Render(ListingDetailsWire listing, bool signedIn = false)
+    {
+        _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingDetailsWire>.Success(listing));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/listings/{_listingId:D}");
+        return Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http).AddCascadingValue(State(signedIn ? User() : Anonymous())));
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-2")]
+    [InlineData(0, false)]
+    [InlineData(300, false)]
+    [InlineData(368, false)]
+    [InlineData(369, true)]
+    [InlineData(2000, true)]
+    public void Collapse_OnTheEstimatedLines_OfOneLongParagraph(int length, bool expected) =>
+        DescriptionCollapse.NeedsCollapse(new string('x', length)).ShouldBe(expected);
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void Collapse_CountsEveryLineAtLeastOnce_NineShortLinesCollapse_EightDoNot()
+    {
+        DescriptionCollapse.NeedsCollapse(string.Join('\n', Enumerable.Repeat("a", 9))).ShouldBeTrue();
+        DescriptionCollapse.NeedsCollapse(string.Join('\n', Enumerable.Repeat("a", 8))).ShouldBeFalse();
+        DescriptionCollapse.NeedsCollapse(null).ShouldBeFalse();
+        DescriptionCollapse.NeedsCollapse(string.Empty).ShouldBeFalse();
+        DescriptionCollapse.NeedsCollapse("x\n\n\n\n\n\n\n\n").ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void Description_ShortText_HasNoDetailsControl_AndLongTextHasTheDetailsBeforeTheParagraph()
+    {
+        Render(Listing(description: new string('x', 300))).FindAll("details.note-more").ShouldBeEmpty();
+
+        var cut = Render(Listing(description: new string('y', 2000)));
+        var more = cut.Find("details.note-more");
+        more.NextElementSibling!.ClassList.ShouldContain("description");
+        more.QuerySelector(".more")!.TextContent.ShouldBe("Show full description");
+        more.QuerySelector(".less")!.TextContent.ShouldBe("Show less");
+        more.HasAttribute("open").ShouldBeFalse();
+        cut.Find("p.description").TextContent.ShouldBe(new string('y', 2000));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void NoDescription_OwnerGetsTheHint_VisitorGetsNoNote()
+    {
+        var owner = Render(Listing(description: null, author: true), signedIn: true);
+        owner.Find("section[aria-label=Description] p.description").TextContent.ShouldBe(UiText.OwnerNoDescriptionHint);
+        owner.FindAll("a.button, button").Any(b => b.TextContent.Contains("description", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
+
+        var visitor = Render(Listing(description: "   "));
+        visitor.FindAll("section[aria-label=Description]").ShouldBeEmpty();
+        visitor.Markup.ShouldNotContain(UiText.OwnerNoDescriptionHint);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void Description_IsEncoded_NeverHtml()
+    {
+        var cut = Render(Listing(description: "<img src=x onerror=alert(1)>"));
+
+        cut.FindAll(".description img").ShouldBeEmpty();
+        cut.Find(".description").TextContent.ShouldBe("<img src=x onerror=alert(1)>");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-1")]
+    [InlineData(1, true, true)]
+    [InlineData(2, true, true)]
+    [InlineData(3, true, false)]
+    [InlineData(5, true, false)]
+    [InlineData(1, false, false)]
+    public void DetailsNote_StandsInTheStripBelowForFewerThanThreePhotos_AndInTheColumnOtherwise(int photos, bool details, bool inStrip)
+    {
+        var cut = Render(Listing(photos, details: details));
+
+        cut.FindAll(".board-strip section[aria-label=Details]").Count.ShouldBe(inStrip ? 1 : 0);
+        cut.FindAll(".board-notes section[aria-label=Details]").Count.ShouldBe(!inStrip && details ? 1 : 0);
+        cut.Find(".board-grid").ClassList.Contains("board-grid-nostrip").ShouldBe(!inStrip);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-1")]
+    public void DomOrder_IsThePhoneOrder_PhotosPanelNotesStripWide()
+    {
+        var cut = Render(Listing(2));
+
+        var children = cut.Find(".board-grid").Children.Select(c => c.ClassList.First(n => n is "board-photos" or "details-panel" or "board-notes" or "board-strip" or "board-wide")).ToArray();
+        children.ShouldBe(["board-photos", "details-panel", "board-notes", "board-strip", "board-wide"]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void ThePage_UsesTheNightLayout_ForEveryState()
+    {
+        typeof(ListingDetails).GetCustomAttribute<LayoutAttribute>()!.LayoutType.ShouldBe(typeof(ListingLayout));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-1")]
+    public void Panel_HasTheTapeClass_AndTheActionsKeepTheirOrder()
+    {
+        var cut = Render(Listing(author: true), signedIn: true);
+
+        cut.Find("aside.details-panel").ClassList.ShouldContain("tape");
+        cut.FindAll("[data-author-actions] > a").Select(a => a.TextContent).ShouldBe(["Edit", "Close", "Delete"]);
+    }
+}

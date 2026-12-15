@@ -78,48 +78,90 @@ public sealed partial class DetailsDesignTests : WebTestContext
 
         var ids = new[] { _photoA, _photoB, _photoC };
         var chosen = ids[expected - 1];
-        cut.Find("a.hero-photo").GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{chosen:D}/full");
-        cut.Find("a.hero-photo img").GetAttribute("src").ShouldBe($"/listing-photos/{_listingId:D}/{chosen:D}/thumb");
-        cut.Find("a.hero-photo source").GetAttribute("srcset").ShouldBe($"/listing-photos/{_listingId:D}/{chosen:D}/full");
-        cut.Find("a.hero-photo source").GetAttribute("media").ShouldBe("(min-width: 48em)");
-        cut.Find("a.hero-photo img").GetAttribute("alt").ShouldBe($"Photo {expected} of 3 of a found cat");
-        cut.FindAll(".gallery a[aria-current]").Select(a => a.GetAttribute("href")).ShouldBe([$"/listings/{_listingId:D}?photo={expected}"]);
+        cut.Find("a.print-big").GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{chosen:D}/full");
+        cut.Find("a.print-big img").GetAttribute("src").ShouldBe($"/listing-photos/{_listingId:D}/{chosen:D}/thumb");
+        cut.Find("a.print-big source").GetAttribute("srcset").ShouldBe($"/listing-photos/{_listingId:D}/{chosen:D}/full");
+        cut.Find("a.print-big source").GetAttribute("media").ShouldBe("(min-width: 48em)");
+        cut.Find("a.print-big img").GetAttribute("alt").ShouldBe($"Photo {expected} of 3 of a found cat");
+        cut.Find("a.print-big img").GetAttribute("fetchpriority").ShouldBe("high");
+
+        // The small prints are the OTHER photos in their order, each with its own ?photo=n; none of them is marked as current.
+        var others = Enumerable.Range(1, 3).Where(n => n != expected).Select(n => $"/listings/{_listingId:D}?photo={n}").ToArray();
+        cut.FindAll("a.print-small").Select(a => a.GetAttribute("href")).ShouldBe(others);
+        cut.FindAll("a.print-small img").ShouldAllBe(img => img.GetAttribute("loading") == "lazy");
+        cut.FindAll("[aria-current]").ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("AC", "FEAT-014/S4")]
-    public void Gallery_ThumbnailsLinkToThePageWithAPhotoNumber_AndAOnePhotoListingHasNoGallery()
+    public void SmallPrints_LinkToTheirOwnPhotoNumber_AndAOnePhotoListingHasNone()
     {
         var many = Render(Listing(photos: 3));
-        many.FindAll(".gallery a").Select(a => a.GetAttribute("href")).ShouldBe(
-            [$"/listings/{_listingId:D}?photo=1", $"/listings/{_listingId:D}?photo=2", $"/listings/{_listingId:D}?photo=3"]);
+        many.FindAll("a.print-small").Select(a => a.GetAttribute("href")).ShouldBe(
+            [$"/listings/{_listingId:D}?photo=2", $"/listings/{_listingId:D}?photo=3"]);
+        many.Find("a.print-small").ClassList.ShouldContain("print-a");
+        many.FindAll("a.print-small")[1].ClassList.ShouldContain("print-b");
 
         var one = Render(Listing(photos: 1));
-        one.FindAll(".gallery").ShouldBeEmpty();
-        one.FindAll("a.hero-photo").Count.ShouldBe(1);
+        one.FindAll(".print-small").ShouldBeEmpty();
+        one.FindAll("a.print-big").Count.ShouldBe(1);
     }
 
     [Fact]
     [Trait("AC", "FEAT-014/S4")]
-    public void NoPhotos_ShowTheHatchWithThePaw_InsideTheHeroSlot()
+    public void NoPhotos_ShowTheHatchWithThePaw_InsideTheLargePrint()
     {
         var cut = Render(Listing(photos: 0));
 
-        cut.Find("div.hero-photo p.no-photo").TextContent.ShouldBe("No photo");
+        cut.Find("div.print-big p.no-photo").TextContent.ShouldBe("No photo");
         cut.FindAll("img").ShouldBeEmpty();
+        cut.FindAll(".print-small").ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("AC", "FEAT-014/S4")]
-    public void PublicMarkup_HasNoDecimalCoordinates_AndNoMapAssets()
+    public void PublicMarkup_HasDecimalsOnlyInTheMapElement_AndTheyAreThePublicPoint()
     {
         var cut = Render(Listing());
 
-        DecimalCoordinate().IsMatch(cut.Markup).ShouldBeFalse(DecimalCoordinate().Match(cut.Markup).Value);
-        cut.Markup.ShouldNotContain("Approximate location");
-        cut.Markup.ToLowerInvariant().ShouldNotContain("leaflet");
-        cut.FindAll("[data-map], script, link, iframe").ShouldBeEmpty();
+        // FEAT-035: the map element carries the PUBLIC point; with it removed the old rule still finds nothing.
+        var map = cut.Find("[data-listing-map]");
+        map.GetAttribute("data-latitude").ShouldBe("54.7233");
+        map.GetAttribute("data-longitude").ShouldBe("25.3327");
+        map.GetAttribute("data-radius-metres").ShouldBe("500");
+        map.HasAttribute("hidden").ShouldBeTrue();
+        var markup = Regex.Replace(cut.Markup, "<div class=\"map-el\"[^>]*></div>", string.Empty);
+        DecimalCoordinate().IsMatch(markup).ShouldBeFalse(DecimalCoordinate().Match(markup).Value);
+        cut.Markup.ShouldNotContain("54.7234");
+        cut.Markup.ShouldNotContain("25.3321");
+        cut.FindAll("script, link, iframe").ShouldBeEmpty();
         cut.Find(".key-facts").TextContent.ShouldContain("Near Vilnius, Antakalnis, within about 500 m");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void MapElement_StaysThePublicPoint_ForTheAuthorAndStaff()
+    {
+        foreach (var listing in new[] { Listing(author: true), Listing(staff: true) })
+        {
+            var map = Render(listing, signedIn: true).Find("[data-listing-map]");
+            map.GetAttribute("data-latitude").ShouldBe("54.7233");
+            map.GetAttribute("data-longitude").ShouldBe("25.3327");
+            map.OuterHtml.ShouldNotContain("54.7234");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
+    public void MapElement_IsAbsentWhenTheMapIsSwitchedOff_AndTheTextStays()
+    {
+        SetMap(enabled: false);
+
+        var cut = Render(Listing());
+
+        cut.FindAll("[data-listing-map]").ShouldBeEmpty();
+        cut.Find(".note-map h2").TextContent.ShouldBe("Found in this area");
+        cut.Find(".note-map .hint").TextContent.ShouldContain("The exact place is not public.");
     }
 
     [Fact]
@@ -163,13 +205,11 @@ public sealed partial class DetailsDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S4")]
-    public void Band_HasThePlainBackLinkToTheListings()
+    public void Page_DoesNotDrawTheBackStrip_TheLayoutDoes()
     {
         var cut = Render(Listing());
 
-        var back = cut.Find("p.crumb a.link-back");
-        back.GetAttribute("href").ShouldBe("/listings");
-        back.TextContent.ShouldBe("Back to listings");
+        cut.FindAll("p.crumb, a.link-back").ShouldBeEmpty();
     }
 
     [Fact]
@@ -178,12 +218,12 @@ public sealed partial class DetailsDesignTests : WebTestContext
     {
         var cut = Render(Listing());
 
-        var terms = cut.FindAll(".details-more section[aria-label=Details] dt").Select(dt => dt.TextContent).ToArray();
+        var terms = cut.FindAll("section[aria-label=Details] dt").Select(dt => dt.TextContent).ToArray();
         terms.ShouldBe(["Breed", "Colour and markings"]);
         cut.Markup.ShouldNotContain("<dt>Kind</dt>");
         cut.Markup.ShouldNotContain("<dt>Area</dt>");
         cut.FindAll("dl.facts > div > dt").Count.ShouldBe(2);
-        cut.Find(".details-more h2.section-title-sm").TextContent.ShouldBe("Description");
+        cut.Find("section[aria-label=Description] h2").TextContent.ShouldBe("Description");
         cut.Find(".description").TextContent.ShouldBe("Friendly");
     }
 
@@ -198,8 +238,8 @@ public sealed partial class DetailsDesignTests : WebTestContext
 
         var staff = Render(Listing(staff: true), signedIn: true);
         var notice = staff.Find("[data-staff-notice]");
-        notice.ParentElement!.ClassList.ShouldContain("details-page");
-        notice.NextElementSibling!.ClassList.ShouldContain("details-grid");
+        notice.ParentElement!.ClassList.ShouldContain("board-page");
+        notice.NextElementSibling!.ClassList.ShouldContain("board-grid");
         staff.Find("section[aria-label='Staff only'] [data-exact-location]").TextContent.ShouldBe("54.723412, 25.332198");
     }
 

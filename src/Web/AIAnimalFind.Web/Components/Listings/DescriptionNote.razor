@@ -1,0 +1,32 @@
+@using AIAnimalFind.Web.Auth
+
+@* The yellow Description note (FEAT-035). A long text is collapsed to 6 lines with a native details (works without JavaScript); the full text is always in the
+   page. An owner without a description gets a short hint; a visitor gets no note at all. The text is Razor-encoded, never HTML. *@
+@if (HasText)
+{
+    <section class="note note-soft note-tilt-a tape note-text" aria-label="@UiText.DescriptionHeading">
+        <h2>@UiText.DescriptionHeading</h2>
+        @if (DescriptionCollapse.NeedsCollapse(Text))
+        {
+            <details class="note-more"><summary><span class="more">@UiText.ShowFullDescription</span><span class="less">@UiText.ShowLessDescription</span></summary></details>
+        }
+        <p class="description">@Text</p>
+    </section>
+}
+else if (IsAuthor)
+{
+    <section class="note note-soft note-tilt-a tape note-text" aria-label="@UiText.DescriptionHeading" data-no-description>
+        <h2>@UiText.DescriptionHeading</h2>
+        <p class="description">@UiText.OwnerNoDescriptionHint</p>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public bool IsAuthor { get; set; }
+
+    private bool HasText => !string.IsNullOrWhiteSpace(Text);
+}

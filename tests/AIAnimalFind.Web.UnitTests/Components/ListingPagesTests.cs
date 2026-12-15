@@ -81,10 +81,10 @@ public sealed class ListingPagesTests : WebTestContext
         cut.Find("h1").TextContent.ShouldBe("Found cat - Antakalnis");
         cut.Markup.ShouldContain("Approximate area");
         cut.Markup.ShouldContain("Near Vilnius, Antakalnis, within about 500 m");
-        cut.Markup.ShouldNotContain("54.7233");
-        cut.Markup.ShouldNotContain("25.3327");
+        // FEAT-035: the public point may stand in the map element (and only there); the exact point never.
+        cut.Find("[data-listing-map]").GetAttribute("data-longitude").ShouldBe("25.3327");
         cut.Markup.ShouldContain("Microchipped");
-        cut.Markup.ShouldNotContain("Only you and the moderators see this");
+        cut.Markup.ShouldNotContain("Only you and the moderators see");
         cut.Markup.ShouldNotContain("985112345678901");
         cut.Markup.ShouldNotContain("54.7234");
         cut.Markup.ShouldNotContain("This is your listing");
@@ -99,17 +99,15 @@ public sealed class ListingPagesTests : WebTestContext
         ListingReturns(Listing());
 
         var cut = RenderDetails();
-        var images = cut.FindAll(".gallery img");
+        // The selected photo is the large print; the small prints are the OTHER photos, each linking to its own ?photo=n.
+        var images = cut.FindAll("a.print-small img");
 
-        images.Select(i => i.GetAttribute("src")).ShouldBe(
-        [
-            $"/listing-photos/{_listingId:D}/{_photoA:D}/thumb",
-            $"/listing-photos/{_listingId:D}/{_photoB:D}/thumb",
-        ]);
-        images[0].GetAttribute("alt").ShouldBe("Photo 1 of 2 of a found cat");
+        images.Select(i => i.GetAttribute("src")).ShouldBe([$"/listing-photos/{_listingId:D}/{_photoB:D}/thumb"]);
+        images[0].GetAttribute("alt").ShouldBe("Photo 2 of 2 of a found cat");
         images[0].GetAttribute("loading").ShouldBe("lazy");
-        images[0].ParentElement!.GetAttribute("href").ShouldBe($"/listings/{_listingId:D}?photo=1");
-        cut.Find("a.hero-photo").GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/full");
+        images[0].ParentElement!.GetAttribute("href").ShouldBe($"/listings/{_listingId:D}?photo=2");
+        cut.Find("a.print-big").GetAttribute("href").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/full");
+        cut.Find("a.print-big img").GetAttribute("src").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/thumb");
     }
 
     [Fact]
@@ -130,11 +128,11 @@ public sealed class ListingPagesTests : WebTestContext
         var cut = RenderDetails();
 
         cut.Markup.ShouldContain("This is your listing");
-        cut.Markup.ShouldContain("Only you and the moderators see this");
-        cut.Find("section[aria-label=\"Only you and the moderators see this\"] h2").TextContent.ShouldBe("Only you and the moderators see this");
+        // FEAT-035: the private lines stand as text under the map text of the map note.
+        var lines = cut.FindAll(".note-map [data-only-you]").Concat(cut.FindAll(".note-map [data-only-you-chip]")).Select(p => p.TextContent).ToArray();
+        lines.ShouldBe(["Only you and the moderators see the exact point: 54.72341, 25.3322", "Only you and the moderators see the chip number: 985112345678901"]);
         cut.Markup.ShouldNotContain("Only you see this");
-        cut.Markup.ShouldContain("54.72341, 25.3322");
-        cut.Markup.ShouldContain("985112345678901");
+        cut.Find("[data-listing-map]").GetAttribute("data-latitude").ShouldBe("54.7233");
     }
 
     [Fact]

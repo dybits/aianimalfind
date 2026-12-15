@@ -55,6 +55,49 @@ public sealed class FoundationTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void ListingLayout_HasTheSkipLinkTheNightHeaderTheBackStripOneMainAndOneFooter()
+    {
+        var cut = Render<ListingLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p id=\"body\">x</p>"));
+
+        cut.Find("a.skip-link").GetAttribute("href").ShouldBe("#main");
+        cut.FindAll("div.listing-shell > div.night-top > header.site-header").Count.ShouldBe(1);
+        var back = cut.Find("div.night-top > div.night-strip a.link-back");
+        back.GetAttribute("href").ShouldBe("/listings");
+        back.TextContent.ShouldBe("Back to listings");
+        var main = cut.Find("main");
+        main.Id.ShouldBe("main");
+        main.GetAttribute("tabindex").ShouldBe("-1");
+        main.ClassList.ShouldContain("page-bleed");
+        main.QuerySelector("#body").ShouldNotBeNull();
+        cut.FindAll("main").Count.ShouldBe(1);
+        cut.FindAll("footer.site-footer").Count.ShouldBe(1);
+        cut.Markup.ShouldNotContain("style=");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void SiteCss_NightHeaderAndBoardRules_ArePresentScopedAndFollowTheHouseRules()
+    {
+        var css = Css();
+
+        css.ShouldContain(".night-top {");
+        css.ShouldContain("url(\"../img/street-header.svg\")");
+        css.ShouldContain("--city-x: max(0px, (100vw - 92rem) / 2);");
+        css.ShouldContain(".board-grid {");
+        css.ShouldContain("grid-template-columns: minmax(0, 30fr) minmax(0, 31fr) 23rem;");
+        css.ShouldContain("background: rgba(255, 246, 214, .86);");
+        css.ShouldNotContain("data:image/svg+xml;base64");
+        css.ShouldNotContain(".hero-photo");
+        css.ShouldNotContain(".details-grid");
+
+        // The night rules never touch the shared header or the other pages: every selector starts with the page's own class.
+        var nightRules = System.Text.RegularExpressions.Regex.Matches(css, @"^\s*\.night-[^{,\n]*", System.Text.RegularExpressions.RegexOptions.Multiline);
+        nightRules.Count.ShouldBeGreaterThan(10);
+        File.ReadAllText(Wwwroot("img", "street-header.svg")).ShouldNotContain("href=");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-014/S1")]
     public void MainLayout_StaysTheSheet()
     {

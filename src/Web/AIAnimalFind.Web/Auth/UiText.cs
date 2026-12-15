@@ -545,6 +545,17 @@ internal static class UiText
     public const string BackToListings = "Back to listings";
     public const string ApproximateAreaLabel = "Approximate area";
 
+    // FEAT-035: the redesigned listing page.
+    public const string DescriptionHeading = "Description";
+    public const string DetailsHeading = "Details";
+    public const string ShowFullDescription = "Show full description";
+    public const string ShowLessDescription = "Show less";
+    public const string OwnerNoDescriptionHint = "No description yet. Add marks, habits or what the animal was wearing. It helps people recognise it and helps to find matches.";
+    public const string MapNoteExactPlaceNotPublic = "The exact place is not public.";
+
+    /// <summary>"Found in this area" / "Lost in this area": the heading of the map note.</summary>
+    public static string MapHeading(string? type) => string.Equals(type, "Found", StringComparison.Ordinal) ? "Found in this area" : "Lost in this area";
+
     /// <summary>"Near Vilnius, Antakalnis, within about 500 m": the public place, in words. Without a radius it is just the area.</summary>
     public static string ApproximateArea(string? area, int? radiusMetres) => radiusMetres is { } metres
         ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Near {area}, within about {metres} m")
