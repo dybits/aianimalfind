@@ -116,7 +116,7 @@ All services answer every error in one format, **RFC 9457 ProblemDetails** (`app
 
 **Status: met.** Since 25 November 2026 the whole system runs in Azure and is reachable by external users:
 
-- **Web site:** https://ca-aianimalfind-web-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io
+- **Web site:** https://ca-aianimalfind-web-dev-sdc3.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io
   (the address belongs to the current subscription and changes when the project moves to a new one).
 - **Hosting:** Azure Container Apps (consumption plan, ADR-0028): the **gateway** and **Web** have public HTTPS ingress;
   **Auth** and **Main** have internal ingress only and are not reachable from the internet. Every app runs one replica at

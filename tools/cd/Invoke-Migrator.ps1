@@ -3,7 +3,7 @@
 #   MODE          Inspect | Report (CI, no Azure, no network)   Plan | Apply (AzureCLI@2 with sc-aianimalfind-dev-migrate)
 #   SCHEMA_DIR    folder that holds migrator/AIAnimalFind.Migrator.dll (the published tool; CI publishes it, SchemaPlan and Rollout download it)
 #   OUT_DIR       Inspect, Report, Plan: where the files go (migrations.json, review-<db>.sql, schema-plan.json, pending-<db>.sql, summaries). Default: SCHEMA_DIR
-#   DATABASES     Plan, Apply: comma separated subset of auth,main,ai          NAME_SUFFIX  Plan, Apply: for example dev-sdc2 (environment-region+instance)
+#   DATABASES     Plan, Apply: comma separated subset of auth,main,ai          NAME_SUFFIX  Plan, Apply: for example dev-sdc3 (environment-region+instance)
 #   PLAN_FILE     Apply: schema-plan.json of the SchemaPlan stage              APPROVED     Apply: True | False (from the stage graph, not typed)
 #   RECORD_DIR    Apply: where migration-record.json goes (default: current directory)
 #   COLLECTION_URI, PROJECT_ID, BUILD_ID, SYSTEM_ACCESSTOKEN   Apply: read by the tool itself (run timeline, only when a destructive migration is pending)
@@ -43,7 +43,7 @@ if ($mode -cin @('Plan', 'Apply')) {
     $databases = [string]$env:DATABASES
     if ($databases -cnotmatch '^(auth|main|ai)(,(auth|main|ai))*$') { Stop-Validation 'DATABASES must be a comma separated list of auth, main and ai.' }
     $m = [regex]::Match([string]$env:NAME_SUFFIX, '^([a-z]{3,8})-([a-z]{3}[0-9]{0,2})$')
-    if (-not $m.Success) { Stop-Validation 'NAME_SUFFIX is not valid (expected <environment>-<region><instance>, for example dev-sdc2).' }
+    if (-not $m.Success) { Stop-Validation 'NAME_SUFFIX is not valid (expected <environment>-<region><instance>, for example dev-sdc3).' }
     $environmentName = $m.Groups[1].Value
     $suffixPart = $m.Groups[2].Value
 }

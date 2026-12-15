@@ -181,7 +181,7 @@ public sealed class CdCommonRolloutDecisionTests
         };
         var apps = new object[]
         {
-            new { name = "ca-aianimalfind-auth-dev-sdc2", previousImage = "acr.azurecr.io/aianimalfind/auth:11", targetImage = "acr.azurecr.io/aianimalfind/auth:12", previousRevision = "auth--r1", newRevision = "auth--r2", provisioningState = "Provisioned", runningState = "Running", healthState = "Healthy", result = "Updated", secret = "eyJabc.def.ghi", connection = "Password=abc" },
+            new { name = "ca-aianimalfind-auth-dev-sdc3", previousImage = "acr.azurecr.io/aianimalfind/auth:11", targetImage = "acr.azurecr.io/aianimalfind/auth:12", previousRevision = "auth--r1", newRevision = "auth--r2", provisioningState = "Provisioned", runningState = "Running", healthState = "Healthy", result = "Updated", secret = "eyJabc.def.ghi", connection = "Password=abc" },
         };
         var bad = new object[] { new { name = "x", result = "Weird" } };
         var script = "$rec = New-DeployRecord -Context $c.context -Apps @($c.apps) -Infra $c.infra; "
@@ -205,7 +205,7 @@ public sealed class CdCommonRolloutDecisionTests
         json.ShouldContain("\"prId\":\"14\"");
         json.ShouldContain("INFRA-013");
         json.ShouldContain("\"result\":\"Updated\"");
-        summary.ShouldContain("| ca-aianimalfind-auth-dev-sdc2 | 11 | 12 | auth--r2 | Updated |");
+        summary.ShouldContain("| ca-aianimalfind-auth-dev-sdc3 | 11 | 12 | auth--r2 | Updated |");
         r[1].GetProperty("ok").GetBoolean().ShouldBeFalse();
     }
 
@@ -218,7 +218,7 @@ public sealed class CdCommonRolloutDecisionTests
         // Deploy-ContainerApps.ps1 builds context and apps as @{...} hashtables; the first real run (M3, 20261128.2) failed with
         // "result '' is not allowed" because Get-CdProperty only read PSObject properties.
         var script = "$ctx = @{ runId = '32'; buildNumber = '20261128.2'; mode = 'Rollout' }; "
-            + "$apps = @(@{ name = 'ca-aianimalfind-auth-dev-sdc2'; previousImage = 'acr.azurecr.io/aianimalfind/auth:17'; targetImage = 'acr.azurecr.io/aianimalfind/auth:17'; result = 'AlreadyOnTag' }); "
+            + "$apps = @(@{ name = 'ca-aianimalfind-auth-dev-sdc3'; previousImage = 'acr.azurecr.io/aianimalfind/auth:17'; targetImage = 'acr.azurecr.io/aianimalfind/auth:17'; result = 'AlreadyOnTag' }); "
             + "$rec = New-DeployRecord -Context $ctx -Apps $apps; "
             + "@{ json = ($rec | ConvertTo-Json -Depth 8 -Compress); nested = (Get-CdProperty -Object @{ a = @{ b = 'x' } } -Path @('a', 'b')) }";
         var r = PwshRunner.RunCases(script, [new { }]);
@@ -227,7 +227,7 @@ public sealed class CdCommonRolloutDecisionTests
         var json = value.GetProperty("json").GetString()!;
         json.ShouldContain("\"result\":\"AlreadyOnTag\"");
         json.ShouldContain("\"runId\":\"32\"");
-        json.ShouldContain("\"name\":\"ca-aianimalfind-auth-dev-sdc2\"");
+        json.ShouldContain("\"name\":\"ca-aianimalfind-auth-dev-sdc3\"");
         value.GetProperty("nested").GetString().ShouldBe("x");
     }
 }

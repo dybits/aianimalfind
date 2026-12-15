@@ -23,7 +23,7 @@ param external bool
 @description('The FQDN this app answers on (Host header of the probes; must equal AllowedHosts).')
 param hostName string
 
-@description('Login server of the registry (e.g. craianimalfinddevsdc2.azurecr.io).')
+@description('Login server of the registry (e.g. craianimalfinddevsdc3.azurecr.io).')
 param registryServer string
 
 @description('Repository inside the registry (aianimalfind/<app>).')

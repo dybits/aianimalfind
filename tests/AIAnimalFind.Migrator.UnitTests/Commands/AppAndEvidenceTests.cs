@@ -19,9 +19,9 @@ public sealed class MigratorAppTests
     }
 
     [Theory]
-    [InlineData("plan --databases main --out x --suffix sdc2")]
-    [InlineData("apply --plan x --approved False --databases main --suffix sdc2")]
-    [InlineData("plan --databases main --out x --suffix sdc2", "TF_BUILD", "False")]
+    [InlineData("plan --databases main --out x --suffix sdc3")]
+    [InlineData("apply --plan x --approved False --databases main --suffix sdc3")]
+    [InlineData("plan --databases main --out x --suffix sdc3", "TF_BUILD", "False")]
     [Trait("AC", "FEAT-024/US-3/S2")]
     public async Task PlanAndApply_RefuseToRunOutsideAzurePipelines(string commandLine, string? variable = null, string? value = null)
     {
@@ -58,7 +58,7 @@ public sealed class MigratorAppTests
     public async Task Plan_WithABadDatabaseList_FailsBeforeConnecting()
     {
         var (exit, stdout, _) = await RunAsync(
-            "plan --databases main,billing --out x --suffix sdc2".Split(' '),
+            "plan --databases main,billing --out x --suffix sdc3".Split(' '),
             new Dictionary<string, string> { ["TF_BUILD"] = "True" });
 
         exit.ShouldBe(2);

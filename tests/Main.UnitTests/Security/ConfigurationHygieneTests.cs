@@ -131,7 +131,7 @@ public sealed partial class ConfigurationHygieneTests
             BlobEndpoint = storage.GetProperty("BlobEndpoint").GetString(),
             PhotosContainer = storage.GetProperty("PhotosContainer").GetString()!,
         }).Succeeded.ShouldBeTrue();
-        storage.GetProperty("BlobEndpoint").GetString().ShouldBe("https://staianimalfinddevsdc2.blob.core.windows.net/");
+        storage.GetProperty("BlobEndpoint").GetString().ShouldBe("https://staianimalfinddevsdc3.blob.core.windows.net/");
         new AuthApiOptionsValidator().Validate(null, new AuthApiOptions { BaseUrl = auth }).Succeeded.ShouldBeTrue();
         auth.ShouldBe("https://localhost:7101/");
         new MainJwtOptionsValidator().Validate(null, new MainJwtOptions

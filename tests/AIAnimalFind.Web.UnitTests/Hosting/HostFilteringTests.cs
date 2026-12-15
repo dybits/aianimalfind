@@ -14,7 +14,7 @@ namespace AIAnimalFind.Web.UnitTests.Hosting;
 /// <summary>Host filtering (FEAT-018, US-4/S2): when <c>AllowedHosts</c> is the Web address, any other <c>Host</c> header is answered 400 by the framework middleware.</summary>
 public sealed class HostFilteringTests
 {
-    private const string Fqdn = "ca-aianimalfind-web-dev-sdc2.example.azurecontainerapps.io";
+    private const string Fqdn = "ca-aianimalfind-web-dev-sdc3.example.azurecontainerapps.io";
 
     private static async Task<int> StatusForAsync(string allowedHosts, string host)
     {

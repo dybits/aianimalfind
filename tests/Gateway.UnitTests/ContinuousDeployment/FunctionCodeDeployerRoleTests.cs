@@ -119,6 +119,6 @@ public sealed class FunctionCodeDeployerRoleTests
     [Trait("AC", "FEAT-023/US-6/S3")]
     public void ChangeRequestMarker_IsTheCurrentChangeRequest()
     {
-        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-018");
+        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-021");
     }
 }

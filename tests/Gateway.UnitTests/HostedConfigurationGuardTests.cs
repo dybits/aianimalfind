@@ -8,7 +8,7 @@ namespace Gateway.UnitTests;
 /// <summary>Start-up guards of a hosted run (FEAT-018, ADR-0028): in-memory configuration, no host, no Azure. Messages name the key and never a value.</summary>
 public sealed class HostedConfigurationGuardTests
 {
-    private const string Fqdn = "ca-aianimalfind-gw-dev-sdc2.internal.example.azurecontainerapps.io";
+    private const string Fqdn = "ca-aianimalfind-gw-dev-sdc3.internal.example.azurecontainerapps.io";
 
     private static IConfiguration Configuration(params (string Key, string? Value)[] overrides)
     {

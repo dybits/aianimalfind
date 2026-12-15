@@ -12,7 +12,7 @@ $script:ImageRepositories = @{ auth = 'auth'; main = 'main'; gateway = 'gateway'
 # ---------------------------------------------------------------------------------------------------------------------
 
 function Get-CdNames {
-    <# Derives the app names and the environment name from the name suffix (for example dev-sdc2). Same templates as infra/main.bicep. #>
+    <# Derives the app names and the environment name from the name suffix (for example dev-sdc3). Same templates as infra/main.bicep. #>
     param([Parameter(Mandatory)][string]$NameSuffix)
     if ($NameSuffix -cnotmatch '^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$') {
         throw "NameSuffix '$NameSuffix' is not valid (lower-case letters, digits and hyphens, 2-30 characters)."

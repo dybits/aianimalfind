@@ -10,7 +10,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// <summary>ADR-0008 for the AI service: explicit vault URI, allow-list, exclusive source, fail closed, no value in any message.</summary>
 public sealed class KeyVaultSetupTests
 {
-    private const string VaultUri = "https://kv-aianimalfind-dev-sdc2.vault.azure.net/";
+    private const string VaultUri = "https://kv-aianimalfind-dev-sdc3.vault.azure.net/";
     private const string Secret = "test-secret-value-not-a-real-key";
 
     private static readonly DateTimeOffset _now = new(2026, 10, 20, 10, 0, 0, TimeSpan.Zero);
@@ -61,7 +61,7 @@ public sealed class KeyVaultSetupTests
         asked.ShouldBe(["Anthropic--ApiKey"]);
         configuration["Anthropic:ApiKey"].ShouldBe(Secret);
         report.ConfigurationKeys.ShouldBe(["Anthropic:ApiKey"]);
-        report.VaultHost.ShouldBe("kv-aianimalfind-dev-sdc2.vault.azure.net");
+        report.VaultHost.ShouldBe("kv-aianimalfind-dev-sdc3.vault.azure.net");
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class KeyVaultSetupTests
         var exception = Should.Throw<KeyVaultStartupException>(() => Add(Configuration(), connector.Object));
 
         exception.Message.ShouldContain("403");
-        exception.Message.ShouldContain("kv-aianimalfind-dev-sdc2.vault.azure.net");
+        exception.Message.ShouldContain("kv-aianimalfind-dev-sdc3.vault.azure.net");
         exception.Message.ShouldNotContain(Secret);
         exception.InnerException.ShouldBeNull();
     }

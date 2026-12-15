@@ -119,7 +119,7 @@ public sealed class CdCommonChangeDetectionTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        const string acr = "craianimalfinddevsdc2";
+        const string acr = "craianimalfinddevsdc3";
         string Img(string repo, string tag) => $"{acr}.azurecr.io/aianimalfind/{repo}:{tag}";
         var references = new[]
         {
@@ -220,12 +220,12 @@ public sealed class CdCommonChangeDetectionTests
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
         var r = PwshRunner.RunCases("$n = Get-CdNames -NameSuffix $c; @{ env = $n.Environment; gw = @($n.Apps | Where-Object Key -eq 'gateway')[0].Name; names = @($n.Apps | ForEach-Object Name) }",
-            ["dev-sdc2", "Dev", "dev sdc", "dev;x"]);
+            ["dev-sdc3", "Dev", "dev sdc", "dev;x"]);
 
-        r[0].GetProperty("value").GetProperty("env").GetString().ShouldBe("cae-aianimalfind-dev-sdc2");
-        r[0].GetProperty("value").GetProperty("gw").GetString().ShouldBe("ca-aianimalfind-gw-dev-sdc2");
+        r[0].GetProperty("value").GetProperty("env").GetString().ShouldBe("cae-aianimalfind-dev-sdc3");
+        r[0].GetProperty("value").GetProperty("gw").GetString().ShouldBe("ca-aianimalfind-gw-dev-sdc3");
         r[0].GetProperty("value").GetProperty("names").EnumerateArray().Select(e => e.GetString()).ShouldBe(
-            ["ca-aianimalfind-auth-dev-sdc2", "ca-aianimalfind-main-dev-sdc2", "ca-aianimalfind-gw-dev-sdc2", "ca-aianimalfind-web-dev-sdc2"]);
+            ["ca-aianimalfind-auth-dev-sdc3", "ca-aianimalfind-main-dev-sdc3", "ca-aianimalfind-gw-dev-sdc3", "ca-aianimalfind-web-dev-sdc3"]);
         r.Skip(1).ShouldAllBe(x => !x.GetProperty("ok").GetBoolean());
 
         var bicep = RepositoryFiles.Read("infra/main.bicep");

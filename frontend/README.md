@@ -52,7 +52,7 @@ the same `ListingFormFields`, and every page that lists listings uses `ListingCa
 ### Running in Azure
 
 Since 25 November 2026 Web runs in Azure Container Apps behind HTTPS:
-https://ca-aianimalfind-web-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io (the address changes when
+https://ca-aianimalfind-web-dev-sdc3.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io (the address changes when
 the project moves to another subscription). It scales to zero when idle, so the first page after a pause takes about 1-2
 minutes; Web shows that instead of failing (see "Waking up after a pause" in section 4). What the hosted Web adds
 (FEAT-018, FEAT-019, ADR-0028, ADR-0031):

@@ -24,7 +24,7 @@ validated OpenAPI 3.0 and AsyncAPI 3.0 files and an offline API reference (Redoc
   database: locally Auth runs on SQL Server LocalDB (next item).
 - SQL Server **LocalDB** (installed with Visual Studio, or from the SQL Server Express LocalDB installer; check with
   `sqllocaldb info`) - the database of a local Auth.Api. Without it Auth.Api stops at start with a SQL connection error.
-- Access to the development vault `kv-aianimalfind-dev-sdc2`: the owner has the role `Key Vault Secrets Officer`; anyone who
+- Access to the development vault `kv-aianimalfind-dev-sdc3`: the owner has the role `Key Vault Secrets Officer`; anyone who
   only runs the service needs at least `Key Vault Secrets User`. The vault is reachable from all networks and protected by
   Microsoft Entra ID and RBAC only (no IP firewall); every read and write is audited (`AuditEvent` in Log Analytics).
 - PowerShell 7.3 or newer for the copy-paste commands below (`curl.exe` ships with Windows).
@@ -56,7 +56,7 @@ with your `az login` (in Azure: with its managed identity). The non-secret setti
 
 | Key | Secret | Default | Meaning |
 |---|---|---|---|
-| `KeyVault:Uri` | no | `https://kv-aianimalfind-dev-sdc2.vault.azure.net/` in `appsettings.Development.json`, otherwise the environment variable `KeyVault__Uri`; required in every environment | The vault that holds the secrets (https, host `*.vault.azure.net`, no path) |
+| `KeyVault:Uri` | no | `https://kv-aianimalfind-dev-sdc3.vault.azure.net/` in `appsettings.Development.json`, otherwise the environment variable `KeyVault__Uri`; required in every environment | The vault that holds the secrets (https, host `*.vault.azure.net`, no path) |
 | `ConnectionStrings:AuthDb` | **Key Vault** (`ConnectionStrings--AuthDb`) | none, required | Connection string of the Auth database |
 | `Jwt:SigningKey:PrivateKeyPem` | **Key Vault** (`Jwt--SigningKey--PrivateKeyPem`) | none, required | RSA private key (PKCS#8 PEM, `PRIVATE KEY` block, RSA, at least 2048 bits; PKCS#1 and encrypted keys are rejected) that signs access tokens |
 | `Login:MinResponseDuration` | no | `00:00:00.300` (valid: 100 ms to 2 s) | Minimum time a login takes to answer (`200` or `401`), so the response time does not depend on the outcome |
@@ -108,7 +108,7 @@ The owner of the vault stores it as the secret `ConnectionStrings--AuthDb` (one 
 is not strictly needed but keeps the terminal quiet):
 
 ```powershell
-az keyvault secret set --vault-name kv-aianimalfind-dev-sdc2 --name ConnectionStrings--AuthDb --value "<value>" --output none
+az keyvault secret set --vault-name kv-aianimalfind-dev-sdc3 --name ConnectionStrings--AuthDb --value "<value>" --output none
 ```
 
 **Locally the vault value is not used for the database** (ADR-0032). In Development the service takes the connection string from
@@ -136,7 +136,7 @@ must not reach a file, a command-line argument, the shell history or the termina
 request body; only the new version id is printed:
 
 ```powershell
-$vault = "kv-aianimalfind-dev-sdc2"
+$vault = "kv-aianimalfind-dev-sdc3"
 $name  = "Jwt--SigningKey--PrivateKeyPem"
 $token = az account get-access-token --resource https://vault.azure.net --query accessToken --output tsv
 $rsa   = [System.Security.Cryptography.RSA]::Create(3072)
@@ -156,7 +156,7 @@ multi-line argument is mangled by `az.cmd` on Windows, and `--file` needs a key 
 ```bash
 set -o pipefail
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 \
-  | az keyvault secret set --vault-name kv-aianimalfind-dev-sdc2 --name Jwt--SigningKey--PrivateKeyPem \
+  | az keyvault secret set --vault-name kv-aianimalfind-dev-sdc3 --name Jwt--SigningKey--PrivateKeyPem \
       --file /dev/stdin --encoding utf-8 --content-type application/x-pem-file --output none
 ```
 
@@ -175,14 +175,14 @@ get tokens of the new key.
    Linux, macOS or WSL:
 
    ```bash
-   export Jwt__AdditionalPublicKeysPem__0="$(az keyvault secret show --vault-name kv-aianimalfind-dev-sdc2 --name Jwt--SigningKey--PrivateKeyPem --query value --output tsv | openssl pkey -pubout)"
+   export Jwt__AdditionalPublicKeysPem__0="$(az keyvault secret show --vault-name kv-aianimalfind-dev-sdc3 --name Jwt--SigningKey--PrivateKeyPem --query value --output tsv | openssl pkey -pubout)"
    ```
 
    PowerShell 7 (no file; nothing but the public key is stored):
 
    ```powershell
    $token  = az account get-access-token --resource https://vault.azure.net --query accessToken --output tsv
-   $secret = Invoke-RestMethod -Uri "https://kv-aianimalfind-dev-sdc2.vault.azure.net/secrets/Jwt--SigningKey--PrivateKeyPem?api-version=7.5" `
+   $secret = Invoke-RestMethod -Uri "https://kv-aianimalfind-dev-sdc3.vault.azure.net/secrets/Jwt--SigningKey--PrivateKeyPem?api-version=7.5" `
      -Headers @{ Authorization = "Bearer $token" }
    $rsa = [System.Security.Cryptography.RSA]::Create()
    $rsa.ImportFromPem($secret.value)
@@ -198,7 +198,7 @@ get tokens of the new key.
    the old version:
 
    ```powershell
-   az keyvault secret list-versions --vault-name kv-aianimalfind-dev-sdc2 --name Jwt--SigningKey--PrivateKeyPem `
+   az keyvault secret list-versions --vault-name kv-aianimalfind-dev-sdc3 --name Jwt--SigningKey--PrivateKeyPem `
      --query "[].{id:id, enabled:attributes.enabled, created:attributes.created}" --output table
    az keyvault secret set-attributes --id <old version id> --enabled false
    ```
@@ -223,7 +223,7 @@ dotnet run --project src/Services/Auth/Auth.Api --launch-profile https
 ```
 
 On start the console shows one line (EventId 2201) such as `Loaded 2 secrets from Azure Key Vault
-kv-aianimalfind-dev-sdc2.vault.azure.net: Jwt:SigningKey:PrivateKeyPem, ConnectionStrings:AuthDb` - key names only,
+kv-aianimalfind-dev-sdc3.vault.azure.net: Jwt:SigningKey:PrivateKeyPem, ConnectionStrings:AuthDb` - key names only,
 never values - and one line (EventId 2202) that says the connection comes from `Database:DevelopmentConnectionString` instead of
 the vault value (the key name only, never the connection string).
 
@@ -984,8 +984,8 @@ service rejects it and stops, because the secrets come only from the vault. The 
 | M2 | Production hardening and unhealthy dependency | Production run against the real vault and database (see "Production run" above: `KeyVault__Uri`, `Jwt__Issuer`, no secret variable). Request `/health` (`200` is **not** guaranteed locally, see the note below), `/alive`, `/openapi/v1.json`, `/scalar`, `/does-not-exist`; for HSTS `curl.exe -s -i -k --resolve auth.test:7101:127.0.0.1 https://auth.test:7101/alive`. Then switch Wi-Fi off and request `/health` again; switch Wi-Fi on | `/health` is `200` or `503` with body exactly `Unhealthy` (see the note below), and `503` while offline; the process keeps running either way (the secrets were read once at start-up); `/alive` `200`; docs `404`; `404` is `application/problem+json` with `traceId` and no stack trace; `Strict-Transport-Security` present for `auth.test`; **no `Server` header**; the console log has a warning with the connection failure (not in the response) |
 | M3 | OpenAPI document and Scalar | Development; open `$base/openapi/v1.json`; open `$base/scalar` with the browser console open | `openapi` starts with `3.0`; title `Auth.Api`; exactly the 13 paths of `contracts/openapi/auth.v1.json` (12 when Google sign-in is disabled: `/api/auth/google` is added only when it is enabled; never `/health`, `/alive`, `/openapi`, `/scalar` or `/dev/google-signin`); every operation has summary, description, request example (where there is a body), response example and error codes; `security` exactly on the operations that need a signed-in user, as in `contracts/openapi/auth.v1.json` (the `/api/auth/users` operations under tag `Users`); no private key material; Scalar renders with no console errors |
 | M4a | `KeyVault:Uri` missing | Production run without `KeyVault__Uri` (no Azure call is made) | Exit code 1; one line `Auth.Api start-up failed: Missing required configuration 'KeyVault:Uri'. ...`; nothing else printed |
-| M4b | Secret missing or disabled in the vault | Vault owner only: `az keyvault secret set-attributes --vault-name kv-aianimalfind-dev-sdc2 --name ConnectionStrings--AuthDb --enabled false`; start in Development; afterwards `--enabled true` again | Exit code 1; the stderr line `Auth.Api start-up failed: ...` names `ConnectionStrings:AuthDb` and the secret `ConnectionStrings--AuthDb`; no value. The host may first log the same validation failure ("Hosting failed to start") as a JSON line; confirm that line also contains no value |
-| M4c | Vault unreachable or wrong name | `$env:KeyVault__Uri = "https://kv-aianimalfind-nope-sdc2.vault.azure.net/"`; start; remove the variable | Exit code 1 within about 30 seconds; the message says the vault is unreachable and names `KeyVault:Uri`; no fallback to another source |
+| M4b | Secret missing or disabled in the vault | Vault owner only: `az keyvault secret set-attributes --vault-name kv-aianimalfind-dev-sdc3 --name ConnectionStrings--AuthDb --enabled false`; start in Development; afterwards `--enabled true` again | Exit code 1; the stderr line `Auth.Api start-up failed: ...` names `ConnectionStrings:AuthDb` and the secret `ConnectionStrings--AuthDb`; no value. The host may first log the same validation failure ("Hosting failed to start") as a JSON line; confirm that line also contains no value |
+| M4c | Vault unreachable or wrong name | `$env:KeyVault__Uri = "https://kv-aianimalfind-nope-sdc3.vault.azure.net/"`; start; remove the variable | Exit code 1 within about 30 seconds; the message says the vault is unreachable and names `KeyVault:Uri`; no fallback to another source |
 | M4d | Not signed in | `$env:AZURE_CONFIG_DIR` = a new empty temporary folder (the CLI then has no account; your real login is untouched); start Development; remove the variable | Exit code 1; the message says to run `az login`; no token in the output |
 | M4e | Secret supplied by another source | `$env:Jwt__SigningKey__PrivateKeyPem = "x"`; start; remove the variable | Exit code 1; the message names `Jwt:SigningKey:PrivateKeyPem` and "environment variables"; the value `x` is not printed |
 | M4f | `AZURE_TOKEN_CREDENTIALS` has no effect on the vault credential | `$env:AZURE_TOKEN_CREDENTIALS = "EnvironmentCredential"`; start Development (signed in with `az login`); remove the variable | The vault load is unaffected: event 2201 is logged and lists both secrets (the credential chain is fixed in code and uses the CLI login). **Known residual risk (TL-9):** a SQL driver chain `Authentication=Active Directory Default` is redirected by the variable. Since FEAT-019 a local Auth.Api uses LocalDB (integrated security), so this applies to Auth only when you point `Database:DevelopmentConnectionString` at an Azure SQL string, and to a local Main (whose database still uses Entra); start-up then fails later with an unhandled `SqlException` (stack trace, exit code non-zero, no request served, no secret in the output). That is expected here; hosted, the connection uses the managed identity. Remove the variable afterwards |
@@ -1138,7 +1138,7 @@ pending and several old migrations are destructive, so prefer break-glass for th
 Running Bicep by hand needs the tag the apps run now, otherwise the apps would be reset:
 
 ```powershell
-$env:AAF_IMAGE_TAG = (pwsh tools/cd/Get-LiveImageTag.ps1 -ResourceGroup <resource group> -AcrName <registry> -NameSuffix dev-sdc2)
+$env:AAF_IMAGE_TAG = (pwsh tools/cd/Get-LiveImageTag.ps1 -ResourceGroup <resource group> -AcrName <registry> -NameSuffix dev-sdc3)
 ```
 
 `AAF_IMAGE_TAG=placeholder` is only for the first bootstrap run and for compiling.

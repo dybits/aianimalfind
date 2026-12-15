@@ -39,7 +39,7 @@ Names are the app settings that Bicep owns (INFRA-004); do not rename them. Loca
 
 | Setting (env form) | Meaning |
 |---|---|
-| `KeyVault__Uri` | the only thing needed to reach the vault (`https://kv-aianimalfind-dev-sdc2.vault.azure.net/`) |
+| `KeyVault__Uri` | the only thing needed to reach the vault (`https://kv-aianimalfind-dev-sdc3.vault.azure.net/`) |
 | `ConnectionStrings__AiDb` | Azure SQL connection string **without credentials** (`Authentication=Active Directory Managed Identity` in Azure, `Active Directory Default` locally); start-up fails when it carries `Password` or `User ID` |
 | `StateStorage__blobServiceUri` | the documents storage account; also the identity-based connection of the blob trigger (`StateStorage__credential=managedidentity` in Azure) |
 | `AzureWebJobsStorage__accountName` | the function's own storage account (host, `ai-control`) |
@@ -60,8 +60,8 @@ missing": no model call is made, photos stay `Pending`, one warning (event 9001)
 # Prompt without echo, write to the vault, forget the variable. Then restart the function so it reads the new value.
 # The key goes through a private temporary file (--file), never through the command line, where other processes could read it.
 KEY_FILE=$(umask 077; mktemp) && read -rs ANTHROPIC_KEY && printf '%s' "$ANTHROPIC_KEY" > "$KEY_FILE" && unset ANTHROPIC_KEY
-az keyvault secret set --vault-name kv-aianimalfind-dev-sdc2 --name Anthropic--ApiKey --file "$KEY_FILE" --encoding utf-8 --output none; rm -f "$KEY_FILE"
-az functionapp restart --name func-aianimalfind-dev-sdc2 --resource-group rg-aianimalfind-dev-sdc2
+az keyvault secret set --vault-name kv-aianimalfind-dev-sdc3 --name Anthropic--ApiKey --file "$KEY_FILE" --encoding utf-8 --output none; rm -f "$KEY_FILE"
+az functionapp restart --name func-aianimalfind-dev-sdc3 --resource-group rg-aianimalfind-dev-sdc3
 ```
 
 Set a spend limit in the Anthropic console as well (outside Azure). The code caps calls (200 per day, 25 per author per 24 h) but cannot see the console.
@@ -75,7 +75,7 @@ cd src/Services/AiAnalysis/AiAnalysis.Functions && func start
 ```
 
 `func start` needs Azure Functions Core Tools v4 and an `AzureWebJobsStorage__accountName` your identity can use (Storage Blob Data Owner and
-Queue Data Contributor on `stfnaianimalfinddevsdc2` for the host). Stop it when you are done: a running host keeps its listeners open.
+Queue Data Contributor on `stfnaianimalfinddevsdc3` for the host). Stop it when you are done: a running host keeps its listeners open.
 
 Trigger it by hand with a sample Event Grid event (replace the id with a real `listing-state` document name; the function reads the
 **current** blob, never the event body):
@@ -83,10 +83,10 @@ Trigger it by hand with a sample Event Grid event (replace the id with a real `l
 ```bash
 curl -X POST "http://localhost:7071/runtime/webhooks/blobs?functionName=Host.Functions.ListingStateTrigger" \
   -H "Content-Type: application/json" -H "aeg-event-type: Notification" \
-  -d '[{"topic":"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-aianimalfind-dev-sdc2/providers/Microsoft.Storage/storageAccounts/staianimalfinddevsdc2",
+  -d '[{"topic":"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-aianimalfind-dev-sdc3/providers/Microsoft.Storage/storageAccounts/staianimalfinddevsdc3",
         "subject":"/blobServices/default/containers/listing-state/blobs/11111111222233334444555555555555.json",
         "eventType":"Microsoft.Storage.BlobCreated","id":"00000000-0000-0000-0000-000000000001","eventTime":"2026-10-19T10:00:00Z",
-        "data":{"api":"PutBlob","contentType":"application/json","blobType":"BlockBlob","url":"https://staianimalfinddevsdc2.blob.core.windows.net/listing-state/11111111222233334444555555555555.json"},
+        "data":{"api":"PutBlob","contentType":"application/json","blobType":"BlockBlob","url":"https://staianimalfinddevsdc3.blob.core.windows.net/listing-state/11111111222233334444555555555555.json"},
         "dataVersion":"","metadataVersion":"1"}]'
 ```
 
@@ -99,15 +99,15 @@ Migrations never run at start-up and the design-time factory never loads Key Vau
 
 ```bash
 dotnet ef database update --project src/Services/AiAnalysis/AiAnalysis.Infrastructure --startup-project src/Services/AiAnalysis/AiAnalysis.Functions \
-  --context AiDbContext --connection "Server=tcp:sql-aianimalfind-dev-sdc2.database.windows.net,1433;Database=ai;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60"
+  --context AiDbContext --connection "Server=tcp:sql-aianimalfind-dev-sdc3.database.windows.net,1433;Database=ai;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60"
 ```
 
 Once, as the SQL Entra admin, grant the function's managed identity least privilege on the `ai` database only:
 
 ```sql
-CREATE USER [func-aianimalfind-dev-sdc2] FROM EXTERNAL PROVIDER;
-ALTER ROLE db_datareader ADD MEMBER [func-aianimalfind-dev-sdc2];
-ALTER ROLE db_datawriter ADD MEMBER [func-aianimalfind-dev-sdc2];
+CREATE USER [func-aianimalfind-dev-sdc3] FROM EXTERNAL PROVIDER;
+ALTER ROLE db_datareader ADD MEMBER [func-aianimalfind-dev-sdc3];
+ALTER ROLE db_datawriter ADD MEMBER [func-aianimalfind-dev-sdc3];
 ```
 
 The `ai` database is on the serverless free offer: it pauses when idle and the first connection after that takes up to a minute (the EF retry
@@ -117,14 +117,14 @@ strategy and `Connect Timeout=60` cover it). Only documents and the single daily
 
 ```bash
 cd src/Services/AiAnalysis/AiAnalysis.Functions
-func azure functionapp publish func-aianimalfind-dev-sdc2
+func azure functionapp publish func-aianimalfind-dev-sdc3
 ```
 
 The Event Grid subscription (INFRA-004 phase 2) can only be created after the code is deployed. Publishing is not part of the build or CI.
 
 ## Observability
 
-Logs go to Application Insights (`appi-aianimalfind-dev-sdc2`, Entra ingestion). Events 9001-9199 carry ids, codes and counts only - never photo
+Logs go to Application Insights (`appi-aianimalfind-dev-sdc3`, Entra ingestion). Events 9001-9199 carry ids, codes and counts only - never photo
 bytes, traits, descriptions, the author text or the facts extracted from it, prompts, model output, the key or the author reference. Per step: tokens and estimated cost (9111); per cycle: the
 day total (9140). The meter `AIAnimalFind.AiAnalysis` is registered in-process (counters `ai.photos.*`, `ai.claude.*`, `ai.cost.microusd`,
 `ai.embedding.calls`, `ai.merge.conflicts`, `ai.context.*`; histograms `ai.chain.duration`, `ai.claude.duration`).
