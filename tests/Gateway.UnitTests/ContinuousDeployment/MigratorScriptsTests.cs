@@ -30,7 +30,7 @@ public sealed class MigratorScriptsTests
 
     private static (int ExitCode, string Stdout, string Stderr) DryRun(string mode, string extraEnv = "", string? input = null)
     {
-        var script = $"$env:MODE='{mode}'; $env:SCHEMA_DIR='schema'; $env:OUT_DIR='out'; $env:DATABASES='auth,main'; $env:NAME_SUFFIX='dev-sdc2'; "
+        var script = $"$env:MODE='{mode}'; $env:SCHEMA_DIR='schema'; $env:OUT_DIR='out'; $env:DATABASES='auth,main'; $env:NAME_SUFFIX='dev-sdc3'; "
             + "$env:PLAN_FILE='schema-plan.json'; $env:APPROVED='False'; " + extraEnv
             + " & ./tools/cd/Invoke-Migrator.ps1 -DryRun; exit $LASTEXITCODE";
         return PwshRunner.Run(script, input);
@@ -200,7 +200,7 @@ public sealed class MigratorScriptsTests
     [InlineData("$env:DATABASES=$env:CD_TEST_INPUT;", "main,,ai")]
     [InlineData("$env:DATABASES=$env:CD_TEST_INPUT;", "")]
     [InlineData("$env:NAME_SUFFIX=$env:CD_TEST_INPUT;", "Dev;x")]
-    [InlineData("$env:NAME_SUFFIX=$env:CD_TEST_INPUT;", "dev-sdc2-extra")]
+    [InlineData("$env:NAME_SUFFIX=$env:CD_TEST_INPUT;", "dev-sdc3-extra")]
     [InlineData("$env:NAME_SUFFIX=$env:CD_TEST_INPUT;", "")]
     [InlineData("$env:APPROVED=$env:CD_TEST_INPUT;", "yes")]
     [InlineData("$env:APPROVED=$env:CD_TEST_INPUT;", "true")]

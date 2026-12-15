@@ -133,7 +133,7 @@ var sqlDatabases = [
   }
 ]
 
-// Shared names. suffix = region code + instance number (sdc, sdc2, ...).
+// Shared names. suffix = region code + instance number (sdc, sdc3, ...).
 var suffix = '${regionShort}${instance}'
 var effectiveImageTag = appImageTag == 'placeholder' ? '' : appImageTag // '' = placeholder image in containerApp.bicep
 var sqlServerName = 'sql-aianimalfind-${env}-${suffix}'

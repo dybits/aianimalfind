@@ -21,14 +21,14 @@ public sealed class CdCommonFunctionParsingTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        var r = PwshRunner.RunCases("$n = Get-CdNames -NameSuffix $c; @{ f = $n.FunctionApp; s = $n.HostStorage; c = $n.DeploymentContainer; t = $n.SystemTopic; e = $n.EventSubscription }", ["dev-sdc2"]);
+        var r = PwshRunner.RunCases("$n = Get-CdNames -NameSuffix $c; @{ f = $n.FunctionApp; s = $n.HostStorage; c = $n.DeploymentContainer; t = $n.SystemTopic; e = $n.EventSubscription }", ["dev-sdc3"]);
 
         var v = r[0].GetProperty("value");
-        v.GetProperty("f").GetString().ShouldBe("func-aianimalfind-dev-sdc2");
-        v.GetProperty("s").GetString().ShouldBe("stfnaianimalfinddevsdc2");
+        v.GetProperty("f").GetString().ShouldBe("func-aianimalfind-dev-sdc3");
+        v.GetProperty("s").GetString().ShouldBe("stfnaianimalfinddevsdc3");
         v.GetProperty("c").GetString().ShouldBe("deploymentpackage");
-        v.GetProperty("t").GetString().ShouldBe("evgt-aianimalfind-st-dev-sdc2");
-        v.GetProperty("e").GetString().ShouldBe("evgs-aianimalfind-listingstate-dev-sdc2");
+        v.GetProperty("t").GetString().ShouldBe("evgt-aianimalfind-st-dev-sdc3");
+        v.GetProperty("e").GetString().ShouldBe("evgs-aianimalfind-listingstate-dev-sdc3");
 
         var bicep = RepositoryFiles.Read("infra/main.bicep");
         foreach (var template in new[] { "'func-aianimalfind-${env}-${suffix}'", "'stfnaianimalfind${env}${suffix}'", "'evgt-aianimalfind-st-${env}-${suffix}'", "'evgs-aianimalfind-listingstate-${env}-${suffix}'" })
@@ -38,43 +38,43 @@ public sealed class CdCommonFunctionParsingTests
     }
 
     [Theory]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", true)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "GET", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "HEAD", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=true&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd&x=1", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&RemoteBuild=false", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=other", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/deployments", "GET", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/deployments", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/zipdeploy", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/vfs/site/wwwroot/host.json", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=", "GET", true)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=", "HEAD", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=", "POST", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/kudu-state-abc.json", "GET", true)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/0124b8ea-aaaa.zip", "HEAD", true)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/0124b8ea-aaaa.zip", "POST", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/0124b8ea-aaaa.zip?comp=metadata", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=a/b", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage?restype=container", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage?restype=container&comp=acl&prefix=", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage", "GET", false)]
-    [InlineData("https://func-other-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("http://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("https://user@func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net:8443/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api/../publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("https://func-aianimalfind-dev-sdc2.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/azure-webjobs-secrets/host.json", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackagex/a.zip", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/../azure-webjobs-secrets/x", "GET", false)]
-    [InlineData("https://stdlaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/a.zip", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/a.zip?sv=2022&sig=abc", "GET", false)]
-    [InlineData("https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage#x", "GET", false)]
-    [InlineData(@"https://func-aianimalfind-dev-sdc2.scm.azurewebsites.net/api\publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
-    [InlineData(@"https://stfnaianimalfinddevsdc2.blob.core.windows.net/deploymentpackage/..\azure-webjobs-secrets\x", "GET", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", true)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "GET", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "HEAD", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=true&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd&x=1", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&RemoteBuild=false", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=other", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/deployments", "GET", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/deployments", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/zipdeploy", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/vfs/site/wwwroot/host.json", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=", "GET", true)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=", "HEAD", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=", "POST", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/kudu-state-abc.json", "GET", true)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/0124b8ea-aaaa.zip", "HEAD", true)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/0124b8ea-aaaa.zip", "POST", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/0124b8ea-aaaa.zip?comp=metadata", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage?restype=container&comp=list&prefix=a/b", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage?restype=container", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage?restype=container&comp=acl&prefix=", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage", "GET", false)]
+    [InlineData("https://func-other-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("http://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("https://user@func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net:8443/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api/../publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("https://func-aianimalfind-dev-sdc3.azurewebsites.net/api/publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/azure-webjobs-secrets/host.json", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackagex/a.zip", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/../azure-webjobs-secrets/x", "GET", false)]
+    [InlineData("https://stdlaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/a.zip", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/a.zip?sv=2022&sig=abc", "GET", false)]
+    [InlineData("https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage#x", "GET", false)]
+    [InlineData(@"https://func-aianimalfind-dev-sdc3.scm.azurewebsites.net/api\publish?RemoteBuild=false&Deployer=aianimalfind-cd", "POST", false)]
+    [InlineData(@"https://stfnaianimalfinddevsdc3.blob.core.windows.net/deploymentpackage/..\azure-webjobs-secrets\x", "GET", false)]
     [InlineData("", "GET", false)]
     [InlineData("not a url", "GET", false)]
     [Trait("AC", "SEC-023-03")]
@@ -82,7 +82,7 @@ public sealed class CdCommonFunctionParsingTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        var r = PwshRunner.RunCases("Test-AllowedHost -Uri $c.u -NameSuffix 'dev-sdc2' -Method $c.m", [new { u = uri, m = method }]);
+        var r = PwshRunner.RunCases("Test-AllowedHost -Uri $c.u -NameSuffix 'dev-sdc3' -Method $c.m", [new { u = uri, m = method }]);
 
         r[0].GetProperty("value").GetBoolean().ShouldBe(expected, $"{method} {uri}");
     }
@@ -93,7 +93,7 @@ public sealed class CdCommonFunctionParsingTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        const string site = "func-aianimalfind-dev-sdc2";
+        const string site = "func-aianimalfind-dev-sdc3";
         var cases = new object[]
         {
             new[] { new { name = $"{site}.azurewebsites.net", hostType = "Standard" }, new { name = $"{site}.scm.azurewebsites.net", hostType = "Repository" } },

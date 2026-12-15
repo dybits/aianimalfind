@@ -87,7 +87,7 @@ public sealed class CdCommonWhatIfTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        const string pipelineIdentity = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-aianimalfind-pipeline-infra-dev-sdc2";
+        const string pipelineIdentity = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-aianimalfind-pipeline-infra-dev-sdc3";
         var json = JsonSerializer.Serialize(new
         {
             changes = new object[]

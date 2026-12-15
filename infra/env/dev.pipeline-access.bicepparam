@@ -9,9 +9,9 @@ using '../pipeline-access.bicep'
 param env = 'dev'
 param location = 'swedencentral'
 param regionShort = 'sdc'
-param instance = '2'
+param instance = '3'
 param owner = readEnvironmentVariable('AAF_OWNER')
-param rolloutPrincipalId = readEnvironmentVariable('AAF_ROLLOUT_PRINCIPAL_ID') // object id of id-aianimalfind-pipeline-dev-sdc2, no default
+param rolloutPrincipalId = readEnvironmentVariable('AAF_ROLLOUT_PRINCIPAL_ID') // object id of id-aianimalfind-pipeline-dev-sdc3, no default
 param federatedIssuer = readEnvironmentVariable('AAF_ADO_WIF_ISSUER', '')
 param federatedSubjectPlan = readEnvironmentVariable('AAF_ADO_WIF_SUBJECT_PLAN', '')
 param federatedSubjectInfra = readEnvironmentVariable('AAF_ADO_WIF_SUBJECT_INFRA', '')

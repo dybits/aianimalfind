@@ -9,9 +9,9 @@ public sealed class ConnectionStringFactoryTests
     [Trait("AC", "FEAT-024/US-3/S4")]
     public void Create_ValidInput_BuildsTheCredentialFreeString()
     {
-        var text = ConnectionStringFactory.Create("dev", "sdc2", "main");
+        var text = ConnectionStringFactory.Create("dev", "sdc3", "main");
 
-        text.ShouldBe("Server=tcp:sql-aianimalfind-dev-sdc2.database.windows.net,1433;Database=main;Encrypt=True;Connect Timeout=60");
+        text.ShouldBe("Server=tcp:sql-aianimalfind-dev-sdc3.database.windows.net,1433;Database=main;Encrypt=True;Connect Timeout=60");
     }
 
     [Theory]
@@ -19,7 +19,7 @@ public sealed class ConnectionStringFactoryTests
     [InlineData("sd")]
     [InlineData("sdc123")]
     [InlineData("sdc-2")]
-    [InlineData("sdc2;Password=x")]
+    [InlineData("sdc3;Password=x")]
     [InlineData("")]
     [Trait("AC", "FEAT-024/US-3/S4")]
     public void Create_BadSuffix_IsRejected(string suffix)
@@ -34,7 +34,7 @@ public sealed class ConnectionStringFactoryTests
     [Trait("AC", "FEAT-024/US-3/S4")]
     public void Create_BadDatabase_IsRejected(string database)
     {
-        Should.Throw<MigratorFailure>(() => ConnectionStringFactory.Create("dev", "sdc2", database));
+        Should.Throw<MigratorFailure>(() => ConnectionStringFactory.Create("dev", "sdc3", database));
     }
 
     [Theory]

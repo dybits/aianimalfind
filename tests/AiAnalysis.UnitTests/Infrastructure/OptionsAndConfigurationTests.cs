@@ -15,7 +15,7 @@ namespace AiAnalysis.UnitTests.Infrastructure;
 /// <summary>Option validation and the app-setting contract of INFRA-004 (<c>StateStorage</c>, <c>KeyVault:Uri</c>, <c>ConnectionStrings:AiDb</c>, <c>AzureOpenAI</c>).</summary>
 public sealed class OptionsAndConfigurationTests
 {
-    private const string GoodConnection = "Server=tcp:sql-aianimalfind-dev-sdc2.database.windows.net,1433;Database=ai;Authentication=Active Directory Managed Identity;Encrypt=Strict;Connect Timeout=60";
+    private const string GoodConnection = "Server=tcp:sql-aianimalfind-dev-sdc3.database.windows.net,1433;Database=ai;Authentication=Active Directory Managed Identity;Encrypt=Strict;Connect Timeout=60";
 
     private static AiConnectionStringValidator Validator => new();
 
@@ -60,16 +60,16 @@ public sealed class OptionsAndConfigurationTests
     [Trait("AC", "FEAT-007/US-5/S5")]
     public void StateStorage_TheBicepContract_IsAccepted()
     {
-        new StateStorageOptionsValidator().Validate(null, new StateStorageOptions { BlobServiceUri = "https://staianimalfinddevsdc2.blob.core.windows.net/" }).Succeeded.ShouldBeTrue();
+        new StateStorageOptionsValidator().Validate(null, new StateStorageOptions { BlobServiceUri = "https://staianimalfinddevsdc3.blob.core.windows.net/" }).Succeeded.ShouldBeTrue();
     }
 
     [Theory]
     [InlineData(null)]
-    [InlineData("http://staianimalfinddevsdc2.blob.core.windows.net/")]
+    [InlineData("http://staianimalfinddevsdc3.blob.core.windows.net/")]
     [InlineData("https://evil.example.com/")]
-    [InlineData("https://user:key@staianimalfinddevsdc2.blob.core.windows.net/")]
-    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/container")]
-    [InlineData("https://staianimalfinddevsdc2.blob.core.windows.net/?sig=abc")]
+    [InlineData("https://user:key@staianimalfinddevsdc3.blob.core.windows.net/")]
+    [InlineData("https://staianimalfinddevsdc3.blob.core.windows.net/container")]
+    [InlineData("https://staianimalfinddevsdc3.blob.core.windows.net/?sig=abc")]
     [InlineData("https://.blob.core.windows.net/")]
     [Trait("AC", "FEAT-007/US-5/S5")]
     public void StateStorage_BadEndpoints_FailWithoutEchoingTheValue(string? uri)
@@ -91,7 +91,7 @@ public sealed class OptionsAndConfigurationTests
     }
 
     [Theory]
-    [InlineData("stfnaianimalfinddevsdc2", true)]
+    [InlineData("stfnaianimalfinddevsdc3", true)]
     [InlineData("", false)]
     [InlineData("Has-Dash", false)]
     [InlineData("ab", false)]
@@ -104,7 +104,7 @@ public sealed class OptionsAndConfigurationTests
     [Trait("AC", "FEAT-007/US-5/S6")]
     public void DeadLetterStorage_TheInfra005Contract_IsAccepted()
     {
-        new DeadLetterStorageOptionsValidator().Validate(null, new DeadLetterStorageOptions { BlobServiceUri = "https://stdlaianimalfinddevsdc2.blob.core.windows.net/" }).Succeeded.ShouldBeTrue();
+        new DeadLetterStorageOptionsValidator().Validate(null, new DeadLetterStorageOptions { BlobServiceUri = "https://stdlaianimalfinddevsdc3.blob.core.windows.net/" }).Succeeded.ShouldBeTrue();
         new DeadLetterStorageOptions().ContainerName.ShouldBe("eventgrid-deadletter");
     }
 
@@ -132,7 +132,7 @@ public sealed class OptionsAndConfigurationTests
     [Trait("AC", "FEAT-007/US-1/S1")]
     public void AzureOpenAi_TheBicepContract_IsAccepted()
     {
-        new AzureOpenAiOptionsValidator().Validate(null, new AzureOpenAiOptions { Endpoint = "https://oai-aianimalfind-dev-sdc2.openai.azure.com/", EmbeddingDeployment = "text-embedding-3-small" }).Succeeded.ShouldBeTrue();
+        new AzureOpenAiOptionsValidator().Validate(null, new AzureOpenAiOptions { Endpoint = "https://oai-aianimalfind-dev-sdc3.openai.azure.com/", EmbeddingDeployment = "text-embedding-3-small" }).Succeeded.ShouldBeTrue();
     }
 
     [Theory]
@@ -175,11 +175,11 @@ public sealed class OptionsAndConfigurationTests
 
     private static Dictionary<string, string?> AppSettings() => new()
     {
-        ["StateStorage:blobServiceUri"] = "https://staianimalfinddevsdc2.blob.core.windows.net/",
-        ["AzureWebJobsStorage:accountName"] = "stfnaianimalfinddevsdc2",
-        ["DeadLetterStorage:blobServiceUri"] = "https://stdlaianimalfinddevsdc2.blob.core.windows.net/",
+        ["StateStorage:blobServiceUri"] = "https://staianimalfinddevsdc3.blob.core.windows.net/",
+        ["AzureWebJobsStorage:accountName"] = "stfnaianimalfinddevsdc3",
+        ["DeadLetterStorage:blobServiceUri"] = "https://stdlaianimalfinddevsdc3.blob.core.windows.net/",
         ["ConnectionStrings:AiDb"] = GoodConnection,
-        ["AzureOpenAI:Endpoint"] = "https://oai-aianimalfind-dev-sdc2.openai.azure.com/",
+        ["AzureOpenAI:Endpoint"] = "https://oai-aianimalfind-dev-sdc3.openai.azure.com/",
         ["AzureOpenAI:EmbeddingDeployment"] = "text-embedding-3-small",
         ["Anthropic:ApiKey"] = "UNSET",
     };

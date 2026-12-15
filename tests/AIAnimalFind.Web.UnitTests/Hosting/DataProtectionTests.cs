@@ -20,8 +20,8 @@ namespace AIAnimalFind.Web.UnitTests.Hosting;
 /// </summary>
 public sealed class DataProtectionTests
 {
-    private const string BlobUri = "https://staianimalfinddevsdc2.blob.core.windows.net/dataprotection/web/keys.xml";
-    private const string KeyUri = "https://kv-aianimalfind-dev-sdc2.vault.azure.net/keys/web-dataprotection";
+    private const string BlobUri = "https://staianimalfinddevsdc3.blob.core.windows.net/dataprotection/web/keys.xml";
+    private const string KeyUri = "https://kv-aianimalfind-dev-sdc3.vault.azure.net/keys/web-dataprotection";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

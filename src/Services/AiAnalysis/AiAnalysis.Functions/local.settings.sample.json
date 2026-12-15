@@ -3,14 +3,14 @@
   "Values": {
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
     "AZURE_FUNCTIONS_ENVIRONMENT": "Development",
-    "AzureWebJobsStorage__accountName": "stfnaianimalfinddevsdc2",
-    "StateStorage__blobServiceUri": "https://staianimalfinddevsdc2.blob.core.windows.net/",
-    "StateStorage__queueServiceUri": "https://staianimalfinddevsdc2.queue.core.windows.net/",
-    "DeadLetterStorage__blobServiceUri": "https://stdlaianimalfinddevsdc2.blob.core.windows.net/",
+    "AzureWebJobsStorage__accountName": "stfnaianimalfinddevsdc3",
+    "StateStorage__blobServiceUri": "https://staianimalfinddevsdc3.blob.core.windows.net/",
+    "StateStorage__queueServiceUri": "https://staianimalfinddevsdc3.queue.core.windows.net/",
+    "DeadLetterStorage__blobServiceUri": "https://stdlaianimalfinddevsdc3.blob.core.windows.net/",
     "DeadLetterStorage__containerName": "eventgrid-deadletter",
-    "KeyVault__Uri": "https://kv-aianimalfind-dev-sdc2.vault.azure.net/",
-    "ConnectionStrings__AiDb": "Server=tcp:sql-aianimalfind-dev-sdc2.database.windows.net,1433;Database=ai;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60",
-    "AzureOpenAI__Endpoint": "https://oai-aianimalfind-dev-sdc2.openai.azure.com/",
+    "KeyVault__Uri": "https://kv-aianimalfind-dev-sdc3.vault.azure.net/",
+    "ConnectionStrings__AiDb": "Server=tcp:sql-aianimalfind-dev-sdc3.database.windows.net,1433;Database=ai;Authentication=Active Directory Default;Encrypt=Strict;Connect Timeout=60",
+    "AzureOpenAI__Endpoint": "https://oai-aianimalfind-dev-sdc3.openai.azure.com/",
     "AzureOpenAI__EmbeddingDeployment": "text-embedding-3-small"
   }
 }

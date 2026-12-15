@@ -8,14 +8,14 @@ namespace Auth.UnitTests.Hosting;
 /// <summary>Start-up guards of a hosted run (FEAT-018, ADR-0028): in-memory configuration, no host, no Azure. Messages name the key and never a value.</summary>
 public sealed class HostedConfigurationGuardTests
 {
-    private const string Fqdn = "ca-aianimalfind-auth-dev-sdc2.internal.example.azurecontainerapps.io";
+    private const string Fqdn = "ca-aianimalfind-auth-dev-sdc3.internal.example.azurecontainerapps.io";
 
     private static IConfiguration Configuration(params (string Key, string? Value)[] overrides)
     {
         var values = new Dictionary<string, string?>
         {
             ["AllowedHosts"] = Fqdn,
-            ["Jwt:Issuer"] = "https://ca-aianimalfind-auth-dev-sdc2.internal.example.azurecontainerapps.io",
+            ["Jwt:Issuer"] = "https://ca-aianimalfind-auth-dev-sdc3.internal.example.azurecontainerapps.io",
             ["ConnectionStrings:AuthDb"] = "Server=sql.example;Database=auth;Authentication=Active Directory Managed Identity;Encrypt=Strict",
         };
         foreach (var (key, value) in overrides)

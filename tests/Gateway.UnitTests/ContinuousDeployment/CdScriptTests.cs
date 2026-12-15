@@ -18,7 +18,7 @@ public sealed class CdScriptTests
         return string.Join('\n', text.Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
     }
 
-    private static (int ExitCode, string Stdout, string Stderr) DryRun(string mode, string tag, string suffix = "dev-sdc2")
+    private static (int ExitCode, string Stdout, string Stderr) DryRun(string mode, string tag, string suffix = "dev-sdc3")
     {
         var script = $"$env:MODE='{mode}'; $env:TARGET_TAG=$env:CD_TEST_INPUT; $env:RESOURCE_GROUP='rg-test'; $env:ACR_NAME='craianimalfinddev'; $env:NAME_SUFFIX='{suffix}'; "
             + "& ./tools/cd/Deploy-ContainerApps.ps1 -DryRun; exit $LASTEXITCODE";

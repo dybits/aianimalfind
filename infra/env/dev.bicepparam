@@ -8,7 +8,7 @@ using '../main.bicep'
 param env = 'dev'
 param location = 'swedencentral'
 param regionShort = 'sdc'
-param instance = '2' // 2026-11-24: second subscription (Free Trial); the first (Azure for Students, names ...-sdc) is disabled
+param instance = '3' // 2026-12-15: third subscription (Free Trial); names ...-sdc and ...-sdc2 belong to closed subscriptions
 param owner = readEnvironmentVariable('AAF_OWNER')
 
 param sqlEntraAdminLogin = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_LOGIN')
@@ -24,7 +24,7 @@ param storageDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OI
 param aiDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-004)
 param deployOpenAi = true // false only if the Azure OpenAI quota check fails (Voyage fallback, FEAT-007)
 param anthropicSecretName = 'Anthropic--ApiKey' // placeholder created by CLI, value set by the human only
-param deployAiEventSubscription = true // INFRA-009: func code published 2026-11-24 (ListingStateTrigger + DailyMaintenance), blobs_extension key present
+param deployAiEventSubscription = false // true only after the function code is published (runbook phase 3, run D)
 
 param emailDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-007, ACS sender role)
 
@@ -41,4 +41,4 @@ param pipelineFederatedSubject = readEnvironmentVariable('AAF_ADO_WIF_SUBJECT', 
 param alertEmail =readEnvironmentVariable('AAF_ALERT_EMAIL')
 param deployBudget = true
 param budgetAmount = 8
-param budgetStartDate = '2026-11-01T00:00:00Z'
+param budgetStartDate = '2026-12-01T00:00:00Z'

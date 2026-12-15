@@ -29,7 +29,7 @@ Main, checks the access token and applies rate limits.
 | Environment | Base URL |
 |---|---|
 | Local development | `https://localhost:7401` |
-| Azure (dev, since 25 November 2026) | `https://ca-aianimalfind-gw-dev-sdc2.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io` |
+| Azure (dev, since 25 November 2026) | `https://ca-aianimalfind-gw-dev-sdc3.thankfulflower-5e63d238.swedencentral.azurecontainerapps.io` |
 
 The paths in the reference are the same behind the gateway (for example `POST /api/auth/login`, `GET /api/listings`). The
 `servers` entry in each OpenAPI file is the address of the service itself (`https://localhost:7101` for Auth,

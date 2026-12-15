@@ -84,8 +84,8 @@ public sealed class ListingStateDeleteRoleTests
 
     [Fact]
     [Trait("AC", "FEAT-026/INFRA-018")]
-    public void ChangeRequestMarker_IsInfra018()
+    public void ChangeRequestMarker_IsTheCurrentChangeRequest()
     {
-        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-018");
+        RepositoryFiles.Read("infra/change-request.txt").Trim().ShouldBe("INFRA-021");
     }
 }

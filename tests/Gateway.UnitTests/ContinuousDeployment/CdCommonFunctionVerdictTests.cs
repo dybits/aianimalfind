@@ -178,7 +178,7 @@ public sealed class CdCommonFunctionVerdictTests
 
     // ---------------- Event Grid ----------------
 
-    private const string Host = "func-aianimalfind-dev-sdc2.azurewebsites.net";
+    private const string Host = "func-aianimalfind-dev-sdc3.azurewebsites.net";
 
     private static object Subscription(string provisioning = "Succeeded", string endpointType = "WebHook", string? baseUrl = null, string prefix = "/blobServices/default/containers/listing-state/blobs/") => new
     {

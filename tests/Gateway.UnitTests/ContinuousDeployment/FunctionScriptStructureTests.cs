@@ -16,7 +16,7 @@ public sealed class FunctionScriptStructureTests
         return string.Join('\n', text.Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
     }
 
-    private static (int ExitCode, string Stdout, string Stderr) DryRunDeploy(string mode, string build, string suffix = "dev-sdc2", string resourceGroup = "rg-test")
+    private static (int ExitCode, string Stdout, string Stderr) DryRunDeploy(string mode, string build, string suffix = "dev-sdc3", string resourceGroup = "rg-test")
     {
         var script = $"$env:MODE='{mode}'; $env:TARGET_BUILD_ID=$env:CD_TEST_INPUT; $env:RESOURCE_GROUP='{resourceGroup}'; $env:NAME_SUFFIX='{suffix}'; "
             + "& ./tools/cd/Deploy-FunctionApp.ps1 -DryRun; exit $LASTEXITCODE";
@@ -38,7 +38,7 @@ public sealed class FunctionScriptStructureTests
         var positions = steps.Select(s => result.Stdout.IndexOf(s, StringComparison.Ordinal)).ToList();
         positions.ShouldAllBe(p => p >= 0);
         positions.ShouldBe(positions.Order().ToList());
-        result.Stdout.ShouldContain("site=func-aianimalfind-dev-sdc2");
+        result.Stdout.ShouldContain("site=func-aianimalfind-dev-sdc3");
     }
 
     [Fact]
@@ -60,15 +60,15 @@ public sealed class FunctionScriptStructureTests
     }
 
     [Theory]
-    [InlineData("Deploy", "abc", "dev-sdc2")]
-    [InlineData("Deploy", "1;rm", "dev-sdc2")]
-    [InlineData("Deploy", "$(x)", "dev-sdc2")]
-    [InlineData("Deploy", "", "dev-sdc2")]
-    [InlineData("Deploy", "12345678901", "dev-sdc2")]
-    [InlineData("Redeploy", "abc", "dev-sdc2")]
-    [InlineData("VerifyOnly", "", "dev-sdc2")]
-    [InlineData("Destroy", "12", "dev-sdc2")]
-    [InlineData("deploy", "12", "dev-sdc2")]
+    [InlineData("Deploy", "abc", "dev-sdc3")]
+    [InlineData("Deploy", "1;rm", "dev-sdc3")]
+    [InlineData("Deploy", "$(x)", "dev-sdc3")]
+    [InlineData("Deploy", "", "dev-sdc3")]
+    [InlineData("Deploy", "12345678901", "dev-sdc3")]
+    [InlineData("Redeploy", "abc", "dev-sdc3")]
+    [InlineData("VerifyOnly", "", "dev-sdc3")]
+    [InlineData("Destroy", "12", "dev-sdc3")]
+    [InlineData("deploy", "12", "dev-sdc3")]
     [InlineData("Deploy", "12", "Dev;x")]
     [Trait("AC", "FEAT-023/US-7/S1")]
     public void DryRun_RejectsInvalidInput_WithExitCode2(string mode, string build, string suffix)
@@ -96,9 +96,9 @@ public sealed class FunctionScriptStructureTests
     {
         Assert.SkipUnless(PwshRunner.Available, PwshRunner.SkipReason);
 
-        var ok = PwshRunner.Run("$env:RESOURCE_GROUP='rg-test'; $env:NAME_SUFFIX='dev-sdc2'; & ./tools/cd/Test-EventGridSubscription.ps1 -DryRun; exit $LASTEXITCODE");
+        var ok = PwshRunner.Run("$env:RESOURCE_GROUP='rg-test'; $env:NAME_SUFFIX='dev-sdc3'; & ./tools/cd/Test-EventGridSubscription.ps1 -DryRun; exit $LASTEXITCODE");
         ok.ExitCode.ShouldBe(0, ok.Stderr);
-        ok.Stdout.ShouldContain("evgs-aianimalfind-listingstate-dev-sdc2");
+        ok.Stdout.ShouldContain("evgs-aianimalfind-listingstate-dev-sdc3");
         ok.Stdout.ShouldContain("GET only");
 
         var bad = PwshRunner.Run("$env:RESOURCE_GROUP='rg-test'; $env:NAME_SUFFIX='Dev;x'; & ./tools/cd/Test-EventGridSubscription.ps1 -DryRun; exit $LASTEXITCODE");
@@ -247,7 +247,7 @@ public sealed class FunctionScriptStructureTests
             }
 
             // az is shadowed by a function that fails the test if it is ever called
-            var script = $"function az {{ Write-Output 'AZ-WAS-CALLED'; $global:LASTEXITCODE = 1 }}; $env:MODE='Rollback'; $env:RESOURCE_GROUP='rg-test'; $env:NAME_SUFFIX='dev-sdc2'; "
+            var script = $"function az {{ Write-Output 'AZ-WAS-CALLED'; $global:LASTEXITCODE = 1 }}; $env:MODE='Rollback'; $env:RESOURCE_GROUP='rg-test'; $env:NAME_SUFFIX='dev-sdc3'; "
                 + $"$env:PREVIOUS_FILE='{Path.Combine(dir, "function-previous.json")}'; & ./tools/cd/Deploy-FunctionApp.ps1; exit $LASTEXITCODE";
             var result = PwshRunner.Run(script);
 
