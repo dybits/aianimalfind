@@ -24,7 +24,7 @@ param storageDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OI
 param aiDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-004)
 param deployOpenAi = true // false only if the Azure OpenAI quota check fails (Voyage fallback, FEAT-007)
 param anthropicSecretName = 'Anthropic--ApiKey' // placeholder created by CLI, value set by the human only
-param deployAiEventSubscription = false // true only after the function code is published (runbook phase 3, run D)
+param deployAiEventSubscription = true // on since run D on instance 3 (INFRA-024, 2026-12-15): the function code is published
 
 param emailDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID') // same developer user (INFRA-007, ACS sender role)
 
