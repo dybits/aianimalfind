@@ -44,9 +44,9 @@ variables:
   # Compile-time switch: Azure DevOps validates every service connection a pipeline references before the run starts, so the
   # PublishImages job is only part of the pipeline once sc-aianimalfind-dev exists ('true' since INFRA-010; instance 3: after INFRA-022, 2026-12-15).
   PublishImages: 'true'
-  # Compile-time switch for the four CD stages (same reason: the three service connections are validated before the run). Flipped to 'true' by a
-  # separate reviewed change after INFRA-013 created the identities, service connections, environment and variable groups.
-  ContinuousDeployment: 'false'
+  # Compile-time switch for the four CD stages (same reason: the three service connections are validated before the run). On once the
+  # identities, service connections, environments and variable groups exist (instance 3: INFRA-021..024 and ADO step 4a, 2026-12-15).
+  ContinuousDeployment: 'true'
   # SEC-020-07 / PM-02: the containerapp CLI extension version the CD stages install (read by tools/cd/AzCli.ps1). Every published version is a preview; this is the one the first rollouts (M3, M1) ran with.
   CONTAINERAPP_EXTENSION_VERSION: '1.3.0b6'
 
