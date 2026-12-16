@@ -5537,7 +5537,8 @@ html.lightbox-open {
   }
 }
 
-/* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above. */
+/* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.
+   The my-page, my-empty and tape rules are also used by the contact request and Privacy pages (FEAT-037). */
 .my-page {
   padding-top: var(--s5);
   padding-bottom: var(--s7);
@@ -5702,5 +5703,184 @@ html.lightbox-open {
   .my-open {
     grid-column: auto;
     justify-self: end;
+  }
+}
+
+/* FEAT-037: the contact request list as letters. New rules only, all prefixed cr-. One letter per request: a striped top edge, the listing photo as a
+   postage stamp and, once the request is over, a postmark. The postmark and the stamp photo are decoration: the status is always a line of text. */
+.cr-letters {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+  gap: var(--s6) var(--s5);
+  margin: var(--s5) 0 0;
+  padding: 0;
+}
+
+.cr-letter {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: var(--s4);
+  align-items: start;
+  min-height: 14rem;
+  padding: calc(var(--s5) + 6px) var(--s4) var(--s5);
+  border-radius: 3px;
+  background: var(--card);
+  box-shadow: var(--shadow-poster);
+}
+
+.cr-letter::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(115deg, var(--ink) 0 18px, transparent 18px 30px, var(--marigold) 30px 48px, transparent 48px 60px);
+  pointer-events: none;
+}
+
+.cr-ended {
+  min-height: 0;
+  padding-bottom: calc(88px + var(--s6));
+}
+
+.cr-ended::after {
+  opacity: .22;
+}
+
+.cr-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cr-title {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+
+.cr-status {
+  margin: 0;
+  font-weight: 700;
+}
+
+.cr-line {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.cr-line .i {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.cr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: auto 0 0;
+  padding-top: var(--s3);
+}
+
+/* The shadow sits on the wrapper: a filter is applied before a mask, so on the masked paper it would be cut to the holes. Without mask support the paper is a plain cream rectangle. */
+.cr-stamp {
+  filter: drop-shadow(0 1px 2px rgba(60, 44, 16, .45));
+}
+
+.cr-stamp-paper {
+  --cr-perforation: linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 50%, transparent 2.8px, #000 3.2px) -5px -5px / 10px 10px;
+  display: block;
+  padding: 9px;
+  background: #ecdcb4;
+  -webkit-mask: var(--cr-perforation);
+  mask: var(--cr-perforation);
+}
+
+.cr-stamp-paper img,
+.cr-stamp-paper .no-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.cr-stamp-paper .no-photo .i {
+  width: 2rem;
+  height: 2rem;
+}
+
+.cr-stamp small {
+  display: block;
+  padding-top: 5px;
+  color: var(--ink);
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.cr-postmark {
+  position: absolute;
+  z-index: 2;
+  right: var(--s4);
+  bottom: var(--s4);
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  padding: var(--s1);
+  border: 2.5px solid currentColor;
+  border-radius: 50%;
+  color: #5f574a;
+  font-size: .6875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(-14deg);
+  opacity: .85;
+  pointer-events: none;
+}
+
+.cr-postmark.ok {
+  color: var(--ok);
+}
+
+.cr-postmark.no {
+  color: var(--danger);
+}
+
+@media (min-width: 36em) {
+  .cr-letter {
+    grid-template-columns: minmax(0, 1fr) 124px;
+    gap: var(--s5);
+    padding: calc(var(--s5) + 6px) var(--s5) var(--s5);
+  }
+
+  .cr-ended {
+    padding-bottom: var(--s5);
+  }
+
+  .cr-ended .cr-text {
+    padding-right: 84px;
+  }
+
+  .cr-postmark {
+    right: 148px;
+    top: 30px;
+    bottom: auto;
   }
 }

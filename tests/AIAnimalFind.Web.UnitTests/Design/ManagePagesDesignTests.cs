@@ -129,9 +129,9 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
         Services.GetRequiredService<NavigationManager>().NavigateTo("/my/contact-requests");
         var rows = Render<ContactRequests>(p => p.AddCascadingValue(_http));
-        var row = rows.Find("li.listing-row.contact-request-row[data-request]");
-        row.QuerySelector(".row-thumb .no-photo")!.GetAttribute("aria-hidden").ShouldBe("true");
-        row.QuerySelector("a.row-title[data-open]")!.TextContent.ShouldBe("Found cat");
+        var row = rows.Find("ul.cr-letters > li.cr-letter[data-request]");
+        row.QuerySelector(".cr-stamp .no-photo")!.GetAttribute("aria-hidden").ShouldBe("true");
+        row.QuerySelector("a.cr-title[data-open]")!.TextContent.ShouldBe("Found cat");
         row.QuerySelector("[data-status]")!.TextContent.ShouldBe("Waiting for your answer");
         row.QuerySelectorAll("p[data-row-actions] a.button-sm").Count.ShouldBe(2);
 

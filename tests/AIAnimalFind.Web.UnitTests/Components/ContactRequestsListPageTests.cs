@@ -115,9 +115,9 @@ public sealed class ContactRequestsListPageTests : WebTestContext
         row.QuerySelector("[data-open]")!.TextContent.ShouldBe("Found cat - Antakalnis");
         row.QuerySelector("[data-status]")!.TextContent.ShouldBe("Waiting for your answer");
         row.QuerySelector("[data-attached-count]")!.TextContent.ShouldBe("2 listings attached");
-        row.QuerySelector("[data-accept]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=accept");
+        row.QuerySelector("[data-accept]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=accept#decision");
         row.QuerySelector("[data-accept]")!.TextContent.ShouldBe("Share my e-mail");
-        row.QuerySelector("[data-decline]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=decline");
+        row.QuerySelector("[data-decline]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=decline#decision");
         row.QuerySelector("img")!.GetAttribute("src").ShouldBe($"/listing-photos/{_l1:D}/11111111-1111-4111-8111-111111111111/thumb");
         row.TextContent.ShouldContain("28 October 2026");
         cut.FindAll("form").ShouldBeEmpty();
@@ -148,7 +148,7 @@ public sealed class ContactRequestsListPageTests : WebTestContext
         var row = RenderPage("/my/contact-requests?box=sent").Find($"[data-request='{_r1:D}']");
 
         row.QuerySelector("[data-status]")!.TextContent.ShouldBe("Open");
-        row.QuerySelector("[data-withdraw]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=withdraw");
+        row.QuerySelector("[data-withdraw]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_r1:D}?confirm=withdraw#decision");
         row.QuerySelector("[data-withdraw]")!.TextContent.ShouldBe("Cancel request");
         row.QuerySelector("[data-accept]").ShouldBeNull();
         row.QuerySelector("[data-decline]").ShouldBeNull();
@@ -261,6 +261,161 @@ public sealed class ContactRequestsListPageTests : WebTestContext
 
         Uri.ShouldContain("/login?returnUrl=" + System.Uri.EscapeDataString("/my/contact-requests?box=sent&page=2"));
         Uri.ShouldContain("reason=session-ended");
+    }
+
+    // ---- FEAT-037: the letters
+
+    private const string Hostile = "<script>alert(1)</script><img src=x onerror=alert(1)>";
+
+    [Theory]
+    [Trait("AC", "FEAT-037/US-1")]
+    [InlineData("NotAccepted")]
+    [InlineData("Declined")]
+    [InlineData("Expired")]
+    [InlineData("Cancelled")]
+    public void Sent_EndedLetters_AreIdenticalWhateverTheStoredStatus(string status)
+    {
+        var baseline = Letter("sent", "NotAccepted");
+
+        Letter("sent", status).ShouldBe(baseline);
+        baseline.ShouldContain("Not accepted");
+        baseline.ShouldNotContain("data-deadline");
+        baseline.ShouldNotContain("Expires on");
+        baseline.ShouldNotContain("cr-postmark ok");
+        baseline.ShouldNotContain("cr-postmark no");
+    }
+
+    private string Letter(string box, string status)
+    {
+        _main.Reset();
+        ListReturns(box, 1, 1, Item(_r1, status, Target(_l1, "Found cat"), box));
+        return RenderPage("/my/contact-requests?box=" + box).Find($"[data-request='{_r1:D}']").OuterHtml;
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-037/US-1")]
+    [InlineData("received", "Accepted", " ok")]
+    [InlineData("received", "Declined", " no")]
+    [InlineData("received", "Expired", "")]
+    [InlineData("received", "Cancelled", "")]
+    [InlineData("sent", "Accepted", " ok")]
+    [InlineData("sent", "NotAccepted", "")]
+    [InlineData("sent", "Declined", "")]
+    [InlineData("sent", "Withdrawn", "")]
+    public void Postmark_IsDrawnOnlyWhenEnded_AndItsColourFollowsTheBoxAndTheWord(string box, string status, string suffix)
+    {
+        ListReturns(box, 1, 1, Item(_r1, status, Target(_l1, "Found cat"), box, attached: box == "received" ? 1 : null));
+
+        var postmark = RenderPage("/my/contact-requests?box=" + box).Find($"[data-request='{_r1:D}'] .cr-postmark");
+
+        postmark.GetAttribute("class").ShouldBe("cr-postmark" + suffix);
+        postmark.GetAttribute("aria-hidden").ShouldBe("true");
+        postmark.TextContent.ShouldBe(ContactTexts.StatusText(status, box == "received"));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void OpenLetter_HasNoPostmark_ShowsTheDeadline_AndNoWireValueIsInAClassOrADataValue()
+    {
+        ListReturns("received", 1, 1, Item(_r1, "Open", Target(_l1, "Found cat"), "received", attached: 1));
+        ListReturns("sent", 1, 1, Item(_r1, "Open", Target(_l1, "Found cat"), "sent"));
+
+        var received = RenderPage().Find($"[data-request='{_r1:D}']");
+        received.QuerySelector(".cr-postmark").ShouldBeNull();
+        received.QuerySelector("[data-deadline]")!.TextContent.ShouldBe("Answer by 4 November 2026, 09:00 UTC");
+        RenderPage("/my/contact-requests?box=sent").Find("[data-deadline]").TextContent.ShouldBe("Expires on 4 November 2026");
+
+        foreach (var status in new[] { "Declined", "Expired", "Cancelled", "NotAccepted" })
+        {
+            var html = Letter(status == "NotAccepted" ? "sent" : "received", status);
+            html.ShouldNotContain($"cr-{status.ToLowerInvariant()}");
+            html.ShouldNotContain($"data-status=\"{status}\"");
+            html.ShouldNotContain("data-deadline");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void Letter_StampShowsThePhotoAndTheTypeWord_NeutralWhenUnavailableOrWithoutPhoto()
+    {
+        var noPhoto = new ContactCardWire { Id = _l1, Title = "Lost dog", Type = "Lost", Available = true };
+        ListReturns("received", 1, 3,
+            Item(_r1, "Open", Target(_l1, "Found cat"), "received", attached: 1),
+            Item(Guid.Parse("22222222-aaaa-4aaa-8aaa-222222222222"), "Open", noPhoto, "received", attached: 1),
+            Item(Guid.Parse("33333333-aaaa-4aaa-8aaa-333333333333"), "Open", Target(_l1, "x", available: false), "received", attached: 1));
+
+        var letters = RenderPage().FindAll("li.cr-letter");
+
+        letters[0].QuerySelector(".cr-stamp img")!.GetAttribute("alt").ShouldBe(string.Empty);
+        letters[0].QuerySelector(".cr-stamp small")!.TextContent.ShouldBe("Found");
+        letters[1].QuerySelector(".cr-stamp img").ShouldBeNull();
+        letters[1].QuerySelector(".cr-stamp .no-photo")!.GetAttribute("aria-hidden").ShouldBe("true");
+        letters[1].QuerySelector(".cr-stamp small")!.TextContent.ShouldBe("Lost");
+        letters[2].QuerySelector(".cr-stamp small").ShouldBeNull();
+        letters[2].QuerySelector(".cr-stamp .no-photo").ShouldNotBeNull();
+        letters[2].QuerySelector("a.cr-title")!.TextContent.ShouldBe("No longer available");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void Letter_LinksAreNamedByTitleAndStatus_AndTheActionsStartWithTheirVisibleWords()
+    {
+        ListReturns("received", 1, 1, Item(_r1, "Open", Target(_l1, "Found cat - Antakalnis"), "received", attached: 1));
+
+        var row = RenderPage().Find($"[data-request='{_r1:D}']");
+
+        var title = row.QuerySelector("a.cr-title")!;
+        var ids = title.GetAttribute("aria-labelledby")!.Split(' ');
+        ids.Length.ShouldBe(2);
+        row.QuerySelector("#" + ids[0])!.GetAttribute("href").ShouldBe(title.GetAttribute("href"));
+        row.QuerySelector("#" + ids[1])!.TextContent.ShouldBe("Waiting for your answer");
+        row.QuerySelector("[data-accept]")!.GetAttribute("aria-label").ShouldBe("Share my e-mail: Found cat - Antakalnis");
+        row.QuerySelector("[data-decline]")!.GetAttribute("aria-label").ShouldBe("Decline: Found cat - Antakalnis");
+        row.QuerySelector(".cr-stamp")!.ParentElement!.GetAttribute("data-request").ShouldBe($"{_r1:D}");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void Page_StandsOnTheBoard_TheHeadingIsOutsideTheNightAndNoViewTransitionNameIsSet()
+    {
+        ListReturns("received", 1, 1, Item(_r1, "Open", Target(_l1, "Found cat"), "received", attached: 1));
+
+        var cut = RenderPage();
+
+        typeof(ListPage).GetCustomAttributes<LayoutAttribute>().ShouldHaveSingleItem().LayoutType.Name.ShouldBe("BleedLayout");
+        cut.Find("div.wrap-wide.my-page > h1.page-title").TextContent.ShouldBe("Contact requests");
+        cut.Find("div.my-page > nav[aria-label='Contact request lists']").ShouldNotBeNull();
+        cut.Find("ul.cr-letters[data-request-list]").ShouldNotBeNull();
+        cut.Markup.ShouldNotContain("view-transition-name");
+        cut.Markup.ShouldNotContain("style=");
+        cut.Find("a[data-box-tab=received]").TextContent.ShouldBe("Received");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void Letter_WithHostileText_IsEncodedInTitleLabelsAndStamp()
+    {
+        var target = new ContactCardWire { Id = _l1, Title = Hostile, Type = "Found", Species = Hostile, AreaText = Hostile, Available = true, ThumbnailPhotoId = Guid.Parse("11111111-1111-4111-8111-111111111111") };
+        ListReturns("received", 1, 1, Item(_r1, "Open", target, "received", attached: 1));
+
+        var cut = RenderPage();
+
+        cut.FindAll("script").ShouldBeEmpty();
+        cut.FindAll("img[onerror]").ShouldBeEmpty();
+        cut.Find("a.cr-title").TextContent.ShouldBe(Hostile);
+        cut.Find("[data-accept]").GetAttribute("aria-label").ShouldBe("Share my e-mail: " + Hostile);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void Empty_IsTheTapedBlockOnTheBoard()
+    {
+        ListReturns("received", 1, 0);
+
+        var empty = RenderPage().Find("div.empty.my-empty.tape");
+
+        empty.QuerySelector("[data-empty]")!.TextContent.ShouldBe("No contact requests yet.");
+        RenderPage().FindAll("ul.cr-letters").ShouldBeEmpty();
     }
 
     [Fact]
