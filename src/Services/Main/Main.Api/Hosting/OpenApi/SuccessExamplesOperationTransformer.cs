@@ -84,7 +84,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                     ("AiSuggestions", "The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)", Author(AiSuggestions(hidden: 3, next: 1))),
                     ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", Author(RevealedTier())),
                     ("ContactStates", "Every card of the author's list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received", Author(ContactStates())),
-                    ("DismissedItems", "The author removed one counterpart: it is listed in dismissedItems (no contact state) so it can be put back; the other numbers do not count it", Author(AiSuggestions(), dismissed: true)));;
+                    ("DismissedItems", "The author removed one counterpart: it is listed in dismissedItems (no contact state) so it can be put back; the other numbers do not count it", Author(AiSuggestions(), dismissed: true))); ;
                 break;
 
             case MatchesEndpoints.ConfirmName:
