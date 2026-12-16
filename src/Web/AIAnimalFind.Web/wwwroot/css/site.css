@@ -6289,10 +6289,9 @@ html.lightbox-open {
   width: 84px;
   height: 84px;
   margin-top: var(--s2);
-  border: 2px solid var(--marigold);
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--marigold);
+  background: var(--marigold);
+  color: var(--ink);
 }
 
 .ac-paw .i {
@@ -6390,8 +6389,13 @@ html.lightbox-open {
   width: 100%;
 }
 
-.ac-gap {
-  margin: var(--s5) 0 var(--s3);
+/* .note h2 is more specific than .ac-gap alone, so the heading keeps its larger gap above only with both classes. */
+.note h2.ac-gap {
+  margin: var(--s6) 0 var(--s3);
+}
+
+.ac-sheet .hint + .button {
+  margin-top: var(--s4);
 }
 
 .ac-calm {
@@ -6501,6 +6505,18 @@ html.lightbox-open {
   margin: 0;
 }
 
+.ac-delete-link a {
+  gap: var(--s2);
+  color: var(--danger-text);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.ac-delete-link .i {
+  width: 17px;
+  height: 17px;
+}
+
 @media (min-width: 36em) {
   .ac-row {
     grid-template-columns: 64px minmax(0, 1fr) 9.5rem;
@@ -6555,15 +6571,6 @@ html.lightbox-open {
 .ac-delete {
   max-width: 60rem;
   margin-top: var(--s4);
-}
-
-.ac-delete .notice {
-  align-items: center;
-}
-
-.ac-delete .notice .i {
-  width: 1.5rem;
-  height: 1.5rem;
 }
 
 .ac-cols {

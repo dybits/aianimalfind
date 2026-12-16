@@ -36,6 +36,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void NoListings_IsKnownAndEmpty()
     {
         var result = AccountOverview.Build(Listings([]), Requests([]), _now);
@@ -49,6 +50,7 @@ public sealed class AccountOverviewTests
     }
 
     [Theory]
+    [Trait("AC", "FEAT-038/US-1")]
     [InlineData(3)]
     [InlineData(20)]
     public void ActiveListings_AllOnThePage_AreCompleteAndCounted(int count)
@@ -62,6 +64,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void FullPageOfActive_WithMoreBehind_IsNotComplete_AndTotalIsNeverTheNumber()
     {
         var result = AccountOverview.Build(Listings(Enumerable.Range(0, 50).Select(_ => Listing(matches: 1)), total: 60), null, _now);
@@ -71,7 +74,33 @@ public sealed class AccountOverviewTests
         result.Matches.Sum.ShouldBe(50);
     }
 
+    [Theory]
+    [Trait("AC", "FEAT-038/US-1")]
+    [InlineData(50, true)]
+    [InlineData(51, false)]
+    public void FiftyActiveListings_AreCompleteOnlyWhenTotalIsFifty(int total, bool complete)
+    {
+        var result = AccountOverview.Build(Listings(Enumerable.Range(0, 50).Select(_ => Listing()), total), null, _now);
+
+        result.OnBoard.ShouldBe(new AccountCount(50, complete));
+        result.Matches!.IsComplete.ShouldBe(complete);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-038/US-1")]
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    public void TwentyOpenRequests_AreCompleteOnlyWhenTotalIsTwenty(int total, bool complete)
+    {
+        var result = AccountOverview.Build(null, Requests(Enumerable.Range(0, 20).Select(_ => Request()), total), _now);
+
+        result.Requests!.Count.ShouldBe(20);
+        result.Requests.IsComplete.ShouldBe(complete);
+        (result.Requests.EarliestDeadline is not null).ShouldBe(complete);
+    }
+
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void EndedItemOnThePage_ProvesTheCountComplete_EvenWhenTotalIsLarger()
     {
         var items = new[] { Listing(), Listing(), Listing("Closed") };
@@ -83,6 +112,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void OnlyClosedListings_AreNoActive()
     {
         var result = AccountOverview.Build(Listings([Listing("Closed"), Listing("Removed")]), null, _now);
@@ -95,6 +125,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Matches_SumOverSeveralListings_SkipsClosedOnes()
     {
         var items = new[] { Listing(matches: 2, title: "First"), Listing(matches: 0), Listing(matches: 3), Listing("Closed", matches: 9) };
@@ -109,6 +140,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Matches_OneListing_CarriesItsId()
     {
         var id = Guid.NewGuid();
@@ -121,6 +153,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Own_IsTheFirstThreeActive_NewestFirst()
     {
         var items = new[] { Listing(age: 5, title: "old"), Listing("Closed", age: 0), Listing(age: 1, title: "new"), Listing(age: 3, title: "mid"), Listing(age: 9, title: "oldest") };
@@ -131,6 +164,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Requests_ZeroAndThreeOpen()
     {
         AccountOverview.Build(null, Requests([]), _now).Requests.ShouldBe(new AccountRequests(0, true, null));
@@ -140,6 +174,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Requests_FullPageWithMoreBehind_IsNotComplete_AndHasNoDeadline()
     {
         var result = AccountOverview.Build(null, Requests(Enumerable.Range(0, 20).Select(_ => Request()), total: 35), _now);
@@ -148,6 +183,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Requests_AnEndedItemOnThePage_ProvesCompleteness()
     {
         var items = new[] { Request(), Request("Accepted"), Request("Expired") };
@@ -160,6 +196,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Requests_OpenPastItsDeadline_CountsAsEnded()
     {
         var items = new[] { Request(expires: _now.AddMinutes(-1)), Request(expires: _now) };
@@ -170,6 +207,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void NullInputs_MeanThePartFailed()
     {
         var result = AccountOverview.Build(null, null, _now);
@@ -184,6 +222,7 @@ public sealed class AccountOverviewTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void NullItems_AreTreatedAsEmpty()
     {
         var result = AccountOverview.Build(new MyListingsWire { Items = null, Total = 0 }, new ContactRequestPageWire { Items = null }, _now);

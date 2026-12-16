@@ -25,8 +25,10 @@ public sealed class ManagePagesDesignTests : WebTestContext
     public ManagePagesDesignTests()
     {
         _main.Setup(m => m.GetEmailPreferencesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
+        _main.Setup(m => m.GetEmailPreferencesForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
         _main.Setup(m => m.GetMyListingsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(new MyListingsWire { Items = [] }));
         _main.Setup(m => m.GetContactRequestsAsync("received", 1, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();

@@ -27,6 +27,7 @@ public sealed class AccountListingsClientTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public async Task GetMyListingsForAccount_SendsTheBearerAndOnePageOfFifty()
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, PageJson);
@@ -42,6 +43,7 @@ public sealed class AccountListingsClientTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public async Task GetMyListingsForAccount_ColdMain_AfterNoticeAfter_EndsWaking()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -63,6 +65,7 @@ public sealed class AccountListingsClientTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public async Task GetMyListingsForAccount_401_IsAFailureResult()
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.Unauthorized);
@@ -74,6 +77,7 @@ public sealed class AccountListingsClientTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public async Task GetMyListingsForAccount_NoToken_FailsWithoutACall()
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, PageJson);
@@ -86,6 +90,7 @@ public sealed class AccountListingsClientTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public async Task AnonymousRead_StillSendsNoToken()
     {
         var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"items":[],"page":1,"pageSize":4,"totalCount":0}""");

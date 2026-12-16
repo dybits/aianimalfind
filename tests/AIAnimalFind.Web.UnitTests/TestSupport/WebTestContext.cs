@@ -50,9 +50,10 @@ public abstract class WebTestContext : BunitContext
         // The account page asks Main for the e-mail choice: on by default, and a test that cares registers its own client.
         var defaultMain = new Mock<IMainApiClient>();
         defaultMain.Setup(m => m.GetEmailPreferencesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
+        defaultMain.Setup(m => m.GetEmailPreferencesForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
         // ... and its other two reads (own listings, received requests): nothing there unless a test registers its own client.
         defaultMain.Setup(m => m.GetMyListingsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(new MyListingsWire { Items = [] }));
-        defaultMain.Setup(m => m.GetContactRequestsAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
+        defaultMain.Setup(m => m.GetReceivedRequestsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
         Services.AddSingleton(defaultMain.Object);
         Services.TryAddSingleton(TimeProvider.System);
         SetGoogle(enabled: false);

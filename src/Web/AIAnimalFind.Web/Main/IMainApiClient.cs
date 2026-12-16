@@ -89,6 +89,12 @@ internal interface IMainApiClient
     /// </summary>
     Task<MainResult<MyListingsWire>> GetMyListingsForAccountAsync(CancellationToken cancellationToken);
 
+    /// <summary><c>GET /api/my/contact-requests?box=received&amp;page=1</c> for the account page (FEAT-038): the same read as <see cref="GetContactRequestsAsync"/> in the cold-start read mode (a sleeping Main answers <c>Waking</c> after <c>NoticeAfter</c>, later views at once).</summary>
+    Task<MainResult<ContactRequestPageWire>> GetReceivedRequestsForAccountAsync(CancellationToken cancellationToken);
+
+    /// <summary><c>GET /api/my/email-preferences</c> for the account page (FEAT-038): the same read as <see cref="GetEmailPreferencesAsync"/> in the cold-start read mode.</summary>
+    Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesForAccountAsync(CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/my/email-preferences</c> (FEAT-025): the signed-in person's e-mail choices.</summary>
     Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesAsync(CancellationToken cancellationToken);
 
@@ -104,7 +110,7 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/my/contact-requests?box=received|sent&amp;page=</c> (FEAT-011): a page of 20, newest first.</summary>
     Task<MainResult<ContactRequestPageWire>> GetContactRequestsAsync(string box, int page, CancellationToken cancellationToken);
 
-    /// <summary><c>GET /api/my/contact-requests/summary</c> (FEAT-011): the number of open requests waiting for the person's answer.</summary>
+    /// <summary><c>GET /api/my/contact-requests/summary</c> (FEAT-011): the number of open requests waiting for the person's answer. Cold-start read mode since FEAT-038: a failure, <c>Waking</c> included, only means "no number".</summary>
     Task<MainResult<ContactSummaryWire>> GetContactSummaryAsync(CancellationToken cancellationToken);
 
     /// <summary><c>GET /api/my/contact-requests/{id}</c> (FEAT-011): the author's or the requester's view; a stranger gets 404.</summary>

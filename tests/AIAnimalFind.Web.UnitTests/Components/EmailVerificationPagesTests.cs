@@ -67,6 +67,7 @@ public sealed class EmailVerificationPagesTests : WebTestContext
     [InlineData("/ACCOUNT/")]
     [InlineData("/account?saved=match-emails")]
     [InlineData("/account#top")]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Banner_OnTheAccountPageItself_IsHidden(string path)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);
@@ -80,6 +81,7 @@ public sealed class EmailVerificationPagesTests : WebTestContext
     [InlineData("/accounts")]
     [InlineData("/my/listings")]
     [InlineData("/")]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Banner_OnEveryOtherPage_IsStillShown(string path)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(path);

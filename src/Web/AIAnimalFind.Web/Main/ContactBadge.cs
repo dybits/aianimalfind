@@ -88,7 +88,9 @@ internal sealed class ContactBadge(IMainApiClient main, ContactBadgeCache cache)
 
         var result = await main.GetContactSummaryAsync(cancellationToken);
         int? count = result.IsSuccess ? Math.Max(0, result.Value.ReceivedOpen) : null;
-        if (sessionId is not null)
+
+        // A sleeping Main is not an answer: nothing is stored, so the next page asks again as soon as Main is up.
+        if (sessionId is not null && !(result.IsSuccess is false && result.Failure.Reason == MainUnavailableReason.Waking))
         {
             cache.Set(sessionId, count);
         }

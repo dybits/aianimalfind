@@ -41,6 +41,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-3")]
     public void ThePage_UsesTheBleedLayout_WhoseBannerStaysOnThisPage()
     {
         var layout = typeof(DeletePage).GetCustomAttributes(typeof(LayoutAttribute), inherit: false).Cast<LayoutAttribute>().Single();
@@ -50,6 +51,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-3")]
     public void Form_State_HasTheBackLink_OneH1_OneSheet_AndTheTwoListsInside()
     {
         var cut = RenderPage();
@@ -63,6 +65,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
         sheet.QuerySelectorAll(".ac-cols .deletion-lists").Length.ShouldBe(2);
         sheet.QuerySelector("form[method=post]").ShouldNotBeNull();
         sheet.QuerySelector("[data-warning]").ShouldNotBeNull();
+        cut.FindAll("[data-warning] svg").ShouldBeEmpty("the notice draws its own icon");
         cut.FindAll("[data-deleted] li svg, [data-kept] li svg").ShouldAllBe(icon => icon.GetAttribute("aria-hidden") == "true");
         cut.FindAll("[data-deleted] li svg").Count.ShouldBe(5);
         cut.FindAll("[data-kept] li svg").Count.ShouldBe(4);
@@ -71,6 +74,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-3")]
     public void BlockedState_IsOneSheet_WithNoForm()
     {
         Info(AccountResult<DeletionInfoWire>.Success(new DeletionInfoWire("Password", "LastAdmin")));
@@ -84,6 +88,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-3")]
     public void UnavailableState_IsOneSheet_WithTheNoticeAndTheCancelLink()
     {
         Info(AccountResult<DeletionInfoWire>.Failed(new AccountFailure(503, null, null, null, null)));
@@ -97,6 +102,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Theory]
+    [Trait("AC", "FEAT-038/US-3")]
     [InlineData(true)]
     [InlineData(false)]
     public void ThePendingForm_OnAPost_IsLastInTheFile_AndOutsideTheSheet(bool blocked)
@@ -119,6 +125,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-3")]
     public void ThePassword_IsNeverEchoedInTheMarkup()
     {
         var cut = RenderPage();
@@ -127,6 +134,7 @@ public sealed class AccountDeleteLayoutTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-3")]
     public void TheLoadMessage_IsEncoded_NotMarkup()
     {
         Info(AccountResult<DeletionInfoWire>.Failed(new AccountFailure(503, null, null, null, null)));

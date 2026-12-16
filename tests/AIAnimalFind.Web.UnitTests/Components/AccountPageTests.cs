@@ -25,7 +25,7 @@ public sealed partial class AccountPageTests : WebTestContext
         Services.AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(_now));
         Listings(Active());
         Requests();
-        _main.Setup(m => m.GetEmailPreferencesAsync(Any)).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
+        _main.Setup(m => m.GetEmailPreferencesForAccountAsync(Any)).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
     }
 
     private static CancellationToken Any => It.IsAny<CancellationToken>();
@@ -55,7 +55,7 @@ public sealed partial class AccountPageTests : WebTestContext
         _main.Setup(m => m.GetMyListingsForAccountAsync(Any)).ReturnsAsync(MainResult<MyListingsWire>.Success(page));
 
     private void Requests(params ContactRequestItemWire[] items) =>
-        _main.Setup(m => m.GetContactRequestsAsync("received", 1, Any)).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [.. items], Page = 1, PageSize = 20, Total = items.Length }));
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(Any)).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [.. items], Page = 1, PageSize = 20, Total = items.Length }));
 
     private IRenderedComponent<AccountPage> Render(ClaimsPrincipal? user = null) =>
         Render<AccountPage>(p => p.AddCascadingValue(State(user ?? VerifiedUser("anna.k@example.com"))).AddCascadingValue(_http));
@@ -67,6 +67,7 @@ public sealed partial class AccountPageTests : WebTestContext
     // ---- the first sheet ----
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void NewPerson_SeesFirstSteps_WithTwoStartLinks_AndWelcomeNotBack()
     {
         Listings();
@@ -83,6 +84,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void NewPerson_Verified_SeesOnlyTheTwoStartRows()
     {
         Listings();
@@ -91,6 +93,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void QuietPerson_SeesTheCalmLineAndTheListWithTheOpenButtons_AndWelcomeBack()
     {
         Listings(Active(4));
@@ -108,6 +111,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Listing_ShowsThePhotoThroughTheProxy_OrThePaw_AndAnOpenLabelWithTheTitle()
     {
         var withPhoto = Guid.NewGuid();
@@ -126,6 +130,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void OneMatchOnOneListing_ShowsTheRowWithALinkToItsMatches()
     {
         var id = Guid.NewGuid();
@@ -145,6 +150,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void SeveralMatches_OnSeveralListings_LinkToMyListings_AndNameTheOthers()
     {
         Listings(Listing(matches: 2, title: "First"), Listing(matches: 1, title: "Second", age: 1), Listing(matches: 1, title: "Third", age: 2));
@@ -158,6 +164,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void ManyListings_MoreThanTheFirstPage_ShowNoMatchNumber_AndFiftyPlus()
     {
         ListingsPage(new MyListingsWire { Items = [.. Enumerable.Range(0, 50).Select(i => Listing(matches: i == 0 ? 1 : 0, age: i))], Page = 1, PageSize = 50, Total = 75 });
@@ -172,6 +179,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Theory]
+    [Trait("AC", "FEAT-038/US-1")]
     [InlineData(1, "1 contact request")]
     [InlineData(3, "3 contact requests")]
     public void OpenRequests_ShowTheRowWithTheEarliestDeadlineAndAnAnswerLink(int count, string title)
@@ -190,9 +198,10 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void ManyRequests_WithMoreBehind_ShowTwentyPlus_AndNoDeadline()
     {
-        _main.Setup(m => m.GetContactRequestsAsync("received", 1, Any)).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(Any)).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(
             new ContactRequestPageWire { Items = [.. Enumerable.Range(0, 20).Select(_ => Request())], Page = 1, PageSize = 20, Total = 31 }));
 
         var cut = Render();
@@ -205,6 +214,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void OnlyClosedListings_SayThereIsNoActiveListing_AndOfferBothLinks()
     {
         Listings(Listing("Closed"), Listing("Removed"));
@@ -220,6 +230,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void UnverifiedPerson_WithListings_SeesTheVerifyRowFirst_AndTheStatusLinksToVerification()
     {
         Listings(Active(2));
@@ -236,6 +247,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void VerifiedPerson_SeesTheVerifiedPill_AsALinkToo_AndNoVerifyRow()
     {
         var cut = Render();
@@ -247,6 +259,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Moderator_AndAdmin_SeeTheSamePage()
     {
         var plain = Anonymise(Render(VerifiedUser()).Markup);
@@ -265,6 +278,7 @@ public sealed partial class AccountPageTests : WebTestContext
     // ---- parts that fail ----
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void ListingsFailing_Alone_ShowsOneNoticeAndDashes_ButKeepsTheRequestRow()
     {
         _main.Setup(m => m.GetMyListingsForAccountAsync(Any)).ReturnsAsync(Fails<MyListingsWire>());
@@ -282,6 +296,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void ListingsWaking_ShowsTheWakingNotice_NotTheOtherText()
     {
         _main.Setup(m => m.GetMyListingsForAccountAsync(Any)).ReturnsAsync(Fails<MyListingsWire>(MainUnavailableReason.Waking));
@@ -293,10 +308,11 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void RequestsFailing_Alone_SayTheContactIsUnavailable_AndKeepTheListingsWithoutTheCalmLine()
     {
         Requests();
-        _main.Setup(m => m.GetContactRequestsAsync("received", 1, Any)).ReturnsAsync(Fails<ContactRequestPageWire>());
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(Any)).ReturnsAsync(Fails<ContactRequestPageWire>());
 
         var cut = Render();
 
@@ -309,11 +325,12 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void AllFailing_ShowsOneNotice_AndTheSettingsSentence_AndStillTheDeleteLink()
     {
         _main.Setup(m => m.GetMyListingsForAccountAsync(Any)).ReturnsAsync(Fails<MyListingsWire>(status: 401));
-        _main.Setup(m => m.GetContactRequestsAsync("received", 1, Any)).ReturnsAsync(Fails<ContactRequestPageWire>());
-        _main.Setup(m => m.GetEmailPreferencesAsync(Any)).ReturnsAsync(Fails<EmailPreferencesWire>());
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(Any)).ReturnsAsync(Fails<ContactRequestPageWire>());
+        _main.Setup(m => m.GetEmailPreferencesForAccountAsync(Any)).ReturnsAsync(Fails<EmailPreferencesWire>());
 
         var cut = Render();
 
@@ -324,9 +341,50 @@ public sealed partial class AccountPageTests : WebTestContext
         _http.Response.StatusCode.ShouldBe(200);
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
+    public void FullPageOfActive_WithMoreBehind_DoesNotSayNothingIsWaiting()
+    {
+        ListingsPage(new MyListingsWire { Items = [.. Enumerable.Range(0, 50).Select(i => Listing(age: i))], Page = 1, PageSize = 50, Total = 51 });
+
+        var cut = Render();
+
+        cut.FindAll("[data-account-calm]").ShouldBeEmpty();
+        Text(cut, "[data-account-on-board]").ShouldBe("50+");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-038/US-2")]
+    public void TheDeleteLink_HasATrashIcon_OneLink_SameTextAndHook()
+    {
+        var links = Render().FindAll("a[data-delete-account]");
+
+        links.Count.ShouldBe(1);
+        links[0].TextContent.Trim().ShouldBe("Delete my account");
+        links[0].QuerySelectorAll("svg[aria-hidden=true]").Length.ShouldBe(1);
+        links[0].QuerySelector("use")!.GetAttribute("href").ShouldEndWith("#i-trash");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
+    public void TheStyleSheet_PawIsMarigoldWithInk_GapHeadingBeatsNoteH2_AndSaveHasAGap()
+    {
+        var css = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var account = css[css.IndexOf("/* FEAT-038: the account page", StringComparison.Ordinal)..];
+
+        account.ShouldContain(".ac-paw {\n  display: grid;\n  place-items: center;\n  width: 84px;\n  height: 84px;\n  margin-top: var(--s2);\n  border-radius: 50%;\n  background: var(--marigold);\n  color: var(--ink);");
+        account.ShouldContain(".note h2.ac-gap {\n  margin: var(--s6) 0 var(--s3);");
+        account.ShouldContain(".ac-sheet .hint + .button {\n  margin-top: var(--s4);");
+        account.ShouldContain(".ac-delete-link a {");
+        account.ShouldContain("color: var(--danger-text);");
+    }
+
+    // ---- the cold start ----
+
     // ---- calls ----
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void TheThreeCalls_StartBeforeAnyFinishes()
     {
         var listings = new TaskCompletionSource<MainResult<MyListingsWire>>();
@@ -334,8 +392,8 @@ public sealed partial class AccountPageTests : WebTestContext
         var prefs = new TaskCompletionSource<MainResult<EmailPreferencesWire>>();
         var started = 0;
         _main.Setup(m => m.GetMyListingsForAccountAsync(Any)).Returns(() => { started++; return listings.Task; });
-        _main.Setup(m => m.GetContactRequestsAsync("received", 1, Any)).Returns(() => { started++; return requests.Task; });
-        _main.Setup(m => m.GetEmailPreferencesAsync(Any)).Returns(() => { started++; return prefs.Task; });
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(Any)).Returns(() => { started++; return requests.Task; });
+        _main.Setup(m => m.GetEmailPreferencesForAccountAsync(Any)).Returns(() => { started++; return prefs.Task; });
 
         var cut = Render();
 
@@ -347,6 +405,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void ThePage_NeverAsksForMatchesOrTheSummary_SoNothingIsMarkedAsSeen()
     {
         Listings(Listing(matches: 2));
@@ -362,6 +421,7 @@ public sealed partial class AccountPageTests : WebTestContext
     // ---- markup ----
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void HostileTitleAndEmail_AreEncoded_InTextAndInTheAriaLabel()
     {
         var title = "<img src=x onerror=alert(1)>\"'";
@@ -379,6 +439,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void Markup_HasOneH1_OneH2PerSheet_DecorationHidden_NoInlineStyleNoViewTransition()
     {
         Listings(Listing(matches: 1));
@@ -396,6 +457,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void TheNumbers_AreLinksOfAtLeastTheTwoTargets_AndTheCardIsBeforeTheSheets()
     {
         var cut = Render();
@@ -407,6 +469,7 @@ public sealed partial class AccountPageTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-2")]
     public void TheSettingsSheet_KeepsItsHooks()
     {
         var cut = Render();
@@ -421,6 +484,7 @@ public sealed partial class AccountPageTests : WebTestContext
     // ---- the style sheet ----
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
     public void TheStyleSheet_DrawsTheSwitchOnlyWhenColoursAreKept_AndHasNoUrlOrViewTransition()
     {
         var css = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);

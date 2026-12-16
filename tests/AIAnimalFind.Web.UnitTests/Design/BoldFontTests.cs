@@ -16,6 +16,7 @@ public sealed partial class BoldFontTests
     private static List<string> Faces() => [.. FacePattern().Matches(Css()).Select(match => match.Value)];
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-4")]
     public void TheOldBoldFile_IsGone_AndNamedNowhere()
     {
         File.Exists(Fonts("rubik-700.woff")).ShouldBeFalse();
@@ -27,6 +28,7 @@ public sealed partial class BoldFontTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-4")]
     public void ThreeFaces_SayWeight700_AndEachHasAUnicodeRange_AndNoUrlLeavesTheSite()
     {
         var bold = Faces().Where(face => face.Contains("font-weight: 700", StringComparison.Ordinal)).ToList();
@@ -42,6 +44,7 @@ public sealed partial class BoldFontTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-4")]
     public void TheFontFiles_AreNotEmpty_AndAreWoff2()
     {
         foreach (var file in _files)
@@ -53,6 +56,7 @@ public sealed partial class BoldFontTests
     }
 
     [Theory]
+    [Trait("AC", "FEAT-038/US-4")]
     [InlineData("ĄČĘĖĮŠŲŪŽ ąčęėįšųūž")]
     [InlineData("АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ абвгдежзийклмнопрстуфхцчшщъыьэюя")]
     [InlineData("Ёё Іі Ўў Єє Її Ґґ")]
