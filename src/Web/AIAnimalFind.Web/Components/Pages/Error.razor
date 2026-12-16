@@ -2,20 +2,19 @@
 @using AIAnimalFind.Web.Auth
 @using Microsoft.AspNetCore.Diagnostics
 @attribute [AllowAnonymous]
+@layout NotFoundLayout
 @* Public on purpose: the exception handler re-executes the failed request here, signed in or not. *@
 @inject ILogger<Error> Logger
 
-<PageTitle>Something went wrong</PageTitle>
+<PageTitle>@UiText.SomethingWentWrong</PageTitle>
 
-<h1>Something went wrong</h1>
-<p>@UiText.UnexpectedError</p>
-<p><a href="@ReloadTarget">Reload</a></p>
+<LostScene Kind="LostScene.LostKind.Error" RetryPath="@_retryPath" />
 
 @code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private string ReloadTarget { get; set; } = "/";
+    private string? _retryPath;
 
     protected override void OnInitialized()
     {
@@ -27,9 +26,7 @@
         // The id is logged for support; the page itself never shows it, an exception text or a stack trace (US-7/S2).
         WebLog.UnexpectedErrorShown(Logger, HttpContext.TraceIdentifier);
 
-        // Back to the page that failed, but only when that is a safe in-app path.
-        var original = HttpContext.Features.Get<IExceptionHandlerPathFeature>();
-        var path = original is null ? null : $"{original.Path}{HttpContext.Request.QueryString}";
-        ReloadTarget = ReturnUrlPolicy.IsAllowed(path) ? path! : "/";
+        // "Try again" goes back to the page that failed, only when that is a safe in-app GET path (never its query).
+        _retryPath = LostScene.SafeRetryPath(HttpContext);
     }
 }

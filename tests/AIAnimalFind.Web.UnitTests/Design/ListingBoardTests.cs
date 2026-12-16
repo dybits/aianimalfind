@@ -257,14 +257,15 @@ public sealed class ListingBoardTests : WebTestContext
         cut.FindAll(".night-sky").Count.ShouldBe(1);
         cut.FindAll(".listing-shell").Count.ShouldBe(night ? 1 : 0);
         cut.FindAll(".night.night-wide").Count.ShouldBe(night ? 1 : 0);
+        cut.FindAll("main.page-bleed").Count.ShouldBe(1);
         cut.FindAll("header.site-header").Count.ShouldBe(1);
         cut.FindAll("main").Count.ShouldBe(1);
         cut.FindAll("#body").Count.ShouldBe(1);
         if (night)
         {
-            // The listing address shows the same night header, the Back button and a sheet.
+            // The listing address shows the same night header and the Back button.
             cut.Find("a.link-back").TextContent.ShouldBe("Back to listings");
-            cut.Find("main .bleed-sheet #body").ShouldNotBeNull();
+            cut.Find("main #body").ShouldNotBeNull();
         }
         (typeof(AIAnimalFind.Web.Components.Pages.NotFound).GetCustomAttribute<LayoutAttribute>()!.LayoutType).ShouldBe(typeof(NotFoundLayout));
     }

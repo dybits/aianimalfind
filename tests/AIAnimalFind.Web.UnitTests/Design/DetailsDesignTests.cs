@@ -301,7 +301,7 @@ public sealed partial class DetailsDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S4")]
-    public void States_Gone_IsASheetWithTheOneH1AndAButton()
+    public void States_Gone_IsTheCatSceneWithTheOneH1AndTwoButtons()
     {
         _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(MainResult<ListingDetailsWire>.Failed(new MainFailure(410, null, MainFailure.NoFieldErrors, null, null, null)));
@@ -310,9 +310,9 @@ public sealed partial class DetailsDesignTests : WebTestContext
         var cut = Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http).AddCascadingValue(State(Anonymous())));
 
         cut.FindAll("h1").Count.ShouldBe(1);
-        cut.Find(".bleed-sheet .empty h1").TextContent.ShouldBe(UiText.ListingNoLongerActive);
-        cut.Find(".bleed-sheet a.button").GetAttribute("href").ShouldBe("/");
-        cut.Find(".bleed-sheet a.button").TextContent.ShouldBe("Go to the home page");
+        cut.Find(".lost-stage h1").TextContent.ShouldBe(UiText.ListingNoLongerActive);
+        cut.Find(".lost-stage p").TextContent.ShouldBe(UiText.ListingGoneLead);
+        cut.FindAll(".lost-btns a.button").Select(a => (a.GetAttribute("href"), a.TextContent)).ShouldBe([("/listings", "Browse listings"), ("/", "Go to the home page")]);
     }
 
     [Theory]

@@ -83,7 +83,7 @@ public sealed class FoundationTests : WebTestContext
 
         css.ShouldContain(".night {");
         css.ShouldContain("--cx: max(0px, (100vw - 76rem) / 2);");
-        css.ShouldNotContain("(100vw - 92rem)");
+        css.ShouldNotContain("--cx: max(0px, (100vw - 92rem)");
         css.ShouldContain(".board-grid {");
         css.ShouldContain("grid-template-columns: minmax(0, 30fr) minmax(0, 31fr) 23rem;");
         css.ShouldContain("background: rgba(255, 246, 214, .86);");

@@ -3,29 +3,21 @@
 @using Microsoft.AspNetCore.Diagnostics
 
 @* The layout of the generic "not found" page. It is the normal sheet layout, except when the status code pages re-executed it for the page of a listing: that page has the
-   night header in every state (FEAT-035, US-6), so a re-executed answer for /listings/{guid} gets it too. Every other address gets the normal sheet layout (night header too since slice 6). *@
+   night header in every state (FEAT-035, US-6), so a re-executed answer for /listings/{guid} gets it too. Every other address gets the small city with an empty strip. The scene itself is LostScene. *@
 @if (ForListing)
 {
-    <ListingLayout Body="Sheet" />
+    <ListingLayout Body="Body" />
 }
 else
 {
-    <MainLayout Body="Body" />
+    <BleedLayout Body="Body" />
 }
 
 @code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    // The generic page on the board of a listing page stands on a sheet, as the other states of that page do.
-    private RenderFragment Sheet => builder =>
-    {
-        builder.OpenElement(0, "div");
-        builder.AddAttribute(1, "class", "bleed-sheet");
-        builder.AddContent(2, Body);
-        builder.CloseElement();
-    };
-
     private bool ForListing =>
-        HttpContext?.Features.Get<IStatusCodeReExecuteFeature>() is { OriginalPath: { } original } && ListingPaths.IsDetails(new PathString(original));
+        (HttpContext?.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? HttpContext?.Features.Get<IExceptionHandlerPathFeature>()?.Path) is { } original
+        && ListingPaths.IsDetails(new PathString(original));
 }

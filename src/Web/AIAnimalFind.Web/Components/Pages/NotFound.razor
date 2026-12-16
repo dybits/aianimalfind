@@ -2,24 +2,29 @@
 @using AIAnimalFind.Web.Auth
 @attribute [AllowAnonymous]
 @layout NotFoundLayout
-@* Public on purpose: the status code pages re-execute here for any empty error response. *@
+@* Public on purpose: the status code pages re-execute here for any empty error response. Only a 404 is really "not found"; a 410 is "no longer active"; anything else is a failure. *@
 
-<PageTitle>@Heading</PageTitle>
+<PageTitle>@Title</PageTitle>
 
-<h1>@Heading</h1>
-@if (!IsNotFound)
-{
-    <p>@UiText.ReloadAndTryAgain</p>
-}
-
-<p><a href="/">Go to the home page</a></p>
+<LostScene Kind="Kind" RetryPath="@RetryPath" />
 
 @code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    // The status code pages re-execute this page for every empty error response; only a 404 is really "not found".
-    private bool IsNotFound => HttpContext is null || HttpContext.Response.StatusCode == StatusCodes.Status404NotFound || HttpContext.Response.StatusCode == StatusCodes.Status200OK;
+    private LostScene.LostKind Kind => HttpContext?.Response.StatusCode switch
+    {
+        null or StatusCodes.Status404NotFound or StatusCodes.Status200OK => LostScene.LostKind.NotFound,
+        StatusCodes.Status410Gone => LostScene.LostKind.Gone,
+        _ => LostScene.LostKind.Error,
+    };
 
-    private string Heading => IsNotFound ? UiText.PageNotFound : "Something went wrong";
+    private string? RetryPath => Kind == LostScene.LostKind.Error ? LostScene.SafeRetryPath(HttpContext) : null;
+
+    private string Title => Kind switch
+    {
+        LostScene.LostKind.NotFound => UiText.PageNotFound,
+        LostScene.LostKind.Gone => UiText.ListingNoLongerActive,
+        _ => UiText.SomethingWentWrong,
+    };
 }

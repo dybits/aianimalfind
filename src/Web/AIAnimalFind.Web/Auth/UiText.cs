@@ -552,6 +552,14 @@ internal static class UiText
     public const string ShowLessDescription = "Show less";
     public const string OwnerNoDescriptionHint = "No description yet. Add marks, habits or what the animal was wearing. It helps people recognise it and helps to find matches.";
     public const string DescriptionCutNotice = "Your text was too long, so the end was cut off at 2000 characters.";
+    // FEAT-035, slice 8: the page of the cat under the lamp (not found, no longer active, something went wrong).
+    public const string NotFoundLead = "We looked everywhere, but this page has run away. The address may be wrong or old.";
+    public const string ListingGoneLead = "The pet may already be home. Have a look at the other listings.";
+    public const string SomethingWentWrong = "Something went wrong";
+    public const string SomethingWentWrongLead = "It is not you, it is us. Please try again in a moment.";
+    public const string BrowseListingsButton = "Browse listings";
+    public const string GoToHomePage = "Go to the home page";
+    public const string TryAgain = "Try again";
     public const string NearbyBrowseAll = "Browse all";
     /// <summary>"98% match": the accessible name of the percentage ring.</summary>
     public static string MatchRingLabel(int percent) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{percent}% match");

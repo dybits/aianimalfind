@@ -1,3 +1,4 @@
+using AIAnimalFind.Web.Auth;
 using AIAnimalFind.Web.Components.Pages;
 using Bunit;
 using Microsoft.AspNetCore.Diagnostics;
@@ -32,6 +33,7 @@ public sealed class ErrorPagesTests : BunitContext
     {
         var context = new DefaultHttpContext { TraceIdentifier = "0HNEVERSHOWN:00000001" };
         context.Response.StatusCode = status;
+        context.Request.Method = "GET";
         if (query is not null)
         {
             context.Request.QueryString = new QueryString(query);
@@ -56,9 +58,9 @@ public sealed class ErrorPagesTests : BunitContext
 
         cut.FindAll("h1").Count.ShouldBe(1);
         cut.Find("h1").TextContent.ShouldBe("Something went wrong");
-        cut.Markup.ShouldContain("Something went wrong. Please reload the page.");
-        cut.Find("a").GetAttribute("href").ShouldBe("/account");
-        cut.Find("a").TextContent.ShouldBe("Reload");
+        cut.Markup.ShouldContain(UiText.SomethingWentWrongLead);
+        cut.Find("a[data-try-again]").GetAttribute("href").ShouldBe("/account");
+        cut.Find("a[data-try-again]").TextContent.ShouldBe("Try again");
         cut.Markup.ShouldNotContain("SECRET");
         cut.Markup.ShouldNotContain("0HNEVERSHOWN");
         cut.Markup.ShouldNotContain("InvalidOperation");
@@ -81,24 +83,32 @@ public sealed class ErrorPagesTests : BunitContext
 
     [Theory]
     [Trait("AC", "FEAT-004/US-7/S4")]
-    [InlineData("/login", "/")]
-    [InlineData("//evil.example", "/")]
-    [InlineData("https://evil.example", "/")]
+    [InlineData("/login", null)]
+    [InlineData("//evil.example", null)]
+    [InlineData("https://evil.example", null)]
+    [InlineData("/verify-email", null)]
+    [InlineData("/not-found", null)]
     [InlineData("/admin", "/admin")]
-    public void Error_ReloadLink_OnlyPointsToSafeInAppPaths(string failedPath, string expected)
+    public void Error_TryAgainLink_OnlyPointsToSafeInAppPaths(string failedPath, string? expected)
     {
         var cut = Render<Error>(parameters => parameters.AddCascadingValue(Http(failedPath)));
 
-        cut.Find("a").GetAttribute("href").ShouldBe(expected);
+        cut.FindAll("a[data-try-again]").SingleOrDefault()?.GetAttribute("href").ShouldBe(expected);
+        (cut.FindAll("a[data-try-again]").Count == 1).ShouldBe(expected is not null);
+        cut.Find("a:not([data-try-again])").GetAttribute("href").ShouldBe("/");
     }
 
     [Fact]
     [Trait("AC", "FEAT-004/US-7/S4")]
-    public void Error_ReloadLink_KeepsTheQueryOfTheFailedRequest()
+    public void Error_TryAgainLink_NeverCarriesTheQuery_AndIsLeftOutForAPost()
     {
-        var cut = Render<Error>(parameters => parameters.AddCascadingValue(Http("/admin", query: "?x=1")));
+        var withQuery = Render<Error>(parameters => parameters.AddCascadingValue(Http("/admin", query: "?token=SECRET")));
+        withQuery.Find("a[data-try-again]").GetAttribute("href").ShouldBe("/admin");
+        withQuery.Markup.ShouldNotContain("SECRET");
 
-        cut.Find("a").GetAttribute("href").ShouldBe("/admin?x=1");
+        var post = Http("/admin");
+        post.Request.Method = "POST";
+        Render<Error>(parameters => parameters.AddCascadingValue(post)).FindAll("a[data-try-again]").ShouldBeEmpty();
     }
 
     [Fact]
@@ -107,6 +117,7 @@ public sealed class ErrorPagesTests : BunitContext
     {
         Render<Error>(parameters => parameters.AddCascadingValue(Http())).Find("a").GetAttribute("href").ShouldBe("/");
         Render<Error>().Find("a").GetAttribute("href").ShouldBe("/");
+        Render<Error>().FindAll("a[data-try-again]").ShouldBeEmpty();
         _logger.Collector.GetSnapshot().Count.ShouldBe(1);
     }
 
@@ -128,8 +139,8 @@ public sealed class ErrorPagesTests : BunitContext
 
         cut.FindAll("h1").Count.ShouldBe(1);
         cut.Find("h1").TextContent.ShouldBe("Page not found");
-        cut.Markup.ShouldNotContain("reload");
-        cut.Find("a").GetAttribute("href").ShouldBe("/");
+        cut.Find("p").TextContent.ShouldBe(UiText.NotFoundLead);
+        cut.FindAll("a").Select(a => a.GetAttribute("href")).ShouldBe(["/listings", "/"]);
     }
 
     [Fact]
@@ -149,7 +160,7 @@ public sealed class ErrorPagesTests : BunitContext
         var cut = Render<NotFound>(parameters => parameters.AddCascadingValue(Http(status: status)));
 
         cut.Find("h1").TextContent.ShouldBe("Something went wrong");
-        cut.Markup.ShouldContain("Something went wrong. Please reload the page and try again.");
+        cut.Markup.ShouldContain(UiText.SomethingWentWrongLead);
         cut.Markup.ShouldNotContain("Page not found");
     }
 }

@@ -5186,3 +5186,95 @@ body > main.page-bleed:not(:has(*)) {
   flex: 0 0 auto;
   padding-bottom: 0;
 }
+
+/* FEAT-035, slice 8: the cat under the lamp, the page for "not found", "no longer active" and "something went wrong". */
+
+.lost-stage {
+  --h: 40rem;
+  --ground: calc(var(--h)*.11);
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  min-height: 38rem;
+  overflow: hidden;
+  color: var(--on-ink);
+  background: url("../img/cat-lamp.svg") right max(4vw,(100vw - 92rem)/2) bottom 0/auto var(--h) no-repeat,linear-gradient(#13100c,#13100c) 0 100%/100% var(--ground) no-repeat,linear-gradient(#2a2319,#5a4522);
+}
+
+.lost-in {
+  width: 100%;
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: var(--s8) var(--s6) calc(var(--ground) + 64px + var(--s6));
+}
+
+.lost-in h1 {
+  max-width: min(38rem, 46vw);
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  line-height: 1.05;
+  color: var(--on-ink);
+  text-wrap: balance;
+}
+
+.lost-in p {
+  max-width: 26rem;
+  margin: var(--s4) 0 var(--s5);
+  font-size: var(--t-md);
+}
+
+.lost-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+.lost-btns .button {
+  margin: 0;
+}
+
+.lost-btns .gold {
+  background: var(--marigold);
+  color: var(--ink);
+  border-color: var(--marigold);
+}
+
+.lost-btns .ghost {
+  background: rgba(25, 22, 18, .75);
+  color: var(--on-ink);
+  border: 2px solid var(--on-ink-muted);
+  box-shadow: none;
+}
+
+/* The footer roofs stand on the last 64 px: the ground is that much higher, so they never cover the paws. */
+
+.lost-stage {
+  background-position: right max(4vw, (100vw - 92rem)/2) bottom 64px, 0 100%, 0 0;
+  background-size: auto var(--h), 100% calc(var(--ground) + 64px), auto;
+}
+
+@media (max-width: 60em) {
+  .lost-stage {
+    --h: 25rem;
+    background-position: calc(50% + 11px) calc(100% - 64px), 0 100%, 0 0;
+  }
+
+  .lost-in {
+    padding: var(--s6) var(--s4) calc(var(--h) + 64px);
+  }
+
+  .lost-in h1 {
+    max-width: none;
+    font-size: clamp(2rem, 8vw, 3rem);
+  }
+}
+
+.lost-stage :focus-visible {
+  outline-color: var(--focus-on-ink);
+}
+
+main.page-bleed:has(.lost-stage) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
