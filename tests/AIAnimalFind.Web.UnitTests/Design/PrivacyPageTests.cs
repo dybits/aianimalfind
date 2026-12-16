@@ -431,7 +431,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-025/US-5")]
     public void AiSection_NoLongerSaysNobodyIsContacted_AndPointsToTheEmails()
     {
-        var text = Collapse(string.Join(" ", Kid(Page(), "" + AiHeading + "", 1).QuerySelectorAll("li").Select(li => li.TextContent)));
+        var text = Collapse(string.Join(" ", Kid(Page(), AiHeading, 1).QuerySelectorAll("li").Select(li => li.TextContent)));
 
         text.ShouldNotContain("nobody is contacted automatically");
         text.ShouldContain("Nothing is changed automatically; for very likely matches each listing owner gets a notice by e-mail about their own listing (see \"E-mails we send\"), and nobody is told who the other person is.");

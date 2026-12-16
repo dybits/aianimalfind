@@ -97,7 +97,7 @@ else if (_detail is not null)
                     }
                     else
                     {
-                        <p class="cr-note" data-waiting>@ContactTexts.RequesterWaiting(_detail.Target?.Type)</p>
+                        <p class="cr-note" data-waiting>@(_detail.IsMatchConfirmation ? ContactTexts.RequesterWaitingShort(_detail.Target?.Type) : ContactTexts.RequesterWaiting(_detail.Target?.Type))</p>
                     }
                 }
 

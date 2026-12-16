@@ -48,6 +48,18 @@ public sealed partial class ContactPrivacyStylesTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-037/US-1")]
+    public void Stamp_PerforationTilesRoundSoAllFourEdgesAreSymmetrical_AndAnEmptyStampIsCentred()
+    {
+        BodyOf(".cr-stamp-paper").ShouldContain("0 0 / 10px 10px round;");
+        BodyOf(".cr-stamp-paper .no-photo").ShouldNotContain("display: block");
+        BodyOf(".cr-text").ShouldContain("align-self: stretch;");
+        BodyOf(".cr-gone .card-photo").ShouldContain("border-radius: var(--r-lg) var(--r-lg) 0 0;");
+        FeatureCss().ShouldContain("align-items: start;");
+        BodyOf(".cr-pair .cr-paw").ShouldContain("align-self: center;");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-037/US-2")]
     public void RequestPage_UsesTheAgreedPairWidths_AndTheDecisionBlockScrollsBelowTheHeader()
     {

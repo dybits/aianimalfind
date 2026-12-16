@@ -5749,6 +5749,7 @@ html.lightbox-open {
 }
 
 .cr-text {
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -5798,7 +5799,7 @@ html.lightbox-open {
 }
 
 .cr-stamp-paper {
-  --cr-perforation: linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 50%, transparent 2.8px, #000 3.2px) -5px -5px / 10px 10px;
+  --cr-perforation: linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 50%, transparent 2.8px, #000 3.2px) 0 0 / 10px 10px round;
   display: block;
   padding: 9px;
   background: #ecdcb4;
@@ -5806,13 +5807,17 @@ html.lightbox-open {
   mask: var(--cr-perforation);
 }
 
-.cr-stamp-paper img,
-.cr-stamp-paper .no-photo {
+.cr-stamp-paper img {
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  min-height: 0;
   object-fit: cover;
+}
+
+.cr-stamp-paper .no-photo {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
 }
 
 .cr-stamp-paper .no-photo .i {
@@ -5942,6 +5947,10 @@ html.lightbox-open {
   overflow-wrap: anywhere;
 }
 
+.cr-gone .card-photo {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+
 .cr-poster .card-photo img {
   object-position: 50% 22%;
 }
@@ -6006,7 +6015,7 @@ html.lightbox-open {
 @media (min-width: 48em) {
   .cr-pair-one {
     grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     max-width: 56rem;
   }
 }
@@ -6014,7 +6023,11 @@ html.lightbox-open {
 @media (min-width: 60em) {
   .cr-pair-many {
     grid-template-columns: 17rem 72px minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
+  }
+
+  .cr-pair .cr-paw {
+    align-self: center;
   }
 }
 
