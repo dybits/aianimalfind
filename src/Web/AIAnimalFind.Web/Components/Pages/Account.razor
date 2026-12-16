@@ -1,52 +1,212 @@
 @page "/account"
+@using System.Globalization
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Account
+@using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
+@layout BleedLayout
 @attribute [Authorize]
-@* Protected placeholder: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. *@
+@* The account page (FEAT-038), the first page after sign-in: the tag card, the first sheet (what waits for the person) and the match e-mail setting.
+   Protected: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. Three calls run in parallel (own listings,
+   received requests, e-mail choice); each part may fail alone and the page is always a 200. A 401 from Main is not a redirect here: otherwise a person
+   whose data is already erased in Main could never reach "Delete my account". The page never asks for the matches of a listing, so it marks nothing
+   as seen. *@
 @inject IMainApiClient MainApi
+@inject TimeProvider Time
 
 <PageTitle>Your account</PageTitle>
 
-<h1>Welcome, @_email</h1>
+<div class="wrap-wide my-page ac-desk">
+    <PetTag Email="@_email" Verified="_verified" Returning="_overview.HasAny" OnBoard="@OnBoardText" ToAnswer="@ToAnswerText" />
 
-<ul class="link-tiles">
-    <li><a href="/listings/new"><Icon Name="plus" />New listing<Icon Name="chev-right" /></a></li>
-    <li><a href="/my/listings"><Icon Name="paw" />My listings<Icon Name="chev-right" /></a></li>
-    <li><a href="/my/contact-requests"><Icon Name="inbox" />Contact requests<Icon Name="chev-right" /></a></li>
-    <li><a href="/account/email-verification"><Icon Name="mail" />E-mail verification<Icon Name="chev-right" /></a></li>
-</ul>
+    <div class="ac-right">
+        <section class="note tape ac-sheet" aria-labelledby="ac-first-heading" data-account-sheet>
+            <h2 id="ac-first-heading">@FirstTitle</h2>
 
-<section class="match-emails" aria-labelledby="match-emails-heading" data-match-emails>
-    <h2 id="match-emails-heading">@MatchEmailTexts.Heading</h2>
+            @if (_listingsFailed)
+            {
+                if (_waking)
+                {
+                    <WakingNotice />
+                }
+                else
+                {
+                    <p class="notice notice-error" role="status" data-listings-unavailable>@UiText.ListingsUnavailable</p>
+                }
+            }
+            else if (_requestsFailed)
+            {
+                <p class="notice notice-error" role="status" data-requests-unavailable>@ContactTexts.ContactUnavailable</p>
+            }
 
-    @if (MatchEmailTexts.NoticeFor(Saved) is { } notice)
-    {
-        <p class="notice@(Saved == MatchEmailTexts.FailedName ? " notice-error" : string.Empty)" role="status" data-saved>@notice</p>
-    }
+            @if (HasRows)
+            {
+                <ul class="ac-list" data-account-rows>
+                    @if (!_verified)
+                    {
+                        <li class="ac-row ac-hot" data-row="verify">
+                            <span class="ac-ci"><Icon Name="mail" /></span>
+                            <div>
+                                <strong>@UiText.AccountVerifyTitle</strong>
+                                <p>@UiText.AccountVerifyText</p>
+                            </div>
+                            <a class="button accent ac-act" href="/account/email-verification">@UiText.AccountVerifyAction</a>
+                        </li>
+                    }
 
-    @if (_preferences is null)
-    {
-        <p class="hint" data-settings-unavailable>@MatchEmailTexts.Unavailable</p>
-    }
-    else
-    {
-        <form method="post" action="@MatchEmailTexts.SavePath" data-submit-once>
-            <AntiforgeryToken />
-            <div class="field checkbox-field">
-                <input type="checkbox" id="ai-match-emails" name="aiMatchEmails" value="true" checked="@_preferences.AiMatchEmails" aria-describedby="ai-match-emails-help" data-ai-match-emails />
-                <label for="ai-match-emails">@MatchEmailTexts.AiLabel</label>
-            </div>
-            <p class="hint" id="ai-match-emails-help" data-ai-match-help>@MatchEmailTexts.AiHelp</p>
-            <button type="submit" class="button" data-save-match-emails>@MatchEmailTexts.Save</button>
-        </form>
-    }
-</section>
+                    @if (_overview.Matches is { Sum: > 0 } matches)
+                    {
+                        <li class="ac-row ac-hot" data-row="matches">
+                            <span class="ac-ci"><Icon Name="paw" /></span>
+                            @if (matches is { IsComplete: true, SingleListingId: { } single })
+                            {
+                                <div>
+                                    <strong>@UiText.AccountMatchesTitle(matches.Sum)</strong>
+                                    <p>@matches.FirstTitle</p>
+                                </div>
+                                <a class="button accent ac-act" href="@ListingPaths.Matches(single)" aria-label="@($"{UiText.AccountSeeMatch}: {matches.FirstTitle}")">@UiText.AccountSeeMatch</a>
+                            }
+                            else if (matches.IsComplete)
+                            {
+                                <div>
+                                    <strong>@UiText.AccountMatchesTitle(matches.Sum)</strong>
+                                    <p>@UiText.AccountMatchesWho(matches.FirstTitle, matches.ListingsWithMatches)</p>
+                                </div>
+                                <a class="button accent ac-act" href="/my/listings">@UiText.AccountSeeListings</a>
+                            }
+                            else
+                            {
+                                <div>
+                                    <strong>@UiText.AccountMatchesUnknownTitle</strong>
+                                    <p>@matches.FirstTitle</p>
+                                </div>
+                                <a class="button accent ac-act" href="/my/listings">@UiText.AccountSeeListings</a>
+                            }
+                        </li>
+                    }
 
-<p><a class="danger-link" href="/account/delete" data-delete-account>@UiText.AccountDeleteLink</a></p>
+                    @if (_overview.Requests is { Count: > 0 } requests)
+                    {
+                        <li class="ac-row ac-hot" data-row="requests">
+                            <span class="ac-ci"><Icon Name="inbox" /></span>
+                            <div>
+                                <strong>@UiText.AccountRequestsTitle(new AccountCount(requests.Count, requests.IsComplete))</strong>
+                                @if (requests.EarliestDeadline is { } deadline)
+                                {
+                                    <p>@ContactTexts.Deadline(deadline)</p>
+                                }
+                                else if (!requests.IsComplete)
+                                {
+                                    <p>@UiText.AccountRequestsOpenList</p>
+                                }
+                            </div>
+                            <a class="button accent ac-act" href="/my/contact-requests">@UiText.AccountAnswer</a>
+                        </li>
+                    }
+
+                    @if (_overview.NoListings)
+                    {
+                        @StartRows
+                    }
+                </ul>
+            }
+
+            @if (_overview.NoListings && !HasRows)
+            {
+                <ul class="ac-list" data-account-rows>
+                    @StartRows
+                </ul>
+            }
+            else if (ListingsKnown && !_overview.NoListings)
+            {
+                @if (HasRows)
+                {
+                    <h2 class="ac-gap" id="ac-listings-heading">@UiText.AccountYourListings</h2>
+                }
+                else if (!_overview.NoActive && !_requestsFailed)
+                {
+                    <p class="ac-calm" data-account-calm>@UiText.AccountNothingWaiting</p>
+                }
+
+                @if (_overview.NoActive)
+                {
+                    <p class="ac-calm" data-account-no-active>@UiText.AccountNoActiveListings</p>
+                    <div class="btn-row">
+                        <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+                        <a class="button accent" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+                    </div>
+                }
+                else
+                {
+                    <ul class="ac-list" data-account-listings aria-label="@UiText.ActiveListingsLabel">
+                        @foreach (var item in _overview.Own)
+                        {
+                            <li class="ac-row">
+                                <span class="ac-thumb">
+                                    @if (item.ThumbnailPhotoId is { } thumbnail)
+                                    {
+                                        <img src="@ListingPhotoProxyEndpoint.PathOf(item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="64" height="64" />
+                                    }
+                                    else
+                                    {
+                                        <span class="ac-nophoto" aria-hidden="true"><Icon Name="paw" /></span>
+                                    }
+                                </span>
+                                <div>
+                                    <strong>@item.Title</strong>
+                                    <p>@item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</p>
+                                </div>
+                                <a class="button secondary ac-act" href="/listings/@item.Id.ToString("D")" aria-label="@UiText.OpenListingLabel(item.Title)">@UiText.AccountOpen</a>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (_overview.HasAny)
+                {
+                    <a class="ac-all" href="/my/listings" data-account-all>@UiText.AccountAllListings<Icon Name="chev-right" /></a>
+                }
+            }
+        </section>
+
+        <section class="match-emails note tape ac-sheet" aria-labelledby="match-emails-heading" data-match-emails>
+            <h2 id="match-emails-heading">@MatchEmailTexts.Heading</h2>
+
+            @if (MatchEmailTexts.NoticeFor(Saved) is { } notice)
+            {
+                <p class="notice@(Saved == MatchEmailTexts.FailedName ? " notice-error" : string.Empty)" role="status" data-saved>@notice</p>
+            }
+
+            @if (_preferences is null)
+            {
+                <p class="hint" data-settings-unavailable>@MatchEmailTexts.Unavailable</p>
+            }
+            else
+            {
+                <form method="post" action="@MatchEmailTexts.SavePath" data-submit-once>
+                    <AntiforgeryToken />
+                    <div class="field checkbox-field">
+                        <input type="checkbox" id="ai-match-emails" name="aiMatchEmails" value="true" checked="@_preferences.AiMatchEmails" aria-describedby="ai-match-emails-help" data-ai-match-emails />
+                        <label for="ai-match-emails">@MatchEmailTexts.AiLabel</label>
+                    </div>
+                    <p class="hint" id="ai-match-emails-help" data-ai-match-help>@MatchEmailTexts.AiHelp</p>
+                    <button type="submit" class="button" data-save-match-emails>@MatchEmailTexts.Save</button>
+                </form>
+            }
+        </section>
+
+        <p class="ac-delete-link"><a class="danger-link" href="/account/delete" data-delete-account>@UiText.AccountDeleteLink</a></p>
+    </div>
+</div>
 
 @code {
     private string _email = string.Empty;
+    private bool _verified;
     private EmailPreferencesWire? _preferences;
+    private AccountOverviewResult _overview = AccountOverview.Build(null, null, default);
+    private bool _listingsFailed;
+    private bool _requestsFailed;
+    private bool _waking;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -57,13 +217,60 @@
     [SupplyParameterFromQuery(Name = "saved")]
     private string? Saved { get; set; }
 
+    private bool ListingsKnown => !_listingsFailed;
+
+    private bool HasRows =>
+        !_verified || _overview.Matches is { Sum: > 0 } || _overview.Requests is { Count: > 0 };
+
+    private string FirstTitle =>
+        _overview.NoListings ? UiText.AccountFirstSteps : HasRows ? UiText.AccountWaitingForYou : UiText.AccountYourListings;
+
+    private string? OnBoardText => _overview.OnBoard is { } count ? UiText.AccountNumber(count) : null;
+
+    private string? ToAnswerText => _overview.Requests is { } requests ? UiText.AccountNumber(new AccountCount(requests.Count, requests.IsComplete)) : null;
+
+    private RenderFragment StartRows => __builder =>
+    {
+        <li class="ac-row" data-row="lost">
+            <span class="ac-ci"><Icon Name="search" /></span>
+            <div>
+                <strong>@UiText.AccountLostTitle</strong>
+                <p>@UiText.AccountLostText</p>
+            </div>
+            <a class="button ac-act" href="/listings/new?type=lost">@UiText.AccountStart</a>
+        </li>
+        <li class="ac-row" data-row="found">
+            <span class="ac-ci"><Icon Name="check" /></span>
+            <div>
+                <strong>@UiText.AccountFoundTitle</strong>
+                <p>@UiText.AccountFoundText</p>
+            </div>
+            <a class="button ac-act" href="/listings/new?type=found">@UiText.AccountStart</a>
+        </li>
+    };
+
     protected override async Task OnInitializedAsync()
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
         _email = user?.FindFirst(SessionCookie.EmailClaim)?.Value ?? string.Empty;
+        _verified = string.Equals(user?.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
 
-        // The rest of the page works when Main does not answer: the section then says the settings are not available.
-        var result = await MainApi.GetEmailPreferencesAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
-        _preferences = result.IsSuccess ? result.Value : null;
+        // The three calls start at once and each ends after the Main timeout, so one slow part never holds back the rest for long. Every part
+        // may fail alone: the page then says so for that part only (a 401 included, see the note on top).
+        var aborted = HttpContext?.RequestAborted ?? CancellationToken.None;
+        var listingsTask = MainApi.GetMyListingsForAccountAsync(aborted);
+        var requestsTask = MainApi.GetContactRequestsAsync("received", 1, aborted);
+        var preferencesTask = MainApi.GetEmailPreferencesAsync(aborted);
+        await Task.WhenAll(listingsTask, requestsTask, preferencesTask);
+
+        var listings = await listingsTask;
+        var requests = await requestsTask;
+        var preferences = await preferencesTask;
+
+        _listingsFailed = !listings.IsSuccess;
+        _waking = _listingsFailed && listings.Failure.Reason == MainUnavailableReason.Waking;
+        _requestsFailed = !requests.IsSuccess;
+        _preferences = preferences.IsSuccess ? preferences.Value : null;
+        _overview = AccountOverview.Build(listings.IsSuccess ? listings.Value : null, requests.IsSuccess ? requests.Value : null, Time.GetUtcNow());
     }
 }

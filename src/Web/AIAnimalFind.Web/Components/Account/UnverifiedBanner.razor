@@ -1,7 +1,9 @@
 @using System.Security.Claims
 @using AIAnimalFind.Web.Auth
+@inject NavigationManager Navigation
 @* Shown on every page to a signed-in person whose address is not verified (FEAT-013). A status region (screen readers announce it), plain words (not
-   colour alone), a link to the page with the resend button, and no way to dismiss it. A ticket without the claim counts as not verified. *@
+   colour alone), a link to the page with the resend button, and no way to dismiss it. A ticket without the claim counts as not verified.
+   Hidden on /account itself (FEAT-038): the tag card and the first sheet say it there. Any other path, also /account/delete, keeps it. *@
 
 @if (_show)
 {
@@ -23,6 +25,15 @@
     {
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
         _show = user?.Identity?.IsAuthenticated == true
-            && !string.Equals(user.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
+            && !string.Equals(user.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal)
+            && !IsAccountPage(Navigation.ToBaseRelativePath(Navigation.Uri));
+    }
+
+    /// <summary>True for exactly <c>account</c>: any case, with or without a trailing slash, query or fragment; not <c>account/delete</c> or a longer path.</summary>
+    internal static bool IsAccountPage(string relativePath)
+    {
+        var end = relativePath.IndexOfAny(['?', '#']);
+        var path = (end < 0 ? relativePath : relativePath[..end]).TrimEnd('/');
+        return string.Equals(path, "account", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,0 +1,58 @@
+@using AIAnimalFind.Web.Auth
+@* The tag card of the account page (FEAT-038): a pet tag on the left with the e-mail, the verification state and the two numbers that the person
+   looks for first. The hole and the paw are decoration. The numbers arrive as text ("n", "n+", or null when that part of the page failed); the e-mail is
+   encoded by Razor and may wrap anywhere. *@
+
+<div class="ac-tag">
+    <span class="ac-hole" aria-hidden="true"></span>
+    <span class="ac-paw" aria-hidden="true"><Icon Name="paw" /></span>
+    <h1>@(Returning ? UiText.AccountWelcomeBack : UiText.AccountWelcome)</h1>
+    <p class="ac-email" data-account-email>@Email</p>
+    <a class="ac-status @(Verified ? "ac-status-ok" : "ac-status-no")" href="/account/email-verification" data-account-status>
+        <Icon Name="@(Verified ? "ok" : "alert")" />@(Verified ? UiText.AccountEmailVerified : UiText.AccountEmailNotVerified)
+    </a>
+    <dl class="ac-numbers">
+        <div>
+            <dt><a href="/my/listings">@UiText.AccountOnBoard</a></dt>
+            <dd data-account-on-board>@Number(OnBoard)</dd>
+        </div>
+        <div>
+            <dt><a href="/my/contact-requests">@UiText.AccountToAnswer</a></dt>
+            <dd data-account-to-answer>@Number(ToAnswer)</dd>
+        </div>
+    </dl>
+    <a class="button accent" href="/listings/new"><Icon Name="plus" />@UiText.AccountNewListing</a>
+</div>
+
+@code {
+    /// <summary>The address of the person (from the session). Never trusted as markup.</summary>
+    [Parameter]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>The session says the address is verified; a missing claim is not verified.</summary>
+    [Parameter]
+    public bool Verified { get; set; }
+
+    /// <summary>"Welcome back": the person is known to have listings.</summary>
+    [Parameter]
+    public bool Returning { get; set; }
+
+    /// <summary>The number "On the board", or <see langword="null"/> when it is not known.</summary>
+    [Parameter]
+    public string? OnBoard { get; set; }
+
+    /// <summary>The number "To answer", or <see langword="null"/> when it is not known.</summary>
+    [Parameter]
+    public string? ToAnswer { get; set; }
+
+    private RenderFragment Number(string? value) => value is not null
+        ? builder => builder.AddContent(0, value)
+        : builder =>
+        {
+            builder.AddContent(0, "–");
+            builder.OpenElement(1, "span");
+            builder.AddAttribute(2, "class", "visually-hidden");
+            builder.AddContent(3, UiText.AccountNotAvailable);
+            builder.CloseElement();
+        };
+}
