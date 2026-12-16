@@ -6528,6 +6528,72 @@ html.lightbox-open {
   }
 }
 
+/* The delete page: one sheet. "What will be deleted" and "What is kept" stand side by side from 48em and one below the other under it; both columns
+   start at the top. The cancel link of the proof row loses the general left margin only here. */
+.ac-delete {
+  max-width: 60rem;
+  margin-top: var(--s4);
+}
+
+.ac-delete .notice {
+  align-items: center;
+}
+
+.ac-delete .notice .i {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.ac-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+  margin-bottom: var(--s5);
+}
+
+.ac-lists ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ac-lists li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: start;
+  padding: var(--s2) 0;
+  line-height: 1.45;
+}
+
+.ac-lists li .i {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.ac-kept li .i {
+  color: var(--ok);
+}
+
+.ac-delete form {
+  padding-top: var(--s5);
+  border-top: 1px dashed var(--line);
+}
+
+.ac-delete .form-actions [data-cancel] {
+  margin-left: 0;
+}
+
+@media (min-width: 48em) {
+  .ac-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s5) var(--s7);
+  }
+}
+
 /* The match e-mail switch is drawn only when the browser keeps its colours; with forced colours and in print the normal box stays. The knob is on the
    left when the switch is off and on the right when it is on, so the state does not rest on colour. */
 @media screen and (forced-colors: none) {

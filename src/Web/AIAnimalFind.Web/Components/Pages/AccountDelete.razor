@@ -3,6 +3,7 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Auth.Account
 @using AIAnimalFind.Web.Main
+@layout BleedLayout
 @attribute [Authorize]
 @* Protected: an anonymous visitor is sent to /login first. A confirmation page, never a one-click link: nothing happens on a GET. The deletion is a
    POST with the antiforgery token that needs the current password (or the typed word DELETE for a Google-only account). The page holds no rules:
@@ -13,71 +14,78 @@
 
 <PageTitle>@UiText.AccountDeleteHeading</PageTitle>
 
-<h1>@UiText.AccountDeleteHeading</h1>
+<div class="wrap-wide my-page">
+    <a class="cr-back" href="/account" data-back><Icon Name="chev-left" />@UiText.AccountDeleteBack</a>
+    <h1 class="page-title">@UiText.AccountDeleteHeading</h1>
 
-@if (_blocked)
-{
-    <p class="notice notice-error" role="alert" data-last-admin>@UiText.AccountDeleteLastAdmin</p>
-    <p><a href="/admin/users" data-last-admin-link>@UiText.AccountDeleteLastAdminLink</a></p>
-    <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
-}
-else if (_info is null)
-{
-    <p class="notice notice-error" role="alert" data-unavailable>@(_loadMessage ?? UiText.AccountDeleteInfoUnavailable)</p>
-    <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
-}
-else
-{
-    <p class="notice notice-error" role="note" data-warning>@UiText.AccountDeleteWarning</p>
-
-    <section class="deletion-lists" aria-labelledby="deleted-title">
-        <h2 id="deleted-title">@UiText.AccountDeleteWhatIsDeleted</h2>
-        <ul data-deleted>
-            <li>@UiText.AccountDeleteDeletedAccount</li>
-            <li>@UiText.AccountDeleteDeletedListings</li>
-            <li>@UiText.AccountDeleteDeletedPhotos</li>
-            <li>@UiText.AccountDeleteDeletedReportTexts</li>
-            <li>@UiText.AccountDeleteDeletedContactRequests</li>
-        </ul>
-    </section>
-
-    <section class="deletion-lists" aria-labelledby="kept-title">
-        <h2 id="kept-title">@UiText.AccountDeleteWhatIsKept</h2>
-        <ul data-kept>
-            <li>@UiText.AccountDeleteKeptAudit</li>
-            <li data-kept-email>@UiText.AccountDeleteKeptEmail</li>
-            <li>@UiText.AccountDeleteKeptReports</li>
-            <li>@UiText.AccountDeleteKeptLogs</li>
-        </ul>
-        <p class="hint" data-backup-note>@UiText.AccountDeleteBackupNote</p>
-    </section>
-
-    <EditForm Model="_input" FormName="account-delete" OnSubmit="DeleteAsync" method="post" novalidate data-submit-once>
-        <ErrorSummary Id="delete-errors" Messages="_summary" />
-
-        @if (_info.UsesConfirmationWord)
+    <section class="note tape ac-delete" aria-label="@UiText.AccountDeleteHeading" data-delete-sheet>
+        @if (_blocked)
         {
-            <div class="field">
-                <label for="confirmation-word">@UiText.AccountDeleteWordLabel</label>
-                <input type="text" id="confirmation-word" name="Input.ConfirmationWord" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                       aria-describedby="@Describes("confirmation-word-hint", "confirmation-word-error")" aria-invalid="@(_fieldError is null ? null : "true")"
-                       autofocus="@(_fieldError is not null)" data-confirmation-word />
-                <p class="hint" id="confirmation-word-hint">@UiText.AccountDeleteWordHint</p>
-                <FieldMessage Id="confirmation-word-error" Message="@_fieldError" />
-            </div>
+            <p class="notice notice-error" role="alert" data-last-admin>@UiText.AccountDeleteLastAdmin</p>
+            <p><a href="/admin/users" data-last-admin-link>@UiText.AccountDeleteLastAdminLink</a></p>
+            <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
+        }
+        else if (_info is null)
+        {
+            <p class="notice notice-error" role="alert" data-unavailable>@(_loadMessage ?? UiText.AccountDeleteInfoUnavailable)</p>
+            <p><a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a></p>
         }
         else
         {
-            <PasswordInput Id="password" Name="Input.Password" Label="@UiText.AccountDeletePasswordLabel" AutoComplete="current-password"
-                           Describes="@(_summary.Count > 0 ? "delete-errors" : null)" Error="@_fieldError" Autofocus="@(_fieldError is not null)" />
-        }
+            <p class="notice notice-error" role="note" data-warning><Icon Name="alert" />@UiText.AccountDeleteWarning</p>
 
-        <div class="form-actions">
-            <SubmitButton Label="@UiText.AccountDeleteButton" RetryAfter="_retryAfter" Danger="true" />
-            <a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a>
-        </div>
-    </EditForm>
-}
+            <div class="ac-cols">
+                <section class="deletion-lists ac-lists" aria-labelledby="deleted-title">
+                    <h2 id="deleted-title">@UiText.AccountDeleteWhatIsDeleted</h2>
+                    <ul data-deleted>
+                        <li><Icon Name="trash" /><span>@UiText.AccountDeleteDeletedAccount</span></li>
+                        <li><Icon Name="trash" /><span>@UiText.AccountDeleteDeletedListings</span></li>
+                        <li><Icon Name="trash" /><span>@UiText.AccountDeleteDeletedPhotos</span></li>
+                        <li><Icon Name="trash" /><span>@UiText.AccountDeleteDeletedReportTexts</span></li>
+                        <li><Icon Name="trash" /><span>@UiText.AccountDeleteDeletedContactRequests</span></li>
+                    </ul>
+                </section>
+
+                <section class="deletion-lists ac-lists ac-kept" aria-labelledby="kept-title">
+                    <h2 id="kept-title">@UiText.AccountDeleteWhatIsKept</h2>
+                    <ul data-kept>
+                        <li><Icon Name="shield" /><span>@UiText.AccountDeleteKeptAudit</span></li>
+                        <li data-kept-email><Icon Name="shield" /><span>@UiText.AccountDeleteKeptEmail</span></li>
+                        <li><Icon Name="shield" /><span>@UiText.AccountDeleteKeptReports</span></li>
+                        <li><Icon Name="shield" /><span>@UiText.AccountDeleteKeptLogs</span></li>
+                    </ul>
+                    <p class="hint" data-backup-note>@UiText.AccountDeleteBackupNote</p>
+                </section>
+            </div>
+
+            <EditForm Model="_input" FormName="account-delete" OnSubmit="DeleteAsync" method="post" novalidate data-submit-once>
+                <ErrorSummary Id="delete-errors" Messages="_summary" />
+
+                @if (_info.UsesConfirmationWord)
+                {
+                    <div class="field">
+                        <label for="confirmation-word">@UiText.AccountDeleteWordLabel</label>
+                        <input type="text" id="confirmation-word" name="Input.ConfirmationWord" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                               aria-describedby="@Describes("confirmation-word-hint", "confirmation-word-error")" aria-invalid="@(_fieldError is null ? null : "true")"
+                               autofocus="@(_fieldError is not null)" data-confirmation-word />
+                        <p class="hint" id="confirmation-word-hint">@UiText.AccountDeleteWordHint</p>
+                        <FieldMessage Id="confirmation-word-error" Message="@_fieldError" />
+                    </div>
+                }
+                else
+                {
+                    <PasswordInput Id="password" Name="Input.Password" Label="@UiText.AccountDeletePasswordLabel" AutoComplete="current-password"
+                                   Describes="@(_summary.Count > 0 ? "delete-errors" : null)" Error="@_fieldError" Autofocus="@(_fieldError is not null)" />
+                }
+
+                <div class="form-actions">
+                    <SubmitButton Label="@UiText.AccountDeleteButton" RetryAfter="_retryAfter" Danger="true" />
+                    <a class="button secondary" href="/account" data-cancel>@UiText.AccountDeleteCancel</a>
+                </div>
+            </EditForm>
+        }
+    </section>
+</div>
 
 @if (_formPending)
 {

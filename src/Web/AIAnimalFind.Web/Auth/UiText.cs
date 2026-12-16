@@ -476,6 +476,7 @@ internal static class UiText
     // Delete my account (FEAT-010). The wording of the story (US-1, US-3, US-4) and the architecture; none of it comes from Auth.
     public const string AccountDeleteLink = "Delete my account";
     public const string AccountDeleteHeading = "Delete my account";
+    public const string AccountDeleteBack = "Back to your account";
     public const string AccountDeleteWarning = "This is permanent. It cannot be undone and nobody can restore your account.";
     public const string AccountDeleteWhatIsDeleted = "What will be deleted";
     public const string AccountDeleteWhatIsKept = "What is kept";
