@@ -83,6 +83,12 @@ internal interface IMainApiClient
     /// <summary><c>GET /api/my/listings</c>; needs a signed-in person.</summary>
     Task<MainResult<MyListingsWire>> GetMyListingsAsync(int page, int pageSize, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// <c>GET /api/my/listings?page=1&amp;pageSize=50</c> for the account page (FEAT-038): the same read as <see cref="GetMyListingsAsync"/>, with the cold-start read mode (a sleeping Main
+    /// answers <c>Waking</c>) and the Bearer token. Active listings come first, so one page gives the true count.
+    /// </summary>
+    Task<MainResult<MyListingsWire>> GetMyListingsForAccountAsync(CancellationToken cancellationToken);
+
     /// <summary><c>GET /api/my/email-preferences</c> (FEAT-025): the signed-in person's e-mail choices.</summary>
     Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesAsync(CancellationToken cancellationToken);
 
