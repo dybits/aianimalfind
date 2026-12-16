@@ -58,11 +58,11 @@ public sealed class HomePageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-004/US-4/S6")]
-    public void Render_SignedIn_LinksToTheAccountInsteadOfSignIn()
+    public void Render_SignedIn_ShowsNoSignInAndNoAccountLink()
     {
         var cut = RenderHome(User());
 
-        cut.Find("a[href='/account']").ShouldNotBeNull();
+        cut.FindAll("a[href='/account']").ShouldBeEmpty();
         cut.FindAll("a[href='/login']").ShouldBeEmpty();
         cut.FindAll("a[href='/register']").ShouldBeEmpty();
     }

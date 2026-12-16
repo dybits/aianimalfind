@@ -43,11 +43,7 @@
             </div>
         </div>
 
-        @if (_signedIn)
-        {
-            <p class="hero-note"><a href="/account">Go to your account</a></p>
-        }
-        else
+        @if (!_signedIn)
         {
             <p class="hero-note">@UiText.HomeSignInFirst <a href="/login">Sign in</a> or <a href="/register">Create account</a></p>
         }

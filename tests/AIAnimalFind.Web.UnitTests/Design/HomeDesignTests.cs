@@ -63,12 +63,12 @@ public sealed class HomeDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S6")]
-    public void Note_SignedIn_IsTheAccountLinkAlone()
+    public void Note_SignedIn_IsGone_TheAccountIsInTheHeader()
     {
         var cut = RenderHome(User());
 
-        cut.Find("p.hero-note").TextContent.ShouldBe("Go to your account");
-        cut.Find("p.hero-note a").GetAttribute("href").ShouldBe("/account");
+        cut.FindAll("a[href='/account']").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain("You will be asked to sign in first");
         cut.FindAll("a[href='/login'], a[href='/register']").ShouldBeEmpty();
     }
 
