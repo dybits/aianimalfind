@@ -112,8 +112,12 @@ public interface IContactRequestQueries
     /// <summary>The person's own Active, not deleted listings as cards, newest first, at most <paramref name="max"/>.</summary>
     Task<IReadOnlyList<ContactCardRow>> GetOwnActiveCardsAsync(Guid userId, int max, CancellationToken cancellationToken);
 
-    /// <summary>One page of the person's box, newest first.</summary>
-    Task<ContactRequestPageRows> GetPageAsync(Guid userId, ContactBox box, int page, int pageSize, CancellationToken cancellationToken);
+    /// <summary>
+    /// One page of the person's box: requests that are open in effect (stored Open and not past <paramref name="now"/>) first, then all others;
+    /// newest first inside each group. <paramref name="now"/> is the same instant the mapper uses for the shown status, so order and word agree.
+    /// An overdue request counts as ended. Never sorted by status, closing time or reason.
+    /// </summary>
+    Task<ContactRequestPageRows> GetPageAsync(Guid userId, ContactBox box, int page, int pageSize, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>The request with its attached cards, or <see langword="null"/> when it does not exist or the person is neither its requester nor its author.</summary>
     Task<ContactRequestDetailRow?> GetDetailAsync(Guid requestId, Guid userId, CancellationToken cancellationToken);

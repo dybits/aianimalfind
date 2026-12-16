@@ -40,19 +40,37 @@ public sealed class EfContactQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-011/US-2")]
     public void Box_IsAlwaysTheCallersOwn_OneColumnOnly(ContactBox box, string column)
     {
-        var sql = Queries().PageRows(_user, box, 1, 20).ToQueryString();
+        var sql = Queries().PageRows(_user, box, 1, 20, _now).ToQueryString();
 
         sql.ShouldContain($"WHERE [c].[{column}] =");
-        sql.ShouldContain("ORDER BY [c].[CreatedAt] DESC, [c].[Id] DESC");
+        sql.ShouldContain("ORDER BY CASE");
+        sql.ShouldContain("[c].[CreatedAt] DESC, [c].[Id] DESC");
         sql.ShouldContain("OFFSET");
         sql.ShouldContain("FETCH NEXT");
+    }
+
+    [Theory]
+    [InlineData(ContactBox.Received)]
+    [InlineData(ContactBox.Sent)]
+    [Trait("AC", "FEAT-037/BR-3")]
+    public void Page_OrdersByOpenInEffectFirst_ThenCreatedAt_NeverByStatusClosedAtOrReason(ContactBox box)
+    {
+        var sql = Queries().PageRows(_user, box, 1, 20, _now).ToQueryString();
+        var order = sql[sql.LastIndexOf("ORDER BY", StringComparison.Ordinal)..];
+        var key = order[..order.IndexOf("[c].[CreatedAt]", StringComparison.Ordinal)];
+
+        key.ShouldContain("[c].[Status] =");
+        key.ShouldContain("[c].[ExpiresAt] >");
+        order.ShouldNotContain("ClosedAt");
+        order.ShouldNotContain("CancelReason");
+        order.IndexOf("[c].[CreatedAt] DESC", StringComparison.Ordinal).ShouldBeLessThan(order.IndexOf("[c].[Id] DESC", StringComparison.Ordinal));
     }
 
     [Fact]
     [Trait("AC", "FEAT-011/US-2")]
     public void Page_SkipsByThePageNumber()
     {
-        Queries().PageRows(_user, ContactBox.Sent, 3, 20).ToQueryString().ShouldContain("DECLARE @p int = 40;");
+        Queries().PageRows(_user, ContactBox.Sent, 3, 20, _now).ToQueryString().ShouldContain("DECLARE @p int = 40;");
     }
 
     [Fact]
@@ -61,7 +79,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     {
         var sqls = new[]
         {
-            Queries().PageRows(_user, ContactBox.Received, 1, 20).ToQueryString(),
+            Queries().PageRows(_user, ContactBox.Received, 1, 20, _now).ToQueryString(),
             Queries().DetailRow(_request, _user).ToQueryString(),
             Queries().AttachedCards(_request).ToQueryString(),
             Queries().OwnActiveCards(_user, 50).ToQueryString(),
@@ -138,7 +156,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     [Fact]
     public void ThePageProjection_ReadsTheAttachmentCountAsASubquery_NotTheRows()
     {
-        var sql = Queries().PageRows(_user, ContactBox.Received, 1, 20).ToQueryString();
+        var sql = Queries().PageRows(_user, ContactBox.Received, 1, 20, _now).ToQueryString();
 
         sql.ShouldContain("[main].[ContactRequestListings]");
         sql.ShouldContain("COUNT(*)");
@@ -199,7 +217,7 @@ public sealed class EfContactQueryShapeTests : IDisposable
     [Trait("AC", "FEAT-029/US-2/S1")]
     public void Lists_ProjectTheOriginOfEveryRequest()
     {
-        Queries().PageRows(_user, ContactBox.Received, 1, 20).ToQueryString().ShouldContain("[c].[Origin]");
+        Queries().PageRows(_user, ContactBox.Received, 1, 20, _now).ToQueryString().ShouldContain("[c].[Origin]");
         Queries().DetailRow(_request, _user).ToQueryString().ShouldContain("[c].[Origin]");
     }
 

@@ -168,6 +168,7 @@ public sealed partial class NoEmailInContactPagesTests : WebTestContext
             Path.Combine("Components", "Pages", "My", "ContactRequestDetails.razor"),
             Path.Combine("Components", "Contact", "ContactBlock.razor"),
             Path.Combine("Components", "Contact", "ContactCard.razor"),
+            Path.Combine("Components", "Contact", "RequestPoster.razor"),
         ];
 
         foreach (var file in files)

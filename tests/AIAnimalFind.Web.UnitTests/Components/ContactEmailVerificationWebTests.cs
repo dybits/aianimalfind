@@ -158,7 +158,7 @@ public sealed class ContactEmailVerificationWebTests : WebTestContext
         cut.Find("[data-accept-disabled]").GetAttribute("aria-disabled").ShouldBe("true");
         cut.Find("[data-verify-note]").TextContent.ShouldContain("Verify your e-mail first");
         cut.Find("[data-verify-note] a").GetAttribute("href").ShouldBe("/account/email-verification");
-        cut.Find("[data-decline]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_request:D}?confirm=decline");
+        cut.Find("[data-decline]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_request:D}?confirm=decline#decision");
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class ContactEmailVerificationWebTests : WebTestContext
     [Trait("AC", "FEAT-013/US-4/S4")]
     public void Details_Unverified_CanStillDeclineAndWithdraw()
     {
-        RenderDetails(Author(), "?confirm=decline").Find("[data-confirm=decline] form").GetAttribute("action").ShouldBe($"/my/contact-requests/{_request:D}/decline");
+        RenderDetails(Author(), "?confirm=decline#decision").Find("[data-confirm=decline] form").GetAttribute("action").ShouldBe($"/my/contact-requests/{_request:D}/decline");
         RenderDetails(Requester(), "?confirm=withdraw").Find("[data-confirm=withdraw] form").GetAttribute("action").ShouldBe($"/my/contact-requests/{_request:D}/withdraw");
         RenderDetails(Requester()).Find("[data-withdraw]").ShouldNotBeNull();
     }

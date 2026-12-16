@@ -1,14 +1,10 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Main
 
-@* One listing of a contact request, with the public fields only (the "ListingCard" of Main): photo, title, type, species, area, date.
-   A listing that is not Active any more arrives as its id alone and reads "No longer available". With SelectName the card is a
-   checkbox choice (the contact form); otherwise the title links to the public page of the listing. *@
-@if (SelectName is not null)
+@* One listing of the contact form as a checkbox choice, with the public fields only (the "ListingCard" of Main): photo, title, type, species,
+   area, date. The request page shows a listing as a poster instead (RequestPoster, FEAT-037). A listing that cannot be attached any more is not offered. *@
+@if (Card.Available)
 {
-    @* A choice is only offered for a listing that can still be attached. *@
-    @if (Card.Available)
-    {
     <li class="listing-row listing-card contact-card contact-card-choice" data-contact-card="@Card.Id.ToString("D")">
         <input type="checkbox" id="@InputId" name="@SelectName" value="@Card.Id.ToString("D")" checked="@Selected" />
         <label for="@InputId">
@@ -21,41 +17,15 @@
             </span>
         </label>
     </li>
-    }
-}
-else
-{
-    <li class="listing-row listing-card contact-card" data-contact-card="@Card.Id.ToString("D")">
-        @if (Card.Available)
-        {
-            @Thumbnail
-            <div>
-                <a class="row-title" href="/listings/@Card.Id.ToString("D")">@Card.Title</a>
-                <span class="badge badge-type-@(Card.Type?.ToLowerInvariant())">@Card.Type</span>
-                <span class="badge">@Card.Species</span>
-                @if (Card.SightingOnly)
-                {
-                    <span class="badge" data-sighting-label>@UiText.SightingLabel</span>
-                }
-                <p class="hint">@Details()</p>
-            </div>
-        }
-        else
-        {
-            <div>
-                <p data-unavailable>@ContactTexts.NoLongerAvailable</p>
-            </div>
-        }
-    </li>
 }
 
 @code {
     [Parameter, EditorRequired]
     public ContactCardWire Card { get; set; } = new();
 
-    /// <summary>The form name of the checkbox when the card is a choice; <see langword="null"/> for a plain card.</summary>
-    [Parameter]
-    public string? SelectName { get; set; }
+    /// <summary>The form name of the checkbox.</summary>
+    [Parameter, EditorRequired]
+    public string SelectName { get; set; } = string.Empty;
 
     [Parameter]
     public bool Selected { get; set; }

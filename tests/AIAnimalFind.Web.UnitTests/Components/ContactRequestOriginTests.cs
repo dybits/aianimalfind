@@ -95,6 +95,18 @@ public sealed class ContactRequestOriginTests : WebTestContext
         RenderList("received", origin).FindAll("[data-origin]").ShouldBeEmpty();
 
     [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void Detail_SenderOfAMatch_SaysTheAcceptSentenceOnce_AndOtherRequestsKeepTheirText()
+    {
+        var match = RenderDetail("MatchConfirmation", author: false);
+        match.Find("[data-match-wording]").TextContent.ShouldBe("You said this is a match. Your e-mail address is shared only if they accept.");
+        match.Find("[data-waiting]").TextContent.ShouldBe("The owner has not answered yet.");
+        match.Find("#decision").TextContent.Split("shared only if they accept").Length.ShouldBe(2);
+
+        RenderDetail("ListingContact", author: false).Find("[data-waiting]").TextContent.ShouldBe("The owner has not answered yet. Your e-mail address is shared only if they accept.");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-029/US-2/S1")]
     public void Detail_AuthorView_HasTheMatchLabelAndTheMatchWording_AndTheAttachedListing()
     {

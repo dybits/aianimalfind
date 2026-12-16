@@ -120,9 +120,9 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
 
         var cut = RenderPage();
 
-        cut.Find("a[data-accept]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=accept");
+        cut.Find("a[data-accept]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=accept#decision");
         cut.Find("a[data-accept]").TextContent.ShouldBe("Share my e-mail");
-        cut.Find("a[data-decline]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=decline");
+        cut.Find("a[data-decline]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=decline#decision");
         cut.FindAll("form").ShouldBeEmpty();
         cut.FindAll("a[data-withdraw]").ShouldBeEmpty();
         VerifyNothingAnswered();
@@ -139,7 +139,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     {
         DetailReturns(Author(status, closed: new DateTimeOffset(2026, 10, 30, 8, 0, 0, TimeSpan.Zero)));
 
-        var cut = RenderPage($"?confirm=accept");
+        var cut = RenderPage($"?confirm=accept#decision");
 
         cut.Find("[data-status]").TextContent.ShouldBe(expected);
         cut.FindAll("[data-actions]").ShouldBeEmpty();
@@ -160,7 +160,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
 
         cut.FindAll("[data-attached-section]").ShouldBeEmpty();
         cut.FindAll("a[data-accept], a[data-decline]").ShouldBeEmpty();
-        cut.Find("a[data-withdraw]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=withdraw");
+        cut.Find("a[data-withdraw]").GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}?confirm=withdraw#decision");
         cut.Find("a[data-withdraw]").TextContent.ShouldBe("Cancel request");
         cut.Find("[data-waiting]").TextContent.ShouldContain("not answered yet");
         cut.Find("[data-status]").TextContent.ShouldBe("Open");
@@ -213,7 +213,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
         form.HasAttribute("data-submit-once").ShouldBeTrue();
         form.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value").ShouldBe(FakeAntiforgeryStateProvider.TokenValue);
         form.QuerySelector("button[type=submit]")!.TextContent.ShouldBe(button);
-        form.QuerySelector("a[data-keep]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}");
+        form.QuerySelector("a[data-keep]")!.GetAttribute("href").ShouldBe($"/my/contact-requests/{_id:D}#decision");
         cut.FindAll("[data-actions]").ShouldBeEmpty();
         cut.FindAll("form").Count.ShouldBe(1);
         VerifyNothingAnswered();
@@ -225,7 +225,7 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
     {
         DetailReturns(Requester());
 
-        var cut = RenderPage("?confirm=withdraw");
+        var cut = RenderPage("?confirm=withdraw#decision");
 
         var form = cut.Find("[data-confirm=withdraw] form");
         form.GetAttribute("method").ShouldBe("post");
@@ -367,6 +367,162 @@ public sealed class ContactRequestDetailsPageTests : WebTestContext
         DetailReturns(Requester("NotAccepted", "Pending"));
 
         RenderPage().FindAll("[data-email-section]").ShouldBeEmpty();
+    }
+
+    // ---- FEAT-037: posters and the decision block
+
+    private static ContactRequestDetailWire AuthorWith(params ContactCardWire[] attached) => new()
+    {
+        Id = _id,
+        Status = "Open",
+        CreatedAt = new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero),
+        ExpiresAt = new DateTimeOffset(2026, 11, 4, 9, 0, 0, TimeSpan.Zero),
+        Target = Card(_target, "Found cat - Antakalnis"),
+        Attached = [.. attached],
+    };
+
+    [Theory]
+    [Trait("AC", "FEAT-037/US-2")]
+    [InlineData(1, "cr-pair-one")]
+    [InlineData(2, "cr-pair-many")]
+    [InlineData(3, "cr-pair-many")]
+    public void Author_SeesEveryAttachedListing_NoneCut_InTheLayoutOfTheirNumber(int count, string layout)
+    {
+        var attached = Enumerable.Range(0, count).Select(i => Card(Guid.NewGuid(), $"Lost dog {i}")).ToArray();
+        DetailReturns(AuthorWith(attached));
+
+        var cut = RenderPage();
+
+        cut.Find("div.cr-pair").ClassList.ShouldContain(layout);
+        cut.Find("[data-attached-section]").QuerySelectorAll("[data-contact-card]").Length.ShouldBe(count);
+        cut.Find("[data-attached-section] h2").TextContent.ShouldBe("The requester's listings");
+        cut.Find("[data-target-section] h2").TextContent.ShouldBe("Listing");
+        cut.FindAll("span.cr-paw[aria-hidden=true]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void Sender_SeesTheTargetOnly_NoPawNoAttachedSection()
+    {
+        DetailReturns(Requester());
+
+        var cut = RenderPage();
+
+        cut.Find("div.cr-pair").ClassList.ShouldContain("cr-pair-solo");
+        cut.FindAll(".cr-paw").ShouldBeEmpty();
+        cut.FindAll("[data-attached-section]").ShouldBeEmpty();
+        cut.FindAll("[data-contact-card]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void Poster_ShowsTypeSpeciesAreaDateAndSighting_AndAnUnavailableOneHasNoLinkNoType()
+    {
+        var sighting = new ContactCardWire { Id = _m1, Title = "Seen dog", Type = "Found", Species = "Dog", AreaText = "Vilnius", OccurredOn = new DateOnly(2026, 10, 14), SightingOnly = true, Available = true };
+        DetailReturns(AuthorWith(sighting, Card(_m2, "x", available: false)));
+
+        var cut = RenderPage();
+
+        var posters = cut.Find("[data-attached-section]").QuerySelectorAll("[data-contact-card]");
+        posters[0].QuerySelector(".badge-type-found")!.TextContent.ShouldBe("Found");
+        posters[0].QuerySelector(".card-badges .badge")!.TextContent.ShouldBe("Dog");
+        posters[0].QuerySelector(".meta")!.TextContent.ShouldBe("Vilnius, 14 October 2026");
+        posters[0].QuerySelector("[data-sighting-label]").ShouldNotBeNull();
+        posters[1].QuerySelector("[data-unavailable]")!.TextContent.ShouldBe("No longer available");
+        posters[1].QuerySelector("a").ShouldBeNull();
+        posters[1].QuerySelector("[class*=badge-type]").ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void Decision_AlwaysHoldsTheStatusAndTheDates_InTheNightBlock_WithoutNoticeBoxes()
+    {
+        foreach (var status in new[] { "Open", "Accepted", "Declined" })
+        {
+            _main.Reset();
+            DetailReturns(Author(status, closed: status == "Open" ? null : new DateTimeOffset(2026, 10, 30, 8, 0, 0, TimeSpan.Zero)));
+
+            var block = RenderPage().Find("section#decision.night-case.cr-decision");
+
+            block.QuerySelector("h2[data-status]")!.TextContent.ShouldBe(ContactTexts.StatusText(status, true));
+            block.QuerySelector("[data-dates]").ShouldNotBeNull();
+            block.QuerySelectorAll(".notice").ShouldBeEmpty();
+            block.QuerySelector("h1").ShouldBeNull();
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void ConfirmStep_KeepsTheStatusAsASmallLine_TheHeadingIsTheQuestion_AndEverythingIsInsideTheBlock()
+    {
+        DetailReturns(Author());
+
+        var cut = RenderPage("?confirm=decline");
+
+        var block = cut.Find("section#decision");
+        block.QuerySelector("p[data-status]")!.TextContent.ShouldBe("Waiting for your answer");
+        block.QuerySelector("h2")!.TextContent.ShouldBe("Decline this request?");
+        block.QuerySelectorAll("h2").Length.ShouldBe(1);
+        block.QuerySelector("[data-confirm=decline] form")!.GetAttribute("action").ShouldBe($"/my/contact-requests/{_id:D}/decline");
+        block.GetAttribute("aria-labelledby").ShouldBe("confirm-heading");
+        cut.FindAll("[data-status]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void Page_StandsOnTheBoard_BackLinkFirst_NoticeAbovePosters_AndNoInlineStyleOrTransitionName()
+    {
+        DetailReturns(Author("Accepted"));
+
+        var cut = RenderPage("?notice=unchanged");
+
+        typeof(DetailsPage).GetCustomAttributes<LayoutAttribute>().ShouldHaveSingleItem().LayoutType.Name.ShouldBe("BleedLayout");
+        var root = cut.Find("div.wrap-wide.my-page");
+        root.FirstElementChild!.GetAttribute("data-back").ShouldNotBeNull();
+        var order = root.Children.Select(c => c.GetAttribute("data-notice") is not null ? "notice" : c.ClassName ?? string.Empty).ToList();
+        order.IndexOf("notice").ShouldBeLessThan(order.FindIndex(c => c.StartsWith("cr-pair", StringComparison.Ordinal)));
+        order[^1].ShouldContain("cr-decision");
+        cut.Find("[data-notice]").GetAttribute("role").ShouldBe("status");
+        cut.Markup.ShouldNotContain("view-transition-name");
+        cut.Markup.ShouldNotContain("style=");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void NotFound_RendersOutsideThePageWrapper_NoDataAndStatus404()
+    {
+        DetailFails(new MainFailure(404, "contact-request-not-found", MainFailure.NoFieldErrors, null, null, null));
+
+        var cut = RenderPage();
+
+        cut.FindAll(".my-page, [data-decision], [data-contact-card]").ShouldBeEmpty();
+        _http.Response.StatusCode.ShouldBe(404);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void Outage_KeepsTheLinkBackToTheList()
+    {
+        DetailFails(new MainFailure(503, null, MainFailure.NoFieldErrors, null, null, null));
+
+        var cut = RenderPage();
+
+        cut.Find("div.my-page a[href='/my/contact-requests']").TextContent.ShouldBe("Back to contact requests");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-2")]
+    public void HostileText_InPosters_IsEncoded()
+    {
+        const string hostile = "<script>alert(1)</script><img src=x onerror=alert(1)>";
+        var card = new ContactCardWire { Id = _m1, Title = hostile, Type = "Lost", Species = hostile, AreaText = hostile, Available = true };
+        DetailReturns(AuthorWith(card));
+
+        var cut = RenderPage();
+
+        cut.FindAll("script").ShouldBeEmpty();
+        cut.FindAll("img[onerror]").ShouldBeEmpty();
+        cut.Find("[data-attached-section] a.card-title").TextContent.ShouldBe(hostile);
     }
 
     // ---- failures ----

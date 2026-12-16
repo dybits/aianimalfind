@@ -5,97 +5,122 @@
 @* Protected: an anonymous visitor is sent to /login first. The two lists are the signed-in person's own: Main identifies them by the token and
    the page never sends a user id. Received shows what the author may see (the stored status); Sent shows the requester's words, in which a
    declined and an unanswered request are the same "Not accepted" (A6). Nothing here changes state: the buttons are links to the confirm step. *@
+@layout BleedLayout
 @inject IMainApiClient MainApi
 @inject MainResultNavigation Navigation
 
 <PageTitle>@ContactTexts.ListHeading</PageTitle>
 
-<h1>@ContactTexts.ListHeading</h1>
+<div class="wrap-wide my-page">
+    <h1 class="page-title">@ContactTexts.ListHeading</h1>
 
-<nav aria-label="Contact request lists">
-    <ul class="contact-tabs">
-        <li><a href="@BoxPath(ReceivedBox)" aria-current="@(IsReceived ? "page" : null)" data-box-tab="received">@ContactTexts.Received</a></li>
-        <li><a href="@BoxPath(SentBox)" aria-current="@(IsReceived ? null : "page")" data-box-tab="sent">@ContactTexts.Sent</a></li>
-    </ul>
-</nav>
+    <nav aria-label="Contact request lists">
+        <ul class="contact-tabs">
+            <li><a href="@BoxPath(ReceivedBox)" aria-current="@(IsReceived ? "page" : null)" data-box-tab="received">@ContactTexts.Received</a></li>
+            <li><a href="@BoxPath(SentBox)" aria-current="@(IsReceived ? null : "page")" data-box-tab="sent">@ContactTexts.Sent</a></li>
+        </ul>
+    </nav>
 
-@if (_message is not null)
-{
-    <p class="notice notice-error" role="status" data-list-message>@_message</p>
-}
-else if (_items.Count == 0)
-{
-    <div class="empty">
-        <Icon Name="inbox" Class="empty-i" />
-        <p class="empty-title" data-empty>@ContactTexts.NoRequestsYet</p>
-    </div>
-}
-else
-{
-    <ul class="listing-list row-list" data-request-list>
-        @foreach (var item in _items)
-        {
-            <li class="listing-row contact-request-row" data-request="@item.Id.ToString("D")">
-                <span class="row-thumb">
-                    @if (item.Target is { Available: true, ThumbnailPhotoId: { } thumbnail })
-                    {
-                        <img src="@ListingPhotoProxyEndpoint.PathOf(item.Target.Id, thumbnail, "thumb")" loading="lazy" alt="" width="72" height="72" />
-                    }
-                    else
-                    {
-                        <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
-                    }
-                </span>
+    @if (_message is not null)
+    {
+        <p class="notice notice-error" role="status" data-list-message>@_message</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <div class="empty my-empty tape">
+            <Icon Name="inbox" Class="empty-i" />
+            <p class="empty-title" data-empty>@ContactTexts.NoRequestsYet</p>
+        </div>
+    }
+    else
+    {
+        <ul class="cr-letters" data-request-list>
+            @foreach (var item in _items)
+            {
+                var id = item.Id.ToString("D");
+                var key = item.Id.ToString("N");
+                var isOpen = item.Status == "Open";
+                var title = item.Target is { Available: true } ? item.Target.Title : ContactTexts.NoLongerAvailable;
+                var status = ContactTexts.StatusText(item.Status, IsReceived);
+                var typeWord = item.Target is { Available: true, Type: "Lost" or "Found" } ? item.Target.Type : null;
+                <li class="cr-letter@(isOpen ? string.Empty : " cr-ended")" data-request="@id">
+                    <div class="cr-text">
+                        <a class="cr-title" id="cr-t-@key" href="/my/contact-requests/@id" data-open aria-labelledby="cr-t-@key cr-s-@key">@title</a>
+                        <p class="cr-status" id="cr-s-@key" data-status>@status</p>
+                        @if (isOpen && item.ExpiresAt is { } expires)
+                        {
+                            <p class="cr-line" data-deadline><Icon Name="clock" /><span>@(IsReceived ? ContactTexts.Deadline(expires) : ContactTexts.ExpiresOn(expires))</span></p>
+                        }
 
-                <div>
-                    <a class="row-title" href="/my/contact-requests/@item.Id.ToString("D")" data-open>@(item.Target is { Available: true } ? item.Target.Title : ContactTexts.NoLongerAvailable)</a>
-                    <span class="badge" data-status>@ContactTexts.StatusText(item.Status, IsReceived)</span>
-                    @if (string.Equals(item.Origin, "MatchConfirmation", StringComparison.Ordinal))
-                    {
-                        <span class="badge badge-match" data-origin="match">@ContactTexts.MatchLabel</span>
-                    }
-                    <p class="hint">
-                        @ContactTexts.Date(item.CreatedAt)
+                        <p class="cr-line"><Icon Name="calendar" /><span>@ContactTexts.Date(item.CreatedAt)</span></p>
                         @if (IsReceived && item.AttachedCount is { } attached)
                         {
-                            <text> - </text><span data-attached-count>@ContactTexts.AttachedCount(attached)</span>
+                            <p class="cr-line"><Icon Name="paw" /><span data-attached-count>@ContactTexts.AttachedCount(attached)</span></p>
                         }
-                    </p>
-                    @if (item.Status == "Open")
-                    {
-                        <p class="actions row-actions" data-row-actions>
-                            @if (IsReceived)
+
+                        @if (!isOpen && ContactTexts.DeliveryText(item.Status, item.EmailDelivery) is { } delivery)
+                        {
+                            <p class="cr-line"><Icon Name="mail" /><span data-delivery>@delivery</span></p>
+                        }
+
+                        @if (string.Equals(item.Origin, "MatchConfirmation", StringComparison.Ordinal))
+                        {
+                            <p class="cr-line"><span class="badge badge-match" data-origin="match">@ContactTexts.MatchLabel</span></p>
+                        }
+
+                        @if (isOpen)
+                        {
+                            <p class="actions cr-actions" data-row-actions>
+                                @if (IsReceived)
+                                {
+                                    <a class="button button-sm" href="@ConfirmPath(item.Id, "accept")" aria-label="@ContactTexts.ActionLabel(ContactTexts.AcceptButton, title)" data-accept>@ContactTexts.AcceptButton</a>
+                                    <a class="button button-sm secondary" href="@ConfirmPath(item.Id, "decline")" aria-label="@ContactTexts.ActionLabel(ContactTexts.DeclineButton, title)" data-decline>@ContactTexts.DeclineButton</a>
+                                }
+                                else
+                                {
+                                    <a class="button button-sm secondary" href="@ConfirmPath(item.Id, "withdraw")" aria-label="@ContactTexts.ActionLabel(ContactTexts.WithdrawButton, title)" data-withdraw>@ContactTexts.WithdrawButton</a>
+                                }
+                            </p>
+                        }
+                    </div>
+                    <div class="cr-stamp">
+                        <span class="cr-stamp-paper">
+                            @if (item.Target is { Available: true, ThumbnailPhotoId: { } thumbnail })
                             {
-                                <a class="button button-sm" href="@ConfirmPath(item.Id, "accept")" data-accept>@ContactTexts.AcceptButton</a>
-                                <a class="button button-sm secondary" href="@ConfirmPath(item.Id, "decline")" data-decline>@ContactTexts.DeclineButton</a>
+                                <img src="@ListingPhotoProxyEndpoint.PathOf(item.Target.Id, thumbnail, "thumb")" loading="lazy" alt="" width="106" height="106" />
                             }
                             else
                             {
-                                <a class="button button-sm secondary" href="@ConfirmPath(item.Id, "withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
+                                <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
                             }
-                        </p>
-                    }
-                    else if (ContactTexts.DeliveryText(item.Status, item.EmailDelivery) is { } delivery)
+
+                            @if (typeWord is not null)
+                            {
+                                <small>@typeWord</small>
+                            }
+                        </span>
+                    </div>
+                    @if (!isOpen)
                     {
-                        <p class="hint" data-delivery>@delivery</p>
+                        <span class="cr-postmark@(PostmarkClass(item.Status))" aria-hidden="true">@status</span>
                     }
-                </div>
-            </li>
-        }
-    </ul>
+                </li>
+            }
+        </ul>
 
-    <nav aria-label="Pages" class="pager">
-        @if (CurrentPage > 1)
-        {
-            <a class="button secondary" href="@BoxPath(Box, CurrentPage - 1)" data-previous><Icon Name="chev-left" />@ContactTexts.PreviousPage</a>
-        }
+        <nav aria-label="Pages" class="pager">
+            @if (CurrentPage > 1)
+            {
+                <a class="button secondary" href="@BoxPath(Box, CurrentPage - 1)" data-previous><Icon Name="chev-left" />@ContactTexts.PreviousPage</a>
+            }
 
-        @if (_hasNext)
-        {
-            <a class="button secondary" href="@BoxPath(Box, CurrentPage + 1)" data-next>@ContactTexts.NextPage<Icon Name="chev-right" /></a>
-        }
-    </nav>
-}
+            @if (_hasNext)
+            {
+                <a class="button secondary" href="@BoxPath(Box, CurrentPage + 1)" data-next>@ContactTexts.NextPage<Icon Name="chev-right" /></a>
+            }
+        </nav>
+    }
+</div>
 
 @code {
     private const string ReceivedBox = "received";
@@ -147,5 +172,17 @@ else
 
     private static string BoxPath(string box, int page = 1) => page > 1 ? $"{ThisPage}?box={box}&page={page}" : $"{ThisPage}?box={box}";
 
-    private static string ConfirmPath(Guid id, string action) => $"/my/contact-requests/{id:D}?confirm={action}";
+    // The confirm step sits below the posters on the details page, so the link lands on its block (#decision, FEAT-037 D5).
+    private static string ConfirmPath(Guid id, string action) => $"/my/contact-requests/{id:D}?confirm={action}#decision";
+
+    /// <summary>
+    /// The colour of the postmark, decided from the stored status and the box only: green for Accepted, red for a decline the author sees,
+    /// grey for everything else. A requester never sees a decline, so the sent box has no red. Never the wire status itself in a class.
+    /// </summary>
+    private string PostmarkClass(string? status) => (status, IsReceived) switch
+    {
+        ("Accepted", _) => " ok",
+        ("Declined", true) => " no",
+        _ => string.Empty,
+    };
 }

@@ -158,4 +158,52 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
         text.ShouldContain("up to about 215 metres away from the real one");
         text.ShouldContain("rounded to about 100 metres");
     }
+
+    // ---- FEAT-037: each fact of "In short" next to the sentences it rests on (02-architecture.md 2.4)
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void Fact1_EmailIsNotPublic_RestsOnTheContactAndVisibleSections_AndNamesTheStaff()
+    {
+        var text = PageText();
+
+        text.ShouldContain("Another user gets your address only if you both agree; our staff can see it.");
+        text.ShouldContain("Your address is shared only if both of you agree (the sender when sending the request, you when you accept)");
+        text.ShouldContain("They cannot see your e-mail address, the exact location or the chip number.");
+        text.ShouldContain("Staff (Moderators and Admins) can also see the exact location, the chip number and your account e-mail address");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void Fact2_TheExactPlaceIsHidden_RestsOnTheLocationSection_AndNamesTheStaff()
+    {
+        var text = PageText();
+
+        text.ShouldContain("Other users see an approximate point on the map; only you and our staff see the exact one.");
+        text.ShouldContain("Public pages show the centre of a grid square of about 300 metres instead");
+        text.ShouldContain("Only you and staff see the exact point.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void Fact3_PhotosAreCleaned_RestsOnThePhotosAndAiSections_AndNamesTheAiService()
+    {
+        var text = PageText();
+
+        text.ShouldContain("Hidden location and camera data are removed. An AI service (Anthropic) then reads the photo and the details you wrote about the animal to suggest matches.");
+        text.ShouldContain("This removes location, camera and other hidden data from the file and we do not keep the original.");
+        text.ShouldContain("each photo is sent, one after another, to Anthropic (the company behind the Claude model)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void Fact4_NoAdvertising_RestsOnTheCookiesSection_AndNamesGoogleOnTheTwoPages()
+    {
+        var text = PageText();
+
+        text.ShouldContain("No analytics, no tracking, and only two cookies of our own. Google's button may use its own on the Sign in and Create account pages.");
+        text.ShouldContain("We use two cookies of our own, both needed for the site to work, and no others");
+        text.ShouldContain("We do not use analytics, advertising or tracking.");
+        text.ShouldContain("The sign-in button of Google (see below) may use Google's own cookies on the Sign in and Create account pages");
+    }
 }

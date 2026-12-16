@@ -129,9 +129,9 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
         Services.GetRequiredService<NavigationManager>().NavigateTo("/my/contact-requests");
         var rows = Render<ContactRequests>(p => p.AddCascadingValue(_http));
-        var row = rows.Find("li.listing-row.contact-request-row[data-request]");
-        row.QuerySelector(".row-thumb .no-photo")!.GetAttribute("aria-hidden").ShouldBe("true");
-        row.QuerySelector("a.row-title[data-open]")!.TextContent.ShouldBe("Found cat");
+        var row = rows.Find("ul.cr-letters > li.cr-letter[data-request]");
+        row.QuerySelector(".cr-stamp .no-photo")!.GetAttribute("aria-hidden").ShouldBe("true");
+        row.QuerySelector("a.cr-title[data-open]")!.TextContent.ShouldBe("Found cat");
         row.QuerySelector("[data-status]")!.TextContent.ShouldBe("Waiting for your answer");
         row.QuerySelectorAll("p[data-row-actions] a.button-sm").Count.ShouldBe(2);
 
@@ -159,12 +159,12 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S11")]
-    public void ContactCard_Plain_TitleLinkIsARowTitle_AndAnUnavailableCardKeepsItsHook()
+    public void RequestPoster_TitleLinkIsTheCardTitle_AndAnUnavailableCardKeepsItsHook()
     {
-        var cut = Render<ContactCard>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Title = "A", Type = "Found", Available = true }));
-        cut.Find("a.row-title").GetAttribute("href").ShouldBe($"/listings/{_listing:D}");
+        var cut = Render<RequestPoster>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Title = "A", Type = "Found", Available = true }));
+        cut.Find("a.card-title").GetAttribute("href").ShouldBe($"/listings/{_listing:D}");
 
-        var gone = Render<ContactCard>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Available = false }));
+        var gone = Render<RequestPoster>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Available = false }));
         gone.Find("[data-unavailable]").TextContent.ShouldBe("No longer available");
     }
 

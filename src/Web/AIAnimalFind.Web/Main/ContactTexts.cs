@@ -96,6 +96,11 @@ internal static class ContactTexts
     public const string AttachedHeading = "The requester's listings";
     public const string NothingSharedUntilAccept = "No e-mail or phone is shared until you accept.";
     public static string RequesterWaiting(string? listingType) => $"{TheCapital(listingType)} has not answered yet. Your e-mail address is shared only if they accept.";
+    /// <summary>The accessible name of an action link in the list: the visible words first, then the listing ("Decline: Lost dog - Kaunas").</summary>
+    public static string ActionLabel(string visibleText, string? listingTitle) => $"{visibleText}: {listingTitle}";
+
+    /// <summary>The waiting line when the match sentence above already says the address is shared only if they accept.</summary>
+    public static string RequesterWaitingShort(string? listingType) => $"{TheCapital(listingType)} has not answered yet.";
     public const string AcceptButton = "Share my e-mail";
     public const string DeclineButton = "Decline";
     public const string WithdrawButton = "Cancel request";

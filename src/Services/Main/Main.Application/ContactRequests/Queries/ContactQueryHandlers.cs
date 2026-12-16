@@ -98,7 +98,7 @@ public sealed class GetContactEligibilityHandler(
 /// <param name="Page">1 to 1000; <see langword="null"/> means the first page.</param>
 public sealed record ListMyContactRequestsQuery(Guid UserId, string? Box, int? Page);
 
-/// <summary><c>GET /api/my/contact-requests?box=&amp;page=</c> (US-2): a page of 20, newest first, per the viewer's vocabulary.</summary>
+/// <summary><c>GET /api/my/contact-requests?box=&amp;page=</c> (US-2): a page of 20, open in effect first, then newest first, per the viewer's vocabulary.</summary>
 public sealed class ListMyContactRequestsHandler(
     IContactRequestQueries queries,
     TimeProvider time,
@@ -130,7 +130,7 @@ public sealed class ListMyContactRequestsHandler(
             }
 
             var now = time.GetUtcNow();
-            var rows = await queries.GetPageAsync(query.UserId, box, page, PageSize, cancellationToken);
+            var rows = await queries.GetPageAsync(query.UserId, box, page, PageSize, now, cancellationToken);
             var accepted = rows.Items.Where(row => ContactRequestViewMapper.Effective(row.Status, row.ExpiresAt, now) == ContactRequestStatus.Accepted).Select(row => row.Id).ToList();
             var delivery = accepted.Count == 0 ? null : await queries.GetEmailDeliveryAsync(accepted, query.UserId, cancellationToken);
             return OperationResult<ContactRequestPage>.Ok(new ContactRequestPage(
