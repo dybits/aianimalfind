@@ -21,7 +21,7 @@
         <figure>
             @if (Card.ThumbnailPhotoId is { } thumbnail)
             {
-                <img src="@ListingPhotoProxyEndpoint.PathOf(Card.ListingId, thumbnail, "thumb")" alt="@Card.Title" />
+                <img src="@ListingPhotoProxyEndpoint.PathOf(Card.ListingId, thumbnail, "thumb")" alt="" />
             }
             else
             {

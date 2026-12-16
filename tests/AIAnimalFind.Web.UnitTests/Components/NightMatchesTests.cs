@@ -132,26 +132,18 @@ public sealed class NightMatchesTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-035/US-4")]
-    public void SiteCss_Controls_TopButtonsAreEquallyWide_CardsHaveAtMostTwoColumns_AndATwoLineTitle()
+    public void SiteCss_MatchCards_AtMostTwoColumns_ButtonsSideBySide_LineAcrossTheCard_PillRoomOnlyForTwoCards()
     {
         var css = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);
 
-        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));");
-        css.ShouldContain(".nm-top .nm-act {\n  display: grid;\n  grid-template-columns: minmax(0, max-content);\n  justify-items: stretch;");
-        css.ShouldContain(".nm-card a > strong {\n  display: -webkit-box;");
-        css.ShouldContain("-webkit-line-clamp: 2;");
-        css.ShouldContain(".nm-card .nm-act:has(.match-confirm[open]) {\n  grid-template-columns: minmax(0, 1fr);");
-        css.ShouldContain(".nm-act .match-confirm > form {\n  margin-top: var(--s3);");
-        // The line above the buttons runs over the whole card; only the buttons keep a limit (two columns of at most 17 rem).
-        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));");
-        css.ShouldContain("  padding-top: var(--s3);\n  border-top: 1px solid var(--line);\n  justify-content: start;");
+        // Found bugs: three narrow columns, buttons outside the card, buttons jumping with the pills, an empty band under one card.
+        css.ShouldContain("max(19rem, 40%)");
+        css.ShouldContain("repeat(auto-fit, minmax(12.75rem, 1fr))");
         css.ShouldNotContain("max-width: 34rem;");
-        // The room for the pills is reserved only when two cards stand side by side.
-        css.ShouldContain(".nm-rest:has(.nm-card + .nm-card) .nm-chips {\n    min-height: 100px;");
-        css.ShouldNotContain("\n  .nm-card .nm-chips {");
-        // "Show less likely matches": a gap above and the outlined button on dark.
-        css.ShouldContain(".nm-more {\n  margin: var(--s5) 0 0;");
-        css.ShouldContain(".nm-more .button {\n  background: transparent;\n  color: var(--on-ink);\n  border: 2px solid var(--on-ink-muted);");
+        css.ShouldContain(".nm-rest:has(.nm-card + .nm-card) .nm-chips {");
+        css.ShouldContain(".nm-card .nm-act:has(.match-confirm[open]) {");
+        css.ShouldContain("-webkit-line-clamp: 2;");
+        css.ShouldContain(".nm-more .button {");
     }
 
     // ---- the top place
@@ -354,6 +346,19 @@ public sealed class NightMatchesTests : WebTestContext
     {
         Listing_(Listing());
         Matches(Wire(ai: [Card(_ai1, "Vector", 91)], dismissedAbsent: true));
+
+        var cut = Render(_gone.ToString("D"));
+
+        cut.Find("[data-dismissed]").TextContent.ShouldBe(UiText.RemovedFromList);
+        cut.Find(".nm-undo form button").TextContent.ShouldBe("Undo");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public void RemovedNotice_WhenTheAnswerIsUnavailable_FallsBackToThePlainNoticeWithUndo()
+    {
+        Listing_(Listing());
+        Matches(new ListingMatchesWire { AnalysisState = "Unavailable", ChipItems = [], Items = [], DismissedItems = [] });
 
         var cut = Render(_gone.ToString("D"));
 

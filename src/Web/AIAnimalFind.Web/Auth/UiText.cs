@@ -24,7 +24,6 @@ internal static class UiText
     public const string PasswordInvalid = "Enter a valid password.";
 
     // Error pages (US-7).
-    public const string UnexpectedError = "Something went wrong. Please reload the page.";
     public const string PageNotFound = "Page not found";
 
     // Notices.

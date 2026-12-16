@@ -35,5 +35,13 @@
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private bool LoadMap => HttpContext is not null && AIAnimalFind.Web.Hosting.ListingPaths.UsesMap(HttpContext.Request.Path);
+    [Microsoft.AspNetCore.Components.Inject]
+    private Microsoft.Extensions.Options.IOptions<AIAnimalFind.Web.Places.MapOptions> MapSettings { get; set; } = default!;
+
+    // The page of a listing draws a map only when the map is switched on; the other pages with a map also show their fields without it.
+    // The status of the answer is not known yet when the head is written, so the error states of that page still load the files.
+    private bool LoadMap =>
+        HttpContext is not null
+        && AIAnimalFind.Web.Hosting.ListingPaths.UsesMap(HttpContext.Request.Path)
+        && (MapSettings.Value.Enabled || !AIAnimalFind.Web.Hosting.ListingPaths.IsDetails(HttpContext.Request.Path));
 }

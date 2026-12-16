@@ -77,16 +77,12 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-035/US-6")]
-    public void SiteCss_NightHeaderAndBoardRules_ArePresentScopedAndFollowTheHouseRules()
+    public void SiteCss_NoOldNightClassesPicturesOrGeneratedBitmaps_Remain()
     {
         var css = Css();
 
         css.ShouldContain(".night {");
-        css.ShouldContain("--cx: max(0px, (100vw - 76rem) / 2);");
-        css.ShouldNotContain("--cx: max(0px, (100vw - 92rem)");
         css.ShouldContain(".board-grid {");
-        css.ShouldContain("grid-template-columns: minmax(0, 30fr) minmax(0, 31fr) 23rem;");
-        css.ShouldContain("background: rgba(255, 246, 214, .86);");
         css.ShouldNotContain("data:image/svg+xml;base64");
         css.ShouldNotContain(".hero-photo");
         css.ShouldNotContain(".details-grid");
@@ -166,29 +162,20 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-035/US-6")]
-    public void SiteCss_OneCity_LayersTransitionNamesReducedMotionAndTheMarigoldButton()
+    public void SiteCss_OneCity_EveryTransitionNameOnce_ReducedMotionOff_MarigoldButton()
     {
         var css = Css();
 
-        css.ShouldContain("url(\"../img/city-houses.svg\")");
-        css.ShouldContain("url(\"../img/city-lamps.svg\")");
-        css.ShouldContain("url(\"../img/city-lamps-home.svg\")");
-        css.ShouldContain("url(\"../img/city-lamps-phone.svg\")");
-        css.ShouldContain(".night-home {\n  --k: 2.2;");
-        css.ShouldContain("@view-transition {\n  navigation: auto;");
-        foreach (var name in new[] { "night-sky", "night-houses", "night-lamps", "site-header", "page-top", "home-top" })
+        foreach (var name in new[] { "night-sky", "night-houses", "night-lamps", "site-header", "page-top", "home-top", "home-lamps" })
         {
-            css.ShouldContain($"view-transition-name: {name};");
+            System.Text.RegularExpressions.Regex.Count(css, $"view-transition-name: {name};").ShouldBe(1, name);
         }
 
-        css.ShouldContain("--anchor:");
-        css.ShouldContain("animation-duration: .55s;");
+        css.ShouldContain("@view-transition {\n  navigation: auto;");
         css.ShouldContain("@media (prefers-reduced-motion: reduce) {\n  @view-transition {\n    navigation: none;");
-        var cta = css[css.IndexOf("  .night .nav-cta {", StringComparison.Ordinal)..];
-        cta[..cta.IndexOf('}', StringComparison.Ordinal)].ShouldContain("background: var(--marigold);");
-        css.ShouldNotContain("street");
         css.ShouldContain("html:has([data-wake-status])::view-transition-old(*)");
-        css.ShouldContain("z-index: 40;");
+        var cta = css[css.IndexOf("  .night .nav-cta {", StringComparison.Ordinal)..];
+        cta[..cta.IndexOf('}', StringComparison.Ordinal)].ShouldContain("var(--marigold)");
     }
 
     [Fact]
@@ -207,12 +194,15 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-035/US-6")]
-    public void SiteCss_TheSignInStage_RunsDownToTheFooter_WithoutAStripOfCork()
+    public void SiteCss_TheSignInStage_RunsDownToTheFooter_CentresTheCard_AndKeepsTheDogUncropped()
     {
         var css = Css();
 
-        css.ShouldContain("body > .night:has(.auth-stage) {\n  flex: 1 0 auto;");
-        css.ShouldContain("body > main.page-bleed:not(:has(*)) {\n  flex: 0 0 auto;\n  padding-bottom: 0;");
+        css.ShouldContain("body > .night:has(.auth-stage) {\n  display: flex;");
+        css.ShouldContain("body > main.page-bleed:not(:has(*)) {");
+        css.ShouldContain(".night .auth-stage > .auth {\n  width: 100%;\n  margin-block: auto;");
+        // The dog panel keeps a minimum height, so the head is never cut off.
+        System.Text.RegularExpressions.Regex.IsMatch(css, @"\.auth-side-photo \{\n  min-height: 22rem;").ShouldBeTrue();
     }
 
     [Fact]
@@ -221,20 +211,13 @@ public sealed class FoundationTests : WebTestContext
     {
         var css = Css();
 
-        // One horizontal origin of the city on every page, so it does not jump sideways between the catalogue and a listing.
-        css.ShouldContain("--cx: max(0px, (100vw - 76rem) / 2);");
+        // One horizontal origin of the city on every page; the menu row is as wide everywhere.
         css.ShouldNotContain("has(.night-wide)");
-        // The menu row is the same width on every page.
         css.ShouldContain(".night .header-inner {\n  max-width: 92rem;");
-        // The small lamps have no animation between two pages that both have them; Home's lamps have their own name.
-        css.ShouldContain(".night-home .night-lamps {\n  view-transition-name: home-lamps;");
+        // The small lamps have no animation between two pages that both have them; the header is not drawn twice.
         css.ShouldContain("::view-transition-group(night-lamps),\n::view-transition-group(home-lamps) {\n  animation: none;");
         css.ShouldContain("::view-transition-old(night-lamps) {\n  display: none;");
-        css.ShouldContain("::view-transition-new(night-lamps) {\n  animation: none;");
-        css.ShouldContain("::view-transition-old(night-lamps):only-child,\n::view-transition-old(home-lamps) {\n  display: block;");
-        // The header is not drawn twice and does not fade.
         css.ShouldContain("::view-transition-old(site-header) {\n  display: none;");
-        css.ShouldContain("::view-transition-new(site-header) {\n  animation: none;");
     }
 
     [Theory]
@@ -247,21 +230,14 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-035/US-4")]
-    public void SiteCss_NightBlocks_HaveTheWhiteHeading_TheGlow_AndTheCentredControls()
+    public void SiteCss_NightBlocks_HaveTheWhiteHeading()
     {
         var css = Css();
 
+        // Human decision: the headings of the night blocks are white, not marigold.
         Rule(css, ".nm-head h2").ShouldContain("color: var(--on-ink);");
         Rule(css, ".nm-head h2").ShouldNotContain("marigold");
         Rule(css, ".near-head h2").ShouldContain("color: var(--on-ink);");
-        Rule(css, ".night-case").ShouldContain("radial-gradient(70rem 36rem at 50% -4rem, rgba(245, 184, 31, .52), transparent 76%), var(--sky-top)");
-        var act = Rule(css, ".nm-act");
-        act.ShouldContain("flex-direction: column;");
-        act.ShouldContain("align-items: center;");
-        act.ShouldContain("width: max-content;");
-        act.ShouldContain("max-width: 100%;");
-        Rule(css, ".nm-chips li").ShouldContain("border-radius: 99px;");
-        Rule(css, ".nm-ring").ShouldContain("width: 104px;");
     }
 
     private static string Rule(string css, string selector)

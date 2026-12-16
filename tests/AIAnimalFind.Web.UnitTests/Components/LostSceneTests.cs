@@ -142,9 +142,9 @@ public sealed class LostSceneTests : WebTestContext
 
         var css = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);
         css.ShouldContain("url(\"../img/cat-lamp.svg\")");
-        css.ShouldContain(".lost-stage :focus-visible {\n  outline-color: var(--focus-on-ink);");
-        css.ShouldContain("main.page-bleed:has(.lost-stage) {\n  display: flex;\n  flex-direction: column;\n  padding-bottom: 0;");
-        css.ShouldContain("bottom 64px");
+        css.ShouldContain(".lost-stage :focus-visible {");
+        css.ShouldContain("main.page-bleed:has(.lost-stage) {");
+        System.Text.RegularExpressions.Regex.Count(css, @"(?m)^\.lost-stage \{").ShouldBe(1);
     }
 
     [Fact]

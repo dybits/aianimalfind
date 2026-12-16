@@ -222,9 +222,11 @@
 
     /// <summary>
     /// "Removed from the list" shows for the address' <c>dismissed</c> id. When the answer carries the list, the notice is hidden if the id is not in it (it was put back already, or it
-    /// is no longer a live match); when the field is absent it is the plain text of before.
+    /// is no longer a live match); when the field is absent, or the answer is "Unavailable" (the AI result could not be read, so the list may be missing the pair), it is the plain text of before.
     /// </summary>
-    private bool ShowDismissedNotice => _justDismissed is not null && (_matches?.DismissedItems is null || DismissedCard is not null);
+    private bool ShowDismissedNotice =>
+        _justDismissed is not null
+        && (_matches?.DismissedItems is null || string.Equals(_matches.AnalysisState, "Unavailable", StringComparison.Ordinal) || DismissedCard is not null);
 
     private static string PutBackFormName(Guid counterpart) => $"put-back-{counterpart:N}";
 

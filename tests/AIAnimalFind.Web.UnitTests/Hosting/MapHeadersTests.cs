@@ -185,6 +185,12 @@ public sealed class MapHeadersTests
         ListingPaths.IsDetails("/listings/abc").ShouldBeFalse();
         ListingPaths.IsDetails("/x" + DetailsPath).ShouldBeFalse();
         ListingPaths.IsDetails(default).ShouldBeFalse();
+
+        // SEC-035-01: a trailing line feed (a request for ".../guid%0A") is not the page of a listing, and not its edit page either.
+        ListingPaths.IsDetails(DetailsPath + "\n").ShouldBeFalse();
+        ListingPaths.UsesMap(DetailsPath + "\n").ShouldBeFalse();
+        ListingPaths.UsesLocationProfile(DetailsPath + "/edit\n").ShouldBeFalse();
+        ListingPaths.IsUploadPath(DetailsPath + "/edit\n").ShouldBeFalse();
         ListingPaths.UsesLocationProfile(DetailsPath).ShouldBeFalse();
         ListingPaths.IsUploadPath(DetailsPath).ShouldBeFalse();
     }

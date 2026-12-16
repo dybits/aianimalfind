@@ -6,7 +6,7 @@
 <li class="nm-card" data-match-card data-kind="@(Card.Kind?.ToLowerInvariant())">
     @if (Card.ThumbnailPhotoId is { } thumbnail)
     {
-        <img src="@ListingPhotoProxyEndpoint.PathOf(Card.ListingId, thumbnail, "thumb")" loading="lazy" alt="@Card.Title" width="96" height="112" />
+        <img src="@ListingPhotoProxyEndpoint.PathOf(Card.ListingId, thumbnail, "thumb")" loading="lazy" alt="" width="96" height="112" />
     }
     else
     {
