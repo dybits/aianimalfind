@@ -30,8 +30,10 @@ public sealed partial class ContactPrivacyStylesTests
         BodyOf(".cr-stamp").ShouldContain("filter: drop-shadow(");
         BodyOf(".cr-stamp").ShouldNotContain("mask");
         var paper = BodyOf(".cr-stamp-paper");
-        paper.ShouldContain("-webkit-mask: var(--cr-perforation);");
-        paper.ShouldContain("mask: var(--cr-perforation);");
+        paper.ShouldContain("mask:");
+        paper.Contains("-webkit-mask", StringComparison.Ordinal).ShouldBeFalse("the prefixed shorthand does not know exclude; without the standard mask the stamp stays a plain rectangle");
+        paper.ShouldContain("linear-gradient(#000 0 0) exclude,");
+        Regex.Count(paper, @"radial-gradient\(circle at (0|100%) (0|100%), #000 2\.8px, transparent 3\.2px\) 0 0 / 10px 10px round").ShouldBe(4);
         paper.ShouldNotContain("filter");
     }
 
@@ -51,12 +53,14 @@ public sealed partial class ContactPrivacyStylesTests
     [Trait("AC", "FEAT-037/US-1")]
     public void Stamp_PerforationTilesRoundSoAllFourEdgesAreSymmetrical_AndAnEmptyStampIsCentred()
     {
-        BodyOf(".cr-stamp-paper").ShouldContain("0 0 / 10px 10px round;");
         BodyOf(".cr-stamp-paper .no-photo").ShouldNotContain("display: block");
         BodyOf(".cr-text").ShouldContain("align-self: stretch;");
         BodyOf(".cr-gone .card-photo").ShouldContain("border-radius: var(--r-lg) var(--r-lg) 0 0;");
         FeatureCss().ShouldContain("align-items: start;");
         BodyOf(".cr-pair .cr-paw").ShouldContain("align-self: center;");
+        var from48 = FeatureCss();
+        from48 = from48[from48.IndexOf("@media (min-width: 48em)", StringComparison.Ordinal)..];
+        from48.IndexOf(".cr-pair .cr-paw", StringComparison.Ordinal).ShouldBeLessThan(from48.IndexOf("@media (min-width: 60em)", StringComparison.Ordinal), "the paw is centred from 48em, where the pair becomes two columns");
     }
 
     [Fact]

@@ -5799,12 +5799,16 @@ html.lightbox-open {
 }
 
 .cr-stamp-paper {
-  --cr-perforation: linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle at 50% 50%, transparent 2.8px, #000 3.2px) 0 0 / 10px 10px round;
   display: block;
   padding: 9px;
   background: #ecdcb4;
-  -webkit-mask: var(--cr-perforation);
-  mask: var(--cr-perforation);
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat,
+    linear-gradient(#000 0 0) exclude,
+    radial-gradient(circle at 0 0, #000 2.8px, transparent 3.2px) 0 0 / 10px 10px round,
+    radial-gradient(circle at 100% 0, #000 2.8px, transparent 3.2px) 0 0 / 10px 10px round,
+    radial-gradient(circle at 0 100%, #000 2.8px, transparent 3.2px) 0 0 / 10px 10px round,
+    radial-gradient(circle at 100% 100%, #000 2.8px, transparent 3.2px) 0 0 / 10px 10px round;
 }
 
 .cr-stamp-paper img {
@@ -6018,6 +6022,10 @@ html.lightbox-open {
     align-items: start;
     max-width: 56rem;
   }
+
+  .cr-pair .cr-paw {
+    align-self: center;
+  }
 }
 
 @media (min-width: 60em) {
@@ -6026,9 +6034,6 @@ html.lightbox-open {
     align-items: start;
   }
 
-  .cr-pair .cr-paw {
-    align-self: center;
-  }
 }
 
 /* FEAT-037: the Privacy page. New rules only, all prefixed pv-. "In short" is a night block of four facts; the 16 sections are closed <details> in four groups.
