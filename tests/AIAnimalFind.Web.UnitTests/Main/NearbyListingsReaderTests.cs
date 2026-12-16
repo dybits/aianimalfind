@@ -176,6 +176,24 @@ public sealed class NearbyListingsReaderTests
 
     [Fact]
     [Trait("AC", "FEAT-035/US-5")]
+    public async Task OnlyTheViewedListingNearby_IsAnEmptyList_SoTheBlockIsHidden()
+    {
+        var reader = new NearbyListingsReader(MainReturning(Page(Item(_self))).Object, NullLogger<NearbyListingsReader>.Instance);
+
+        (await reader.GetAsync("Cat", _point, _self, CancellationToken.None)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-5")]
+    public async Task FewerThanFourNeighbours_AreAllKept()
+    {
+        var reader = new NearbyListingsReader(MainReturning(Page(Item(), Item(_self), Item())).Object, NullLogger<NearbyListingsReader>.Instance);
+
+        (await reader.GetAsync("Cat", _point, _self, CancellationToken.None)).Count.ShouldBe(2);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-5")]
     public void BrowseAll_UsesThePublicPointRoundedToThreeDecimals_AndNothingElse()
     {
         SearchListingsRequest.NearbyLink("Dog", 54.72334, 25.33275, 10).ShouldBe("/listings?species=Dog&lat=54.723&lon=25.333&radiusKm=10&page=1");
