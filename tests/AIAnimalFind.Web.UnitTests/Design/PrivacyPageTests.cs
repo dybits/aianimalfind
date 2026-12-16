@@ -25,7 +25,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         // FEAT-026: "Deleting your account" points at the AI section for the 24-hour erasure of the AI data.
         "the AI data of your listings (normally within 24 hours, see \"AI photo matching\")",
         // FEAT-037: the third fact of "In short" says an AI service reads the photo, as the AI section does.
-        "An AI service (Anthropic) then reads the photo to suggest matches.",
+        "An AI service (Anthropic) then reads the photo and the details you wrote about the animal to suggest matches.",
     ];
     private const string Contact = "20220547@student.ehu.lt";
 
@@ -63,7 +63,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         // FEAT-035: the page of a listing shows a read-only map, so OpenStreetMap is also loaded by reading a listing (sentence in "Outside services").
         (new DateOnly(2026, 12, 16), "A81B5E568B0357CC698943B2BE077C22E84BEA9C04DBA365F01661ADC186C2F5"),
         // FEAT-037: the page is regrouped into four topics with closed sections and links between them, and an "In short" block of four facts is new. No sentence of a section changed (PrivacySectionTextPinTests).
-        (new DateOnly(2026, 12, 16), "4F9F5E2C5EBCFA802A066F175E0F4E2DEA7AED0ABF669AD1B0A8AB8CABFED8E6"),
+        (new DateOnly(2026, 12, 16), "E612488CA067B6C380B672307D11460C69B70A8B799D98DE383662887BD1D396"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -586,7 +586,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         [
             ("Your e-mail is not public", "Another user gets your address only if you both agree; our staff can see it."),
             ("The exact place is hidden", "Other users see an approximate point on the map; only you and our staff see the exact one."),
-            ("Photos are cleaned", "Hidden location and camera data are removed. An AI service (Anthropic) then reads the photo to suggest matches."),
+            ("Photos are cleaned", "Hidden location and camera data are removed. An AI service (Anthropic) then reads the photo and the details you wrote about the animal to suggest matches."),
             ("No advertising", "No analytics, no tracking, and only two cookies of our own. Google's button may use its own on the Sign in and Create account pages."),
         ]);
         cut.Find("h1 + p + p").TextContent.ShouldBe($"Questions? Write to {Contact}.");

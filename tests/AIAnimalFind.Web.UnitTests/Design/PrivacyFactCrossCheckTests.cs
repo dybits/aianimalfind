@@ -190,7 +190,7 @@ public sealed partial class PrivacyFactCrossCheckTests : WebTestContext
     {
         var text = PageText();
 
-        text.ShouldContain("Hidden location and camera data are removed. An AI service (Anthropic) then reads the photo to suggest matches.");
+        text.ShouldContain("Hidden location and camera data are removed. An AI service (Anthropic) then reads the photo and the details you wrote about the animal to suggest matches.");
         text.ShouldContain("This removes location, camera and other hidden data from the file and we do not keep the original.");
         text.ShouldContain("each photo is sent, one after another, to Anthropic (the company behind the Claude model)");
     }
