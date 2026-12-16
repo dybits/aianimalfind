@@ -165,7 +165,7 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 break;
 
             case ContactRequestsEndpoints.ListName:
-                AddExamples(operation, "200", (ListExampleName, "One page of received requests, newest first", ContactListPage()));
+                AddExamples(operation, "200", (ListExampleName, "One page of received requests, open ones first, then newest first", ContactListPage()));
                 break;
 
             case ContactRequestsEndpoints.SummaryName:

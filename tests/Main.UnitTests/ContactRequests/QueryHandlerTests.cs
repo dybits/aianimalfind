@@ -197,7 +197,7 @@ public sealed class QueryHandlerTests
     [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Received_ShowsStoredStatusClosedAtAndAttachedCount()
     {
-        _queries.Setup(q => q.GetPageAsync(ContactFixture.Author, ContactBox.Received, 1, 20, It.IsAny<CancellationToken>()))
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Author, ContactBox.Received, 1, 20, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContactRequestPageRows([Row(ContactRequestStatus.Declined, closedAt: _now.AddHours(-2))], 1));
 
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Author, "received", null), TestContext.Current.CancellationToken);
@@ -212,7 +212,7 @@ public sealed class QueryHandlerTests
     [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Sent_ShowsNotAccepted_WithoutClosedAtOrCount()
     {
-        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 2, 20, It.IsAny<CancellationToken>()))
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 2, 20, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContactRequestPageRows([Row(ContactRequestStatus.Declined, closedAt: _now.AddHours(-2))], 21));
 
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, "Sent", 2), TestContext.Current.CancellationToken);
@@ -224,10 +224,26 @@ public sealed class QueryHandlerTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-037/BR-3")]
+    public async Task List_GivesThePortTheSameNowTheMapperUses_SoAnOverdueOpenRowReadsAsEnded()
+    {
+        var overdue = Row(ContactRequestStatus.Open) with { ExpiresAt = _now.AddMinutes(-1) };
+        DateTimeOffset? given = null;
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 1, 20, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Callback<Guid, ContactBox, int, int, DateTimeOffset, CancellationToken>((_, _, _, _, now, _) => given = now)
+            .ReturnsAsync(new ContactRequestPageRows([overdue], 1));
+
+        var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, "sent", null), TestContext.Current.CancellationToken);
+
+        given.ShouldBe(_time.GetUtcNow());
+        result.Value.Items.ShouldHaveSingleItem().Status.ShouldBe(ContactStatusView.NotAccepted);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Empty_IsAnEmptyPage()
     {
-        _queries.Setup(q => q.GetPageAsync(It.IsAny<Guid>(), It.IsAny<ContactBox>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        _queries.Setup(q => q.GetPageAsync(It.IsAny<Guid>(), It.IsAny<ContactBox>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContactRequestPageRows([], 0));
 
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, "received", null), TestContext.Current.CancellationToken);
@@ -393,7 +409,7 @@ public sealed class QueryHandlerTests
     {
         Delivery(ContactFixture.Author, state);
         Delivery(ContactFixture.Requester, EmailDeliveryState.Failed == state ? EmailDeliveryState.Sent : EmailDeliveryState.Failed);
-        _queries.Setup(q => q.GetPageAsync(ContactFixture.Author, ContactBox.Received, 1, 20, It.IsAny<CancellationToken>()))
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Author, ContactBox.Received, 1, 20, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContactRequestPageRows([Row(ContactRequestStatus.Accepted, closedAt: _now.AddHours(-1))], 1));
 
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Author, "received", null), TestContext.Current.CancellationToken);
@@ -406,7 +422,7 @@ public sealed class QueryHandlerTests
     [Trait("AC", "FEAT-011/US-2")]
     public async Task List_NotAccepted_HasNoDeliveryState_AndNoLookupIsMade()
     {
-        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 1, 20, It.IsAny<CancellationToken>()))
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 1, 20, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ContactRequestPageRows([Row(ContactRequestStatus.Declined, closedAt: _now.AddHours(-2)), Row(ContactRequestStatus.Open)], 2));
 
         var result = await List().HandleAsync(new ListMyContactRequestsQuery(ContactFixture.Requester, "sent", null), TestContext.Current.CancellationToken);

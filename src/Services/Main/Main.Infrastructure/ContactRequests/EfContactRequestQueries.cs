@@ -65,7 +65,7 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
     public async Task<IReadOnlyList<ContactCardRow>> GetOwnActiveCardsAsync(Guid userId, int max, CancellationToken cancellationToken) =>
         await OwnActiveCards(userId, max).ToListAsync(cancellationToken);
 
-    public async Task<ContactRequestPageRows> GetPageAsync(Guid userId, ContactBox box, int page, int pageSize, CancellationToken cancellationToken)
+    public async Task<ContactRequestPageRows> GetPageAsync(Guid userId, ContactBox box, int page, int pageSize, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var total = await Box(userId, box).CountAsync(cancellationToken);
         if (total == 0)
@@ -73,7 +73,7 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
             return new ContactRequestPageRows([], 0);
         }
 
-        return new ContactRequestPageRows(await PageRows(userId, box, page, pageSize).ToListAsync(cancellationToken), total);
+        return new ContactRequestPageRows(await PageRows(userId, box, page, pageSize, now).ToListAsync(cancellationToken), total);
     }
 
     public async Task<ContactRequestDetailRow?> GetDetailAsync(Guid requestId, Guid userId, CancellationToken cancellationToken)
@@ -207,11 +207,14 @@ internal sealed class EfContactRequestQueries(MainDbContext db) : IContactReques
             ? db.ContactRequests.AsNoTracking().Where(request => request.AuthorId == userId)
             : db.ContactRequests.AsNoTracking().Where(request => request.RequesterId == userId);
 
-    /// <summary>One page of the box, newest first with the id as tie-break, with the target card.</summary>
-    internal IQueryable<ContactRequestRow> PageRows(Guid userId, ContactBox box, int page, int pageSize) =>
+    /// <summary>
+    /// One page of the box with the target card: open in effect (stored Open and <c>ExpiresAt &gt; now</c>) first, then the rest, newest first
+    /// with the id as tie-break inside each group. The key never uses Status, ClosedAt or CancelReason, so the sender cannot tell why a request ended.
+    /// </summary>
+    internal IQueryable<ContactRequestRow> PageRows(Guid userId, ContactBox box, int page, int pageSize, DateTimeOffset now) =>
         (from request in Box(userId, box)
          join listing in db.Listings.AsNoTracking() on request.TargetListingId equals listing.Id
-         orderby request.CreatedAt descending, request.Id descending
+         orderby (request.Status == ContactRequestStatus.Open && request.ExpiresAt > now ? 0 : 1), request.CreatedAt descending, request.Id descending
          select new ContactRequestRow(
              request.Id,
              request.AuthorId,

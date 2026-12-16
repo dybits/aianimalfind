@@ -67,7 +67,7 @@ internal static class ContactRequestsEndpoints
         "'email-not-verified' ('Verify your e-mail first'), decided before anything else is looked at; nothing changes and nothing is shared.";
 
     private const string ListDescription =
-        "Lists the signed-in user's contact requests, newest first, 20 per page. box=received: requests about the user's listings, with the " +
+        "Lists the signed-in user's contact requests, 20 per page: requests that are open in effect (stored Open and not past their deadline) first, then all others, newest first inside each group. An overdue request counts as ended. box=received: requests about the user's listings, with the " +
         "stored status (Open, Accepted, Declined, Expired, Cancelled), the closing time and the number of attached listings. box=sent: " +
         "requests the user made, with the user's own words only: Open, Accepted, Withdrawn or NotAccepted (a decline, an expiry and a cancellation " +
         "look the same) and no closing time. page is 1 to 1000 (default 1). The lists are always the caller's own.";

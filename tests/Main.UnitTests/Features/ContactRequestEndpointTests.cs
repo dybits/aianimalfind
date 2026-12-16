@@ -354,7 +354,7 @@ public sealed class ContactRequestEndpointTests : IDisposable
     [Trait("AC", "FEAT-011/US-2")]
     public async Task List_Success_IsTheEnvelopeWithTotal()
     {
-        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 1, 20, It.IsAny<CancellationToken>())).ReturnsAsync(new ContactRequestPageRows([], 0));
+        _queries.Setup(q => q.GetPageAsync(ContactFixture.Requester, ContactBox.Sent, 1, 20, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ContactRequestPageRows([], 0));
 
         var result = await ContactRequestsEndpoints.ListAsync(User(), List(), Ct, "sent", null);
 
