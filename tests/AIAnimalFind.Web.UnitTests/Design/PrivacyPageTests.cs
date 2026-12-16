@@ -24,6 +24,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         "Very likely match suggested by the AI: sent to the owners of the two listings, at most 3 a day for each person. You can switch it off in your account or with the link in the e-mail.",
         // FEAT-026: "Deleting your account" points at the AI section for the 24-hour erasure of the AI data.
         "the AI data of your listings (normally within 24 hours, see \"AI photo matching\")",
+        // FEAT-037: the third fact of "In short" says an AI service reads the photo, as the AI section does.
+        "An AI service (Anthropic) then reads the photo to suggest matches.",
     ];
     private const string Contact = "20220547@student.ehu.lt";
 
@@ -60,10 +62,16 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 7), "777095EB2528CD39018372C8EE7F92AD7900D382A4C59416357CC1A0B9233AB4"),
         // FEAT-035: the page of a listing shows a read-only map, so OpenStreetMap is also loaded by reading a listing (sentence in "Outside services").
         (new DateOnly(2026, 12, 16), "A81B5E568B0357CC698943B2BE077C22E84BEA9C04DBA365F01661ADC186C2F5"),
+        // FEAT-037: the page is regrouped into four topics with closed sections and links between them, and an "In short" block of four facts is new. No sentence of a section changed (PrivacySectionTextPinTests).
+        (new DateOnly(2026, 12, 16), "4F9F5E2C5EBCFA802A066F175E0F4E2DEA7AED0ABF669AD1B0A8AB8CABFED8E6"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
         Render<Privacy>(p => p.AddCascadingValue(State(signedIn ? User() : Anonymous())));
+
+    /// <summary>The element number <paramref name="index"/> inside the content of the section with this title (the old "h2 + p + ul" siblings).</summary>
+    private static IElement Kid(IRenderedComponent<Privacy> cut, string title, int index) =>
+        cut.FindAll("details.pv-section").Single(d => d.QuerySelector("summary h3")!.TextContent == title).QuerySelector("div.pv-text")!.Children[index];
 
     private static string Collapse(string s) => WhitespaceRun().Replace(s, " ").Trim();
 
@@ -146,7 +154,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-015/BR-6")]
     public void LogsSection_NamesTheThirtyDayPerformanceRecords_WithoutIpAccountOrTypedText()
     {
-        var section = Collapse(Page().Find("h2:contains('Logs and abuse protection') + p").TextContent);
+        var section = Collapse(Kid(Page(), "Logs and abuse protection", 0).TextContent);
 
         section.ShouldContain("technical performance records for 30 days");
         section.ShouldContain("without your IP address, your e-mail or account name, or anything you typed into forms or searches");
@@ -177,26 +185,27 @@ public sealed partial class PrivacyPageTests : WebTestContext
         var cut = Page();
 
         cut.FindAll("h1").Select(h => h.TextContent).ShouldBe(["Privacy"]);
-        cut.FindAll("h2").Select(h => h.TextContent).ShouldBe(
+        cut.FindAll("h2").Select(h => h.TextContent).ShouldBe(["In short", "About this site", "Your listings", "Contact and e-mails", "How long and what stays"]);
+        cut.FindAll("h3").Select(h => h.TextContent).ShouldBe(
         [
             "Who runs this site",
             "What we store about your account",
+            "Cookies",
+            "Outside services",
             "What you publish in a listing",
             "What other people can see",
             "Location",
             "Photos",
+            AiHeading,
             "Contact between users",
             "E-mails we send",
-            "Cookies",
-            "Outside services",
-            "Logs and abuse protection",
-            "Reports and moderation",
             "How long we keep data",
             "Deleting your account",
-            AiHeading,
+            "Logs and abuse protection",
+            "Reports and moderation",
             "Changes",
         ]);
-        cut.FindAll("h3, h4, h5, h6").ShouldBeEmpty();
+        cut.FindAll("h4, h5, h6").ShouldBeEmpty();
         Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 16 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
         cut.Find("[data-last-updated]").TextContent.ShouldBe("16 December 2026");
     }
@@ -229,20 +238,18 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void AiSection_SaysItRunsNow_AndAiWordsAppearOnlyThereAndInTheOutsideServicesPointer()
     {
         var cut = Page();
-        var nodes = cut.Nodes.OfType<IElement>().ToList();
-        var start = nodes.FindIndex(n => n is IElement { LocalName: "h2" } h && h.TextContent == AiHeading);
-        var end = nodes.FindIndex(start + 1, n => n is IElement { LocalName: "h2" });
-        start.ShouldBeGreaterThan(0);
+        var ai = cut.FindAll("details.pv-section").Single(d => d.QuerySelector("summary h3")!.TextContent == AiHeading);
+        var aiContent = ai.QuerySelector("div.pv-text")!.Children;
 
         // AI matching runs (live since FEAT-007/016/022): the page no longer says it is planned.
-        nodes[start + 1].TextContent.ShouldStartWith("The site uses artificial intelligence to suggest possible matches between lost and found listings.");
+        aiContent[0].TextContent.ShouldStartWith("The site uses artificial intelligence to suggest possible matches between lost and found listings.");
         cut.Markup.ShouldNotContain("not running yet", Case.Insensitive);
         cut.Markup.ShouldNotContain("Planned", Case.Insensitive);
 
         // Outside the AI section only the one pointer in "Outside services" names the providers (BR-4 as revised 2026-11-30).
         const string pointer = "Anthropic and Microsoft Azure OpenAI: for AI photo matching, see that section below.";
-        cut.FindAll("h2:contains('Outside services') + ul li").Select(li => li.TextContent).ShouldContain(pointer);
-        var outside = string.Join(" ", nodes.Take(start).Concat(nodes.Skip(end)).Select(n => n.TextContent)).Replace(pointer, string.Empty, StringComparison.Ordinal);
+        Kid(cut, "Outside services", 0).QuerySelectorAll("li").Select(li => li.TextContent).ShouldContain(pointer);
+        var outside = cut.Find("div.pv-page").TextContent.Replace(ai.TextContent, string.Empty, StringComparison.Ordinal).Replace(pointer, string.Empty, StringComparison.Ordinal);
 
         // FEAT-025: the two sentences about the AI-match e-mail choice and e-mail, and the erasure pointer (FEAT-026), are the only other places that name AI ("What we store about your account", "E-mails we send").
         foreach (var allowed in _matchEmailPointers)
@@ -251,7 +258,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         }
 
         AiWords().Matches(outside).Select(m => m.Value).ShouldBeEmpty("AI is described only in its own section (BR-4)");
-        AiWords().IsMatch(string.Join(" ", nodes[start..end].Select(n => n.TextContent))).ShouldBeTrue();
+        AiWords().IsMatch(ai.TextContent).ShouldBeTrue();
     }
 
     [Fact]
@@ -259,12 +266,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void AiSection_NamesWhatIsSentAndNeverSent_WhoSeesMatches_Deletion_AndSaysNothingAboutProviderRetention()
     {
         var cut = Page();
-        var heading = cut.FindAll("h2").Single(h => h.TextContent == AiHeading);
-        var bullets = new List<string>();
-        for (var node = heading.NextElementSibling; node is not null && node.LocalName != "h2"; node = node.NextElementSibling)
-        {
-            bullets.AddRange(node.QuerySelectorAll("li").Select(li => Collapse(li.TextContent)));
-        }
+        var bullets = Kid(cut, AiHeading, 1).QuerySelectorAll("li").Select(li => Collapse(li.TextContent)).ToList();
 
         bullets.Count.ShouldBe(10);
         foreach (var bullet in bullets)
@@ -300,7 +302,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
         text.ShouldNotContain("]");
         text.ShouldContain("AIAnimalFind is run by Dzianis Lukashevich. You can write to us at " + Contact + ".");
         EmailAddress().Matches(cut.Markup).Select(m => m.Value).Distinct().ShouldBe([Contact], "only the operator address, never the geocoding contact");
-        cut.FindAll("a").Select(a => a.GetAttribute("href")).ShouldBe([$"mailto:{Contact}", $"mailto:{Contact}"]);
+        cut.FindAll("a").Select(a => a.GetAttribute("href")!).Where(h => h.StartsWith("mailto:", StringComparison.Ordinal)).ShouldBe([$"mailto:{Contact}", $"mailto:{Contact}", $"mailto:{Contact}"]);
         cut.Markup.ShouldNotContain("Geocoding", Case.Insensitive);
         cut.Markup.ShouldNotContain("nominatim", Case.Insensitive);
     }
@@ -311,13 +313,23 @@ public sealed partial class PrivacyPageTests : WebTestContext
     {
         var cut = Page();
 
-        foreach (var selector in new[] { "img", "script", "iframe", "form", "input", "button", "link", "object", "embed", "svg", "[style]", "[onclick]" })
+        foreach (var selector in new[] { "img", "script", "iframe", "form", "input", "button", "link", "object", "embed", "[style]", "[onclick]" })
         {
             cut.FindAll(selector).ShouldBeEmpty(selector);
         }
 
+        // FEAT-037: the page links to nothing but the operator's address, its own sections (#id) and the icon sprite inside decorative svg.
+        var ids = cut.FindAll("div.pv-text").Select(e => e.Id!).ToList();
         var hrefs = cut.FindAll("[href], [src]").Select(e => e.GetAttribute("href") ?? e.GetAttribute("src")!).ToList();
-        hrefs.ShouldAllBe(h => h.StartsWith("mailto:", StringComparison.Ordinal));
+        foreach (var href in hrefs)
+        {
+            var allowed = href.StartsWith("mailto:", StringComparison.Ordinal)
+                || href.StartsWith("/img/icons.svg#i-", StringComparison.Ordinal)
+                || (href.StartsWith('#') && ids.Contains(href.Substring(1)));
+            allowed.ShouldBeTrue(href);
+        }
+
+        cut.FindAll("svg").ShouldAllBe(svg => svg.GetAttribute("aria-hidden") == "true");
         foreach (var forbidden in new[] { "http:", "https:", "/admin", "/my", "/account", "/listings" })
         {
             cut.Markup.ShouldNotContain("href=\"" + forbidden, Case.Insensitive);
@@ -384,7 +396,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void EmailsSection_NamesBothMatchEmails_TheThreeADayLimit_TheSwitchAndWhoGetsThem()
     {
         var cut = Page();
-        var items = cut.FindAll("h2:contains('E-mails we send') + p + ul li").Select(li => Collapse(li.TextContent)).ToList();
+        var items = Kid(cut, "E-mails we send", 1).QuerySelectorAll("li").Select(li => Collapse(li.TextContent)).ToList();
 
         items.Count.ShouldBe(2);
         items[0].ShouldContain("Possible match by microchip number");
@@ -399,7 +411,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-025/US-5")]
     public void EmailsSection_PromisesNoAddressNameExactLocationOrChipNumber_AndThatTheOtherPersonIsNeverTold()
     {
-        var text = Collapse(Page().Find("h2:contains('E-mails we send') + p + ul + p").TextContent);
+        var text = Collapse(Kid(Page(), "E-mails we send", 2).TextContent);
 
         text.ShouldBe("Both match e-mails contain only your listing's title, the other listing's type, species and approximate area, and a link; never the other person's address, name, exact location or chip number, and the other person is never told who you are.");
     }
@@ -408,8 +420,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-025/US-5")]
     public void AccountAndRetentionSections_NameTheStoredChoiceAndTheLedger()
     {
-        var account = Collapse(Page().Find("h2:contains('What we store about your account') + p").TextContent);
-        var retention = Collapse(Page().Find("h2:contains('How long we keep data') + p").TextContent);
+        var account = Collapse(Kid(Page(), "What we store about your account", 0).TextContent);
+        var retention = Collapse(Kid(Page(), "How long we keep data", 0).TextContent);
 
         account.ShouldContain("your choice about AI-match e-mails");
         retention.ShouldContain("Which match e-mails were sent for which listings (listing and account ids only, no text) is kept while the listing exists and is deleted with it or with your account.");
@@ -419,7 +431,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-025/US-5")]
     public void AiSection_NoLongerSaysNobodyIsContacted_AndPointsToTheEmails()
     {
-        var text = Collapse(string.Join(" ", Page().FindAll("h2:contains('" + AiHeading + "') + p + ul li").Select(li => li.TextContent)));
+        var text = Collapse(string.Join(" ", Kid(Page(), "" + AiHeading + "", 1).QuerySelectorAll("li").Select(li => li.TextContent)));
 
         text.ShouldNotContain("nobody is contacted automatically");
         text.ShouldContain("Nothing is changed automatically; for very likely matches each listing owner gets a notice by e-mail about their own listing (see \"E-mails we send\"), and nobody is told who the other person is.");
@@ -431,7 +443,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-028/US-4/S1")]
     public void HowLongWeKeepData_StatesTheSixMonths_TheWarning_TheReopenAndTheRemovedRule()
     {
-        var text = Collapse(Page().Find("h2:contains('How long we keep data') + p").TextContent);
+        var text = Collapse(Kid(Page(), "How long we keep data", 0).TextContent);
 
         text.ShouldContain("a listing that has been closed for six months is deleted automatically");
         text.ShouldContain("About seven days before, we send one warning e-mail to your verified address");
@@ -448,8 +460,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void EmailsSection_ListsTheWarning_ItCannotBeSwitchedOff_AndHasNoUnsubscribe()
     {
         var cut = Page();
-        var intro = Collapse(cut.Find("h2:contains('E-mails we send') + p").TextContent);
-        var warning = Collapse(cut.Find("h2:contains('E-mails we send') + p + ul + p + p").TextContent);
+        var intro = Collapse(Kid(cut, "E-mails we send", 0).TextContent);
+        var warning = Collapse(Kid(cut, "E-mails we send", 3).TextContent);
 
         intro.ShouldContain("one warning before a closed listing is deleted");
         warning.ShouldContain("about seven days before a closed listing is deleted automatically");
@@ -470,7 +482,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-029/NFR-Privacy")]
     public void ContactSection_SaysAMatchConfirmationSendsTheSameKindOfRequest_ShowingOnlyTheListing()
     {
-        var text = Collapse(Page().Find("h2:contains('Contact between users') + p").TextContent);
+        var text = Collapse(Kid(Page(), "Contact between users", 0).TextContent);
 
         text.ShouldContain("On a match card you can also say \"this is my pet\" or \"this is the pet I found\": that sends the same kind of request, worded as a match.");
         text.ShouldContain("The other person is shown your listing and nothing else about you, and nothing is shared unless they accept.");
@@ -480,7 +492,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-029/NFR-Privacy")]
     public void EmailsSection_ListsTheMatchRequestMail_WithoutNamingTheSender()
     {
-        var text = Collapse(Page().Find("h2:contains('E-mails we send') + p").TextContent);
+        var text = Collapse(Kid(Page(), "E-mails we send", 0).TextContent);
 
         text.ShouldContain("\"someone marked your listing as a match\" (neither names the sender)");
     }
@@ -489,7 +501,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-029/NFR-Privacy")]
     public void RetentionSection_SaysWhichMatchesYouConfirmedOrHidAreKeptWithTheListing_AndOnlyCounted()
     {
-        var text = Collapse(Page().Find("h2:contains('How long we keep data') + p").TextContent);
+        var text = Collapse(Kid(Page(), "How long we keep data", 0).TextContent);
 
         text.ShouldContain("which matches you confirmed (\"this is my pet\") or marked as \"not the same animal\": only the listing ids and a time are kept, while the listing exists, and they are used only to count how well matching works.");
     }
@@ -498,7 +510,7 @@ public sealed partial class PrivacyPageTests : WebTestContext
     [Trait("AC", "FEAT-029/US-4/S1")]
     public void DeletingYourAccount_ListsYourMatchConfirmations()
     {
-        Collapse(Page().Find("h2:contains('Deleting your account') + p").TextContent).ShouldContain("your contact requests and your match confirmations.");
+        Collapse(Kid(Page(), "Deleting your account", 0).TextContent).ShouldContain("your contact requests and your match confirmations.");
     }
 
     [Fact]
@@ -506,9 +518,9 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void EarlierRevisions_AreKept_AndTheFeat029RevisionIsOnDecemberFifth()
     {
         _revisions.Length.ShouldBeGreaterThanOrEqualTo(14);
-        _revisions[^4].Date.ShouldBe(new DateOnly(2026, 12, 2));
-        _revisions[^3].Date.ShouldBe(new DateOnly(2026, 12, 5));
-        _revisions[^3].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
+        _revisions[^5].Date.ShouldBe(new DateOnly(2026, 12, 2));
+        _revisions[^4].Date.ShouldBe(new DateOnly(2026, 12, 5));
+        _revisions[^4].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
     }
 
     [Fact]
@@ -519,7 +531,79 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
         text.ShouldContain("The score is lowered when the AI is confident that the colour or the size of the two animals clearly differs");
         text.ShouldContain("\"Different colour\" or \"Different size\"");
-        _revisions[^2].Date.ShouldBe(new DateOnly(2026, 12, 7));
+        _revisions[^3].Date.ShouldBe(new DateOnly(2026, 12, 7));
         Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 16));
+    }
+    // ---- FEAT-037: closed sections, links between them, the "In short" block
+
+    private static readonly string[] _linkedIds = ["ai-matching", "emails", "photos", "retention", "services"];
+
+    private static readonly string[] _sectionIds =
+        ["who", "account", "cookies", "services", "publish", "visible", "location", "photos", "ai-matching", "contact", "emails", "retention", "deleting", "logs", "reports", "changes"];
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void Sections_AreSixteenClosedDetails_WithPinnedIds_OnTheContentNotOnDetailsOrSummary_AndNoNameAttribute()
+    {
+        var cut = Page();
+
+        var details = cut.FindAll("details");
+        details.Count.ShouldBe(16);
+        details.ShouldAllBe(d => !d.HasAttribute("open"), "every section is closed at first");
+        details.ShouldAllBe(d => !d.HasAttribute("name"), "no name attribute, so several sections can be open");
+        details.ShouldAllBe(d => !d.HasAttribute("id") && !d.QuerySelector("summary")!.HasAttribute("id"));
+        cut.FindAll("details > div.pv-text").Select(d => d.Id!).ShouldBe(_sectionIds);
+        cut.FindAll("[id]").Select(e => e.Id!).GroupBy(id => id).ShouldAllBe(g => g.Count() == 1, "ids are unique");
+        cut.FindAll("details > summary").ShouldAllBe(summary => summary.Children.Count(c => c.LocalName == "h3") == 1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void EveryHashLink_HasATarget_AndTheCrossReferencesPointToTheNamedSection()
+    {
+        var cut = Page();
+
+        var links = cut.FindAll("a[href^='#']").Select(a => (Href: a.GetAttribute("href")![1..], Text: a.TextContent)).ToList();
+        links.ShouldNotBeEmpty();
+        links.Select(l => l.Href).ShouldBeSubsetOf(_sectionIds);
+        links.Select(l => l.Href).Distinct().Order().ShouldBe(_linkedIds);
+        links.Where(l => l.Href == "emails").ShouldAllBe(l => l.Text == "E-mails we send");
+        links.Where(l => l.Href == "retention").ShouldAllBe(l => l.Text == "How long we keep data");
+        links.Where(l => l.Href == "photos").ShouldAllBe(l => l.Text == "Photos");
+        links.Where(l => l.Href == "ai-matching").Select(l => l.Text).ShouldBeSubsetOf(["AI photo matching", "that section"]);
+        links.Single(l => l.Href == "services").Text.ShouldBe("below");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void InShort_HasTheFourFactsWordForWord_AndTheQuestionsLine()
+    {
+        var cut = Page();
+
+        var block = cut.Find("section.night-case.pv-short");
+        block.QuerySelector("h2")!.TextContent.ShouldBe("In short");
+        block.QuerySelectorAll("li").Select(li => (Collapse(li.QuerySelector("strong")!.TextContent), Collapse(li.QuerySelector("span")!.TextContent))).ShouldBe(
+        [
+            ("Your e-mail is not public", "Another user gets your address only if you both agree; our staff can see it."),
+            ("The exact place is hidden", "Other users see an approximate point on the map; only you and our staff see the exact one."),
+            ("Photos are cleaned", "Hidden location and camera data are removed. An AI service (Anthropic) then reads the photo to suggest matches."),
+            ("No advertising", "No analytics, no tracking, and only two cookies of our own. Google's button may use its own on the Sign in and Create account pages."),
+        ]);
+        cut.Find("h1 + p + p").TextContent.ShouldBe($"Questions? Write to {Contact}.");
+        cut.Find("h1 + p + p a").GetAttribute("href").ShouldBe($"mailto:{Contact}");
+        block.QuerySelectorAll("h1, h3").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-037/US-3")]
+    public void Page_StandsOnTheBoard_HasNoInjectedService_AndTheSameMarkupForEveryone()
+    {
+        typeof(Privacy).GetCustomAttributes<Microsoft.AspNetCore.Components.LayoutAttribute>().ShouldHaveSingleItem().LayoutType.Name.ShouldBe("BleedLayout");
+        typeof(Privacy).GetProperties(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            .ShouldNotContain(p => p.GetCustomAttributes<Microsoft.AspNetCore.Components.InjectAttribute>().Any(), "an anonymous render calls no service");
+        var cut = Page();
+        cut.Find("div.wrap-wide.my-page.pv-page > h1.page-title").TextContent.ShouldBe("Privacy");
+        cut.Markup.ShouldNotContain("view-transition-name");
+        cut.Markup.ShouldNotContain("style=");
     }
 }

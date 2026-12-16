@@ -43,33 +43,22 @@ public sealed partial class PrivacySectionTextPinTests : WebTestContext
 
     private static string Collapse(string text) => WhitespaceRun().Replace(text, " ").Trim();
 
-    /// <summary>Title and collapsed text of each section: the siblings between one <c>h2</c> and the next.</summary>
+    /// <summary>
+    /// Title and collapsed text of each section: the nodes of the content div of every <c>details</c> (the page after FEAT-037 T5). Before T5 the same
+    /// text was the siblings between one <c>h2</c> and the next, and the constant below was taken from that page; the text of a node is picked the same way.
+    /// </summary>
     private static List<(string Title, string Text)> Sections(IEnumerable<INode> nodes)
     {
         var sections = new List<(string Title, string Text)>();
-        string? title = null;
-        var text = new StringBuilder();
-        foreach (var node in nodes)
+        foreach (var details in nodes.OfType<IElement>().SelectMany(node => node.QuerySelectorAll("details.pv-section")))
         {
-            if (node is IElement { LocalName: "h2" } heading)
-            {
-                if (title is not null)
-                {
-                    sections.Add((title, Collapse(text.ToString())));
-                }
-
-                title = Collapse(heading.TextContent);
-                text.Clear();
-            }
-            else if (title is not null)
+            var text = new StringBuilder();
+            foreach (var node in details.QuerySelector("div.pv-text")!.ChildNodes)
             {
                 text.Append(node.TextContent).Append(' ');
             }
-        }
 
-        if (title is not null)
-        {
-            sections.Add((title, Collapse(text.ToString())));
+            sections.Add((Collapse(details.QuerySelector("summary h3")!.TextContent), Collapse(text.ToString())));
         }
 
         return sections;
@@ -85,7 +74,7 @@ public sealed partial class PrivacySectionTextPinTests : WebTestContext
     {
         var cut = Render<Privacy>(p => p.AddCascadingValue(State(Anonymous())));
 
-        Sections(cut.Nodes).Select(s => s.Title).ShouldBe(_titles);
+        Sections(cut.Nodes).Select(s => s.Title).ShouldBe(_titles, ignoreOrder: true);
     }
 
     [Fact]

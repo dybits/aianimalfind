@@ -1,0 +1,26 @@
+@* One section of the Privacy page (FEAT-037): closed at first, opened by a click, a key or a link to its id. The id stands on the content,
+   not on <details> or <summary>: a browser opens a closed section only for a target inside its content. There is no name attribute, so several
+   sections can be open at once. The words stay in Privacy.razor; this component only holds them. *@
+<details class="pv-section">
+    <summary><Icon Name="@Icon" /><h3>@Title</h3><Icon Name="chev-down" Class="pv-chev" /></summary>
+    <div class="pv-text" id="@Id">
+        @ChildContent
+    </div>
+</details>
+
+@code {
+    /// <summary>The fixed id of the section, the target of its links (never renamed).</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The title of the section, as in the story (no word changes).</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The icon name of the sprite.</summary>
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
