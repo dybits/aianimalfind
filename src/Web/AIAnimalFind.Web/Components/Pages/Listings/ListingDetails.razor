@@ -331,6 +331,14 @@ else
         if (HttpContext is not null)
         {
             HttpContext.Response.StatusCode = status;
+
+            // These states are pages of their own (not found, gone, throttled, unavailable, waking) in the night layout. The status code pages middleware would
+            // otherwise re-execute /not-found for the error status and replace them with the generic page in the white layout (FEAT-035, US-6). Only this
+            // request is affected: the status code and the headers stay, and every other address keeps the generic page.
+            if (HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } statusPages)
+            {
+                statusPages.Enabled = false;
+            }
         }
     }
 

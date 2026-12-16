@@ -189,4 +189,71 @@ public sealed class ListingBoardTests : WebTestContext
         cut.Find("aside.details-panel").ClassList.ShouldContain("tape");
         cut.FindAll("[data-author-actions] > a").Select(a => a.TextContent).ShouldBe(["Edit", "Close", "Delete"]);
     }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-6")]
+    [InlineData(404, "not-found")]
+    [InlineData(410, "gone")]
+    [InlineData(429, "throttled")]
+    [InlineData(503, "unavailable")]
+    public void ErrorStates_KeepTheirStatus_AndSwitchTheStatusCodePagesOffForThisRequest(int status, string _)
+    {
+        // The middleware re-executes /not-found for an error status unless the request opts out; it would swap the page and its night layout for the generic page.
+        var feature = new Microsoft.AspNetCore.Diagnostics.StatusCodePagesFeature { Enabled = true };
+        _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>(feature);
+        _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MainResult<ListingDetailsWire>.Failed(status == 503 ? MainFailure.Unavailable(MainUnavailableReason.Timeout) : new MainFailure(status, null, MainFailure.NoFieldErrors, null, null, null)));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/listings/{_listingId:D}");
+
+        Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http).AddCascadingValue(State(Anonymous())));
+
+        _http.Response.StatusCode.ShouldBe(status);
+        feature.Enabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void WakingState_KeepsItsStatus_AndSwitchesTheStatusCodePagesOff()
+    {
+        var feature = new Microsoft.AspNetCore.Diagnostics.StatusCodePagesFeature { Enabled = true };
+        _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>(feature);
+        _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ListingDetailsWire>.Failed(MainFailure.Unavailable(MainUnavailableReason.Waking)));
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/listings/{_listingId:D}");
+
+        Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http).AddCascadingValue(State(Anonymous())));
+
+        _http.Response.StatusCode.ShouldBe(503);
+        feature.Enabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void ASuccessfulListing_LeavesTheStatusCodePagesAlone()
+    {
+        var feature = new Microsoft.AspNetCore.Diagnostics.StatusCodePagesFeature { Enabled = true };
+        _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>(feature);
+
+        Render(Listing());
+
+        feature.Enabled.ShouldBeTrue();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-6")]
+    [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10", true)]
+    [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10/close", false)]
+    [InlineData("/nothing-here", false)]
+    [InlineData("/listings", false)]
+    public void TheNotFoundPage_ReExecutedForAListing_GetsTheNightHeader_AndOtherAddressesKeepTheWhiteOne(string original, bool night)
+    {
+        _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodeReExecuteFeature>(new Microsoft.AspNetCore.Diagnostics.StatusCodeReExecuteFeature { OriginalPath = original });
+
+        var cut = Render<NotFoundLayout>(p => p.AddCascadingValue(_http).AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p id=\"body\">x</p>"));
+
+        cut.FindAll(".night-top").Count.ShouldBe(night ? 1 : 0);
+        cut.FindAll("header.site-header").Count.ShouldBe(1);
+        cut.FindAll("main").Count.ShouldBe(1);
+        cut.FindAll("#body").Count.ShouldBe(1);
+        (typeof(AIAnimalFind.Web.Components.Pages.NotFound).GetCustomAttribute<LayoutAttribute>()!.LayoutType).ShouldBe(typeof(NotFoundLayout));
+    }
 }

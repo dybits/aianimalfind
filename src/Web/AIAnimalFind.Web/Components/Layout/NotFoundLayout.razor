@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+@using AIAnimalFind.Web.Hosting
+@using Microsoft.AspNetCore.Diagnostics
+
+@* The layout of the generic "not found" page. It is the normal sheet layout, except when the status code pages re-executed it for the page of a listing: that page has the
+   night header in every state (FEAT-035, US-6), so a re-executed answer for /listings/{guid} gets it too. Every other address keeps the white header. *@
+@if (ForListing)
+{
+    <ListingLayout Body="Body" />
+}
+else
+{
+    <MainLayout Body="Body" />
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private bool ForListing =>
+        HttpContext?.Features.Get<IStatusCodeReExecuteFeature>() is { OriginalPath: { } original } && ListingPaths.IsDetails(new PathString(original));
+}
