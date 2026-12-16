@@ -5316,3 +5316,220 @@ body > .night:has(.auth-stage) {
 .auth-side-photo {
   min-height: 22rem;
 }
+
+/* FEAT-035, slice 9: the enlarged photos (listing-gallery.js). A native dialog in the top layer: above the header and the map. */
+
+html.lightbox-open {
+  overflow: hidden;
+}
+
+.lightbox {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(19, 16, 12, .94);
+  color: var(--on-ink);
+  overflow: hidden;
+}
+
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  animation: lightbox-in .2s ease-out;
+}
+
+.lightbox::backdrop {
+  background: transparent;
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightbox-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--s7) var(--s4) var(--s3);
+}
+
+.lightbox-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 12px 12px 14px;
+  background: #fffdf8;
+  box-shadow: var(--shadow-poster);
+}
+
+.lightbox-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 12rem);
+  object-fit: contain;
+}
+
+.lightbox-image[hidden] {
+  display: none;
+}
+
+.lightbox-image.is-loading {
+  opacity: .85;
+}
+
+.lightbox-failed {
+  margin: 0;
+  min-width: 12rem;
+  color: var(--muted);
+}
+
+.lightbox-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid rgba(255, 253, 248, .55);
+  border-radius: 50%;
+  background: #201c17;
+  color: var(--on-ink);
+  cursor: pointer;
+}
+
+.lightbox-btn:hover,
+.lightbox-btn:focus-visible {
+  border-color: var(--marigold);
+  color: var(--marigold);
+}
+
+.lightbox-btn:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+.lightbox-btn .i {
+  width: 24px;
+  height: 24px;
+}
+
+.lightbox-close {
+  position: absolute;
+  z-index: 2;
+  top: var(--s3);
+  right: var(--s3);
+}
+
+.lightbox-prev,
+.lightbox-next {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--s3);
+}
+
+.lightbox-prev {
+  left: var(--s3);
+}
+
+.lightbox-next {
+  right: var(--s3);
+}
+
+.lightbox-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+}
+
+.lightbox-count {
+  margin: 0;
+  color: var(--on-ink);
+  font-weight: 700;
+}
+
+.lightbox-thumbs {
+  display: flex;
+  gap: var(--s2);
+  max-width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.lightbox-thumb {
+  display: block;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  opacity: .7;
+  cursor: pointer;
+}
+
+.lightbox-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.lightbox-thumb[aria-current] {
+  border-color: var(--marigold);
+  opacity: 1;
+}
+
+.lightbox-thumb:hover {
+  opacity: 1;
+}
+
+.lightbox-thumb:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+@media (min-width: 48em) {
+  .lightbox-prev,
+  .lightbox-next {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .lightbox-prev {
+    left: var(--s5);
+  }
+
+  .lightbox-next {
+    right: var(--s5);
+  }
+
+  .lightbox-stage {
+    padding-inline: calc(var(--s5) + 64px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox[open] {
+    animation: none;
+  }
+}

@@ -559,6 +559,10 @@ internal static class UiText
     public const string BrowseListingsButton = "Browse listings";
     public const string GoToHomePage = "Go to the home page";
     public const string TryAgain = "Try again";
+    public const string GalleryLabel = "Photos";
+    public const string GalleryClose = "Close the photos";
+    public const string GalleryPrevious = "Previous photo";
+    public const string GalleryNext = "Next photo";
     public const string NearbyBrowseAll = "Browse all";
     /// <summary>"98% match": the accessible name of the percentage ring.</summary>
     public static string MatchRingLabel(int percent) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{percent}% match");

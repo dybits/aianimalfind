@@ -27,6 +27,10 @@
     {
         <script type="module" src="/@Assets["js/listing-map.js"]"></script>
     }
+    @if (IsDetailsPage)
+    {
+        <script type="module" src="/@Assets["js/listing-gallery.js"]"></script>
+    }
 </body>
 </html>
 
@@ -37,6 +41,9 @@
 
     [Microsoft.AspNetCore.Components.Inject]
     private Microsoft.Extensions.Options.IOptions<AIAnimalFind.Web.Places.MapOptions> MapSettings { get; set; } = default!;
+
+    // The enlarged photos (listing-gallery.js) belong to the page of one listing only.
+    private bool IsDetailsPage => HttpContext is not null && AIAnimalFind.Web.Hosting.ListingPaths.IsDetails(HttpContext.Request.Path);
 
     // The page of a listing draws a map only when the map is switched on; the other pages with a map also show their fields without it.
     // The status of the answer is not known yet when the head is written, so the error states of that page still load the files.
