@@ -30,7 +30,18 @@ public sealed class ListingFormInput
 
     public string? RadiusMetres { get; set; } = DefaultRadius;
 
-    public string? Description { get; set; }
+    private string? _description;
+
+    /// <summary>
+    /// The description with LF line breaks (FEAT-035, D4): a browser counts a line break as one character for <c>maxlength</c> but posts CRLF, so a text near the limit passed the form and was
+    /// refused by Main. The setter turns <c>\r\n</c> into <c>\n</c> and then a lone <c>\r</c> into <c>\n</c> - not <c>ReplaceLineEndings</c>, which would also swallow characters the unsafe-character
+    /// check must refuse. It covers binding, validation, the values sent to Main and the edit form that is filled from a stored (maybe CRLF) text.
+    /// </summary>
+    public string? Description
+    {
+        get => _description;
+        set => _description = value?.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+    }
 
     public string? Breed { get; set; }
 

@@ -551,6 +551,7 @@ internal static class UiText
     public const string ShowFullDescription = "Show full description";
     public const string ShowLessDescription = "Show less";
     public const string OwnerNoDescriptionHint = "No description yet. Add marks, habits or what the animal was wearing. It helps people recognise it and helps to find matches.";
+    public const string DescriptionCutNotice = "Your text was too long, so the end was cut off at 2000 characters.";
     public const string NearbyBrowseAll = "Browse all";
     /// <summary>"98% match": the accessible name of the percentage ring.</summary>
     public static string MatchRingLabel(int percent) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{percent}% match");

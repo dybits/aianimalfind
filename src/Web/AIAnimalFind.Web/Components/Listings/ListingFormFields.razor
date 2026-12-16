@@ -67,8 +67,13 @@
     <div class="field">
         <label for="description">Description (optional)</label>
         <textarea id="description" name="Input.Description" rows="4" maxlength="2000" aria-describedby="@Describes("description", "description-ai-notice")"
-                  aria-invalid="@Invalid("description")" autofocus="@Focus("description")">@Input.Description</textarea>
-        <p class="hint" id="description-ai-notice">@UiText.AuthorTextAiNotice</p>
+                  aria-invalid="@Invalid("description")" autofocus="@Focus("description")" data-char-count="description-count" data-char-cut="description-cut" data-cut-text="@UiText.DescriptionCutNotice">@Input.Description</textarea>
+        <div class="char-foot">
+            <p class="hint" id="description-ai-notice">@UiText.AuthorTextAiNotice</p>
+            @* Hidden in the server markup and shown by forms.js: without the script a counter that never moves would be wrong. *@
+            <p class="char-count" id="description-count" data-char-count-output hidden>@((Input.Description?.Length ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture)) / 2000</p>
+        </div>
+        <p class="hint char-cut" id="description-cut" role="status"></p>
         <FieldMessage Id="description-error" Message="@Errors.First("description")" />
     </div>
 

@@ -4717,3 +4717,30 @@ body > .site-footer {
     gap: var(--s6);
   }
 }
+
+/* FEAT-035: the live counter and the cut message of the description field. */
+
+.char-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.char-foot p {
+  margin: var(--s1) 0 0;
+}
+
+.char-count {
+  flex: none;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+.char-count.near {
+  color: var(--danger-text);
+  font-weight: 700;
+}
+
+.char-cut:empty {
+  margin: 0;
+}

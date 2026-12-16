@@ -92,6 +92,44 @@ public sealed class ListingFormDesignTests : WebTestContext
         cut.Find("#description").Closest("details").ShouldBeNull();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-035/US-3")]
+    public void Description_HasTheCounterAndTheCutMessage_HiddenInTheServerMarkup()
+    {
+        var cut = RenderFields(new ListingFormInput { Description = "abc" });
+
+        var field = cut.Find("#description");
+        field.GetAttribute("maxlength").ShouldBe("2000");
+        field.GetAttribute("data-char-count").ShouldBe("description-count");
+        field.GetAttribute("data-char-cut").ShouldBe("description-cut");
+        field.GetAttribute("data-cut-text").ShouldBe(UiText.DescriptionCutNotice);
+        var counter = cut.Find("#description-count");
+        counter.HasAttribute("hidden").ShouldBeTrue();
+        counter.TextContent.ShouldBe("3 / 2000");
+        counter.HasAttribute("aria-live").ShouldBeFalse();
+        counter.HasAttribute("role").ShouldBeFalse();
+        var status = cut.Find("#description-cut");
+        status.GetAttribute("role").ShouldBe("status");
+        status.TextContent.ShouldBeEmpty();
+        status.HasAttribute("hidden").ShouldBeFalse();
+        cut.Markup.ShouldNotContain("style=");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-3")]
+    public void FormsScript_CountsWithTextLength_AndAnnouncesACutPasteOrDropInTheStatusLine()
+    {
+        var script = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "js", "forms.js"));
+
+        script.ShouldContain("textarea[data-char-count]");
+        script.ShouldContain("field.textLength");
+        script.ShouldContain("addEventListener('paste'");
+        script.ShouldContain("addEventListener('drop'");
+        script.ShouldContain("output.hidden = false;");
+        script.ShouldNotContain(".value");
+        script.ShouldNotContain("aria-live");
+    }
+
     [Theory]
     [Trait("AC", "FEAT-014/S8")]
     [InlineData("breed")]

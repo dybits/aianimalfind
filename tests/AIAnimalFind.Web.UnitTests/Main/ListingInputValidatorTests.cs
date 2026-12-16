@@ -26,6 +26,55 @@ public sealed class ListingInputValidatorTests
 
     private static ListingFormErrors Check(ListingFormInput input, params long[] photos) => Validator().Validate(input, photos);
 
+    [Theory]
+    [Trait("AC", "FEAT-035/US-3")]
+    [InlineData("a\r\nb", "a\nb")]
+    [InlineData("a\rb", "a\nb")]
+    [InlineData("a\r\rb", "a\n\nb")]
+    [InlineData("a\r\r\nb", "a\n\nb")]
+    [InlineData("a\n\rb", "a\n\nb")]
+    [InlineData("a\nb", "a\nb")]
+    [InlineData("", "")]
+    public void Description_LineBreaksBecomeLf_AtTheEdgeOfTheForm(string posted, string expected)
+    {
+        var input = Valid();
+
+        input.Description = posted;
+
+        input.Description.ShouldBe(expected);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-3")]
+    public void Description_Null_StaysNull_AndUnsafeCharactersAreNotSwallowed()
+    {
+        var input = Valid();
+        input.Description = null;
+        input.Description.ShouldBeNull();
+
+        // ReplaceLineEndings would turn U+0085 (NEL) into a line break and so hide it from the check; the setter leaves it, and other control characters, for the validator to refuse.
+        foreach (var unsafeText in new[] { "a\u0085b", "a\u000Bb", "a\u000Cb" })
+        {
+            input.Description = unsafeText;
+            input.Description.ShouldBe(unsafeText);
+            Check(input, _onePhoto).First("description").ShouldBe("Description contains characters that are not allowed.");
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-3")]
+    public void Description_ALongTextWithTwentyCrlfPasses_At1990_AndFailsAt2001AfterNormalising()
+    {
+        var input = Valid();
+        input.Description = string.Concat(Enumerable.Repeat("x\r\n", 20)) + new string('y', 1990 - 20 - 20);
+        input.Description.Length.ShouldBe(1990);
+        Check(input, _onePhoto).First("description").ShouldBeNull();
+
+        input.Description = string.Concat(Enumerable.Repeat("x\r\n", 20)) + new string('y', 2001 - 20 - 20);
+        input.Description.Length.ShouldBe(2001);
+        Check(input, _onePhoto).First("description").ShouldBe("Description must be at most 2000 characters.");
+    }
+
     [Fact]
     [Trait("AC", "FEAT-005/US-1/S1")]
     public void Validate_AValidFoundListing_HasNoErrors()

@@ -783,7 +783,9 @@ public sealed class ListingPagesTests : WebTestContext
 
         var notice = cut.Find("#description-ai-notice");
         notice.TextContent.ShouldBe(UiText.AuthorTextAiNotice);
-        notice.PreviousElementSibling.ShouldNotBeNull().Id.ShouldBe("description");
+        // FEAT-035: the notice shares a row with the counter, directly under the field.
+        notice.ParentElement!.ClassList.ShouldContain("char-foot");
+        notice.ParentElement.PreviousElementSibling.ShouldNotBeNull().Id.ShouldBe("description");
         notice.Closest(".field")!.QuerySelector("#description").ShouldNotBeNull();
         cut.FindAll("#description-ai-notice").Count.ShouldBe(1);
     }

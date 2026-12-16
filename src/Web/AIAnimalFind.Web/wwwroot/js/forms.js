@@ -192,6 +192,48 @@ function initMaxSelect() {
   }
 }
 
+// A text field with a limit (FEAT-035): data-char-count names the counter element ("n / max", shown by this script because a counter that never moves would be wrong without it) and
+// data-char-cut names a role="status" line. When a paste or a drop does not fit in the free space, the browser cuts it at maxlength; the status line then says so. The counter itself is
+// not a live region. The length is the value's length, in which a line break is one character (the server normalises CRLF to LF the same way).
+function initCharCounters() {
+  for (const field of document.querySelectorAll('textarea[data-char-count]')) {
+    const output = document.getElementById(field.dataset.charCount ?? '');
+    const status = document.getElementById(field.dataset.charCut ?? '');
+    const max = field.maxLength;
+    if (!output || !(max > 0)) {
+      continue;
+    }
+
+    const update = () => {
+      const length = field.textLength;
+      output.textContent = `${length} / ${max}`;
+      output.classList.toggle('near', max - length <= 100);
+      output.hidden = false;
+    };
+
+    const checkInsert = (text) => {
+      if (!status) {
+        return;
+      }
+
+      const inserted = (text ?? '').replace(/\r\n?/g, '\n').length;
+      const selected = Math.max(0, (field.selectionEnd ?? 0) - (field.selectionStart ?? 0));
+      const free = max - (field.textLength - selected);
+      status.textContent = inserted > free ? (field.dataset.cutText ?? '') : '';
+    };
+
+    field.addEventListener('input', (event) => {
+      update();
+      if (status && event.inputType !== 'insertFromPaste' && event.inputType !== 'insertFromDrop') {
+        status.textContent = '';
+      }
+    });
+    field.addEventListener('paste', (event) => checkInsert(event.clipboardData?.getData('text')));
+    field.addEventListener('drop', (event) => checkInsert(event.dataTransfer?.getData('text')));
+    update();
+  }
+}
+
 // A refused form renders its error summary inside an element marked data-focus-on-load: the keyboard and the screen reader start there.
 function initFocusOnLoad() {
   document.querySelector('[data-focus-on-load]')?.focus();
@@ -201,4 +243,5 @@ initPasswordToggles();
 initSubmitOnce();
 initRetryCountdowns();
 initMaxSelect();
+initCharCounters();
 initFocusOnLoad();
