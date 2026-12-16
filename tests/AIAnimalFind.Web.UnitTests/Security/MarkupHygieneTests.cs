@@ -229,10 +229,14 @@ public sealed class MarkupHygieneTests : WebTestContext
         main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.MyListingsWire>.Success(
             new AIAnimalFind.Web.Main.MyListingsWire
             {
-                Total = 1,
+                Total = 2,
                 Page = 1,
                 PageSize = 20,
-                Items = [new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, ThumbnailPhotoId = photo }],
+                Items =
+                [
+                    new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, ThumbnailPhotoId = photo, NewMatchCount = 2 },
+                    new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Removed", AreaText = hostile, RemovalReason = hostile, ThumbnailPhotoId = photo },
+                ],
             }));
         AssertClean(RenderAt<AIAnimalFind.Web.Components.Pages.My.MyListings>("/my/listings"), "my listings");
 

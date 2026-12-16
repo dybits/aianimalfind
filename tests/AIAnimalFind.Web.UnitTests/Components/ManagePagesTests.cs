@@ -712,11 +712,11 @@ public sealed class ManagePagesTests : WebTestContext
 
         var cut = Render<MyListings>(p => p.AddCascadingValue(_http));
 
-        cut.FindAll(".listing-row")[0].QuerySelector($"a[href$='/edit']").ShouldNotBeNull();
-        cut.FindAll(".listing-row")[0].QuerySelector("a[href$='/close']").ShouldNotBeNull();
-        cut.FindAll(".listing-row")[1].QuerySelector("a[href$='/edit']").ShouldBeNull();
-        cut.FindAll(".listing-row")[1].TextContent.ShouldContain("Reunited with my pet");
-        cut.FindAll(".listing-row")[2].QuerySelector("[data-removal-reason]")!.TextContent.ShouldBe("Removed by a moderator - Spam");
+        cut.FindAll(".my-card")[0].QuerySelector($"a[href$='/edit']").ShouldNotBeNull();
+        cut.FindAll(".my-card")[0].QuerySelector("a[href$='/close']").ShouldNotBeNull();
+        cut.FindAll(".my-archive li")[0].QuerySelector("a[href$='/edit']").ShouldBeNull();
+        cut.FindAll(".my-archive li")[0].TextContent.ShouldContain("Reunited with my pet");
+        cut.FindAll(".my-archive li")[1].QuerySelector("[data-removal-reason]")!.TextContent.ShouldBe("Removed by a moderator - Spam");
     }
 
     // ---- FEAT-016: the AI notice on the edit form ----

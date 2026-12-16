@@ -378,15 +378,17 @@ public sealed class ListingPagesTests : WebTestContext
 
         var cut = RenderMine();
 
-        var rows = cut.FindAll(".listing-row");
+        var rows = cut.FindAll(".my-card, .my-archive li");
         rows.Count.ShouldBe(2);
         rows[0].QuerySelector("a")!.GetAttribute("href").ShouldBe($"/listings/{_listingId:D}");
         rows[0].QuerySelector("img")!.GetAttribute("src").ShouldBe($"/listing-photos/{_listingId:D}/{_photoA:D}/thumb");
         rows[0].QuerySelector("img")!.GetAttribute("alt").ShouldBe(string.Empty);
-        rows[0].TextContent.ShouldContain("Vilnius, Zverynas, 12 October 2026");
+        rows[0].TextContent.ShouldContain("Vilnius, Zverynas");
+        rows[0].TextContent.ShouldContain("12 October 2026");
         rows[1].QuerySelector("img").ShouldBeNull();
         rows[1].TextContent.ShouldContain("Reunited with my pet");
         rows[1].QuerySelector(".badge")!.TextContent.ShouldBe("Closed");
+        rows[0].QuerySelector(".badge-type")!.TextContent.ShouldBe("Lost");
     }
 
     [Theory]

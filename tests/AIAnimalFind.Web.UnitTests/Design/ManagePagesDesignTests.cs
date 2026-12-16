@@ -71,18 +71,18 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S11")]
-    public void MyListings_Rows_HaveAThumbOrAPlaceholder_ATitleLinkAndSmallButtons()
+    public void MyListings_Posters_HaveAPhotoOrAPlaceholder_ATitleLinkAndSmallButtons()
     {
         var cut = RenderMine(new MyListingsWire { Items = [Row(thumbnail: _photo), Row()], Page = 1, PageSize = 20, Total = 2 });
 
-        cut.Find("ul.listing-list.row-list").ShouldNotBeNull();
-        var rows = cut.FindAll("li.listing-row");
-        rows[0].QuerySelector(".row-thumb img")!.GetAttribute("src").ShouldBe($"/listing-photos/{_listing:D}/{_photo:D}/thumb");
-        rows[1].QuerySelector(".row-thumb img").ShouldBeNull();
-        rows[1].QuerySelector(".row-thumb .no-photo svg").ShouldNotBeNull();
-        rows[1].QuerySelector(".row-thumb .no-photo")!.TextContent.ShouldBeEmpty();
-        rows[0].QuerySelector("a.row-title")!.TextContent.ShouldBe("Lost dog - Zverynas");
-        rows[0].QuerySelectorAll("p.row-actions a.button.button-sm.secondary").Select(a => a.TextContent).ShouldBe(["Edit", "Close"]);
+        cut.Find("ul.listing-grid.my-grid").ShouldNotBeNull();
+        var rows = cut.FindAll("li.my-card");
+        rows[0].QuerySelector(".card-photo img")!.GetAttribute("src").ShouldBe($"/listing-photos/{_listing:D}/{_photo:D}/thumb");
+        rows[1].QuerySelector(".card-photo img").ShouldBeNull();
+        rows[1].QuerySelector(".card-photo .no-photo svg").ShouldNotBeNull();
+        rows[1].QuerySelector(".card-photo .no-photo")!.TextContent.ShouldBe("No photo");
+        rows[0].QuerySelector("a.card-title")!.TextContent.ShouldBe("Lost dog - Zverynas");
+        rows[0].QuerySelectorAll(".my-actions a.button.button-sm.secondary").Select(a => a.TextContent).ShouldBe(["Edit", "Close"]);
     }
 
     [Fact]

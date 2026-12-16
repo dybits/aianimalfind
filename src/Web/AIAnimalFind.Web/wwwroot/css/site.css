@@ -3556,10 +3556,6 @@ body > .site-footer {
 }
 
 /* FEAT-017: possible matches. The score and the reasons are text; colour never carries the meaning alone. */
-.badge-matches {
-  font-weight: 600;
-}
-
 .match-score {
   margin: 0.25rem 0;
 }
@@ -5538,5 +5534,173 @@ html.lightbox-open {
 @media (prefers-reduced-motion: reduce) {
   .lightbox[open] {
     animation: none;
+  }
+}
+
+/* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above. */
+.my-page {
+  padding-top: var(--s5);
+  padding-bottom: var(--s7);
+}
+
+.my-page .page-title {
+  color: var(--ink);
+}
+
+.my-another {
+  margin-bottom: var(--s5);
+}
+
+/* The grid rows stretch, so the posters of a row are equally high; the card body grows and pushes Edit and Close to the bottom. */
+.my-grid {
+  align-items: stretch;
+}
+
+.my-card .card-photo img {
+  object-position: 50% 22%;
+}
+
+.my-card .card-title,
+.my-card .meta span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-matches,
+.my-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.my-matches {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  min-height: 44px;
+  padding: var(--s2) var(--s4);
+  background: var(--marigold-soft);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.my-matches:hover {
+  background: var(--marigold);
+}
+
+.my-matches .i {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.my-matches .i:last-child {
+  margin-left: auto;
+}
+
+.my-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+  margin-top: auto;
+  padding-top: var(--s3);
+}
+
+.my-actions .button {
+  width: 100%;
+  min-width: 0;
+}
+
+.my-add {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s3);
+  min-height: 18rem;
+  padding: var(--s5);
+  border: 2px dashed rgba(60, 44, 16, .5);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+
+.my-add strong {
+  font-size: var(--t-md);
+}
+
+.my-add .button {
+  width: 100%;
+  background: var(--card);
+}
+
+.my-empty {
+  position: relative;
+  max-width: 32rem;
+  margin: var(--s5) auto;
+  padding: var(--s6) var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+}
+
+.my-archive {
+  position: relative;
+  margin-top: var(--s8);
+  padding: var(--s5) var(--s4) var(--s2);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+}
+
+.my-archive h2 {
+  margin-bottom: var(--s3);
+  font-size: var(--t-lg);
+}
+
+.my-archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.my-archive-list > li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--s3) var(--s4);
+  align-items: center;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.my-archive-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-archive-text p {
+  margin: var(--s1) 0 0;
+}
+
+.my-archive .row-thumb img {
+  filter: grayscale(1);
+  opacity: .8;
+}
+
+.my-open {
+  grid-column: 2;
+  justify-self: start;
+}
+
+@media (min-width: 36em) {
+  .my-archive {
+    padding: var(--s5) var(--s5) var(--s2);
+  }
+
+  .my-archive-list > li {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+  }
+
+  .my-open {
+    grid-column: auto;
+    justify-self: end;
   }
 }

@@ -90,7 +90,7 @@ public sealed record WhereNowWire(string? Kind, string? Name);
 internal sealed record ViewerWire(bool IsAuthor, bool IsStaff);
 
 /// <summary>When a Closed listing is deleted automatically (FEAT-028): the day (UTC) and whether the warning e-mail was sent.</summary>
-internal sealed record RetentionWire(DateOnly DeleteOn, bool NoticeSent);
+public sealed record RetentionWire(DateOnly DeleteOn, bool NoticeSent);
 
 internal sealed record RemovalWire(string? Reason, DateTimeOffset? RemovedAt);
 
@@ -105,7 +105,7 @@ internal sealed class MyListingsWire
     public int Total { get; init; }
 }
 
-internal sealed class MyListingWire
+public sealed class MyListingWire
 {
     public Guid Id { get; init; }
 
