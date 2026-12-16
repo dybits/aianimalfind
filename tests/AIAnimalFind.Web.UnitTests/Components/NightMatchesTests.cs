@@ -143,7 +143,7 @@ public sealed class NightMatchesTests : WebTestContext
         css.ShouldContain(".nm-card .nm-act:has(.match-confirm[open]) {\n  grid-template-columns: minmax(0, 1fr);");
         css.ShouldContain(".nm-act .match-confirm > form {\n  margin-top: var(--s3);");
         // The line above the buttons runs over the whole card; only the buttons keep a limit (two columns of at most 17 rem).
-        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(12.75rem, 17rem));");
+        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));");
         css.ShouldContain("  padding-top: var(--s3);\n  border-top: 1px solid var(--line);\n  justify-content: start;");
         css.ShouldNotContain("max-width: 34rem;");
         // The room for the pills is reserved only when two cards stand side by side.

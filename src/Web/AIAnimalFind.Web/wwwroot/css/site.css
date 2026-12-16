@@ -4819,7 +4819,8 @@ html:has(.night-home)::view-transition-new(night-houses) {
 .nm-card .nm-act {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 17rem));
+  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));
+  padding-right: max(0px, 100% - 34rem);
   align-items: center;
   width: 100%;
   padding-top: var(--s3);
