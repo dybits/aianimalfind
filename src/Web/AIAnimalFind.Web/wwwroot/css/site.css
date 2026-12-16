@@ -2962,11 +2962,16 @@ body {
   font-size: clamp(1.75rem, 5vw, 2.25rem);
 }
 
-/* Backdrop images. The street is behind the dark bands; the skyline sits above the footer. */
+/* Backdrop images (slice 6). Home and the sign-in pages: the big street, one picture with the header that lies over it. The catalogue: the small city under the header and the title.
+   The skyline sits above the footer. */
 .hero,
-.page-band,
 .auth-stage {
-  background: var(--sky-top) url("../img/street.svg") right bottom / cover no-repeat;
+  background: var(--sky-top) url("../img/street-home.svg") right bottom / cover no-repeat;
+}
+
+.page-band {
+  --city-x: max(0px, (100vw - 76rem) / 2);
+  background: var(--sky-top) url("../img/street-title.svg") left var(--city-x) bottom 0 / 1728px 144px repeat-x;
 }
 
 .site-footer::before {
@@ -3706,10 +3711,41 @@ body > .site-footer {
   max-width: 92rem;
 }
 
+/* FEAT-035, slice 6: the night header of the whole site. .night-top holds the header on the small city (street-title.svg); the listing page keeps its own picture and width. */
 .night-top {
   position: relative;
+  --city-x: max(0px, (100vw - 76rem) / 2);
+  background: var(--sky-top) url("../img/street-title.svg") left var(--city-x) bottom 0 / 1728px 144px repeat-x;
+}
+
+.listing-shell .night-top {
   --city-x: max(0px, (100vw - 92rem) / 2);
-  background: var(--sky-top) url("../img/street-header.svg") left var(--city-x) bottom 0 / 1728px 144px repeat-x;
+  background-image: url("../img/street-header.svg");
+}
+
+/* Pages with no picture of their own below the header (sheet pages, admin, errors): a strip of roofs under the menu. */
+.night-top .night-strip-plain {
+  height: 56px;
+}
+
+/* Home, catalogue and sign-in pages: the header lies over the picture of the page (hero, title band, stage), so header and page are one picture. The
+   zero-height box keeps it where the header would stand; the page's own block reserves the room (--top-h). */
+.night-over {
+  --top-h: 72px;
+  z-index: 40;
+  height: 0;
+  background: none;
+}
+
+.night-over .site-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.night-over .header-inner {
+  min-height: var(--top-h);
 }
 
 .night-top .site-header {
@@ -3781,12 +3817,14 @@ body > .site-footer {
   }
 
   .night-top .nav-cta {
-    background: var(--card);
+    background: var(--marigold);
     color: var(--ink);
+    border-color: var(--marigold);
   }
 
   .night-top .nav-cta:hover {
-    background: var(--paper-2);
+    background: var(--marigold-hover);
+    border-color: var(--marigold-hover);
   }
 
   .night-top .account-menu > summary {
@@ -4861,4 +4899,50 @@ body > .site-footer {
 
 .nm-card .nm-act .match-confirm > form {
   align-items: stretch;
+}
+
+/* FEAT-035, slice 6: the blocks under the overlaid header reserve its room. */
+.hero {
+  padding-top: calc(72px + var(--s6));
+}
+
+.auth-stage {
+  padding-top: 72px;
+}
+
+.page-band {
+  padding-top: 72px;
+}
+
+.page-band .band-inner {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+
+.page-band .page-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+}
+
+.hero .hero-note {
+  width: fit-content;
+  margin-left: -12px;
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: rgba(19, 16, 12, .88);
+}
+
+@media (min-width: 60em) {
+  .hero {
+    padding-top: calc(72px + var(--s8));
+  }
+}
+
+@media (max-width: 48em) {
+  .hero .hero-note {
+    margin-left: 0;
+  }
 }

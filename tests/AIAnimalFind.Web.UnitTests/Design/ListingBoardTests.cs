@@ -244,13 +244,16 @@ public sealed class ListingBoardTests : WebTestContext
     [InlineData("/listings/5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10/close", false)]
     [InlineData("/nothing-here", false)]
     [InlineData("/listings", false)]
-    public void TheNotFoundPage_ReExecutedForAListing_GetsTheNightHeader_AndOtherAddressesKeepTheWhiteOne(string original, bool night)
+    public void TheNotFoundPage_ReExecutedForAListing_GetsTheListingLayout_AndOtherAddressesTheSheetLayout_BothWithTheNightHeader(string original, bool night)
     {
         _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodeReExecuteFeature>(new Microsoft.AspNetCore.Diagnostics.StatusCodeReExecuteFeature { OriginalPath = original });
 
         var cut = Render<NotFoundLayout>(p => p.AddCascadingValue(_http).AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p id=\"body\">x</p>"));
 
-        cut.FindAll(".night-top").Count.ShouldBe(night ? 1 : 0);
+        // Since slice 6 every layout has the night header; the listing address keeps the listing layout (back strip, 92 rem).
+        cut.FindAll(".night-top").Count.ShouldBe(1);
+        cut.FindAll(".listing-shell").Count.ShouldBe(night ? 1 : 0);
+        cut.FindAll(".night-strip-plain").Count.ShouldBe(night ? 0 : 1);
         cut.FindAll("header.site-header").Count.ShouldBe(1);
         cut.FindAll("main").Count.ShouldBe(1);
         cut.FindAll("#body").Count.ShouldBe(1);

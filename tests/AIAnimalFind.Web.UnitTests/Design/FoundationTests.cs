@@ -98,6 +98,50 @@ public sealed class FoundationTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void Layouts_AllHaveTheNightHeader_BleedLaysItOverThePage_AndTheBannerStandsAboveEveryPicture()
+    {
+        foreach (var plain in new[]
+        {
+            Render<MainLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x")).Markup,
+            Render<AdminLayout>(p => p.AddCascadingValue(State(User("a@example.com", "Admin"))).Add(l => l.Body, "x")).Markup,
+        })
+        {
+            plain.ShouldContain("class=\"night-top\"");
+            plain.ShouldContain("night-strip night-strip-plain");
+        }
+
+        var bleed = Render<BleedLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x"));
+        bleed.FindAll("div.night-top.night-over > header.site-header").Count.ShouldBe(1);
+        bleed.FindAll(".night-strip").ShouldBeEmpty();
+
+        // Signed in with an unverified address: the banner is the first block, before the header, in every layout that lays the header over a page.
+        var unverified = Render<BleedLayout>(p => p.AddCascadingValue(State(User())).Add(l => l.Body, "x"));
+        var order = unverified.Markup;
+        order.IndexOf("data-unverified-banner", StringComparison.Ordinal).ShouldBeGreaterThan(-1);
+        order.IndexOf("data-unverified-banner", StringComparison.Ordinal).ShouldBeLessThan(order.IndexOf("night-over", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void SiteCss_SliceSix_OnePictureForHeaderAndPage_MarigoldButton_AndNoOldStreet()
+    {
+        var css = Css();
+
+        css.ShouldNotContain("street.svg\"");
+        css.ShouldContain("url(\"../img/street-home.svg\") right bottom / cover no-repeat");
+        css.ShouldContain("url(\"../img/street-title.svg\")");
+        css.ShouldContain(".night-over .site-header {\n  position: absolute;");
+        css.ShouldContain(".night-top .night-strip-plain {\n  height: 56px;");
+        css.ShouldContain("background: rgba(19, 16, 12, .88);");
+
+        var cta = css[css.IndexOf("  .night-top .nav-cta {", StringComparison.Ordinal)..];
+        cta[..cta.IndexOf('}', StringComparison.Ordinal)].ShouldContain("background: var(--marigold);");
+        css.ShouldNotContain("  .night-top .nav-cta {\n    background: var(--card);");
+        File.Exists(Wwwroot("img", "street.svg")).ShouldBeFalse();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-035/US-4")]
     public void SiteCss_NightBlocks_HaveTheWhiteHeading_TheGlow_AndTheCentredControls()
     {
@@ -138,7 +182,9 @@ public sealed class FoundationTests : WebTestContext
     [InlineData("fonts", "rubik-700.woff")]
     [InlineData("fonts", "OFL.txt")]
     [InlineData("img", "board.svg")]
-    [InlineData("img", "street.svg")]
+    [InlineData("img", "street-home.svg")]
+    [InlineData("img", "street-title.svg")]
+    [InlineData("img", "street-header.svg")]
     [InlineData("img", "skyline.svg")]
     [InlineData("img", "icons.svg")]
     [InlineData("img", "pet-dog.svg")]

@@ -2,8 +2,11 @@
 @* The layout of the pages that draw their own full-width bands (Home, Search, Listing details, Create account, Sign in and the e-mail verification pages). *@
 
 <SkipLink />
-<SiteHeader />
+@* Slice 6 (FEAT-035): the banner stands above everything, so it never cuts a picture in two; the header lies over the picture of the page (Home hero, catalogue title band, sign-in stage). *@
 <UnverifiedBanner />
+<div class="night-top night-over">
+    <SiteHeader />
+</div>
 <main id="main" tabindex="-1" class="page-bleed">
     @Body
 </main>
