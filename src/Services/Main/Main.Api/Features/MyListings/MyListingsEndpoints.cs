@@ -16,8 +16,8 @@ internal static class MyListingsEndpoints
     internal const int DefaultPageSize = 20;
 
     private const string Description =
-        "Returns the signed-in user's own listings, newest first, in every status (Active, Closed, Removed) except deleted, with the " +
-        "close reason of a Closed listing. The user is identified by the access token only; there is no way to ask for another user's " +
+        "Returns the signed-in user's own listings in every status (Active, Closed, Removed) except deleted, Active ones first, then Closed and Removed, " +
+        "newest first inside each group, with the close reason of a Closed listing. The user is identified by the access token only; there is no way to ask for another user's " +
         "listings. page is 1 to 1000 (default 1), pageSize 1 to 50 (default 20).";
 
     public static IEndpointRouteBuilder MapMyListings(this IEndpointRouteBuilder endpoints)

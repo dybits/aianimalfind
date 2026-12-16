@@ -6,7 +6,7 @@ using Main.Domain.Listings;
 namespace Main.Api.Features.MyListings;
 
 /// <summary>A page of the caller's own listings.</summary>
-/// <param name="Items">The listings of this page, newest first.</param>
+/// <param name="Items">The listings of this page: Active first, then Closed and Removed, newest first inside each group.</param>
 /// <param name="Page">The 1-based page number.</param>
 /// <param name="PageSize">The page size.</param>
 /// <param name="Total">The number of the caller's listings (deleted ones excluded).</param>

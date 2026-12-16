@@ -109,7 +109,7 @@ public sealed partial class EfQueryShapeTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-005/US-3/S9")]
-    public void MyListingsRows_AreTheUsersNonDeletedListingsNewestFirstWithATieBreakAndPaging()
+    public void MyListingsRows_AreTheUsersNonDeletedListingsActiveFirstThenNewestFirstWithATieBreakAndPaging()
     {
         var sql = new EfListingQueries(_db).MyListingsRows(_user, page: 3, pageSize: 20).ToQueryString();
 
@@ -117,7 +117,9 @@ public sealed partial class EfQueryShapeTests : IDisposable
         sql.ShouldContain("DECLARE @p int = 40;");
         sql.ShouldContain("DECLARE @p2 int = 20;");
         sql.ShouldContain("WHERE [l].[AuthorId] = @authorId AND [l].[IsDeleted] = CAST(0 AS bit)");
-        sql.ShouldContain("ORDER BY [l].[CreatedAt] DESC, [l].[Id] DESC");
+        // Active (1) first, then the rest; the flag, not Status itself, so Closed and Removed stay mixed by date.
+        System.Text.RegularExpressions.Regex.Replace(sql, @"\s+", " ")
+            .ShouldContain("ORDER BY CASE WHEN [l].[Status] <> CAST(1 AS tinyint) THEN 1 ELSE 0 END, [l].[CreatedAt] DESC, [l].[Id] DESC");
         sql.ShouldContain("OFFSET @p ROWS FETCH NEXT @p2 ROWS ONLY");
         sql.ShouldNotContain("[l].[Location]");
         sql.ShouldNotContain("ChipNumber");
