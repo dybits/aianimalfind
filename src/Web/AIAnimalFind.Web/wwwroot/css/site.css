@@ -954,6 +954,11 @@ details[open] > summary .chev {
   color: var(--ink);
 }
 
+/* It appears right under the button of a form that waits. */
+.wake-notice {
+  margin-top: var(--s4);
+}
+
 .notice p,
 .error-summary p {
   margin: 0;
