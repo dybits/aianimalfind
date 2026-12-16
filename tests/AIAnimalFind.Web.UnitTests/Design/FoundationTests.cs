@@ -193,6 +193,30 @@ public sealed class FoundationTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-035/US-6")]
+    public void SiteCss_LightSurfacesInsideTheNightTop_SetTheirOwnTextColour_AndTheNightDoesNotForceWhite()
+    {
+        var css = Css();
+
+        // .night must not hand white text to everything inside it: the white sign-in card and the other light surfaces would get white on white.
+        Rule(css, ".night").ShouldNotContain("color:");
+        Rule(css, ".auth-card").ShouldContain("color: var(--ink);");
+        css.ShouldContain(".hero {\n  padding: var(--s7) 0 var(--s7);\n  color: var(--on-ink);");
+        Rule(css, ".auth-side").ShouldContain("color: var(--on-ink);");
+        Rule(css, ".night .brand,\n.night .menu > summary").ShouldContain("color: var(--on-ink);");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void SiteCss_TheSignInStage_RunsDownToTheFooter_WithoutAStripOfCork()
+    {
+        var css = Css();
+
+        css.ShouldContain("body > .night:has(.auth-stage) {\n  flex: 1 0 auto;");
+        css.ShouldContain("body > main.page-bleed:not(:has(*)) {\n  flex: 0 0 auto;\n  padding-bottom: 0;");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
     public void SiteCss_TheLampsAndTheMenuStayStill_BetweenSmallPages()
     {
         var css = Css();

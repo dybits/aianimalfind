@@ -330,15 +330,10 @@ else
     {
         if (HttpContext is not null)
         {
+            // Do NOT switch the status code pages off. Checked with a real in-memory request: for a 404 set by a page the Blazor endpoint writes no body and leaves the answer
+            // to the status code re-execution (/not-found, which NotFoundLayout draws in the night layout for this address); for 410, 429 and 503 it writes the page itself
+            // whether the middleware is on or not.
             HttpContext.Response.StatusCode = status;
-
-            // These states are pages of their own (not found, gone, throttled, unavailable, waking) in the night layout. The status code pages middleware would
-            // otherwise re-execute /not-found for the error status and replace them with the generic page in the white layout (FEAT-035, US-6). Only this
-            // request is affected: the status code and the headers stay, and every other address keeps the generic page.
-            if (HttpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } statusPages)
-            {
-                statusPages.Enabled = false;
-            }
         }
     }
 

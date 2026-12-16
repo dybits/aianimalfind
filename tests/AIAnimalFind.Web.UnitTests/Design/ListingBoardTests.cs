@@ -192,13 +192,15 @@ public sealed class ListingBoardTests : WebTestContext
 
     [Theory]
     [Trait("AC", "FEAT-035/US-6")]
-    [InlineData(404, "not-found")]
-    [InlineData(410, "gone")]
-    [InlineData(429, "throttled")]
-    [InlineData(503, "unavailable")]
-    public void ErrorStates_KeepTheirStatus_AndSwitchTheStatusCodePagesOffForThisRequest(int status, string _)
+    [InlineData(404)]
+    [InlineData(410)]
+    [InlineData(429)]
+    [InlineData(503)]
+    public void ErrorStates_KeepTheirStatus_AndLeaveTheStatusCodePagesOn(int status)
     {
-        // The middleware re-executes /not-found for an error status unless the request opts out; it would swap the page and its night layout for the generic page.
+        // A 404 set by a page has no body from the Blazor endpoint: the status code pages must stay on so that /not-found is re-executed (NotFoundLayout draws it in the night layout).
+        // Verified once with a real in-memory request in a scratch host: 404 + pages on = generic page, 404 + pages off = empty body, 410/429/503 = the page's own body either way.
+        // A test of the full pipeline would need a test-host package that the project does not use; the framework behaviour itself stays a manual check.
         var feature = new Microsoft.AspNetCore.Diagnostics.StatusCodePagesFeature { Enabled = true };
         _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>(feature);
         _main.Setup(m => m.GetListingAsync(_listingId, It.IsAny<CancellationToken>()))
@@ -208,12 +210,12 @@ public sealed class ListingBoardTests : WebTestContext
         Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http).AddCascadingValue(State(Anonymous())));
 
         _http.Response.StatusCode.ShouldBe(status);
-        feature.Enabled.ShouldBeFalse();
+        feature.Enabled.ShouldBeTrue();
     }
 
     [Fact]
     [Trait("AC", "FEAT-035/US-6")]
-    public void WakingState_KeepsItsStatus_AndSwitchesTheStatusCodePagesOff()
+    public void WakingState_KeepsItsStatus_AndLeavesTheStatusCodePagesOn()
     {
         var feature = new Microsoft.AspNetCore.Diagnostics.StatusCodePagesFeature { Enabled = true };
         _http.Features.Set<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>(feature);
@@ -223,7 +225,7 @@ public sealed class ListingBoardTests : WebTestContext
         Render<ListingDetails>(p => p.Add(c => c.Id, _listingId).AddCascadingValue(_http).AddCascadingValue(State(Anonymous())));
 
         _http.Response.StatusCode.ShouldBe(503);
-        feature.Enabled.ShouldBeFalse();
+        feature.Enabled.ShouldBeTrue();
     }
 
     [Fact]
@@ -258,6 +260,12 @@ public sealed class ListingBoardTests : WebTestContext
         cut.FindAll("header.site-header").Count.ShouldBe(1);
         cut.FindAll("main").Count.ShouldBe(1);
         cut.FindAll("#body").Count.ShouldBe(1);
+        if (night)
+        {
+            // The listing address shows the same night header, the Back button and a sheet.
+            cut.Find("a.link-back").TextContent.ShouldBe("Back to listings");
+            cut.Find("main .bleed-sheet #body").ShouldNotBeNull();
+        }
         (typeof(AIAnimalFind.Web.Components.Pages.NotFound).GetCustomAttribute<LayoutAttribute>()!.LayoutType).ShouldBe(typeof(NotFoundLayout));
     }
 }

@@ -3,10 +3,10 @@
 @using Microsoft.AspNetCore.Diagnostics
 
 @* The layout of the generic "not found" page. It is the normal sheet layout, except when the status code pages re-executed it for the page of a listing: that page has the
-   night header in every state (FEAT-035, US-6), so a re-executed answer for /listings/{guid} gets it too. Every other address keeps the white header. *@
+   night header in every state (FEAT-035, US-6), so a re-executed answer for /listings/{guid} gets it too. Every other address gets the normal sheet layout (night header too since slice 6). *@
 @if (ForListing)
 {
-    <ListingLayout Body="Body" />
+    <ListingLayout Body="Sheet" />
 }
 else
 {
@@ -16,6 +16,15 @@ else
 @code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
+
+    // The generic page on the board of a listing page stands on a sheet, as the other states of that page do.
+    private RenderFragment Sheet => builder =>
+    {
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "bleed-sheet");
+        builder.AddContent(2, Body);
+        builder.CloseElement();
+    };
 
     private bool ForListing =>
         HttpContext?.Features.Get<IStatusCodeReExecuteFeature>() is { OriginalPath: { } original } && ListingPaths.IsDetails(new PathString(original));

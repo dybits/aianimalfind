@@ -1695,6 +1695,7 @@ details[open] > summary .chev {
 
 .auth-card {
   background: var(--card);
+  color: var(--ink);
   padding: var(--s5) var(--s4);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2), 0 0 0 1px var(--line);
@@ -3670,7 +3671,6 @@ body > .site-footer {
   position: relative;
   isolation: isolate;
   z-index: 40;
-  color: var(--on-ink);
 }
 
 .night-sky,
@@ -5175,4 +5175,14 @@ html:has([data-wake-status])::view-transition-group(*) {
 html:has([data-wake-status])::view-transition-old(*),
 html:has([data-wake-status])::view-transition-new(*) {
   animation: none;
+}
+
+/* The sign-in pages have nothing under the night stage: the stage runs down to the footer (no strip of cork), also in a tall window. */
+body > .night:has(.auth-stage) {
+  flex: 1 0 auto;
+}
+
+body > main.page-bleed:not(:has(*)) {
+  flex: 0 0 auto;
+  padding-bottom: 0;
 }
