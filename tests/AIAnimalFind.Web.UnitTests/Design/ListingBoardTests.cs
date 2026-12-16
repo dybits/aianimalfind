@@ -34,7 +34,7 @@ public sealed class ListingBoardTests : WebTestContext
             .ReturnsAsync(MainResult<ContactEligibilityWire>.Success(new ContactEligibilityWire { State = "Available" }));
     }
 
-    private static ListingDetailsWire Listing(int photos = 3, string? description = "Friendly", bool details = true, bool author = false) => new()
+    private static ListingDetailsWire Listing(int photos = 3, string? description = "Friendly", bool details = true, bool author = false, bool oneFact = false) => new()
     {
         Id = _listingId,
         Title = "Found cat - Antakalnis",
@@ -46,6 +46,8 @@ public sealed class ListingBoardTests : WebTestContext
         OccurredOn = new DateOnly(2026, 10, 14),
         Description = description,
         Breed = details ? "Mixed" : null,
+        Colour = details && !oneFact ? "Grey" : null,
+        Size = details && !oneFact ? "Small" : null,
         Photos = [.. new[] { new PhotoWire(_photoA, 0), new PhotoWire(_photoB, 1), new PhotoWire(_photoC, 2) }.Take(photos)],
         Viewer = new ViewerWire(author, false),
         ExactLocation = author ? new ExactLocationWire(54.723412, 25.332198) : null,
@@ -115,6 +117,34 @@ public sealed class ListingBoardTests : WebTestContext
 
         cut.FindAll(".description img").ShouldBeEmpty();
         cut.Find(".description").TextContent.ShouldBe("<img src=x onerror=alert(1)>");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-1")]
+    public void DetailsNote_WithOneFact_StaysInTheColumn_BecauseAStripWouldLookEmpty()
+    {
+        var cut = Render(Listing(1, oneFact: true));
+
+        cut.FindAll(".board-strip").ShouldBeEmpty();
+        cut.FindAll(".board-notes section[aria-label=Details] dt").Count.ShouldBe(1);
+        cut.Find(".board-grid").ClassList.ShouldContain("board-grid-nostrip");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-1")]
+    public void LargePhoto_IsShownWhole_AndItsBlurredFillIsDecoration()
+    {
+        var cut = Render(Listing(1));
+
+        var images = cut.FindAll("a.print-big img");
+        images.Count.ShouldBe(2);
+        images[0].ClassList.ShouldContain("photo");
+        images[1].ClassList.ShouldContain("print-fill");
+        images[1].GetAttribute("alt").ShouldBeEmpty();
+        images[1].GetAttribute("aria-hidden").ShouldBe("true");
+        var css = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var start = css.IndexOf(".print-photo .photo {\n", StringComparison.Ordinal);
+        css[start..css.IndexOf('}', start)].ShouldContain("object-fit: contain;");
     }
 
     [Theory]

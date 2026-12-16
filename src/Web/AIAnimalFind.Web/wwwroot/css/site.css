@@ -1601,6 +1601,7 @@ details[open] > summary .chev {
 }
 
 .key-facts li {
+  text-wrap: balance;
   display: flex;
   gap: var(--s3);
   align-items: flex-start;
@@ -3853,9 +3854,41 @@ body > .site-footer {
   transform: rotate(-1deg);
 }
 
-.print-big img {
-  aspect-ratio: 1 / 1.27;
-  min-height: 0;
+/* The whole photo, never cropped. When the print is taller than the photo, a blurred copy of it fills the rest. */
+.print-photo {
+  position: relative;
+  display: grid;
+  min-height: 12rem;
+  overflow: hidden;
+  background: var(--photo-backdrop);
+}
+
+.print-photo picture {
+  display: contents;
+}
+
+/* A source element would take a grid row of its own and push the photo off the middle. */
+.print-photo source {
+  display: none;
+}
+
+.print-photo .photo {
+  z-index: 1;
+  align-self: center;
+  width: 100%;
+  height: auto;
+  max-height: 46rem;
+  object-fit: contain;
+}
+
+.print-photo .print-fill {
+  position: absolute;
+  inset: -32px;
+  width: calc(100% + 64px);
+  max-width: none;
+  height: calc(100% + 64px);
+  object-fit: cover;
+  filter: blur(22px) brightness(.72);
 }
 
 .print-big .no-photo {
@@ -4006,7 +4039,6 @@ body > .site-footer {
   display: flex;
   flex-direction: column;
   padding: 10px 10px 0;
-  overflow: hidden;
 }
 
 .map-el {
@@ -4028,6 +4060,7 @@ body > .site-footer {
 }
 
 .map-text h2 {
+  font-size: var(--t-md);
   margin: 0 0 var(--s1);
 }
 
@@ -4156,7 +4189,7 @@ body > .site-footer {
     align-self: stretch;
   }
 
-  .print-big img {
+  .print-photo {
     flex: 1 1 auto;
   }
 

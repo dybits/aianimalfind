@@ -271,6 +271,18 @@ public sealed class ListingMapScriptTests
 
     [Fact]
     [Trait("AC", "FEAT-035/US-2")]
+    public void TheMap_HasAViewBeforeTheCircleIsMeasured()
+    {
+        // Found in the first real run: Leaflet throws in Circle.getBounds() on a map without a centre, and the map stayed hidden.
+        var script = Script();
+
+        var centre = script.IndexOf("center: centre", StringComparison.Ordinal);
+        centre.ShouldBeGreaterThan(0);
+        script.IndexOf("circle.getBounds()", StringComparison.Ordinal).ShouldBeGreaterThan(centre);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-2")]
     public void Script_ReadsOnlyTheFourPublicAttributes_AndNeverUsesTheNetworkStorageOrHtml()
     {
         var script = Script();

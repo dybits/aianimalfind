@@ -12,10 +12,14 @@
     {
         var current = Photos[CurrentIndex];
         <a class="print print-big tape" href="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")">
+            @* The whole photo is always visible: where its format leaves room in the print, the same small photo, blurred, fills it (decoration only). *@
+            <span class="print-photo">
             <picture>
                 <source media="(min-width: 48em)" srcset="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")" />
                 <img class="photo" src="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "thumb")" alt="@UiText.PhotoAlt(CurrentIndex + 1, Photos.Count, Description)" fetchpriority="high" />
             </picture>
+            <img class="print-fill" src="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "thumb")" alt="" aria-hidden="true" />
+            </span>
         </a>
 
         var shown = 0;

@@ -248,8 +248,8 @@ else
     private int CurrentIndex =>
         int.TryParse(PhotoText, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= _photos.Count ? number - 1 : 0;
 
-    /// <summary>The Details note stands as a wide strip below the columns when the listing has fewer than 3 photos (the left column is then short); decided here, not in CSS.</summary>
-    private bool DetailsInStrip => _listing is not null && _photos.Count < 3 && ListingFacts.HasDetails(_listing);
+    /// <summary>The Details note stands as a wide strip below the columns when the listing has fewer than 3 photos (the left column is then short) and at least 3 facts (a strip with one fact looks empty); decided here, not in CSS.</summary>
+    private bool DetailsInStrip => _listing is not null && _photos.Count < 3 && ListingFacts.Count(_listing) >= 3;
 
     protected override async Task OnInitializedAsync()
     {

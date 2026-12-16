@@ -59,7 +59,11 @@ function addAttribution(map, leaflet, note) {
 
 function draw(element, leaflet, settings, note) {
   const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches === true;
+  // The view comes first: Leaflet can only measure a circle (getBounds) on a map that already has a centre and a zoom.
+  const centre = [settings.latitude, settings.longitude];
   const map = leaflet.map(element, {
+    center: centre,
+    zoom: 14,
     attributionControl: false,
     scrollWheelZoom: false,
     dragging: !coarsePointer,
@@ -69,7 +73,7 @@ function draw(element, leaflet, settings, note) {
   leaflet.tileLayer(settings.tileUrl, { maxZoom: 19 }).addTo(map);
   addAttribution(map, leaflet, note);
 
-  const circle = leaflet.circle([settings.latitude, settings.longitude], { ...circleStyle, radius: settings.radius }).addTo(map);
+  const circle = leaflet.circle(centre, { ...circleStyle, radius: settings.radius }).addTo(map);
   const fit = () => map.fitBounds(circle.getBounds(), { maxZoom, padding: [12, 12] });
   fit();
 
