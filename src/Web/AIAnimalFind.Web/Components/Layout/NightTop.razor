@@ -1,0 +1,38 @@
+@* The top of every page (FEAT-035, slice 7): ONE set of layers (sky, houses, lamps - decorative, empty, hidden from assistive technology), the site header and the block at the top of the page
+   (the hero of Home, the sign-in stage, the title of the catalogue, the back button of a listing, or an empty strip). A layout renders this once, so a page never has two sets of layers and every
+   view-transition-name of the page transition is on one element only. The layers are CSS (site.css, .night); the houses are the same drawing everywhere and only their size differs. *@
+<div class="@WrapperClass">
+    <div class="night-sky" aria-hidden="true"></div>
+    <div class="night-houses" aria-hidden="true"></div>
+    <div class="night-lamps" aria-hidden="true"></div>
+    <SiteHeader />
+    <div class="@TopClass">@ChildContent</div>
+</div>
+
+@code {
+    /// <summary>The name of the section a page uses to put its own block (hero, title, stage) at the top.</summary>
+    public const string SectionName = "night-top";
+
+    /// <summary>Home and the sign-in pages: the large city.</summary>
+    [Parameter]
+    public bool Home { get; set; }
+
+    /// <summary>The wide pages (the listing page, 92 rem).</summary>
+    [Parameter]
+    public bool Wide { get; set; }
+
+    /// <summary>The block is a strip of at least 72 px (title, back button or nothing).</summary>
+    [Parameter]
+    public bool Strip { get; set; }
+
+    /// <summary>The block keeps the width and the side padding of the page (catalogue title, back button).</summary>
+    [Parameter]
+    public bool Contained { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string WrapperClass => "night" + (Home ? " night-home" : string.Empty) + (Wide ? " night-wide" : string.Empty);
+
+    private string TopClass => "top" + (Strip ? " strip" : string.Empty) + (Contained ? " wrap-wide" : string.Empty);
+}

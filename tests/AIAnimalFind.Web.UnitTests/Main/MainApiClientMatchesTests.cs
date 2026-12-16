@@ -99,6 +99,19 @@ public sealed class MainApiClientMatchesTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task Matches_ReadsTheDismissedItems_AnOlderMainOrAnEmptyAnswerGivesNullOrEmpty()
+    {
+        var withItems = StubHttpMessageHandler.Responding(HttpStatusCode.OK, $$"""{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[],"dismissedItems":[{{CardJson}}]}""");
+        var empty = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[],"dismissedItems":[]}""");
+        var older = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"analysisState":"Analysed","chipItems":[],"moreChipMatches":0,"items":[]}""");
+
+        (await Create(withItems).GetMatchesAsync(_id, 0, Ct)).Value.DismissedItems.ShouldNotBeNull().Count.ShouldBe(1);
+        (await Create(empty).GetMatchesAsync(_id, 0, Ct)).Value.DismissedItems.ShouldNotBeNull().ShouldBeEmpty();
+        (await Create(older).GetMatchesAsync(_id, 0, Ct)).Value.DismissedItems.ShouldBeNull();
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-022/US-3/S4")]
     public async Task Matches_FromAnOlderMain_DefaultsTheTierFields()
     {

@@ -48,6 +48,7 @@ internal sealed partial class MainApiClient(
     internal const string MyListingsOperation = "my-listings";
     internal const string SearchOperation = "search-listings";
     internal const string RecentOperation = "recent-listings";
+    internal const string NearbyOperation = "nearby-listings";
     internal const string PhotoOperation = "get-photo";
     internal const string EditOperation = "edit-listing";
     internal const string CloseOperation = "close-listing";
@@ -213,6 +214,14 @@ internal sealed partial class MainApiClient(
 
         var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
         return await SendAsync<ListingPageWire>(message, RecentOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, anonymous: true, mode: ColdMode.Read);
+    }
+
+    public async Task<MainResult<ListingPageWire>> SearchNearbyAsync(SearchListingsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/listings?" + request.ToQueryString());
+        return await SendAsync<ListingPageWire>(message, NearbyOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: false, cancellationToken, anonymous: true, mode: ColdMode.Read);
     }
 
     public async Task<WakeOutcome> WakeAsync(CancellationToken cancellationToken)

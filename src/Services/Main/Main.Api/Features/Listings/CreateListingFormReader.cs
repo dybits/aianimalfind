@@ -58,7 +58,7 @@ internal static class CreateListingFormReader
             latitude.Value,
             longitude.Value,
             radius.Value,
-            Text(form, "description"),
+            LineBreaks.ToLf(Text(form, "description")),
             Text(form, "breed"),
             Text(form, "colour"),
             size,

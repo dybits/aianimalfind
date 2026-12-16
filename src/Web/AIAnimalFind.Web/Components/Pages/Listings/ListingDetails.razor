@@ -5,7 +5,7 @@
 @using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
-@layout BleedLayout
+@layout ListingLayout
 @attribute [AllowAnonymous]
 @* Public on purpose (BR-1): anyone may read an Active listing. What the page shows depends on what Main returns for this viewer;
    the exact location and the chip number exist in the answer for the author only. *@
@@ -17,13 +17,7 @@
 {
     <PageTitle>@_listing.Title</PageTitle>
 
-    <div class="page-band slim">
-        <div class="wrap-wide band-inner">
-            <p class="crumb"><a class="link-back" href="/listings"><Icon Name="chev-left" />@UiText.BackToListings</a></p>
-        </div>
-    </div>
-
-    <div class="wrap-wide details-page">
+    <div class="board-wrap board-page">
         @* What staff see goes above the grid, so the animal comes right after it. *@
         @if (_listing.Viewer?.IsStaff == true)
         {
@@ -33,40 +27,11 @@
             </p>
         }
 
-        <div class="details-grid">
-            <section aria-label="Photos" class="details-media">
-                @if (_photos.Count == 0)
-                {
-                    <div class="hero-photo"><p class="no-photo"><Icon Name="paw" /><span>@UiText.NoPhoto</span></p></div>
-                }
-                else
-                {
-                    var current = _photos[CurrentIndex];
-                    <a class="hero-photo" href="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, current.Id, "full")">
-                        <picture>
-                            <source media="(min-width: 48em)" srcset="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, current.Id, "full")" />
-                            <img class="photo" src="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, current.Id, "thumb")" alt="@UiText.PhotoAlt(CurrentIndex + 1, _photos.Count, Describe(_listing))" fetchpriority="high" />
-                        </picture>
-                    </a>
+        @* DOM order is the phone order: photos, panel, notes, details strip, staff note, matches or nearby. The desktop positions come from the grid areas. *@
+        <div class="board-grid@(DetailsInStrip ? string.Empty : " board-grid-nostrip")">
+            <ListingPhotos ListingId="_listing.Id" Photos="_photos" CurrentIndex="CurrentIndex" Description="@Describe(_listing)" />
 
-                    @if (_photos.Count > 1)
-                    {
-                        <ul class="gallery">
-                            @for (var index = 0; index < _photos.Count; index++)
-                            {
-                                var photo = _photos[index];
-                                <li>
-                                    <a href="/listings/@_listing.Id.ToString("D")?photo=@(index + 1)" aria-current="@(index == CurrentIndex ? "true" : null)">
-                                        <img src="@ListingPhotoProxyEndpoint.PathOf(_listing.Id, photo.Id, "thumb")" loading="lazy" alt="@UiText.PhotoAlt(index + 1, _photos.Count, Describe(_listing))" />
-                                    </a>
-                                </li>
-                            }
-                        </ul>
-                    }
-                }
-            </section>
-
-            <aside class="details-panel">
+            <aside class="details-panel tape">
                 <p class="poster-word @(_listing.Type == "Found" ? "poster-found" : "poster-lost")"><Icon Name="@(_listing.Type == "Found" ? "check" : "search")" />@_listing.Type</p>
 
                 <div class="panel-body">
@@ -142,67 +107,33 @@
                 </div>
             </aside>
 
-            <div class="details-more">
-                @if (!string.IsNullOrWhiteSpace(_listing.Description))
+            <div class="board-notes">
+                <DescriptionNote Text="@_listing.Description" IsAuthor="@(_listing.Viewer?.IsAuthor == true)" />
+
+                @if (!DetailsInStrip)
                 {
-                    <section aria-label="Description">
-                        <h2 class="section-title-sm">Description</h2>
-                        <p class="description">@_listing.Description</p>
-                    </section>
+                    <DetailsNote Breed="@_listing.Breed" Colour="@_listing.Colour" Size="@_listing.Size" Collar="@_listing.Collar" HasChip="_listing.HasChip" SightingOnly="_listing.SightingOnly" WhereNow="_listing.WhereNow" />
                 }
 
-                @if (HasDetails)
-                {
-                    <section aria-label="Details">
-                        <h2 class="section-title-sm">Details</h2>
-                        <dl class="facts">
-                            @if (!string.IsNullOrWhiteSpace(_listing.Breed))
-                            {
-                                <div><dt>Breed</dt><dd>@_listing.Breed</dd></div>
-                            }
+                <MapNote Location="_listing.ApproximateLocation" Type="@_listing.Type"
+                         AreaText="@UiText.ApproximateArea(_listing.AreaText, _listing.ApproximateLocation?.RadiusMetres)"
+                         ExactPointText="@(_listing.Viewer?.IsAuthor == true && _listing.ExactLocation is { } exact ? Coordinate(exact.Latitude) + ", " + Coordinate(exact.Longitude) : null)"
+                         ChipNumber="@(_listing.Viewer?.IsAuthor == true ? _listing.ChipNumber : null)" />
+            </div>
 
-                            @if (!string.IsNullOrWhiteSpace(_listing.Colour))
-                            {
-                                <div><dt>Colour and markings</dt><dd>@_listing.Colour</dd></div>
-                            }
+            @if (DetailsInStrip)
+            {
+                <div class="board-strip">
+                    <DetailsNote Strip="true" Breed="@_listing.Breed" Colour="@_listing.Colour" Size="@_listing.Size" Collar="@_listing.Collar" HasChip="_listing.HasChip" SightingOnly="_listing.SightingOnly" WhereNow="_listing.WhereNow" />
+                </div>
+            }
 
-                            @if (!string.IsNullOrWhiteSpace(_listing.Size))
-                            {
-                                <div><dt>Size</dt><dd>@_listing.Size</dd></div>
-                            }
-
-                            @if (HasCollar)
-                            {
-                                <div><dt>Collar</dt><dd>@_listing.Collar</dd></div>
-                            }
-
-                            @if (_listing.HasChip)
-                            {
-                                <div><dt>Microchip</dt><dd>@UiText.MicrochippedPublic</dd></div>
-                            }
-
-                            @if (_listing.SightingOnly)
-                            {
-                                <div><dt>Sighting</dt><dd data-sighting-label>@UiText.SightingLabel</dd></div>
-                            }
-                            else if (_listing.WhereNow is { } whereNow)
-                            {
-                                <div><dt>@UiText.WhereNowQuestion</dt><dd data-where-now>@WhereNowText(whereNow)</dd></div>
-                            }
-                        </dl>
-                    </section>
-                }
-
-                @if (_listing.Viewer?.IsAuthor == true && _listing.Status is "Active")
-                {
-                    <PossibleMatches ListingId="_listing.Id" OwnTitle="@_listing.Title" Dismissed="@DismissedFromQuery" Confirmed="@ConfirmedFromQuery" Already="@AlreadyFromQuery" Tier="TierFromQuery" />
-                }
-
+            <div class="board-wide">
                 @if (_listing.Viewer?.IsStaff == true)
                 {
-                    <section aria-label="Staff only">
-                        <h2 class="section-title-sm">Staff only</h2>
-                        <dl class="facts">
+                    <section class="note" aria-label="Staff only">
+                        <h2>Staff only</h2>
+                        <dl class="facts note-facts">
                             @if (_listing.ExactLocation is { } staffExact)
                             {
                                 <div><dt>Exact location</dt><dd data-exact-location>@Exact(staffExact.Latitude), @Exact(staffExact.Longitude)</dd></div>
@@ -221,22 +152,14 @@
                     </section>
                 }
 
-                @if (_listing.Viewer?.IsAuthor == true)
+                @if (_listing.Viewer?.IsAuthor == true && _listing.Status is "Active")
                 {
-                    <section aria-label="Only you and the moderators see this">
-                        <h2 class="section-title-sm">Only you and the moderators see this</h2>
-                        <dl class="facts">
-                            @if (_listing.ExactLocation is { } exact)
-                            {
-                                <div><dt>Exact location</dt><dd>@Coordinate(exact.Latitude), @Coordinate(exact.Longitude)</dd></div>
-                            }
-
-                            @if (!string.IsNullOrWhiteSpace(_listing.ChipNumber))
-                            {
-                                <div><dt>Microchip number</dt><dd>@_listing.ChipNumber</dd></div>
-                            }
-                        </dl>
-                    </section>
+                    <PossibleMatches ListingId="_listing.Id" OwnTitle="@_listing.Title" OwnPhotoId="@(_photos.Count > 0 ? _photos[0].Id : null)" Dismissed="@DismissedFromQuery" Confirmed="@ConfirmedFromQuery" Already="@AlreadyFromQuery" Tier="TierFromQuery" />
+                }
+                else if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active" && _listing.ApproximateLocation is not null)
+                {
+                    @* Other animals near here (FEAT-035): the author sees the possible matches instead; everyone else, staff included, sees listings around the PUBLIC point. *@
+                    <NearbyListings ListingId="_listing.Id" Species="@_listing.Species" Location="_listing.ApproximateLocation" />
                 }
             </div>
         </div>
@@ -246,19 +169,13 @@ else if (_gone)
 {
     <PageTitle>@UiText.ListingNoLongerActive</PageTitle>
 
-    <div class="bleed-sheet">
-        <div class="empty">
-            <Icon Name="image-off" Class="empty-i" />
-            <h1>@UiText.ListingNoLongerActive</h1>
-            <a class="button secondary" href="/">Go to the home page</a>
-        </div>
-    </div>
+    <LostScene Kind="LostScene.LostKind.Gone" />
 }
 else if (_notFound)
 {
-    <div class="bleed-sheet">
-        <NotFound />
-    </div>
+    <PageTitle>@UiText.PageNotFound</PageTitle>
+
+    <LostScene Kind="LostScene.LostKind.NotFound" />
 }
 else
 {
@@ -325,11 +242,8 @@ else
     private int CurrentIndex =>
         int.TryParse(PhotoText, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= _photos.Count ? number - 1 : 0;
 
-    private bool HasCollar => !string.IsNullOrWhiteSpace(_listing?.Collar) && _listing!.Collar != "Unknown";
-
-    private bool HasDetails => _listing is not null
-        && (!string.IsNullOrWhiteSpace(_listing.Breed) || !string.IsNullOrWhiteSpace(_listing.Colour) || !string.IsNullOrWhiteSpace(_listing.Size)
-            || HasCollar || _listing.HasChip || _listing.SightingOnly || _listing.WhereNow is not null);
+    /// <summary>The Details note stands as a wide strip below the columns when the listing has fewer than 3 photos (the left column is then short) and at least 3 facts (a strip with one fact looks empty); decided here, not in CSS.</summary>
+    private bool DetailsInStrip => _listing is not null && _photos.Count < 3 && ListingFacts.Count(_listing) >= 3;
 
     protected override async Task OnInitializedAsync()
     {
@@ -410,6 +324,9 @@ else
     {
         if (HttpContext is not null)
         {
+            // Do NOT switch the status code pages off. Checked with a real in-memory request: for a 404 set by a page the Blazor endpoint writes no body and leaves the answer
+            // to the status code re-execution (/not-found, which NotFoundLayout draws in the night layout for this address); for 410, 429 and 503 it writes the page itself
+            // whether the middleware is on or not.
             HttpContext.Response.StatusCode = status;
         }
     }
@@ -420,16 +337,6 @@ else
 
     /// <summary>An exact coordinate with up to six decimals (staff only; the public page rounds to the grid).</summary>
     private static string Exact(double value) => value.ToString("0.0#####", CultureInfo.InvariantCulture);
-
-    /// <summary>"With the finder" / "At a shelter: name" / "At a vet clinic: name". The finder's own name or address is never part of it.</summary>
-    private static string WhereNowText(WhereNowWire whereNow) => whereNow.Kind switch
-    {
-        ListingFormInput.WhereNowShelter => WithName(UiText.WhereNowPublicShelter, whereNow.Name),
-        ListingFormInput.WhereNowVetClinic => WithName(UiText.WhereNowPublicVetClinic, whereNow.Name),
-        _ => UiText.WhereNowPublicWithFinder,
-    };
-
-    private static string WithName(string prefix, string? name) => string.IsNullOrWhiteSpace(name) ? prefix : prefix + ": " + name;
 
     private static string Coordinate(double value) => value.ToString("0.0####", CultureInfo.InvariantCulture);
 

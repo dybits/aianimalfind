@@ -314,8 +314,8 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         var cut = RenderDetails(_counterpart.ToString("D"));
 
         cut.Find("[data-dismissed]").TextContent.ShouldBe(UiText.RemovedFromList);
-        cut.Find("[data-match-status]").GetAttribute("aria-live").ShouldBe("polite");
-        await cut.Find("[data-match-status] form").SubmitAsync();
+        cut.Find("[data-match-messages]").GetAttribute("aria-live").ShouldBe("polite");
+        await cut.Find("[data-match-messages] form").SubmitAsync();
 
         _main.Verify(m => m.UndoDismissalAsync(_id, _counterpart, It.IsAny<CancellationToken>()), Times.Once);
         Uri.ShouldEndWith($"/listings/{_id:D}#possible-matches");
@@ -584,7 +584,7 @@ public sealed class PossibleMatchesSectionTests : WebTestContext
         await RenderDetails(tier: "2").Find("[data-ai-matches] form").SubmitAsync();
         Uri.ShouldContain($"/listings/{_id:D}?tier=2&dismissed={_counterpart:D}");
 
-        await RenderDetails(dismissed: _counterpart.ToString("D"), tier: "2").Find("[data-match-status] form").SubmitAsync();
+        await RenderDetails(dismissed: _counterpart.ToString("D"), tier: "2").Find("[data-match-messages] form").SubmitAsync();
         Uri.ShouldEndWith($"/listings/{_id:D}?tier=2#possible-matches");
     }
 

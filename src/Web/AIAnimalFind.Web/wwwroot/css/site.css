@@ -954,6 +954,11 @@ details[open] > summary .chev {
   color: var(--ink);
 }
 
+/* It appears right under the button of a form that waits. */
+.wake-notice {
+  margin-top: var(--s4);
+}
+
 .notice p,
 .error-summary p {
   margin: 0;
@@ -1524,51 +1529,8 @@ details[open] > summary .chev {
   margin-top: var(--s6);
 }
 
-.details-page {
-  padding-top: var(--s3);
-  padding-bottom: var(--s8);
-}
-
 .crumb {
   margin: 0 0 var(--s2);
-}
-
-.details-grid {
-  display: grid;
-  gap: var(--s5);
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 60em) {
-  .details-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    grid-template-areas: "media panel" "more panel";
-    gap: var(--s6) var(--s7);
-    align-items: start;
-  }
-
-  .details-media {
-    grid-area: media;
-  }
-
-  .details-panel {
-    grid-area: panel;
-    position: sticky;
-    top: 60px;
-  }
-
-  .details-more {
-    grid-area: more;
-  }
-
-}
-
-.hero-photo {
-  aspect-ratio: 4/3;
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background: #2a2620;
-  box-shadow: var(--shadow-2);
 }
 
 .gallery {
@@ -1600,13 +1562,6 @@ details[open] > summary .chev {
 .gallery a[aria-current] {
   opacity: 1;
   box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
-}
-
-.details-panel {
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-2), 0 0 0 1px var(--line);
 }
 
 .poster-word {
@@ -1651,6 +1606,7 @@ details[open] > summary .chev {
 }
 
 .key-facts li {
+  text-wrap: balance;
   display: flex;
   gap: var(--s3);
   align-items: flex-start;
@@ -1691,10 +1647,6 @@ details[open] > summary .chev {
   font-size: var(--t-md);
   line-height: 1.6;
   max-width: 38em;
-}
-
-.details-more > section + section {
-  margin-top: var(--s6);
 }
 
 .facts {
@@ -1748,6 +1700,7 @@ details[open] > summary .chev {
 
 .auth-card {
   background: var(--card);
+  color: var(--ink);
   padding: var(--s5) var(--s4);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2), 0 0 0 1px var(--line);
@@ -1981,7 +1934,6 @@ body {
 }
 
 .hero,
-.page-band,
 .auth-stage {
   position: relative;
   overflow: hidden;
@@ -2029,69 +1981,12 @@ body {
   outline-color: var(--focus-on-ink);
 }
 
-.page-band {
-  color: var(--on-ink);
-}
-
-.band-inner {
-  position: relative;
-  padding-top: var(--s6);
-  padding-bottom: var(--s6);
-}
-
-@media (min-width: 60em) {
-  .band-inner {
-    padding-top: var(--s7);
-    padding-bottom: var(--s7);
-  }
-
-}
-
-.page-band .page-title {
-  margin: 0;
-  color: var(--on-ink);
-}
-
-.page-band.slim .band-inner {
-  padding-top: var(--s3);
-  padding-bottom: var(--s8);
-}
-
-.page-band a {
-  color: var(--on-ink);
-}
-
-.page-band :focus-visible {
-  outline-color: var(--focus-on-ink);
-}
-
 .crumb {
   margin: 0;
 }
 
 .search-page {
   padding-top: var(--s5);
-}
-
-.details-page {
-  position: relative;
-  margin-top: calc(var(--s7) * -1);
-  padding-top: 0;
-}
-
-.hero-photo {
-  box-shadow: var(--shadow-3);
-}
-
-.details-panel {
-  box-shadow: var(--shadow-3);
-}
-
-.details-more {
-  padding: var(--s5);
-  background: var(--card);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-2);
 }
 
 .gallery a {
@@ -2260,17 +2155,6 @@ body {
 
 [hidden] {
   display: none !important;
-}
-
-.hero-photo {
-  display: block;
-  position: relative;
-  background: var(--photo-backdrop);
-}
-
-.hero-photo .no-photo {
-  margin: 0;
-  min-height: 0;
 }
 
 .listing-row {
@@ -3025,7 +2909,7 @@ body {
   padding-bottom: 0;
 }
 
-/* The sheet look for the pages that sit in a bleed layout but are not a street page (a listing that is gone, a throttled details page). */
+/* The sheet look for the pages that sit in a bleed layout but are not a page with a hero (a listing that is gone, a throttled details page). */
 .bleed-sheet {
   width: calc(100% - var(--s4));
   max-width: 44rem;
@@ -3047,13 +2931,7 @@ body {
   font-size: clamp(1.75rem, 5vw, 2.25rem);
 }
 
-/* Backdrop images. The street is behind the dark bands; the skyline sits above the footer. */
-.hero,
-.page-band,
-.auth-stage {
-  background: var(--sky-top) url("../img/street.svg") right bottom / cover no-repeat;
-}
-
+/* Backdrop images: the pictures of the top of the page are the layers of .night (below); the skyline sits above the footer. */
 .site-footer::before {
   content: "";
   position: absolute;
@@ -3511,22 +3389,6 @@ body {
   transform: rotate(180deg);
 }
 
-/* Listing details: the hero photo never crops, the gallery keeps square thumbnails, the panel holds the contact block. */
-.hero-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.hero-photo .no-photo {
-  height: 100%;
-}
-
-.hero-photo:focus-visible {
-  outline-offset: 3px;
-}
-
 .gallery {
   flex-wrap: wrap;
 }
@@ -3544,6 +3406,9 @@ body {
 
 .details-panel .row-actions {
   margin: 0 0 var(--s4);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
 }
 
 .details-panel .contact-block {
@@ -3784,4 +3649,1894 @@ body > .site-footer {
   padding-block: .625rem;
   font-weight: 400;
   overflow-wrap: anywhere;
+}
+
+/* FEAT-035: the listing page. Night header, back strip and the board. Every rule is scoped to this page (.listing-shell, .night, .board-*). */
+
+.listing-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.listing-shell > main {
+  flex: 1 0 auto;
+}
+
+.listing-shell > .site-footer {
+  flex: 0 0 auto;
+}
+
+.listing-shell .footer-inner {
+  max-width: 92rem;
+}
+
+/* FEAT-035, slice 7: one night city for the whole site. Layers (sky, houses, lamps) behind the header and the top of the page; the same houses everywhere, only their size differs. */
+
+.night {
+  --cx: max(0px, (100vw - 76rem) / 2);
+  --k: 1;
+  position: relative;
+  isolation: isolate;
+  z-index: 40;
+}
+
+.night-sky,
+.night-houses,
+.night-lamps {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.night-sky {
+  top: 0;
+  background: linear-gradient(#191612, #2f2719 45%, #7a5c2c);
+}
+
+.night-houses {
+  height: calc(144px * var(--k));
+  background: url("../img/city-houses.svg") left var(--cx) bottom 0 / calc(1728px * var(--k)) calc(144px * var(--k)) repeat-x;
+}
+
+.night-lamps {
+  height: 144px;
+  background: url("../img/city-lamps.svg") left var(--cx) bottom 0 / 1728px 144px repeat-x;
+}
+
+.night-home {
+  --k: 2.2;
+}
+
+.night-home .night-lamps {
+  top: 0;
+  height: auto;
+  background: url("../img/city-lamps-home.svg") right bottom / auto 100% no-repeat;
+}
+
+@media (max-width: 48em) {
+  .night-home {
+    --k: 1.5;
+  }
+
+  .night-home .night-lamps {
+    background-image: url("../img/city-lamps-phone.svg");
+  }
+}
+
+.night .site-header {
+  background: transparent;
+  box-shadow: none;
+}
+
+.night .brand,
+.night .menu > summary {
+  color: var(--on-ink);
+}
+
+.night .menu > summary:hover {
+  background: rgba(255, 253, 248, .14);
+}
+
+.night .brand:focus-visible,
+.night summary:focus-visible {
+  outline-color: var(--focus-on-ink);
+}
+
+.night .hero,
+.night .auth-stage {
+  background: none;
+}
+
+.night .strip {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+}
+
+.night .strip .page-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  color: var(--on-ink);
+}
+
+.night .strip .link-back {
+  min-height: 44px;
+  margin-left: -10px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--r-md);
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.night .strip .link-back:hover {
+  background: var(--marigold-hover);
+}
+
+.night .strip :focus-visible {
+  outline-color: var(--focus-on-ink);
+}
+
+/* The menu row has the same width and place on every page (so the brand and the links never move between pages); the content of a wide page is 92 rem too. */
+.night .header-inner {
+  max-width: 92rem;
+}
+
+.night-wide .wrap-wide {
+  max-width: 92rem;
+}
+
+/* The transition between two pages: plain CSS, no script. Every page has exactly one set of layers, so every name is on one element only. */
+
+@view-transition {
+  navigation: auto;
+}
+
+.night-sky {
+  view-transition-name: night-sky;
+}
+
+.night-houses {
+  view-transition-name: night-houses;
+}
+
+.night-lamps {
+  view-transition-name: night-lamps;
+}
+
+.night .site-header {
+  view-transition-name: site-header;
+}
+
+.night .top {
+  view-transition-name: page-top;
+}
+
+.night-home .top {
+  view-transition-name: home-top;
+}
+
+.night-home .night-lamps {
+  view-transition-name: home-lamps;
+}
+
+::view-transition-group(*) {
+  animation-duration: .55s;
+  animation-timing-function: cubic-bezier(.3, 0, .15, 1);
+}
+
+/* The sky only changes its height. */
+
+::view-transition-old(night-sky),
+::view-transition-new(night-sky) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* The houses: the smaller of the two pictures is the one that is seen. It fills the box, so while the box shrinks (or grows) the city does too, around the left edge of the content. */
+
+::view-transition-image-pair(night-houses) {
+  isolation: auto;
+}
+
+::view-transition-old(night-houses),
+::view-transition-new(night-houses) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--anchor, 0%) 100%;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(night-houses) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(night-houses) {
+  animation: none;
+  opacity: 1;
+}
+
+html:has(.night-home)::view-transition-old(night-houses) {
+  opacity: 1;
+  animation: vt-last .55s both;
+}
+
+html:has(.night-home)::view-transition-new(night-houses) {
+  animation: vt-in .55s both;
+}
+
+@keyframes vt-last {
+  0%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in {
+  0%,
+  70% {
+    opacity: 0;
+  }
+
+  90%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The small lamps stand still between two pages that both have them. They fade only when they really appear or go (from or to Home). */
+
+::view-transition-group(night-lamps),
+::view-transition-group(home-lamps) {
+  animation: none;
+}
+
+::view-transition-old(night-lamps) {
+  display: none;
+}
+
+::view-transition-new(night-lamps) {
+  animation: none;
+}
+
+::view-transition-old(night-lamps):only-child,
+::view-transition-old(home-lamps) {
+  display: block;
+  animation: vt-out .2s both;
+}
+
+::view-transition-new(night-lamps):only-child,
+::view-transition-new(home-lamps) {
+  animation: vt-in3 .35s .2s both;
+}
+
+@keyframes vt-in3 {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The header does not blink either. */
+
+::view-transition-old(site-header) {
+  display: none;
+}
+
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+::view-transition-old(home-top),
+::view-transition-old(page-top) {
+  animation: vt-out .16s both;
+}
+
+::view-transition-new(home-top),
+::view-transition-new(page-top) {
+  animation: vt-in2 .3s .25s both;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in2 {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+::view-transition-old(root) {
+  animation-duration: .2s;
+}
+
+::view-transition-new(root) {
+  animation-duration: .4s;
+}
+
+/* Where the city stays still while it changes its size: the left edge of the content, as a share of the window width (generated, one step per 120 px). */
+
+@media (min-width: 1216px) {
+  html {
+    --anchor: 1.8%;
+  }
+}
+
+@media (min-width: 1336px) {
+  html {
+    --anchor: 5.9%;
+  }
+}
+
+@media (min-width: 1456px) {
+  html {
+    --anchor: 9.4%;
+  }
+}
+
+@media (min-width: 1576px) {
+  html {
+    --anchor: 12.4%;
+  }
+}
+
+@media (min-width: 1696px) {
+  html {
+    --anchor: 14.9%;
+  }
+}
+
+@media (min-width: 1816px) {
+  html {
+    --anchor: 17.2%;
+  }
+}
+
+@media (min-width: 1936px) {
+  html {
+    --anchor: 19.2%;
+  }
+}
+
+@media (min-width: 2056px) {
+  html {
+    --anchor: 20.9%;
+  }
+}
+
+@media (min-width: 2176px) {
+  html {
+    --anchor: 22.5%;
+  }
+}
+
+@media (min-width: 2296px) {
+  html {
+    --anchor: 23.9%;
+  }
+}
+
+@media (min-width: 2416px) {
+  html {
+    --anchor: 25.1%;
+  }
+}
+
+@media (min-width: 2536px) {
+  html {
+    --anchor: 26.3%;
+  }
+}
+
+@media (min-width: 2656px) {
+  html {
+    --anchor: 27.3%;
+  }
+}
+
+@media (min-width: 2776px) {
+  html {
+    --anchor: 28.3%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+@media (min-width: 60em) {
+  .night .menu-list > li > .nav-link {
+    color: var(--on-ink);
+    font-weight: 700;
+  }
+
+  .night .menu-list > li > .nav-link:hover {
+    background: rgba(255, 253, 248, .14);
+    color: var(--on-ink);
+  }
+
+  .night .menu-list > li > :focus-visible {
+    outline-color: var(--focus-on-ink);
+  }
+
+  .night .nav-cta {
+    background: var(--marigold);
+    color: var(--ink);
+    border-color: var(--marigold);
+  }
+
+  .night .nav-cta:hover {
+    background: var(--marigold-hover);
+    border-color: var(--marigold-hover);
+  }
+
+  .night .account-menu > summary {
+    color: var(--on-ink);
+  }
+
+  .night .account-menu > summary:hover {
+    background: rgba(255, 253, 248, .14);
+  }
+}
+
+.board-wrap {
+  width: 100%;
+  max-width: 92rem;
+  margin-inline: auto;
+  padding-inline: var(--s4);
+}
+
+@media (min-width: 48em) {
+  .board-wrap {
+    padding-inline: var(--s6);
+  }
+}
+
+.board-page {
+  position: relative;
+  margin-top: var(--s6);
+  padding-bottom: var(--s8);
+}
+
+.board-grid {
+  display: grid;
+  gap: var(--s6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.board-grid > * {
+  min-width: 0;
+}
+
+.board-photos {
+  display: grid;
+  gap: var(--s5);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.print {
+  position: relative;
+  display: block;
+  padding: 12px 12px 14px;
+  background: #fffdf8;
+  box-shadow: var(--shadow-poster);
+  transition: transform .15s;
+}
+
+.print img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.print-big {
+  grid-column: 1 / -1;
+  transform: rotate(-1deg);
+}
+
+/* The whole photo, never cropped. When the print is taller than the photo, a blurred copy of it fills the rest. */
+.print-photo {
+  position: relative;
+  display: grid;
+  min-height: 12rem;
+  overflow: hidden;
+  background: var(--photo-backdrop);
+}
+
+.print-photo picture {
+  display: contents;
+}
+
+/* A source element would take a grid row of its own and push the photo off the middle. */
+.print-photo source {
+  display: none;
+}
+
+.print-photo .photo {
+  z-index: 1;
+  align-self: center;
+  width: 100%;
+  height: auto;
+  max-height: 46rem;
+  object-fit: contain;
+}
+
+.print-photo .print-fill {
+  position: absolute;
+  inset: -32px;
+  width: calc(100% + 64px);
+  max-width: none;
+  height: calc(100% + 64px);
+  object-fit: cover;
+  filter: blur(22px) brightness(.72);
+}
+
+.print-big .no-photo {
+  aspect-ratio: 1 / 1.27;
+  min-height: 0;
+  height: auto;
+}
+
+.print-small img {
+  aspect-ratio: 1;
+}
+
+.print-a {
+  transform: rotate(1.6deg);
+}
+
+.print-b {
+  transform: rotate(-1.8deg);
+}
+
+.print:hover {
+  transform: rotate(0);
+}
+
+.tape::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -11px;
+  left: 50%;
+  width: 92px;
+  height: 24px;
+  margin-left: -46px;
+  background: rgba(255, 246, 214, .86);
+  box-shadow: 0 1px 2px rgba(60, 44, 16, .3);
+  transform: rotate(-2deg);
+  pointer-events: none;
+}
+
+.board-notes {
+  display: grid;
+  gap: var(--s6);
+  align-content: start;
+}
+
+.note {
+  position: relative;
+  min-width: 0;
+  padding: var(--s6) var(--s5) var(--s5);
+  background: var(--card);
+  box-shadow: var(--shadow-poster);
+  overflow-wrap: anywhere;
+}
+
+.note-soft {
+  background: var(--marigold-soft);
+}
+
+.note h2 {
+  font-size: var(--t-lg);
+  margin: 0 0 var(--s3);
+}
+
+.note .description {
+  margin: 0;
+}
+
+.note-tilt-a {
+  transform: rotate(.5deg);
+}
+
+.note-tilt-b {
+  transform: rotate(-.6deg);
+}
+
+.note-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-text .description {
+  overflow-wrap: anywhere;
+}
+
+.note-more {
+  order: 2;
+  margin-top: var(--s2);
+}
+
+.note-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  list-style: none;
+}
+
+.note-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.note-more .less,
+.note-more[open] .more {
+  display: none;
+}
+
+.note-more[open] .less {
+  display: inline;
+}
+
+.note-more:not([open]) + .description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+.note-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0 var(--s5);
+}
+
+.note-facts div {
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.note-facts dt {
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+.note-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.board-strip .note-facts {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.note-map {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 0;
+}
+
+.map-el {
+  display: block;
+  width: 100%;
+  height: 200px;
+  border-radius: 4px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--paper-2);
+}
+
+.map-text {
+  padding: var(--s3) var(--s5) var(--s4);
+}
+
+.map-el[hidden] + .map-text {
+  padding-top: var(--s5);
+}
+
+.map-text h2 {
+  font-size: var(--t-md);
+  margin: 0 0 var(--s1);
+}
+
+.map-text p {
+  margin: 0;
+}
+
+.map-text .hint {
+  margin-top: 2px;
+}
+
+.only-you {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+  margin-top: var(--s2) !important;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.only-you .i {
+  flex: none;
+  margin-top: .1em;
+}
+
+.board-wide > * + * {
+  margin-top: var(--s6);
+}
+
+.details-panel {
+  position: relative;
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: var(--shadow-poster);
+}
+
+.details-panel .poster-word {
+  border-radius: 6px 6px 0 0;
+}
+
+.details-panel .poster-found {
+  border-radius: 6px 6px 0 0;
+}
+
+.details-panel .row-actions .button {
+  margin: 0;
+  width: 100%;
+}
+
+.details-panel .row-actions .button:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .print {
+    transition: none;
+  }
+}
+
+@media (min-width: 60em) {
+  .board-grid {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-areas: "photos panel" "notes panel" "strip panel" "wide panel";
+    align-items: start;
+  }
+
+  .board-grid-nostrip {
+    grid-template-areas: "photos panel" "notes panel" "wide panel";
+  }
+
+  .board-photos {
+    grid-area: photos;
+  }
+
+  .board-notes {
+    grid-area: notes;
+  }
+
+  .board-strip {
+    grid-area: strip;
+  }
+
+  .board-wide {
+    grid-area: wide;
+  }
+
+  .details-panel {
+    grid-area: panel;
+    position: sticky;
+    top: 28px;
+  }
+}
+
+@media (min-width: 80em) {
+  .board-grid {
+    grid-template-columns: minmax(0, 30fr) minmax(0, 31fr) 23rem;
+    grid-template-areas: "photos notes panel" "strip strip panel" "wide wide panel";
+    grid-template-rows: auto auto 1fr;
+    gap: var(--s6);
+    align-items: start;
+  }
+
+  .board-grid-nostrip {
+    grid-template-areas: "photos notes panel" "wide wide panel";
+    grid-template-rows: auto 1fr;
+  }
+
+  .board-photos,
+  .board-notes {
+    align-self: stretch;
+  }
+
+  .board-photos {
+    grid-template-rows: 1fr;
+  }
+
+  .print-big {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .print-photo {
+    flex: 1 1 auto;
+  }
+
+  .print-big .no-photo {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+  }
+
+  .board-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s6);
+  }
+
+  .board-notes .note-map {
+    flex: 1 1 auto;
+  }
+
+  .board-notes .note-map .map-el {
+    flex: 1 1 200px;
+    height: 200px;
+  }
+
+  .board-grid:has(.note-more[open]) .board-photos {
+    align-self: start;
+    position: sticky;
+    top: 28px;
+  }
+}
+
+/* FEAT-035: the night blocks under the board - "Possible matches" for the author, "Other animals near here" for everyone else. */
+
+.night-case {
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  color: var(--on-ink);
+  background: radial-gradient(70rem 36rem at 50% -4rem, rgba(245, 184, 31, .52), transparent 76%), var(--sky-top);
+  box-shadow: var(--shadow-3);
+}
+
+.board-wide .night-case {
+  border-radius: 6px;
+}
+
+.night-case :focus-visible {
+  outline-color: var(--focus-on-ink);
+}
+
+.night-matches .nm-rest :focus-visible {
+  outline-color: var(--focus);
+}
+
+.night-matches .nm-top .match-confirm :focus-visible {
+  outline-color: var(--focus);
+}
+
+.night-matches h2:focus {
+  outline: none;
+}
+
+.nm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s4);
+  margin-bottom: var(--s4);
+}
+
+.nm-head h2 {
+  margin: 0;
+  color: var(--on-ink);
+  font-size: var(--t-xl);
+}
+
+.nm-head p {
+  margin: 0;
+  color: var(--on-ink-muted);
+}
+
+.nm-sub {
+  margin: var(--s5) 0 var(--s3);
+  font-size: var(--t-md);
+  color: var(--on-ink-muted);
+}
+
+.nm-line {
+  color: var(--on-ink-muted);
+}
+
+.night-matches .notice {
+  margin-bottom: var(--s4);
+}
+
+.nm-top {
+  display: grid;
+  gap: var(--s5);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.nm-pair {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.nm-pair figure {
+  margin: 0;
+  position: relative;
+}
+
+.nm-pair img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  border: 4px solid var(--card);
+}
+
+.nm-pair .no-photo {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+  border-radius: var(--r-md);
+  border: 4px solid var(--card);
+}
+
+.nm-pair figcaption {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 2px 10px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+
+.nm-pair figure + figure figcaption {
+  left: auto;
+  right: 12px;
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.nm-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45));
+}
+
+.nm-info {
+  min-width: 0;
+}
+
+.nm-info h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--t-xl);
+}
+
+.nm-info h3 a {
+  color: var(--on-ink);
+}
+
+.nm-info > p {
+  margin: 0 0 var(--s4);
+  color: var(--on-ink-muted);
+}
+
+.nm-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.nm-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: var(--t-sm);
+  font-weight: 700;
+  background: var(--ok-surface);
+  color: var(--ok);
+}
+
+.nm-chips li.no {
+  background: var(--danger-surface);
+  color: var(--danger-text);
+}
+
+.nm-chips svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.nm-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  width: max-content;
+  max-width: 100%;
+}
+
+.nm-act .button {
+  margin: 0;
+}
+
+.nm-act form,
+.nm-act p {
+  margin: 0;
+}
+
+.nm-info .nm-act {
+  margin-top: var(--s5);
+}
+
+.nm-top .match-confirm > summary {
+  background: var(--marigold);
+  color: var(--ink);
+  border-color: var(--marigold);
+  width: 100%;
+}
+
+.nm-top .match-confirm > summary:hover {
+  background: var(--marigold-hover);
+  border-color: var(--marigold-hover);
+}
+
+.nm-top .nm-act > form > .button {
+  background: transparent;
+  color: var(--on-ink);
+  border: 2px solid var(--on-ink-muted);
+  box-shadow: none;
+}
+
+.nm-top .nm-act > form > .button:hover {
+  background: rgba(255, 253, 248, .14);
+}
+
+.nm-top [data-contact-state] .hint {
+  color: var(--on-ink-muted);
+}
+
+.nm-top [data-contact-state] a {
+  color: var(--on-ink);
+}
+
+.nm-top .match-confirm[open] {
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.nm-top .match-confirm .hint {
+  color: var(--muted);
+}
+
+.nm-top .match-confirm a {
+  color: var(--ink);
+}
+
+.nm-rest {
+  list-style: none;
+  margin: var(--s5) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s3);
+  /* At most two columns: with three the buttons do not fit the card. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
+}
+
+.nm-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: var(--s4);
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--ink);
+  min-width: 0;
+}
+
+/* Two columns: every card has the same height, with room for the longest set of pills. While a consent panel is open the rows follow their content. */
+@media (min-width: 60em) {
+  .nm-rest {
+    grid-auto-rows: 1fr;
+  }
+
+  .nm-rest:has(.match-confirm[open]) {
+    grid-auto-rows: auto;
+    align-items: start;
+  }
+
+  .nm-rest:has(.nm-card + .nm-card) .nm-chips {
+    min-height: 100px;
+    align-content: flex-start;
+  }
+}
+
+.nm-card img,
+.nm-card .no-photo {
+  width: 96px;
+  height: 112px;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+}
+
+.nm-card > div {
+  min-width: 0;
+}
+
+.nm-card p {
+  margin: 2px 0 8px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+.nm-card a {
+  color: var(--ink);
+}
+
+/* The controls are the bottom row of the card, two equal buttons side by side (one above the other when the card is narrow),
+   so they stand in the same place whatever the number of pills. */
+.nm-card .nm-act {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));
+  padding-right: max(0px, 100% - 34rem);
+  align-items: center;
+  width: 100%;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+  justify-content: start;
+}
+
+.nm-card .nm-act .button,
+.nm-card .match-confirm > summary {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s1) var(--s4);
+}
+
+.nm-card .nm-act > :has(.match-confirm[open]) {
+  grid-column: 1 / -1;
+}
+
+.nm-card .match-confirm > summary {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: var(--ink);
+}
+
+.nm-card .nm-act > form > .button {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.nm-num {
+  float: right;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: var(--r-sm);
+  background: var(--marigold);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.nm-num.weak {
+  background: var(--paper-2);
+}
+
+.nm-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s5);
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: rgba(255, 253, 248, .1);
+}
+
+.nm-undo img {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  filter: grayscale(1);
+}
+
+.nm-undo p {
+  margin: 0;
+  flex: 1;
+  color: var(--on-ink-muted);
+}
+
+.nm-undo strong {
+  color: var(--on-ink);
+}
+
+.nm-undo form {
+  margin: 0;
+}
+
+.nm-undo .button {
+  margin: 0;
+  min-height: 44px;
+  padding: var(--s1) var(--s4);
+  background: var(--marigold);
+  color: var(--ink);
+  border-color: var(--marigold);
+}
+
+.nm-out {
+  margin-top: var(--s5);
+  border-top: 1px solid rgba(255, 253, 248, .2);
+}
+
+.nm-out summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  cursor: pointer;
+  color: var(--on-ink-muted);
+  font-weight: 700;
+  list-style: none;
+}
+
+.nm-out summary::-webkit-details-marker {
+  display: none;
+}
+
+.nm-out[open] summary .i {
+  transform: rotate(180deg);
+}
+
+.nm-out ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+
+.nm-out li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.nm-out img,
+.nm-out .no-photo {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  filter: grayscale(1);
+  opacity: .75;
+}
+
+.nm-out p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--on-ink-muted);
+}
+
+.nm-out a {
+  color: var(--on-ink);
+  font-weight: 700;
+}
+
+.nm-out form {
+  margin: 0;
+}
+
+.nm-out .button {
+  margin: 0;
+  min-height: 44px;
+  padding: var(--s1) var(--s4);
+  background: transparent;
+  color: var(--on-ink);
+  border: 2px solid var(--on-ink-muted);
+  box-shadow: none;
+}
+
+.nm-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s5) 0;
+}
+
+.nm-empty .i {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  color: var(--marigold);
+}
+
+.nm-empty p {
+  margin: 0;
+  color: var(--on-ink-muted);
+}
+
+.near-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+  margin-bottom: var(--s5);
+}
+
+.near-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0;
+  font-size: var(--t-xl);
+  color: var(--on-ink);
+}
+
+.near-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  color: var(--on-ink);
+}
+
+.near-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s6) var(--s5);
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+}
+
+.near-list .card-body {
+  background: var(--card);
+}
+
+.near-list .poster-card,
+.near-list .poster-card:hover {
+  background: transparent;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .7);
+}
+
+.near-list .card-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.near-list .poster-card::before {
+  left: auto;
+  right: 18px;
+  top: -10px;
+  margin-left: 0;
+  background: rgba(255, 246, 214, .86);
+}
+
+@media (min-width: 60em) {
+  .night-case {
+    padding: var(--s6);
+  }
+
+  .nm-top {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--s6);
+  }
+}
+
+/* FEAT-035: the live counter and the cut message of the description field. */
+
+.char-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.char-foot p {
+  margin: var(--s1) 0 0;
+}
+
+.char-count {
+  flex: none;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+
+.char-count.near {
+  color: var(--danger-text);
+  font-weight: 700;
+}
+
+.char-cut:empty {
+  margin: 0;
+}
+
+/* FEAT-035 round 1: the controls of the matches. Top: both buttons as wide as the longer one, one under the other, left aligned with the text. Cards: whatever the contact state, the bottom row stays inside the card. */
+
+.nm-top .nm-act {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  justify-items: stretch;
+  align-items: stretch;
+}
+
+.nm-top .nm-act .button {
+  width: 100%;
+}
+
+.nm-act .match-confirm > form {
+  margin-top: var(--s3);
+}
+
+.nm-card a > strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.nm-card .nm-act p {
+  margin: 0;
+}
+
+.nm-card .nm-act > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nm-card .nm-act:has(.match-confirm[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.nm-card .nm-act .match-confirm > form {
+  align-items: stretch;
+}
+
+/* The note under the tiles of Home sits on a dark plate. */
+.hero .hero-note {
+  width: fit-content;
+  margin-left: -12px;
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: rgba(19, 16, 12, .88);
+}
+
+@media (max-width: 48em) {
+  .hero .hero-note {
+    margin-left: 0;
+  }
+}
+
+/* The page that waits for the backend reloads itself when it is ready: no animation there, so the reload does not flash. */
+
+html:has([data-wake-status])::view-transition-group(*) {
+  animation: none;
+}
+
+html:has([data-wake-status])::view-transition-old(*),
+html:has([data-wake-status])::view-transition-new(*) {
+  animation: none;
+}
+
+/* The sign-in pages have nothing under the night stage: the stage runs down to the footer (no strip of cork), also in a tall window. */
+body > .night:has(.auth-stage) {
+  flex: 1 0 auto;
+}
+
+body > main.page-bleed:not(:has(*)) {
+  flex: 0 0 auto;
+  padding-bottom: 0;
+}
+
+/* FEAT-035, slice 8: the cat under the lamp, the page for "not found", "no longer active" and "something went wrong". */
+
+.lost-stage {
+  --h: 40rem;
+  --ground: calc(var(--h)*.11);
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  min-height: 38rem;
+  overflow: hidden;
+  color: var(--on-ink);
+  background-image: url("../img/cat-lamp.svg"), linear-gradient(#13100c, #13100c), linear-gradient(#2a2319, #5a4522);
+  background-repeat: no-repeat;
+  background-position: right max(4vw, (100vw - 92rem)/2) bottom 64px, 0 100%, 0 0;
+  background-size: auto var(--h), 100% calc(var(--ground) + 64px), auto;
+}
+
+.lost-in {
+  width: 100%;
+  max-width: 92rem;
+  margin: 0 auto;
+  padding: var(--s8) var(--s6) calc(var(--ground) + 64px + var(--s6));
+}
+
+.lost-in h1 {
+  max-width: min(38rem, 46vw);
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  line-height: 1.05;
+  color: var(--on-ink);
+  text-wrap: balance;
+}
+
+.lost-in p {
+  max-width: 26rem;
+  margin: var(--s4) 0 var(--s5);
+  font-size: var(--t-md);
+}
+
+.lost-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
+.lost-btns .button {
+  margin: 0;
+}
+
+.lost-btns .gold {
+  background: var(--marigold);
+  color: var(--ink);
+  border-color: var(--marigold);
+}
+
+.lost-btns .ghost {
+  background: rgba(25, 22, 18, .75);
+  color: var(--on-ink);
+  border: 2px solid var(--on-ink-muted);
+  box-shadow: none;
+}
+
+/* The footer roofs stand on the last 64 px: the ground is that much higher, so they never cover the paws. */
+
+@media (max-width: 60em) {
+  .lost-stage {
+    --h: 25rem;
+    background-position: calc(50% + 11px) calc(100% - 64px), 0 100%, 0 0;
+  }
+
+  .lost-in {
+    padding: var(--s6) var(--s4) calc(var(--h) + 64px);
+  }
+
+  .lost-in h1 {
+    max-width: none;
+    font-size: clamp(2rem, 8vw, 3rem);
+  }
+}
+
+.lost-stage :focus-visible {
+  outline-color: var(--focus-on-ink);
+}
+
+main.page-bleed:has(.lost-stage) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+/* "Show less likely matches": a normal gap above it, drawn as the outlined button on the dark block. */
+.nm-more {
+  margin: var(--s5) 0 0;
+}
+
+.nm-more .button {
+  background: transparent;
+  color: var(--on-ink);
+  border: 2px solid var(--on-ink-muted);
+  box-shadow: none;
+}
+
+.nm-more .button:hover {
+  background: rgba(255, 253, 248, .14);
+}
+
+/* The sign-in and register card stands in the middle of the night stage on a tall window (the stage fills the page, the card has auto margins) and keeps its normal gap on a small
+   one (the paddings stay). The dog panel is never lower than 22 rem, so its head is not cropped, with or without the Google button. The width stays as it was. */
+body > .night:has(.auth-stage) {
+  display: flex;
+  flex-direction: column;
+}
+
+.night:has(.auth-stage) > .top {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.night .auth-stage:has(> .auth) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.night .auth-stage > .auth {
+  width: 100%;
+  margin-block: auto;
+}
+
+.auth-side-photo {
+  min-height: 22rem;
+}
+
+/* FEAT-035, slice 9: the enlarged photos (listing-gallery.js). A native dialog in the top layer: above the header and the map. */
+
+html.lightbox-open {
+  overflow: hidden;
+}
+
+.lightbox {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(19, 16, 12, .94);
+  color: var(--on-ink);
+  overflow: hidden;
+}
+
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  animation: lightbox-in .2s ease-out;
+}
+
+.lightbox::backdrop {
+  background: transparent;
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightbox-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--s7) var(--s4) var(--s3);
+}
+
+.lightbox-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 12px 12px 14px;
+  background: #fffdf8;
+  box-shadow: var(--shadow-poster);
+}
+
+.lightbox-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 12rem);
+  object-fit: contain;
+}
+
+/* A small photo is enlarged too: "enlarged" must never be smaller than on the page. */
+@media (min-width: 48em) {
+  .lightbox-image {
+    min-height: min(38rem, 100dvh - 12rem);
+  }
+}
+
+.lightbox-image[hidden] {
+  display: none;
+}
+
+.lightbox-image.is-loading {
+  opacity: .85;
+}
+
+.lightbox-failed {
+  margin: 0;
+  min-width: 12rem;
+  color: var(--muted);
+}
+
+.lightbox-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid rgba(255, 253, 248, .55);
+  border-radius: 50%;
+  background: #201c17;
+  color: var(--on-ink);
+  cursor: pointer;
+}
+
+.lightbox-btn:hover,
+.lightbox-btn:focus-visible {
+  border-color: var(--marigold);
+  color: var(--marigold);
+}
+
+.lightbox-btn:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+.lightbox-btn .i {
+  width: 24px;
+  height: 24px;
+}
+
+.lightbox-close {
+  position: absolute;
+  z-index: 2;
+  top: var(--s3);
+  right: var(--s3);
+}
+
+.lightbox-prev,
+.lightbox-next {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--s3);
+}
+
+.lightbox-prev {
+  left: var(--s3);
+}
+
+.lightbox-next {
+  right: var(--s3);
+}
+
+.lightbox-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+}
+
+.lightbox-count {
+  margin: 0;
+  color: var(--on-ink);
+  font-weight: 700;
+}
+
+.lightbox-thumbs {
+  display: flex;
+  gap: var(--s2);
+  max-width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.lightbox-thumb {
+  display: block;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  opacity: .7;
+  cursor: pointer;
+}
+
+.lightbox-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.lightbox-thumb[aria-current] {
+  border-color: var(--marigold);
+  opacity: 1;
+}
+
+.lightbox-thumb:hover {
+  opacity: 1;
+}
+
+.lightbox-thumb:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+@media (min-width: 48em) {
+  .lightbox-prev,
+  .lightbox-next {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .lightbox-prev {
+    left: var(--s5);
+  }
+
+  .lightbox-next {
+    right: var(--s5);
+  }
+
+  .lightbox-stage {
+    padding-inline: calc(var(--s5) + 64px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox[open] {
+    animation: none;
+  }
 }

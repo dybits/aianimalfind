@@ -1,0 +1,59 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The top place of "Possible matches" (FEAT-035, US-4): your photo and the match side by side with the percentage ring, the reasons as pills and the two controls. It shows what Main
+   returns for a match and nothing more: the public fields, a distance band and the reason codes - never a chip number, an exact point, an author or a contact. The controls
+   come from the parent (the confirm control with its consent panel, "Not the same animal"). *@
+<div class="nm-top" data-match-card data-kind="@(Card.Kind?.ToLowerInvariant())">
+    <div class="nm-pair">
+        <figure>
+            @if (OwnPhotoId is { } own)
+            {
+                <img src="@ListingPhotoProxyEndpoint.PathOf(OwnListingId, own, "thumb")" alt="@UiText.YourPhotoAlt" />
+            }
+            else
+            {
+                <span class="no-photo" aria-hidden="true"><Icon Name="paw" /><span>@UiText.NoPhoto</span></span>
+            }
+            <figcaption>@UiText.YourListingCaption</figcaption>
+        </figure>
+        <figure>
+            @if (Card.ThumbnailPhotoId is { } thumbnail)
+            {
+                <img src="@ListingPhotoProxyEndpoint.PathOf(Card.ListingId, thumbnail, "thumb")" alt="" />
+            }
+            else
+            {
+                <span class="no-photo" aria-hidden="true"><Icon Name="paw" /><span>@UiText.NoPhoto</span></span>
+            }
+            <figcaption>@Card.Type</figcaption>
+        </figure>
+        <MatchRing Percent="Card.ScorePercent" />
+    </div>
+    <div class="nm-info">
+        <h3><a href="/listings/@Card.ListingId.ToString("D")">@Card.Title</a></h3>
+        <p>@Card.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)<br /><span data-distance-days>@UiText.DistanceBandText(Card.DistanceBand)@(UiText.DistanceBandText(Card.DistanceBand) is null ? null : " - ")@UiText.DaysApartText(Card.DaysApart)</span></p>
+        <MatchChips Card="Card" />
+        @if (Actions is not null)
+        {
+            <div class="nm-act" data-match-actions>@Actions</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchCardWire Card { get; set; } = new();
+
+    /// <summary>The author's own listing and its first photo (the left half); without a photo the "no photo" placeholder stands there.</summary>
+    [Parameter, EditorRequired]
+    public Guid OwnListingId { get; set; }
+
+    [Parameter]
+    public Guid? OwnPhotoId { get; set; }
+
+    /// <summary>The controls under the pills.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

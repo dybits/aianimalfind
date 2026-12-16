@@ -1,0 +1,84 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The Details note (FEAT-035): breed, colour, size, collar, chip yes/no, sighting or where the animal is now. Nothing is rendered when there is nothing to show. *@
+@if (HasAny)
+{
+    <section class="note tape @(Strip ? "note-strip" : "note-tilt-b")" aria-label="@UiText.DetailsHeading">
+        <h2>@UiText.DetailsHeading</h2>
+        <dl class="facts note-facts">
+            @if (!string.IsNullOrWhiteSpace(Breed))
+            {
+                <div><dt>Breed</dt><dd>@Breed</dd></div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Colour))
+            {
+                <div><dt>Colour and markings</dt><dd>@Colour</dd></div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Size))
+            {
+                <div><dt>Size</dt><dd>@Size</dd></div>
+            }
+
+            @if (ListingFacts.HasCollar(Collar))
+            {
+                <div><dt>Collar</dt><dd>@Collar</dd></div>
+            }
+
+            @if (HasChip)
+            {
+                <div><dt>Microchip</dt><dd>@UiText.MicrochippedPublic</dd></div>
+            }
+
+            @if (SightingOnly)
+            {
+                <div><dt>Sighting</dt><dd data-sighting-label>@UiText.SightingLabel</dd></div>
+            }
+            else if (WhereNow is { } whereNow)
+            {
+                <div><dt>@UiText.WhereNowQuestion</dt><dd data-where-now>@WhereNowText(whereNow)</dd></div>
+            }
+        </dl>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public string? Breed { get; set; }
+
+    [Parameter]
+    public string? Colour { get; set; }
+
+    [Parameter]
+    public string? Size { get; set; }
+
+    [Parameter]
+    public string? Collar { get; set; }
+
+    [Parameter]
+    public bool HasChip { get; set; }
+
+    [Parameter]
+    public bool SightingOnly { get; set; }
+
+    [Parameter]
+    public WhereNowWire? WhereNow { get; set; }
+
+    /// <summary>The wide variant below the columns (a listing with fewer than 3 photos).</summary>
+    [Parameter]
+    public bool Strip { get; set; }
+
+    private bool HasAny => ListingFacts.Any(Breed, Colour, Size, Collar, HasChip, SightingOnly, WhereNow);
+
+    /// <summary>"With the finder" / "At a shelter: name" / "At a vet clinic: name". The finder's own name or address is never part of it.</summary>
+    private static string WhereNowText(WhereNowWire whereNow) => whereNow.Kind switch
+    {
+        ListingFormInput.WhereNowShelter => WithName(UiText.WhereNowPublicShelter, whereNow.Name),
+        ListingFormInput.WhereNowVetClinic => WithName(UiText.WhereNowPublicVetClinic, whereNow.Name),
+        _ => UiText.WhereNowPublicWithFinder,
+    };
+
+    private static string WithName(string prefix, string? name) => string.IsNullOrWhiteSpace(name) ? prefix : prefix + ": " + name;
+}

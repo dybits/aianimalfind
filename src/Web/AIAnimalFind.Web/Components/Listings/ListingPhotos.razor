@@ -1,0 +1,80 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The photos of the listing page as pinned prints (FEAT-035). The selected photo (?photo=n) is the large print and opens the full file; the small prints
+   are the OTHER photos in their order, each one a normal page load with its own ?photo=n. *@
+<section aria-label="Photos" class="board-photos" data-gallery>
+    @if (Photos.Count == 0)
+    {
+        <div class="print print-big tape"><p class="no-photo"><Icon Name="paw" /><span>@UiText.NoPhoto</span></p></div>
+    }
+    else
+    {
+        var current = Photos[CurrentIndex];
+        <a class="print print-big tape" href="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")" data-gallery-n="@(CurrentIndex + 1)" data-gallery-full="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")" data-gallery-thumb="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "thumb")" data-gallery-alt="@UiText.PhotoAlt(CurrentIndex + 1, Photos.Count, Description)">
+            @* The whole photo is always visible: where its format leaves room in the print, the same small photo, blurred, fills it (decoration only). *@
+            <span class="print-photo">
+            <picture>
+                <source media="(min-width: 48em)" srcset="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "full")" />
+                <img class="photo" src="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "thumb")" alt="@UiText.PhotoAlt(CurrentIndex + 1, Photos.Count, Description)" fetchpriority="high" />
+            </picture>
+            <img class="print-fill" src="@ListingPhotoProxyEndpoint.PathOf(ListingId, current.Id, "thumb")" alt="" aria-hidden="true" />
+            </span>
+        </a>
+
+        var shown = 0;
+        @for (var index = 0; index < Photos.Count; index++)
+        {
+            if (index == CurrentIndex)
+            {
+                continue;
+            }
+
+            var photo = Photos[index];
+            var number = index + 1;
+            <a class="print print-small tape @(shown++ % 2 == 0 ? "print-a" : "print-b")" href="/listings/@ListingId.ToString("D")?photo=@number" data-gallery-n="@number" data-gallery-full="@ListingPhotoProxyEndpoint.PathOf(ListingId, photo.Id, "full")" data-gallery-thumb="@ListingPhotoProxyEndpoint.PathOf(ListingId, photo.Id, "thumb")" data-gallery-alt="@UiText.PhotoAlt(number, Photos.Count, Description)">
+                <img src="@ListingPhotoProxyEndpoint.PathOf(ListingId, photo.Id, "thumb")" loading="lazy" alt="@UiText.PhotoAlt(number, Photos.Count, Description)" />
+            </a>
+        }
+
+        @* The enlarged view (listing-gallery.js). Closed and inert without the script; the links above work as before. The script fills the counter and the row of thumbnails. *@
+        <dialog class="lightbox" aria-label="@UiText.GalleryLabel" data-gallery-dialog data-failed="@UiText.NoPhoto">
+            <button type="button" class="lightbox-btn lightbox-close" data-gallery-close aria-label="@UiText.GalleryClose"><Icon Name="close" /></button>
+            <div class="lightbox-stage" data-gallery-backdrop>
+                @if (Photos.Count > 1)
+                {
+                    <button type="button" class="lightbox-btn lightbox-prev" data-gallery-prev aria-label="@UiText.GalleryPrevious"><Icon Name="chev-left" /></button>
+                    <button type="button" class="lightbox-btn lightbox-next" data-gallery-next aria-label="@UiText.GalleryNext"><Icon Name="chev-right" /></button>
+                }
+
+                <div class="lightbox-frame">
+                    <img class="lightbox-image" data-gallery-image alt="" />
+                    <p class="no-photo lightbox-failed" data-gallery-failed hidden></p>
+                </div>
+            </div>
+            @if (Photos.Count > 1)
+            {
+                <div class="lightbox-foot">
+                    <p class="lightbox-count" aria-live="polite" data-gallery-count></p>
+                    <ul class="lightbox-thumbs" data-gallery-thumbs></ul>
+                </div>
+            }
+        </dialog>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid ListingId { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PhotoWire> Photos { get; set; } = [];
+
+    /// <summary>The photo shown large, 0-based (already inside the range).</summary>
+    [Parameter]
+    public int CurrentIndex { get; set; }
+
+    /// <summary>"a found cat": the description for the alternative text.</summary>
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+}

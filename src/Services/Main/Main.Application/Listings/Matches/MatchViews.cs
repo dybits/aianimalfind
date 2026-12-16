@@ -74,6 +74,7 @@ public sealed record ChipMatchesView(IReadOnlyList<MatchCardView> Items, int Mor
 /// <param name="ShownTier">The highest tier included in <paramref name="Items"/>.</param>
 /// <param name="HiddenCount">How many valid vector matches are hidden because of the tier.</param>
 /// <param name="NextTier">The next tier that has a hidden match; null when none is hidden.</param>
+/// <param name="DismissedItems">The matches the author removed that are still live and would still be a match (FEAT-035; no contact state, at most <c>MatchDisplay:MaxItems</c>, chip first, then best score); <see langword="null"/> for the staff view.</param>
 public sealed record ListingMatchesView(
     string AnalysisState,
     string? Notice,
@@ -82,4 +83,5 @@ public sealed record ListingMatchesView(
     IReadOnlyList<MatchCardView> Items,
     int ShownTier = 0,
     int HiddenCount = 0,
-    int? NextTier = null);
+    int? NextTier = null,
+    IReadOnlyList<MatchCardView>? DismissedItems = null);

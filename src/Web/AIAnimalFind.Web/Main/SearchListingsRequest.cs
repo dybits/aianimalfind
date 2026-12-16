@@ -98,6 +98,13 @@ internal sealed record SearchListingsRequest(
         return "/listings?" + moved.ToQueryString(1);
     }
 
+    /// <summary>
+    /// The "Browse all" link of the nearby block (FEAT-035): the search for the species around the PUBLIC point (rounded to 3 decimals, as in <see cref="PlaceLink"/>) with the
+    /// radius of the block, on the first page. Built from typed values only.
+    /// </summary>
+    public static string NearbyLink(string species, double latitude, double longitude, double radiusKm) =>
+        "/listings?" + new SearchListingsRequest(Species: species, Latitude: Round3(latitude), Longitude: Round3(longitude), RadiusKm: radiusKm).ToQueryString(1);
+
     private static double Round3(double value) => Math.Round(value, 3, MidpointRounding.AwayFromZero) + 0.0;
 
     /// <summary>The query string (without the leading <c>?</c>): present values only, invariant formatting, every value escaped.</summary>

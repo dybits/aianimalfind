@@ -1,0 +1,24 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The reasons of a match as coloured pills (FEAT-035): the words stay (never colour alone), the small picture is the existing MatchReasonIcon. A code this client does not know is
+   ignored. "Different colour" and "Different size" are the red pills. *@
+<p class="visually-hidden" id="@WhyId" data-why>@UiText.WhyThisMatch</p>
+<ul class="nm-chips" aria-labelledby="@WhyId">
+    @foreach (var reason in KnownReasons)
+    {
+        <li class="@(IsNegative(reason.Code) ? "no" : null)" data-reason="@reason.Code"><MatchReasonIcon Code="@reason.Code" /><span>@reason.Text</span></li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchCardWire Card { get; set; } = new();
+
+    private string WhyId => "why-" + Card.ListingId.ToString("N");
+
+    private IEnumerable<(string Code, string Text)> KnownReasons =>
+        (Card.Reasons ?? []).Select(code => (Code: code, Text: UiText.MatchReasonText(code))).Where(reason => reason.Text is not null).Select(reason => (reason.Code, reason.Text!));
+
+    private static bool IsNegative(string code) => code is "DifferentColour" or "DifferentSize";
+}

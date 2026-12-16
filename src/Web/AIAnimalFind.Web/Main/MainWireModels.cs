@@ -75,14 +75,14 @@ internal sealed class ListingDetailsWire
     public override string ToString() => "[redacted]";
 }
 
-internal sealed record ApproximateLocationWire(double Latitude, double Longitude, int RadiusMetres);
+public sealed record ApproximateLocationWire(double Latitude, double Longitude, int RadiusMetres);
 
 internal sealed record ExactLocationWire(double Latitude, double Longitude, int RadiusMetres = 0)
 {
     public override string ToString() => "[redacted]";
 }
 
-internal sealed record PhotoWire(Guid Id, int Position);
+public sealed record PhotoWire(Guid Id, int Position);
 
 /// <summary>Where a found animal is now: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c>; the name is the public name of the shelter or clinic.</summary>
 public sealed record WhereNowWire(string? Kind, string? Name);
@@ -516,6 +516,12 @@ internal sealed class ListingMatchesWire
 
     /// <summary>The next tier that has a hidden suggestion; null when nothing is hidden.</summary>
     public int? NextTier { get; init; }
+
+    /// <summary>
+    /// The matches the author removed with "Not the same animal" and that are still live and would still be a match (FEAT-035; no <c>contact</c>). <see langword="null"/> from an older Main
+    /// (the field is missing: no list is shown) - an empty list means "none" and shows no list either.
+    /// </summary>
+    public List<MatchCardWire>? DismissedItems { get; init; }
 }
 
 /// <summary>

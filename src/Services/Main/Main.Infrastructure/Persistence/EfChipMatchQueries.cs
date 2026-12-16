@@ -24,6 +24,9 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
         return Page(rows, take);
     }
 
+    public async Task<IReadOnlyList<ChipCounterpartRow>> FindDismissedForListingAsync(Guid selfId, int take, CancellationToken cancellationToken) =>
+        await DismissedQuery(selfId, take).ToListAsync(cancellationToken);
+
     public Task<bool> HasLiveChipMatchAsync(Guid selfId, CancellationToken cancellationToken) =>
         HoldQuery(selfId).AnyAsync(cancellationToken);
 
@@ -85,6 +88,14 @@ internal sealed class EfChipMatchQueries(MainDbContext db, IOptions<ChipMatching
 
     /// <summary>The live chip matches of an existing listing, newest first, without the ones its author dismissed.</summary>
     internal IQueryable<ChipCounterpartRow> ListingQuery(Guid selfId, int take) => Rows(Counterparts(selfId), take);
+
+    /// <summary>The chip matches this listing's author dismissed that are otherwise still live, newest first (FEAT-035). Same filters as the live query, with the dismissal condition turned around.</summary>
+    internal IQueryable<ChipCounterpartRow> DismissedQuery(Guid selfId, int take) =>
+        Project(Counterparts(selfId, includeDismissed: true)
+            .Where(l => db.MatchDismissals.Any(d => d.ListingId == selfId && d.CounterpartListingId == l.Id))
+            .OrderByDescending(l => l.ChipMatchSince)
+            .ThenBy(l => l.Id)
+            .Take(take));
 
     /// <summary>The hold check: ids only, so the caller only asks whether any row exists.</summary>
     internal IQueryable<Guid> HoldQuery(Guid selfId) => Counterparts(selfId).Select(l => l.Id);

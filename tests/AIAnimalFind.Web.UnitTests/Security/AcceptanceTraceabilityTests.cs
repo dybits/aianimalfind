@@ -362,6 +362,15 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-035/", StringComparison.Ordinal))
+        {
+            // FEAT-035 (01-story.md): six user stories; the tests are tagged with the story (and a scenario when one is meant).
+            tag.ShouldMatch(
+                @"^FEAT-035/(US-[1-6](/S\d+)?|BR-\d+|NFR-[A-Za-z]+)$",
+                "FEAT-035 tags are FEAT-035/US-n (n 1-6), FEAT-035/US-n/Sk, FEAT-035/BR-n or FEAT-035/NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-034/", StringComparison.Ordinal))
         {
             // FEAT-034 (01-story.md): US-1 with 13 scenarios.

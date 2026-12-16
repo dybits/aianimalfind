@@ -78,12 +78,13 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
                 AddExamples(
                     operation,
                     "200",
-                    (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", ListingMatches("NotStartedChipMatch")),
-                    ("Analysed", "The AI analysis finished and found nothing yet", ListingMatches("Analysed", withChip: false)),
-                    ("NoPhoto", "The listing has no photo, so no AI suggestions are made until the author adds one", ListingMatches("NoPhoto", withChip: false)),
-                    ("AiSuggestions", "The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)", AiSuggestions(hidden: 3, next: 1)),
-                    ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", RevealedTier()),
-                    ("ContactStates", "Every card of the author's list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received", ContactStates()));
+                    (ChipMatchExampleName, "A chip match is live, so the AI photo analysis has not started", Author(ListingMatches("NotStartedChipMatch"))),
+                    ("Analysed", "The AI analysis finished and found nothing yet", Author(ListingMatches("Analysed", withChip: false))),
+                    ("NoPhoto", "The listing has no photo, so no AI suggestions are made until the author adds one", Author(ListingMatches("NoPhoto", withChip: false))),
+                    ("AiSuggestions", "The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)", Author(AiSuggestions(hidden: 3, next: 1))),
+                    ("RevealedTier", "tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3", Author(RevealedTier())),
+                    ("ContactStates", "Every card of the author's list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received", Author(ContactStates())),
+                    ("DismissedItems", "The author removed one counterpart: it is listed in dismissedItems (no contact state) so it can be put back; the other numbers do not count it", Author(AiSuggestions(), dismissed: true))); ;
                 break;
 
             case MatchesEndpoints.ConfirmName:
@@ -369,6 +370,16 @@ internal sealed class SuccessExamplesOperationTransformer : IOpenApiOperationTra
     };
 
     private static JsonObject ChipMatches() => new() { ["items"] = new JsonArray(ChipCard()), ["moreCount"] = 0 };
+
+    /// <summary>The author's answer always carries dismissedItems (empty, or with one removed counterpart); the staff view does not.</summary>
+    private static JsonObject Author(JsonObject response, bool dismissed = false)
+    {
+        var card = VectorCard(98, 1, "From5To20Km", "SameSpecies", "SimilarAppearance", "CloseInTime");
+        card["listingId"] = "e1000000-0000-4000-8000-000000000003";
+        card["title"] = "Lost dog - Vilnius";
+        response["dismissedItems"] = dismissed ? new JsonArray(card) : new JsonArray();
+        return response;
+    }
 
     private static JsonObject ListingMatches(string state, bool withChip = true) => new()
     {

@@ -1,0 +1,84 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting
+@using Microsoft.AspNetCore.Diagnostics
+
+@* The cat under the lamp (FEAT-035, slice 8): the page for "not found", "no longer active" and "something went wrong". The picture is a CSS background and decoration only. The address that
+   failed is never shown as text; the "Try again" link points to it only when that is safe (see SafeRetryPath). *@
+<div class="lost-stage" data-lost-scene="@Kind">
+    <div class="lost-in">
+        <h1>@Heading</h1>
+        <p>@Lead</p>
+        <div class="lost-btns">
+            @if (Kind == LostKind.Error)
+            {
+                @if (RetryPath is not null)
+                {
+                    <a class="button gold" href="@RetryPath" data-try-again>@UiText.TryAgain</a>
+                }
+            }
+            else
+            {
+                <a class="button gold" href="/listings">@UiText.BrowseListingsButton</a>
+            }
+
+            <a class="button ghost" href="/">@UiText.GoToHomePage</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The three states of the page.</summary>
+    public enum LostKind
+    {
+        NotFound,
+        Gone,
+        Error,
+    }
+
+    [Parameter]
+    public LostKind Kind { get; set; }
+
+    /// <summary>For <see cref="LostKind.Error"/>: the path of the "Try again" link (already checked), or <see langword="null"/> for no link.</summary>
+    [Parameter]
+    public string? RetryPath { get; set; }
+
+    private string Heading => Kind switch
+    {
+        LostKind.NotFound => UiText.PageNotFound,
+        LostKind.Gone => UiText.ListingNoLongerActive,
+        _ => UiText.SomethingWentWrong,
+    };
+
+    private string Lead => Kind switch
+    {
+        LostKind.NotFound => UiText.NotFoundLead,
+        LostKind.Gone => UiText.ListingGoneLead,
+        _ => UiText.SomethingWentWrongLead,
+    };
+
+    /// <summary>
+    /// The path for "Try again": only for a GET or HEAD request (a plain link cannot repeat a POST), only the path of the failed request (never its query, which may hold a token, and never a
+    /// fragment), only a safe in-app path (<see cref="ReturnUrlPolicy"/>: no other site, no open redirect), and never the sign-in or verification pages or the error pages themselves.
+    /// It comes from the framework's own features, never from a request value a person could set.
+    /// </summary>
+    public static string? SafeRetryPath(HttpContext? http)
+    {
+        if (http is null || !(HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)))
+        {
+            return null;
+        }
+
+        var path = http.Features.Get<IExceptionHandlerPathFeature>()?.Path ?? http.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath;
+        if (string.IsNullOrEmpty(path) || path.Contains('?', StringComparison.Ordinal) || path.Contains('#', StringComparison.Ordinal) || !ReturnUrlPolicy.IsAllowed(path))
+        {
+            return null;
+        }
+
+        var segment = new PathString(path);
+        return segment.StartsWithSegments(VerificationPaths.VerifyPath, StringComparison.OrdinalIgnoreCase)
+            || segment.StartsWithSegments("/not-found", StringComparison.OrdinalIgnoreCase)
+            || segment.StartsWithSegments("/error", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : path;
+    }
+}

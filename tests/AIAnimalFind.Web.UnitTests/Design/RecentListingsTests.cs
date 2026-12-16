@@ -221,6 +221,26 @@ public sealed class RecentListingsTests : WebTestContext
         tokens.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    [Trait("AC", "FEAT-035/US-5")]
+    public async Task Client_NearbySearch_IsAnonymousToo_AndASlowCallEndsWithTheCallersTokenNotAsASlowMain()
+    {
+        var handler = StubHttpMessageHandler.Responding(HttpStatusCode.OK, """{"items":[],"page":1,"pageSize":5,"total":0}""");
+        var tokens = new Mock<ISessionAccessToken>(MockBehavior.Strict);
+        var options = new MainApiOptions { BaseUrl = "https://main.test/", Timeout = TimeSpan.FromSeconds(10), UploadTimeout = TimeSpan.FromSeconds(90) };
+        var http = new HttpClient(handler);
+        MainApiClient.Configure(http, options);
+        var client = new MainApiClient(http, Options.Create(options), tokens.Object, new FakeLogger<MainApiClient>());
+
+        var result = await client.SearchNearbyAsync(new SearchListingsRequest(Species: "Dog", Latitude: 54.723, Longitude: 25.333, RadiusKm: 10, Sort: "newest", PageSize: 5), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        handler.Requests.Single().Authorization.ShouldBeNull();
+        handler.Requests.Single().Uri!.PathAndQuery.ShouldStartWith("/api/listings?species=Dog&lat=54.723&lon=25.333&radiusKm=10&sort=newest");
+        tokens.VerifyNoOtherCalls();
+        MainApiClient.NearbyOperation.ShouldBe("nearby-listings");
+    }
+
     // ---- the strip on Home ----
 
     private IRenderedComponent<Home> RenderHome()

@@ -1,6 +1,6 @@
 @page "/account/email-verification"
 @using AIAnimalFind.Web.Auth
-@layout BleedLayout
+@layout HomeLayout
 @attribute [Authorize]
 @* Protected: an anonymous visitor is sent to /login first. Shows whether the address is verified and, when it is not, the resend button. The page holds no
    rules: the cooldown, the hourly cap and the send budget are Auth's; the texts come from UiText. The address is shown masked. *@
@@ -9,6 +9,7 @@
 
 <PageTitle>@UiText.VerificationHeading</PageTitle>
 
+<TopSlot>
 <div class="auth-stage">
     <div class="verify-card">
         <div class="verify-icon"><Icon Name="mail" /></div>
@@ -36,6 +37,7 @@
         }
     </div>
 </div>
+</TopSlot>
 
 @code {
     private bool _verified;

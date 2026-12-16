@@ -1,0 +1,22 @@
+@* The block a page puts at the top of its layout (the hero of Home, the sign-in stage, the title of the catalogue; FEAT-035, slice 7). Inside BleedLayout or HomeLayout it goes to the
+   section "night-top", which the layout draws on the night city under the header; rendered on its own (a component test, or a layout that has no such section) it stays where it is, so
+   the page never loses its content. *@
+@if (InLayout)
+{
+    <SectionContent SectionName="@NightTop.SectionName">@ChildContent</SectionContent>
+}
+else
+{
+    @ChildContent
+}
+
+@code {
+    /// <summary>The name of the value the layouts with a "night-top" section cascade to their body.</summary>
+    public const string CascadeName = "night-top-section";
+
+    [CascadingParameter(Name = CascadeName)]
+    private bool InLayout { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

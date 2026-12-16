@@ -59,6 +59,15 @@ public sealed class GetListingMatchesHandler(
 
             var page = await VectorMatches.BuildAsync(read.Status == AiResultsStatus.Read ? read.Document : null, own, listingId, chipQueries, dismissals, found.Items, tier, display.Value, cancellationToken);
 
+            // The removed matches (FEAT-035): the chip ones first, then the AI ones by score; a counterpart that is both is listed once, as chip. Capped in total. They get no
+            // contact state (nothing can be confirmed from the collapsed list) and do not count in any other number.
+            var dismissedChip = await chipQueries.FindDismissedForListingAsync(listingId, display.Value.MaxItems, cancellationToken);
+            var dismissedChipIds = dismissedChip.Select(row => row.Id).ToHashSet();
+            var dismissedItems = dismissedChip.Select(row => MatchCards.ChipCard(row, own))
+                .Concat((page.Dismissed ?? []).Where(card => !dismissedChipIds.Contains(card.ListingId)))
+                .Take(display.Value.MaxItems)
+                .ToList();
+
             // The contact state of every shown card (FEAT-029): the same rule as the confirm endpoint; nothing is written here.
             var chipCards = found.Items.Select(row => MatchCards.ChipCard(row, own)).ToList();
             var shownIds = chipCards.Concat(page.Items).Select(card => card.ListingId).Distinct().ToList();
@@ -73,7 +82,8 @@ public sealed class GetListingMatchesHandler(
                 [.. withContact.Skip(chipCards.Count)],
                 page.ShownTier,
                 page.HiddenCount,
-                page.NextTier));
+                page.NextTier,
+                dismissedItems));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

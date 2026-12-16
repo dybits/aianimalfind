@@ -28,6 +28,7 @@ public sealed class VectorMatchesTests : IDisposable
 
     public VectorMatchesTests()
     {
+        _chip.Setup(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _queries.Setup(q => q.GetPublicAsync(_own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ManageListingFixture.RowOf(_own));
         _chip.Setup(c => c.FindForListingAsync(_own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
         _chip.Setup(c => c.FindForStaffAsync(_own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
@@ -398,5 +399,116 @@ public sealed class VectorMatchesTests : IDisposable
     {
         MatchReasons.All.ShouldBe(AIAnimalFind.Contracts.Ai.MatchReasonCodes.All);
         DistanceBands.All.ShouldBe(AIAnimalFind.Contracts.Ai.MatchDistanceBands.All);
+    }
+
+    // ---- FEAT-035: the removed matches (dismissedItems)
+
+    private void Dismissals(params Guid[] ids) =>
+        _dismissals.Setup(d => d.GetDismissedAsync(_own.Id, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, IReadOnlyCollection<Guid> asked, CancellationToken _) => asked.Where(ids.Contains).ToHashSet());
+
+    private void DismissedChip(params Guid[] ids) =>
+        _chip.Setup(c => c.FindDismissedForListingAsync(_own.Id, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([.. ids.Select(Card)]);
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-4")]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task Dismissed_ChipFirst_ThenAiByScore_WhateverTheTier_WithoutContact_AndNotCounted(int tier)
+    {
+        var chip = Guid.NewGuid();
+        var strong = Guid.NewGuid();
+        var weak = Guid.NewGuid();
+        var belowFloor = Guid.NewGuid();
+        var shown = Guid.NewGuid();
+        Document(Item(weak, 0.12), Item(strong, 0.95), Item(belowFloor, 0.03), Item(shown, 0.7));
+        Dismissals(strong, weak, belowFloor);
+        DismissedChip(chip);
+
+        var view = (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, tier, Ct)).Value;
+
+        view.DismissedItems.ShouldNotBeNull().Select(card => card.ListingId).ShouldBe([chip, strong, weak]);
+        view.DismissedItems[0].Kind.ShouldBe(MatchKind.Chip);
+        view.DismissedItems[1].ScorePercent.ShouldBe(95);
+        view.DismissedItems.ShouldAllBe(card => card.Contact == null);
+        view.Items.Select(card => card.ListingId).ShouldBe([shown]);
+        view.HiddenCount.ShouldBe(0);
+        view.MoreChipMatches.ShouldBe(0);
+        view.ChipItems.ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task Dismissed_ACounterpartInBothLists_IsListedOnce_AsChip()
+    {
+        var both = Guid.NewGuid();
+        Document(Item(both, 0.9));
+        Dismissals(both);
+        DismissedChip(both);
+
+        var view = (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, 0, Ct)).Value;
+
+        view.DismissedItems.ShouldNotBeNull().Select(card => (card.ListingId, card.Kind)).ShouldBe([(both, MatchKind.Chip)]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task Dismissed_ClosedOrDeletedCounterpart_IsLeftOut_ItCannotBePutBackToAnything()
+    {
+        var alive = Guid.NewGuid();
+        var closed = Guid.NewGuid();
+        Document(Item(alive, 0.9), Item(closed, 0.8));
+        Dismissals(alive, closed);
+        _chip.Setup(c => c.GetCounterpartCardsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<ListingType>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([Card(alive)]);
+
+        var view = (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, 0, Ct)).Value;
+
+        view.DismissedItems.ShouldNotBeNull().Select(card => card.ListingId).ShouldBe([alive]);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task Dismissed_AreCappedAtMaxItemsInTotal_ChipFirst()
+    {
+        var chip = Guid.NewGuid();
+        var ai = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToList();
+        Document([.. ai.Select((id, i) => Item(id, 0.9 - (i * 0.05)))]);
+        Dismissals([.. ai]);
+        DismissedChip(chip);
+        var handler = new GetListingMatchesHandler(
+            _queries.Object, _chip.Object, _results.Object, _seen.Object, _dismissals.Object, MatchContactStubs.NoConfirmations(), MatchContactStubs.NoRequests(), Options.Create(new Main.Application.ContactRequests.ContactRequestsOptions()), Options.Create(new ChipMatchingOptions()), Options.Create(new MatchDisplayOptions { MaxItems = 3 }), TimeProvider.System, Metrics, new FakeLogger<GetListingMatchesHandler>());
+
+        var view = (await handler.HandleAsync(ListingBuilder.AuthorId, _own.Id, 0, Ct)).Value;
+
+        view.DismissedItems.ShouldNotBeNull().Select(card => card.ListingId).ShouldBe([chip, ai[0], ai[1]]);
+        _chip.Verify(c => c.FindDismissedForListingAsync(_own.Id, 3, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task Dismissed_WithAnUnreadableDocument_AreTheChipOnes_AndEmptyWhenThereAreNone()
+    {
+        var chip = Guid.NewGuid();
+        _results.Setup(r => r.ReadMatchesAsync(_own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(new AiResultsRead(AiResultsStatus.Unreadable, null));
+        DismissedChip(chip);
+
+        (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, 0, Ct)).Value.DismissedItems.ShouldNotBeNull().Select(card => card.ListingId).ShouldBe([chip]);
+
+        DismissedChip();
+        (await Handler().HandleAsync(ListingBuilder.AuthorId, _own.Id, 0, Ct)).Value.DismissedItems.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task Dismissed_AreNotPartOfTheStaffView_AndTheStaffHandlerNeverAsksForThem()
+    {
+        var dismissed = Guid.NewGuid();
+        Document(Item(dismissed, 0.9));
+        Dismissals(dismissed);
+
+        var view = (await StaffHandler().HandleAsync(_own.Id, Ct)).Value;
+
+        view.DismissedItems.ShouldBeNull();
+        _chip.Verify(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

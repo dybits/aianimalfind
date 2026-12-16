@@ -40,6 +40,12 @@ public interface IChipMatchQueries
     /// <summary>The live chip matches of an existing listing (its own chip is read inside the query), without the ones its author dismissed.</summary>
     Task<ChipCounterpartRows> FindForListingAsync(Guid selfId, int take, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The chip matches the author dismissed and that are still live otherwise (FEAT-035): Active, not deleted, opposite type, another author, same chip key. Newest first,
+    /// at most <paramref name="take"/>. One index seek plus the dismissal lookup; no chip number, no exact point, no author id.
+    /// </summary>
+    Task<IReadOnlyList<ChipCounterpartRow>> FindDismissedForListingAsync(Guid selfId, int take, CancellationToken cancellationToken);
+
     /// <summary>True while the listing has a live, not dismissed chip match (the hold check).</summary>
     Task<bool> HasLiveChipMatchAsync(Guid selfId, CancellationToken cancellationToken);
 

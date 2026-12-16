@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+@using AIAnimalFind.Web.Hosting
+@using Microsoft.AspNetCore.Diagnostics
+
+@* The layout of the generic "not found" page. It is the normal sheet layout, except when the status code pages re-executed it for the page of a listing: that page has the
+   night header in every state (FEAT-035, US-6), so a re-executed answer for /listings/{guid} gets it too. Every other address gets the small city with an empty strip. The scene itself is LostScene. *@
+@if (ForListing)
+{
+    <ListingLayout Body="Body" />
+}
+else
+{
+    <BleedLayout Body="Body" />
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private bool ForListing =>
+        (HttpContext?.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? HttpContext?.Features.Get<IExceptionHandlerPathFeature>()?.Path) is { } original
+        && ListingPaths.IsDetails(new PathString(original));
+}

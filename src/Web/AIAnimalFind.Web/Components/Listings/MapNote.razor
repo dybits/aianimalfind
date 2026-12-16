@@ -1,0 +1,65 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@using AIAnimalFind.Web.Places
+
+@* The map note of the listing page (FEAT-035, D1). The parameter type is ApproximateLocationWire, so an exact point cannot be passed here by mistake: the map
+   element carries the PUBLIC point (grid cell centre, ADR-0015) and nothing else, for every viewer. The element is hidden in the server markup; listing-map.js
+   shows it when it can draw the map. The heading and the area text are always there (no JavaScript, map switched off, no point). The exact point and the chip number
+   of the author are plain text, never data attributes. *@
+<section class="note note-map tape" aria-label="@UiText.MapHeading(Type)">
+    @if (ShowMap && Location is { } point)
+    {
+        <div class="map-el" hidden data-listing-map data-latitude="@Number(point.Latitude)" data-longitude="@Number(point.Longitude)" data-radius-metres="@Math.Max(point.RadiusMetres, 300).ToString(CultureInfo.InvariantCulture)" data-tile-url="@TileUrl"></div>
+    }
+
+    <div class="map-text">
+        <h2>@UiText.MapHeading(Type)</h2>
+        <p class="hint">@AreaText. @UiText.MapNoteExactPlaceNotPublic</p>
+        @if (ShowMap && Location is not null)
+        {
+            @* The attribution link of OpenStreetMap: hidden here, listing-map.js clones it into the map control when the map is drawn. *@
+            <p class="hint" data-map-attribution-line hidden><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(ExactPointText))
+        {
+            <p class="only-you" data-only-you><Icon Name="shield" /><span>Only you and the moderators see the exact point: @ExactPointText</span></p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(ChipNumber))
+        {
+            <p class="only-you" data-only-you-chip><Icon Name="shield" /><span>Only you and the moderators see the chip number: @ChipNumber</span></p>
+        }
+    </div>
+</section>
+
+@code {
+    [Inject]
+    private Microsoft.Extensions.Options.IOptions<MapOptions> MapSettings { get; set; } = default!;
+
+    /// <summary>The public approximate point (never the exact one).</summary>
+    [Parameter]
+    public ApproximateLocationWire? Location { get; set; }
+
+    [Parameter]
+    public string? Type { get; set; }
+
+    /// <summary>"Near Vilnius, within about 500 m".</summary>
+    [Parameter, EditorRequired]
+    public string AreaText { get; set; } = string.Empty;
+
+    /// <summary>The exact point as text, for the author only (decided by the page); never a data attribute.</summary>
+    [Parameter]
+    public string? ExactPointText { get; set; }
+
+    /// <summary>The chip number as text, for the author only.</summary>
+    [Parameter]
+    public string? ChipNumber { get; set; }
+
+    private bool ShowMap => MapSettings.Value.Enabled && !string.IsNullOrWhiteSpace(TileUrl);
+
+    private string? TileUrl => MapSettings.Value.TileUrlTemplate;
+
+    private static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+}

@@ -46,7 +46,7 @@
 
 <h2>Outside services</h2>
 <ul>
-    <li>OpenStreetMap: on the pages with a map (the search page and the pages where you publish or edit a listing), your browser loads map pictures from OpenStreetMap, which therefore sees your IP address, the part of the map you look at and the name of this site. When you are signed in and search for an address, our server sends the text you typed to OpenStreetMap's search service, which sees our server and not you.</li>
+    <li>OpenStreetMap: on the pages with a map (the search page, the page of a listing and the pages where you publish or edit a listing), your browser loads map pictures from OpenStreetMap, which therefore sees your IP address, the part of the map you look at and the name of this site. When you are signed in and search for an address, our server sends the text you typed to OpenStreetMap's search service, which sees our server and not you.</li>
     <li>Google: on the Sign in and Create account pages only, your browser loads Google's sign-in button, so Google sees your IP address there. No other page loads anything from Google.</li>
     <li>Microsoft Azure: our data is stored on Microsoft Azure, and our e-mails are sent through it.</li>
     <li>Anthropic and Microsoft Azure OpenAI: for AI photo matching, see that section below.</li>
@@ -85,5 +85,5 @@
 
 @code {
     /// <summary>Changed by hand together with a new revision in PrivacyPageTests (Q3).</summary>
-    internal static readonly DateOnly LastUpdated = new(2026, 12, 7);
+    internal static readonly DateOnly LastUpdated = new(2026, 12, 16);
 }

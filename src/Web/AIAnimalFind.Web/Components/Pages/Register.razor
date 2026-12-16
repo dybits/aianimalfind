@@ -2,7 +2,7 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Hosting
 @using Microsoft.Extensions.Options
-@layout BleedLayout
+@layout HomeLayout
 @attribute [AllowAnonymous]
 @* Public on purpose: this is where an anonymous person creates an account. A signed-in person is sent on. *@
 @inject ISignInService SignIn
@@ -11,6 +11,7 @@
 
 <PageTitle>Create account</PageTitle>
 
+<TopSlot>
 <div class="auth-stage">
     <div class="auth">
         <div class="auth-card">
@@ -64,6 +65,7 @@
         <AuthSide />
     </div>
 </div>
+</TopSlot>
 
 @code {
     private RegisterInput _input = new();

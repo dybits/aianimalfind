@@ -133,6 +133,9 @@ internal static class WebHostingExtensions
         services.AddSingleton<RecentListingsCache>();
         services.AddScoped<IRecentListings, RecentListings>();
 
+        // FEAT-035: "other animals near here" under a listing page; no cache, its own 1.5 second limit.
+        services.AddScoped<INearbyListings, NearbyListingsReader>();
+
         services.AddHttpClient<IMainApiClient, MainApiClient>((provider, client) =>
                 MainApiClient.Configure(client, provider.GetRequiredService<IOptions<MainApiOptions>>().Value))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

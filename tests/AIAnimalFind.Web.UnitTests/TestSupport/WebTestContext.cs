@@ -39,6 +39,9 @@ public abstract class WebTestContext : BunitContext
         // Home's "Recently posted": empty unless a test fills it, and never a call to Main.
         Services.AddSingleton<IRecentListings>(Recent);
 
+        // "Other animals near here" under a listing page (FEAT-035): empty unless a test fills it, and never a call to Main.
+        Services.AddSingleton<INearbyListings>(Nearby);
+
         // The cold-start gate (FEAT-019): "Unknown" unless a test turns it to Waking; its options are the defaults.
         var coldStart = Options.Create(new ColdStartOptions());
         Services.AddSingleton(coldStart);
@@ -62,6 +65,9 @@ public abstract class WebTestContext : BunitContext
 
     /// <summary>The "Recently posted" list of Home (a fake: empty by default).</summary>
     internal FakeRecentListings Recent { get; } = new();
+
+    /// <summary>The "other animals near here" list of the listing page (a fake: empty by default).</summary>
+    internal FakeNearbyListings Nearby { get; } = new();
 
     /// <summary>The number behind "Contact requests (n)" in the menu (a fake: it never calls Main).</summary>
     internal FakeContactBadge Badge { get; } = new();

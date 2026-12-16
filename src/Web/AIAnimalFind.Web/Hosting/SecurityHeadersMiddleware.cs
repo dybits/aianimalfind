@@ -57,6 +57,15 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvir
             headers["Permissions-Policy"] = CspProfiles.LocationPermissionsPolicy;
             headers.ContentSecurityPolicy = CspProfiles.LocationWithTiles(mapOrigin);
         }
+        else if (tileOrigin is not null && ListingPaths.IsDetails(context.Request.Path) && context.Response.StatusCode == StatusCodes.Status200OK)
+        {
+            // The page of a listing draws a read-only map (FEAT-035): the default profile plus the tile origin and the site origin as Referer for the tile
+            // server, and only for an answer that shows the page (200, any method: a form that is shown again with an error is the same page). An error answer,
+            // a redirect or a look-alike path keeps the default profile. No blob: images, no geolocation.
+            headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            headers["Referrer-Policy"] = CspProfiles.LocationReferrerPolicy;
+            headers.ContentSecurityPolicy = CspProfiles.DefaultWithTiles(tileOrigin);
+        }
         else
         {
             headers["Cross-Origin-Opener-Policy"] = "same-origin";

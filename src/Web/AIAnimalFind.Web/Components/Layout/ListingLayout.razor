@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+@using AIAnimalFind.Web.Auth
+@* The layout of the listing page (FEAT-035, D5): the site header and the "Back to listings" strip stand on the night city, for every state of the page (found, not found, gone, throttled, unavailable, waking). *@
+
+<SkipLink />
+<div class="listing-shell">
+    <NightTop Wide="true" Strip="true" Contained="true">
+        <a class="link-back" href="/listings"><Icon Name="chev-left" />@UiText.BackToListings</a>
+    </NightTop>
+    <UnverifiedBanner />
+    <main id="main" tabindex="-1" class="page-bleed">
+        @Body
+    </main>
+    <SiteFooter />
+</div>
