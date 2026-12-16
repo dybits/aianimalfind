@@ -84,12 +84,16 @@ internal static class VectorMatches
         var shown = shownChipItems.Select(row => row.Id).ToHashSet();
 
         var wanted = ids.Where(id => !dismissed.Contains(id) && !chip.Contains(id) && !shown.Contains(id)).ToList();
-        if (wanted.Count == 0)
+
+        // The dismissed ones join the same lookup (FEAT-035): the same live filter (Active, not deleted, opposite type, another author) applies to them.
+        var dismissedIds = ids.Where(id => dismissed.Contains(id)).ToList();
+        if (wanted.Count == 0 && dismissedIds.Count == 0)
         {
             return VectorMatchPage.Empty(shownTier);
         }
 
-        var cards = (await chipQueries.GetCounterpartCardsAsync(wanted, own.Type, own.AuthorId, cancellationToken)).ToDictionary(row => row.Id);
+        var cards = (await chipQueries.GetCounterpartCardsAsync([.. wanted, .. dismissedIds], own.Type, own.AuthorId, cancellationToken)).ToDictionary(row => row.Id);
+        var dismissedCards = new List<MatchCardView>();
         var visible = new List<MatchCardView>();
         var hiddenTiers = new List<int>();
         foreach (var entry in entries)
@@ -100,6 +104,13 @@ internal static class VectorMatches
             }
 
             var percent = PercentOf(entry.Score);
+            if (dismissed.Contains(entry.CounterpartListingId))
+            {
+                // Entries are already cut at the floor, so every dismissed one that is still live is listed, whatever tier was asked for.
+                dismissedCards.Add(ToCard(card, entry, percent));
+                continue;
+            }
+
             var entryTier = TierOf(percent, borders);
             if (entryTier < 0)
             {
@@ -114,24 +125,26 @@ internal static class VectorMatches
 
             if (visible.Count < display.MaxItems)
             {
-                visible.Add(new MatchCardView(
-                    card.Id,
-                    MatchKind.Vector,
-                    card.Title,
-                    card.Type,
-                    card.Species,
-                    card.OccurredOn,
-                    card.AreaText,
-                    card.FirstPhotoId,
-                    percent,
-                    entry.DistanceBand,
-                    Math.Abs(entry.DaysApart),
-                    [.. entry.Reasons]));
+                visible.Add(ToCard(card, entry, percent));
             }
         }
 
-        return new VectorMatchPage(visible, shownTier, hiddenTiers.Count, hiddenTiers.Count == 0 ? null : hiddenTiers.Min());
+        return new VectorMatchPage(visible, shownTier, hiddenTiers.Count, hiddenTiers.Count == 0 ? null : hiddenTiers.Min(), dismissedCards);
     }
+
+    private static MatchCardView ToCard(ChipCounterpartRow card, AiMatchItem entry, int percent) => new(
+        card.Id,
+        MatchKind.Vector,
+        card.Title,
+        card.Type,
+        card.Species,
+        card.OccurredOn,
+        card.AreaText,
+        card.FirstPhotoId,
+        percent,
+        entry.DistanceBand,
+        Math.Abs(entry.DaysApart),
+        [.. entry.Reasons]);
 
     private static bool IsValid(AiMatchItem match) =>
         match.Score is >= 0 and <= 1

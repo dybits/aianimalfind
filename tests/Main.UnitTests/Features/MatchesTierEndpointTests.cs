@@ -26,6 +26,7 @@ public sealed class MatchesTierEndpointTests : IDisposable
 
     public MatchesTierEndpointTests()
     {
+        _chip.Setup(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _queries.Setup(q => q.GetPublicAsync(_own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ManageListingFixture.RowOf(_own));
         _chip.Setup(c => c.FindForListingAsync(_own.Id, It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
         _chip.Setup(c => c.FilterLiveChipMatchesAsync(_own.Id, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<Guid>());
@@ -121,11 +122,11 @@ public sealed class MatchesTierEndpointTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-022/US-3/S4")]
-    public async Task Response_KeepsAllOldFields_AndAddsTheThreeNewOnes()
+    public async Task Response_KeepsAllOldFields_AndAddsTheNewOnes()
     {
         var json = await Json("0");
 
-        json.Select(p => p.Key).ShouldBe(["analysisState", "chipItems", "moreChipMatches", "items", "shownTier", "hiddenCount", "nextTier"], ignoreOrder: true);
+        json.Select(p => p.Key).ShouldBe(["analysisState", "chipItems", "moreChipMatches", "items", "shownTier", "hiddenCount", "nextTier", "dismissedItems"], ignoreOrder: true);
         (json["hiddenCount"]!.GetValue<int>(), json["nextTier"]!.GetValue<int>()).ShouldBe((3, 1));
     }
 

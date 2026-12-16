@@ -40,6 +40,7 @@ public sealed class MatchesHandlersTests : IDisposable
 
     public MatchesHandlersTests()
     {
+        _chip.Setup(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _confirmations.Setup(c => c.GetManyAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<Guid, DateTimeOffset>());
         _contactQueries.Setup(q => q.GetMatchContactFactsAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<DateTimeOffset>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<Guid, Main.Application.ContactRequests.MatchContactFacts>());

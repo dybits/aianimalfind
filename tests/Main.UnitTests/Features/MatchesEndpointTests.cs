@@ -34,6 +34,7 @@ public sealed class MatchesEndpointTests : IDisposable
 
     public MatchesEndpointTests()
     {
+        _chip.Setup(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _queries.Setup(q => q.GetPublicAsync(_own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ManageListingFixture.RowOf(_own));
         _chip.Setup(c => c.FindForListingAsync(_own.Id, 5, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ChipCounterpartRows([new ChipCounterpartRow(_counterpart, "Found cat - Antakalnis", ListingType.Found, Species.Cat, new DateOnly(2026, 10, 15), "Antakalnis", 54.7234, 25.3321, Guid.NewGuid(), ListingBuilder.Now)], false));
@@ -209,7 +210,59 @@ public sealed class MatchesEndpointTests : IDisposable
         var result = await MatchesEndpoints.MatchesAsync(_own.Id, Owner(), MatchesHandler(), Options.Create(new MatchDisplayOptions()), Ct);
 
         var json = JsonSerializer.SerializeToNode(result.ShouldBeOfType<Ok<ListingMatchesResponse>>().Value, JsonForTests.Options)!.AsObject();
-        json.Select(p => p.Key).ShouldBe(["analysisState", "chipItems", "moreChipMatches", "items", "shownTier", "hiddenCount"], ignoreOrder: true);
+        json.Select(p => p.Key).ShouldBe(["analysisState", "chipItems", "moreChipMatches", "items", "shownTier", "hiddenCount", "dismissedItems"], ignoreOrder: true);
         json["analysisState"]!.GetValue<string>().ShouldBe("NotStartedChipMatch");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public async Task MatchesResponse_CarriesTheDismissedItems_WithTheCardShapeAndNoContact()
+    {
+        var gone = Guid.Parse("e1000000-0000-4000-8000-000000000003");
+        _chip.Setup(c => c.FindDismissedForListingAsync(_own.Id, 50, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ChipCounterpartRow(gone, "Found cat - Naujamiestis", ListingType.Found, Species.Cat, new DateOnly(2026, 10, 16), "Naujamiestis", 54.7234, 25.3321, Guid.NewGuid(), ListingBuilder.Now)]);
+
+        var result = await MatchesEndpoints.MatchesAsync(_own.Id, Owner(), MatchesHandler(), Options.Create(new MatchDisplayOptions()), Ct);
+
+        var json = JsonSerializer.SerializeToNode(result.ShouldBeOfType<Ok<ListingMatchesResponse>>().Value, JsonForTests.Options)!.AsObject();
+        var card = json["dismissedItems"]!.AsArray().ShouldHaveSingleItem()!.AsObject();
+        card["listingId"]!.GetValue<string>().ShouldBe(gone.ToString("D"));
+        card.ContainsKey("contact").ShouldBeFalse();
+        card.Select(p => p.Key).ShouldBe(["listingId", "kind", "title", "type", "species", "occurredOn", "areaText", "thumbnailPhotoId", "scorePercent", "distanceBand", "daysApart", "reasons"], ignoreOrder: true);
+        json["chipItems"]!.AsArray().Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public void Response_WithoutTheField_OmitsIt_AsTheStaffViewDoes_AndAnEmptyListIsKept()
+    {
+        var staff = new ListingMatchesView("Analysed", null, [], 0, [], DismissedItems: null);
+        var author = new ListingMatchesView("Analysed", null, [], 0, [], DismissedItems: []);
+
+        JsonSerializer.SerializeToNode(ListingMatchesResponse.From(staff), JsonForTests.Options)!.AsObject().ContainsKey("dismissedItems").ShouldBeFalse();
+        JsonSerializer.SerializeToNode(ListingMatchesResponse.From(author), JsonForTests.Options)!["dismissedItems"]!.AsArray().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-4")]
+    [InlineData("other")]
+    [InlineData("moderator")]
+    [InlineData("anonymous")]
+    public async Task Dismissed_AreTheOwnersAlone_AnotherUserStaffAndAnonymousNeverGetThem(string who)
+    {
+        var principal = who switch { "other" => OtherUser(), "moderator" => WithRole("Moderator"), _ => Anonymous() };
+        var foreign = ManageListingFixture.StoredListing(ListingType.Lost, photos: 1, chip: Chip);
+        _queries.Setup(q => q.GetPublicAsync(foreign.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ManageListingFixture.RowOf(foreign));
+
+        var result = who == "anonymous"
+            ? null
+            : await MatchesEndpoints.MatchesAsync(foreign.Id, principal, MatchesHandler(), Options.Create(new MatchDisplayOptions()), Ct);
+
+        if (result is not null)
+        {
+            StatusOf(result).ShouldBe(404);
+        }
+
+        _chip.Verify(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

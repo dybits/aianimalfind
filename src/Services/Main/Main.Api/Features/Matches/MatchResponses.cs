@@ -122,6 +122,7 @@ internal sealed record ChipMatchesResponse(IReadOnlyList<MatchCardResponse> Item
 /// <param name="ShownTier">The highest tier included in the items: 0 is the strongest group (30 % and more by default); a higher tier adds the next weaker group. Staff always get the last tier.</param>
 /// <param name="HiddenCount">How many suggestions of 5 % or more are in a weaker tier than shown (0 for staff).</param>
 /// <param name="NextTier">The next tier that has a hidden suggestion (an empty tier is skipped); absent when nothing is hidden.</param>
+/// <param name="DismissedItems">The counterparts the author removed with "Not the same animal" that are still Active and would still be a match (a dismissal whose pair is no longer a match is left out): same card shape, never a <c>contact</c> member, chip matches first, then best score, at most 50 in total. Always present (maybe empty) in the author's answer; absent in the staff view.</param>
 internal sealed record ListingMatchesResponse(
     string AnalysisState,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notice,
@@ -130,7 +131,8 @@ internal sealed record ListingMatchesResponse(
     IReadOnlyList<MatchCardResponse> Items,
     int ShownTier,
     int HiddenCount,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextTier)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextTier,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<MatchCardResponse>? DismissedItems = null)
 {
     public static ListingMatchesResponse From(ListingMatchesView view)
     {
@@ -144,6 +146,7 @@ internal sealed record ListingMatchesResponse(
             [.. view.Items.Select(MatchCardResponse.From)],
             view.ShownTier,
             view.HiddenCount,
-            view.NextTier);
+            view.NextTier,
+            view.DismissedItems is null ? null : [.. view.DismissedItems.Select(MatchCardResponse.From)]);
     }
 }

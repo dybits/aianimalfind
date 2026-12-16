@@ -41,6 +41,7 @@ public sealed class MatchContactStateHandlersTests : IDisposable
 
     public MatchContactStateHandlersTests()
     {
+        _chip.Setup(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _queries.Setup(q => q.GetPublicAsync(_own.Id, It.IsAny<CancellationToken>())).ReturnsAsync(ManageListingFixture.RowOf(_own));
         _chip.Setup(c => c.FindForListingAsync(_own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ChipCounterpartRows([Card(_chipCounterpart)], false));
         _chip.Setup(c => c.FindForStaffAsync(_own.Id, 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ChipCounterpartRows([Card(_chipCounterpart)], false));

@@ -58,6 +58,21 @@ public sealed class ListingManageTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-035/US-3")]
+    public void Edit_LineBreaksBecomeLf_AndTheLimitCountsThemAsOneCharacter()
+    {
+        var listing = Active();
+
+        listing.Edit(Edit(listing, description: string.Concat(Enumerable.Repeat("x\r\n", 20)) + new string('y', 1950)), _later);
+
+        listing.Description.ShouldNotContain("\r");
+        listing.Description.Length.ShouldBe(1990);
+
+        var tooLong = () => listing.Edit(Edit(listing, description: string.Concat(Enumerable.Repeat("x\r\n", 20)) + new string('y', 1961)), _later);
+        Should.Throw<Main.Domain.DomainException>(tooLong).Code.ShouldBe(Main.Domain.DomainErrorCodes.DescriptionTooLong);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-005/US-3/S1")]
     public void Edit_ChangesTheFieldsAndAddsAPhotoWithinFive()
     {

@@ -122,11 +122,12 @@ public sealed class Listing
         var area = Listings.AreaText.Create(data.AreaText);
         var radius = Radius.Create(data.RadiusMetres);
         var chip = Listings.ChipNumber.Normalize(data.ChipNumber);
-        var description = data.Description?.Trim() ?? string.Empty;
+        var text = LineBreaks.ToLf(data.Description);
+        var description = text?.Trim() ?? string.Empty;
         var breed = NullIfEmpty(data.Breed);
         var colour = NullIfEmpty(data.Colour);
 
-        RequireSafeText(data.Description, data.Breed, data.Colour);
+        RequireSafeText(text, data.Breed, data.Colour);
         Require(description.Length <= MaxDescriptionLength, "description", DomainErrorCodes.DescriptionTooLong);
         Require(breed is null || breed.Length <= MaxBreedLength, "breed", DomainErrorCodes.BreedTooLong);
         Require(colour is null || colour.Length <= MaxColourLength, "colour", DomainErrorCodes.ColourTooLong);
@@ -189,11 +190,12 @@ public sealed class Listing
         var area = Listings.AreaText.Create(data.AreaText);
         var radius = Radius.Create(data.RadiusMetres);
         var chip = Listings.ChipNumber.Normalize(data.ChipNumber);
-        var description = data.Description?.Trim() ?? string.Empty;
+        var text = LineBreaks.ToLf(data.Description);
+        var description = text?.Trim() ?? string.Empty;
         var breed = NullIfEmpty(data.Breed);
         var colour = NullIfEmpty(data.Colour);
 
-        RequireSafeText(data.Description, data.Breed, data.Colour);
+        RequireSafeText(text, data.Breed, data.Colour);
         Require(description.Length <= MaxDescriptionLength, "description", DomainErrorCodes.DescriptionTooLong);
         Require(breed is null || breed.Length <= MaxBreedLength, "breed", DomainErrorCodes.BreedTooLong);
         Require(colour is null || colour.Length <= MaxColourLength, "colour", DomainErrorCodes.ColourTooLong);

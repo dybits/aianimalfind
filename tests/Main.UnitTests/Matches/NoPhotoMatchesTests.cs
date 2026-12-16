@@ -29,6 +29,7 @@ public sealed class NoPhotoMatchesTests : IDisposable
 
     public NoPhotoMatchesTests()
     {
+        _chip.Setup(c => c.FindDismissedForListingAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _chip.Setup(c => c.FindForListingAsync(It.IsAny<Guid>(), 5, It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
         _chip.Setup(c => c.FindForStaffAsync(It.IsAny<Guid>(), 5, It.IsAny<CancellationToken>())).ReturnsAsync(ChipCounterpartRows.Empty);
         _chip.Setup(c => c.FilterLiveChipMatchesAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<Guid>());

@@ -1885,7 +1885,7 @@ paths:
       tags:
         - Matches
       summary: Matches of my listing
-      description: 'Returns the matches of the signed-in user''s own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions, best first (each with a score percentage, a distance band, the days apart and reason codes; at most 50). The suggestions are grouped in tiers by score: tier 0 holds 30 % and more, then 20 to 29 %, 10 to 19 % and 5 to 9 %; below 5 % nothing is ever returned. By default only tier 0 is returned; the optional query parameter tier adds the weaker groups (tier N returns tiers 0 to N). shownTier is the highest tier returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). A listing without any photo has the state NoPhoto: Main decides it from its own photo count, reads no AI result and returns no AI suggestions (chip matches are still returned). Counterparts the author dismissed, and counterparts that are no longer Active, are left out.'
+      description: 'Returns the matches of the signed-in user''s own Active listing: the chip matches first (score 100, reason SameMicrochip, decided live, at most five), the analysis state of the AI service and the AI suggestions, best first (each with a score percentage, a distance band, the days apart and reason codes; at most 50). The suggestions are grouped in tiers by score: tier 0 holds 30 % and more, then 20 to 29 %, 10 to 19 % and 5 to 9 %; below 5 % nothing is ever returned. By default only tier 0 is returned; the optional query parameter tier adds the weaker groups (tier N returns tiers 0 to N). shownTier is the highest tier returned, hiddenCount how many suggestions are in weaker tiers, and nextTier the next tier that has one (an empty tier is skipped; absent when nothing is hidden). The tier borders are configured in Main (MatchDisplay), so the valid range of tier is 0 to the number of borders minus one (0 to 3 by default). The analysisState NotStartedChipMatch means a chip match is live and the AI photo analysis has not been started for it. When the AI result cannot be read the state is Unavailable and the chip matches are still returned (this is not an error). A listing without any photo has the state NoPhoto: Main decides it from its own photo count, reads no AI result and returns no AI suggestions (chip matches are still returned). Counterparts the author dismissed, and counterparts that are no longer Active, are left out of chipItems and items; the dismissed ones that are still Active and would still be a match (a chip match, or an AI suggestion at or above the display floor whatever the tier asked for) are returned in dismissedItems so the author can put them back (DELETE the dismissal): the same card shape without a contact member, chip matches first, then best score, at most 50 in total, never counted in hiddenCount, moreChipMatches or the analysis state. dismissedItems is always present in this answer (maybe empty); the staff view leaves it out.'
       operationId: GetListingMatches
       parameters:
         - name: id
@@ -1934,6 +1934,7 @@ paths:
                     items: []
                     shownTier: 0
                     hiddenCount: 0
+                    dismissedItems: []
                 Analysed:
                   summary: The AI analysis finished and found nothing yet
                   value:
@@ -1943,6 +1944,7 @@ paths:
                     items: []
                     shownTier: 0
                     hiddenCount: 0
+                    dismissedItems: []
                 NoPhoto:
                   summary: The listing has no photo, so no AI suggestions are made until the author adds one
                   value:
@@ -1952,6 +1954,7 @@ paths:
                     items: []
                     shownTier: 0
                     hiddenCount: 0
+                    dismissedItems: []
                 AiSuggestions:
                   summary: The AI analysis found a look-alike nearby; weaker suggestions are hidden (tier 0 shows 30 % and more)
                   value:
@@ -1978,6 +1981,7 @@ paths:
                     shownTier: 0
                     hiddenCount: 3
                     nextTier: 1
+                    dismissedItems: []
                 RevealedTier:
                   summary: tier=1 adds the 20 to 29 % group; tier 2 holds nothing, so the next tier is 3
                   value:
@@ -2017,6 +2021,7 @@ paths:
                     shownTier: 1
                     hiddenCount: 1
                     nextTier: 3
+                    dismissedItems: []
                 ContactStates:
                   summary: 'Every card of the author''s list carries a contact state: Available (the confirm control), Waiting with the confirmation date, CoolDown, Exchanged or Received'
                   value:
@@ -2107,6 +2112,48 @@ paths:
                           receivedRequestId: c7b2a5d0-1e4f-4b8a-9d3c-6f0e8a2b4c19
                     shownTier: 0
                     hiddenCount: 0
+                    dismissedItems: []
+                DismissedItems:
+                  summary: 'The author removed one counterpart: it is listed in dismissedItems (no contact state) so it can be put back; the other numbers do not count it'
+                  value:
+                    analysisState: Analysed
+                    chipItems: []
+                    moreChipMatches: 0
+                    items:
+                    - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                      kind: Vector
+                      title: Found cat - Antakalnis
+                      type: Found
+                      species: Cat
+                      occurredOn: '2026-10-14'
+                      areaText: Vilnius, Antakalnis
+                      thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                      scorePercent: 82
+                      distanceBand: From1To5Km
+                      daysApart: 3
+                      reasons:
+                      - SameSpecies
+                      - SimilarAppearance
+                      - Nearby
+                      - CloseInTime
+                    shownTier: 0
+                    hiddenCount: 0
+                    dismissedItems:
+                    - listingId: e1000000-0000-4000-8000-000000000003
+                      kind: Vector
+                      title: Lost dog - Vilnius
+                      type: Found
+                      species: Cat
+                      occurredOn: '2026-10-14'
+                      areaText: Vilnius, Antakalnis
+                      thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                      scorePercent: 98
+                      distanceBand: From5To20Km
+                      daysApart: 1
+                      reasons:
+                      - SameSpecies
+                      - SimilarAppearance
+                      - CloseInTime
         '400':
           description: Bad Request
           content:
@@ -6544,6 +6591,12 @@ components:
           type: integer
           description: The next tier that has a hidden suggestion (an empty tier is skipped); absent when nothing is hidden.
           format: int32
+          nullable: true
+        dismissedItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchCardResponse'
+          description: 'The counterparts the author removed with "Not the same animal" that are still Active and would still be a match (a dismissal whose pair is no longer a match is left out): same card shape, never a `contact` member, chip matches first, then best score, at most 50 in total. Always present (maybe empty) in the author''s answer; absent in the staff view.'
           nullable: true
       description: 'The matches of a listing: chip entries first, the analysis state, then the AI suggestions.'
     ListingPageResponse:

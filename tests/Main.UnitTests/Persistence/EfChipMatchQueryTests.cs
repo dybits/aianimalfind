@@ -80,6 +80,29 @@ public sealed partial class EfChipMatchQueryTests : IDisposable
     }
 
     [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public void Dismissed_AreTheLiveCounterpartsThatThisListingDismissed_WithPublicColumnsOnly()
+    {
+        var sql = Queries().DismissedQuery(_self, 50).ToQueryString();
+
+        sql.ShouldContain("[main].[MatchDismissals]");
+        sql.ShouldNotContain("NOT EXISTS");
+        sql.ShouldContain("EXISTS");
+        sql.ShouldContain("[m].[ListingId] = @selfId");
+        sql.ShouldContain("[m].[CounterpartListingId] = [l].[Id]");
+        sql.ShouldContain("[l].[Status] = CAST(1 AS tinyint)");
+        sql.ShouldContain("[l].[IsDeleted] = CAST(0 AS bit)");
+        sql.ShouldContain("[AuthorId] <>");
+        sql.ShouldContain("[Type] <>");
+        sql.ShouldContain("ORDER BY [l].[ChipMatchSince] DESC, [l].[Id]");
+        sql.ShouldContain("TOP(@p)");
+        var select = Select(sql);
+        select.ShouldNotContain("ChipNumber");
+        select.ShouldNotContain("[Location]");
+        select.ShouldNotContain("AuthorId");
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-017/US-6/S1")]
     public void Hold_IsAnExistsQuery()
     {
