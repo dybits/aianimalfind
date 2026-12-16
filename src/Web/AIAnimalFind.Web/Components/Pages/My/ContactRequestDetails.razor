@@ -2,6 +2,7 @@
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Components.Contact
 @using AIAnimalFind.Web.Main
+@layout BleedLayout
 @attribute [Authorize]
 @* Protected: an anonymous visitor (for example one who followed the link of the e-mail) is sent to /login first and comes back here. Opening this
    page never changes anything: the e-mail link, a mail scanner or a forwarded mail can only look. Answering is a POST of the confirm form below
@@ -18,124 +19,141 @@ else if (_detail is not null)
 {
     <PageTitle>@ContactTexts.DetailHeading</PageTitle>
 
-    <h1>@ContactTexts.DetailHeading</h1>
+    <div class="wrap-wide my-page">
+        <a class="cr-back" href="@ListPath" data-back><Icon Name="chev-left" />@ContactTexts.BackToRequests</a>
 
-    @if (_notice is not null)
-    {
-        <p class="notice@(_noticeIsError ? " notice-error" : string.Empty)" role="status" data-notice>@_notice</p>
-    }
-
-    <p>
-        <span class="badge" data-status>@ContactTexts.StatusText(_detail.Status, _author)</span>
-        @if (_detail.IsMatchConfirmation)
-        {
-            <span class="badge badge-match" data-origin="match">@ContactTexts.MatchLabel</span>
-        }
-        <span class="hint" data-dates>@Dates()</span>
-    </p>
-
-    <section aria-labelledby="target-heading" data-target-section>
-        <h2 id="target-heading">@ContactTexts.ListingAsked</h2>
-        <ul class="listing-list">
-            @if (_detail.Target is { } target)
+        <div class="cr-head">
+            <h1 class="page-title">@ContactTexts.DetailHeading</h1>
+            @if (_detail.IsMatchConfirmation)
             {
-                <ContactCard Card="target" />
+                <span class="badge badge-match" data-origin="match">@ContactTexts.MatchLabel</span>
             }
-        </ul>
-    </section>
+        </div>
 
-    @if (_author)
-    {
-        <section aria-labelledby="attached-heading" data-attached-section>
-            <h2 id="attached-heading">@ContactTexts.AttachedHeading</h2>
-            <ul class="listing-list">
-                @foreach (var card in _detail.Attached ?? [])
-                {
-                    <ContactCard Card="card" />
-                }
-            </ul>
-        </section>
-    }
-
-    @if (_detail.IsMatchConfirmation && _open)
-    {
-        <p class="notice" role="note" data-match-wording>@(_author ? ContactTexts.MatchRequestAuthorText : ContactTexts.MatchRequestRequesterText)</p>
-    }
-
-    @if (_open)
-    {
-        @if (_author)
+        @if (_notice is not null)
         {
-            <p class="notice" role="note" data-nothing-shared>@ContactTexts.NothingSharedUntilAccept</p>
+            <p class="notice@(_noticeIsError ? " notice-error" : string.Empty)" role="status" data-notice>@_notice</p>
         }
-        else
-        {
-            <p class="hint" data-waiting>@ContactTexts.RequesterWaiting(_detail.Target?.Type)</p>
-        }
-    }
 
-    @if (_unverified && _author && _open)
-    {
-        <p class="notice" role="status" data-verify-note>@ContactTexts.NoticeVerifyEmail. <a href="/account/email-verification" data-verify-link>@ContactTexts.VerifyEmailLinkText</a></p>
-    }
+        <div class="cr-pair @PairClass">
+            <section class="cr-side" aria-labelledby="target-heading" data-target-section>
+                <h2 id="target-heading" class="cr-cap">@ContactTexts.ListingAsked</h2>
+                <ul class="cr-poster-list">
+                    @if (_detail.Target is { } target)
+                    {
+                        <RequestPoster Card="target" />
+                    }
+                </ul>
+            </section>
 
-    @if (_confirm is { } confirm)
-    {
-        <section class="contact-confirm" aria-labelledby="confirm-heading" data-confirm="@confirm.Action">
-            <h2 id="confirm-heading">@confirm.Heading</h2>
-            <p>@confirm.Text</p>
-            <form method="post" action="/my/contact-requests/@Id.ToString("D")/@confirm.Action" data-submit-once>
-                <AntiforgeryToken />
-                <button type="submit" class="@(confirm.Action == "accept" ? "button" : "button secondary")">@confirm.Button</button>
-                <a class="button secondary" href="/my/contact-requests/@Id.ToString("D")" data-keep>@ContactTexts.KeepRequest</a>
-            </form>
-        </section>
-    }
-    else if (_open)
-    {
-        <div class="contact-actions" data-actions>
-            @if (_author)
+            @if (HasAttached)
             {
-                @if (_unverified)
-                {
-                    @* FEAT-013: sharing needs a verified address. Accepting is explained, not offered; declining stays possible (nothing is shared). *@
-                    <span class="button disabled" aria-disabled="true" data-accept-disabled>@ContactTexts.AcceptButton</span>
-                }
-                else
-                {
-                    <a class="button" href="@ConfirmPath("accept")" data-accept>@ContactTexts.AcceptButton</a>
-                }
+                <span class="cr-paw" aria-hidden="true"><Icon Name="paw" /></span>
+                <section class="cr-side" aria-labelledby="attached-heading" data-attached-section>
+                    <h2 id="attached-heading" class="cr-cap">@ContactTexts.AttachedHeading</h2>
+                    <ul class="cr-poster-list">
+                        @foreach (var card in _detail.Attached ?? [])
+                        {
+                            <RequestPoster Card="card" />
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
 
-                <a class="button secondary" href="@ConfirmPath("decline")" data-decline>@ContactTexts.DeclineButton</a>
+        <section id="decision" class="night-case cr-decision" aria-labelledby="@(_confirm is null ? "decision-heading" : "confirm-heading")" data-decision>
+            @if (_confirm is { } confirm)
+            {
+                <p class="cr-kicker" data-status>@ContactTexts.StatusText(_detail.Status, _author)</p>
+                <div data-confirm="@confirm.Action">
+                    <h2 id="confirm-heading">@confirm.Heading</h2>
+                    <p class="cr-note">@confirm.Text</p>
+                    <form method="post" action="/my/contact-requests/@Id.ToString("D")/@confirm.Action" data-submit-once>
+                        <AntiforgeryToken />
+                        <button type="submit" class="@(confirm.Action == "accept" ? "button accent" : "button secondary")">@confirm.Button</button>
+                        <a class="button secondary" href="/my/contact-requests/@Id.ToString("D")#decision" data-keep>@ContactTexts.KeepRequest</a>
+                    </form>
+                </div>
             }
             else
             {
-                <a class="button secondary" href="@ConfirmPath("withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
+                <h2 id="decision-heading" data-status>@ContactTexts.StatusText(_detail.Status, _author)</h2>
             }
-        </div>
-    }
 
-    @if (_detail.Status == "Accepted")
-    {
-        <section aria-label="E-mail" data-email-section>
-            @if (ContactTexts.DeliveryText(_detail.Status, _detail.EmailDelivery) is { } delivery)
+            <p class="cr-note" data-dates>@Dates()</p>
+
+            @if (_confirm is null)
             {
-                <p class="notice" role="status" data-delivery>@delivery</p>
+                @if (_detail.IsMatchConfirmation && _open)
+                {
+                    <p class="cr-note" role="note" data-match-wording>@(_author ? ContactTexts.MatchRequestAuthorText : ContactTexts.MatchRequestRequesterText)</p>
+                }
+
+                @if (_open)
+                {
+                    @if (_author)
+                    {
+                        <p class="cr-note" role="note" data-nothing-shared>@ContactTexts.NothingSharedUntilAccept</p>
+                    }
+                    else
+                    {
+                        <p class="cr-note" data-waiting>@ContactTexts.RequesterWaiting(_detail.Target?.Type)</p>
+                    }
+                }
+
+                @if (_unverified && _author && _open)
+                {
+                    <p class="cr-note" role="status" data-verify-note>@ContactTexts.NoticeVerifyEmail. <a href="/account/email-verification" data-verify-link>@ContactTexts.VerifyEmailLinkText</a></p>
+                }
+
+                @if (_open)
+                {
+                    <div class="contact-actions" data-actions>
+                        @if (_author)
+                        {
+                            @if (_unverified)
+                            {
+                                @* FEAT-013: sharing needs a verified address. Accepting is explained, not offered; declining stays possible (nothing is shared). *@
+                                <span class="button disabled" aria-disabled="true" data-accept-disabled>@ContactTexts.AcceptButton</span>
+                            }
+                            else
+                            {
+                                <a class="button accent" href="@ConfirmPath("accept")" data-accept>@ContactTexts.AcceptButton</a>
+                            }
+
+                            <a class="button secondary" href="@ConfirmPath("decline")" data-decline>@ContactTexts.DeclineButton</a>
+                        }
+                        else
+                        {
+                            <a class="button secondary" href="@ConfirmPath("withdraw")" data-withdraw>@ContactTexts.WithdrawButton</a>
+                        }
+                    </div>
+                }
             }
 
-            <p class="hint" data-spam-hint>@ContactTexts.SpamHint</p>
-        </section>
-    }
+            @if (_detail.Status == "Accepted")
+            {
+                <div data-email-section>
+                    @if (ContactTexts.DeliveryText(_detail.Status, _detail.EmailDelivery) is { } delivery)
+                    {
+                        <p class="cr-note" role="status" data-delivery>@delivery</p>
+                    }
 
-    <p><a href="@ListPath" data-back>@ContactTexts.BackToRequests</a></p>
+                    <p class="cr-note" data-spam-hint>@ContactTexts.SpamHint</p>
+                </div>
+            }
+        </section>
+    </div>
 }
 else
 {
     <PageTitle>@ContactTexts.DetailHeading</PageTitle>
 
-    <h1>@ContactTexts.DetailHeading</h1>
-    <p class="notice" role="status" data-unavailable>@_message</p>
-    <p><a href="/my/contact-requests">@ContactTexts.BackToRequests</a></p>
+    <div class="wrap-wide my-page">
+        <h1 class="page-title">@ContactTexts.DetailHeading</h1>
+        <p class="notice" role="status" data-unavailable>@_message</p>
+        <p><a href="/my/contact-requests">@ContactTexts.BackToRequests</a></p>
+    </div>
 }
 
 @code {
@@ -235,7 +253,14 @@ else
         };
     }
 
-    private string ConfirmPath(string action) => $"/my/contact-requests/{Id:D}?confirm={action}";
+    // The confirm block sits below the posters, so the link lands on it (#decision, FEAT-037 D5); it works without JavaScript.
+    private string ConfirmPath(string action) => $"/my/contact-requests/{Id:D}?confirm={action}#decision";
+
+    /// <summary>The requester sees only the target; the author sees the target and the requester's listings (the attached list is never sent to the requester).</summary>
+    private bool HasAttached => _author && _detail?.Attached is { Count: > 0 };
+
+    /// <summary>The layout by the number of listings: the pair of one, the wrapping grid of two or three, the target alone for the requester.</summary>
+    private string PairClass => !HasAttached ? "cr-pair-solo" : _detail!.Attached!.Count == 1 ? "cr-pair-one" : "cr-pair-many";
 
     private string Dates()
     {

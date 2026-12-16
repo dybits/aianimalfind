@@ -159,12 +159,12 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S11")]
-    public void ContactCard_Plain_TitleLinkIsARowTitle_AndAnUnavailableCardKeepsItsHook()
+    public void RequestPoster_TitleLinkIsTheCardTitle_AndAnUnavailableCardKeepsItsHook()
     {
-        var cut = Render<ContactCard>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Title = "A", Type = "Found", Available = true }));
-        cut.Find("a.row-title").GetAttribute("href").ShouldBe($"/listings/{_listing:D}");
+        var cut = Render<RequestPoster>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Title = "A", Type = "Found", Available = true }));
+        cut.Find("a.card-title").GetAttribute("href").ShouldBe($"/listings/{_listing:D}");
 
-        var gone = Render<ContactCard>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Available = false }));
+        var gone = Render<RequestPoster>(p => p.Add(c => c.Card, new ContactCardWire { Id = _listing, Available = false }));
         gone.Find("[data-unavailable]").TextContent.ShouldBe("No longer available");
     }
 

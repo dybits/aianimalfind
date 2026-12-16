@@ -5884,3 +5884,136 @@ html.lightbox-open {
     bottom: auto;
   }
 }
+
+/* FEAT-037: one contact request. The posters stand side by side on the board with the paw between them; the decision is a night block below. */
+.cr-back {
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: var(--s2);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.cr-back .i {
+  width: 1rem;
+  height: 1rem;
+}
+
+.cr-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  align-items: center;
+  margin-bottom: var(--s5);
+}
+
+.cr-head .page-title {
+  margin: 0;
+}
+
+.cr-pair {
+  display: grid;
+  gap: var(--s5);
+  margin: var(--s5) auto 0;
+}
+
+.cr-pair-solo {
+  max-width: 26rem;
+}
+
+.cr-cap {
+  margin: 0 0 var(--s4);
+  font-size: var(--t-md);
+}
+
+.cr-poster-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+}
+
+.cr-poster {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cr-poster .card-photo img {
+  object-position: 50% 22%;
+}
+
+.cr-paw {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--marigold);
+  box-shadow: var(--shadow-poster);
+}
+
+.cr-paw .i {
+  width: 2rem;
+  height: 2rem;
+}
+
+.cr-decision {
+  max-width: 56rem;
+  margin: var(--s7) auto 0;
+  text-align: center;
+  scroll-margin-top: var(--s7);
+}
+
+.cr-decision h2 {
+  margin: 0 0 var(--s2);
+}
+
+.cr-kicker {
+  margin: 0 0 var(--s2);
+  color: var(--on-ink-muted);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.cr-note {
+  max-width: 40rem;
+  margin: var(--s2) auto var(--s3);
+  color: var(--on-ink-muted);
+}
+
+.cr-note a {
+  color: var(--on-ink);
+  text-decoration: underline;
+}
+
+.cr-decision .contact-actions,
+.cr-decision form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  justify-content: center;
+  margin: var(--s4) 0 0;
+}
+
+@media (min-width: 48em) {
+  .cr-pair-one {
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+    align-items: center;
+    max-width: 56rem;
+  }
+}
+
+@media (min-width: 60em) {
+  .cr-pair-many {
+    grid-template-columns: 17rem 72px minmax(0, 1fr);
+    align-items: center;
+  }
+}

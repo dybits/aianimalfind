@@ -1,0 +1,67 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* One listing of a contact request as a poster, with the public fields only (the "ListingCard" of Main): type band, photo, title, species,
+   area, date and the sighting label. The title link is stretched over the poster (as in the catalogue). A listing that is not Active any
+   more arrives as its id alone: the poster says "No longer available", has no link and no type (FEAT-037). *@
+@if (Card.Available)
+{
+    <li class="poster-card cr-poster" data-contact-card="@Card.Id.ToString("D")">
+        @if (TypeClass is not null)
+        {
+            <span class="badge-type @TypeClass"><Icon Name="@TypeIcon" />@Card.Type</span>
+        }
+
+        <div class="card-photo">
+            @if (Card.ThumbnailPhotoId is { } photo)
+            {
+                <img src="@ListingPhotoProxyEndpoint.PathOf(Card.Id, photo, "thumb")" loading="lazy" alt="" width="480" height="330" />
+            }
+            else
+            {
+                <span class="no-photo" aria-hidden="true"><Icon Name="paw" /><span>@UiText.NoPhoto</span></span>
+            }
+        </div>
+        <div class="card-body">
+            <a class="card-title" href="/listings/@Card.Id.ToString("D")">@Card.Title</a>
+            <p class="meta"><Icon Name="area" /><span>@Details()</span></p>
+            <div class="card-badges">
+                <span class="badge">@Card.Species</span>
+                @if (Card.SightingOnly)
+                {
+                    <span class="badge badge-sighting" data-sighting-label><Icon Name="eye" />@UiText.SightingLabel</span>
+                }
+            </div>
+        </div>
+    </li>
+}
+else
+{
+    <li class="poster-card cr-poster cr-gone" data-contact-card="@Card.Id.ToString("D")">
+        <div class="card-photo">
+            <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
+        </div>
+        <div class="card-body">
+            <p data-unavailable>@ContactTexts.NoLongerAvailable</p>
+        </div>
+    </li>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ContactCardWire Card { get; set; } = new();
+
+    // Only the two known types become a class name; Lost and Found differ by word, colour and icon, so nothing relies on colour alone.
+    private string? TypeClass => Card.Type switch
+    {
+        "Lost" => "badge-type-lost",
+        "Found" => "badge-type-found",
+        _ => null,
+    };
+
+    private string TypeIcon => Card.Type == "Found" ? "check" : "search";
+
+    private string Details() =>
+        string.Join(", ", new[] { Card.AreaText, Card.OccurredOn?.ToString("d MMMM yyyy", CultureInfo.InvariantCulture) }.Where(part => !string.IsNullOrWhiteSpace(part)));
+}
