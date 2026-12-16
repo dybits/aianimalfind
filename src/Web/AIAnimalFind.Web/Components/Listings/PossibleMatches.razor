@@ -136,7 +136,7 @@
 
         @if (_matches.HiddenCount > 0 && _matches.NextTier is { } nextTier)
         {
-            <p><a class="button secondary" href="/listings/@ListingId.ToString("D")?tier=@nextTier#possible-matches" data-show-less-likely>@UiText.ShowLessLikelyMatches(_matches.HiddenCount)</a></p>
+            <p class="nm-more"><a class="button secondary" href="/listings/@ListingId.ToString("D")?tier=@nextTier#possible-matches" data-show-less-likely>@UiText.ShowLessLikelyMatches(_matches.HiddenCount)</a></p>
         }
 
         @if (_matches.DismissedItems is { Count: > 0 } dismissedItems)

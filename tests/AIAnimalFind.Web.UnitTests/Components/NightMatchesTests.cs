@@ -142,7 +142,16 @@ public sealed class NightMatchesTests : WebTestContext
         css.ShouldContain("-webkit-line-clamp: 2;");
         css.ShouldContain(".nm-card .nm-act:has(.match-confirm[open]) {\n  grid-template-columns: minmax(0, 1fr);");
         css.ShouldContain(".nm-act .match-confirm > form {\n  margin-top: var(--s3);");
-        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));");
+        // The line above the buttons runs over the whole card; only the buttons keep a limit (two columns of at most 17 rem).
+        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(12.75rem, 17rem));");
+        css.ShouldContain("  padding-top: var(--s3);\n  border-top: 1px solid var(--line);\n  justify-content: start;");
+        css.ShouldNotContain("max-width: 34rem;");
+        // The room for the pills is reserved only when two cards stand side by side.
+        css.ShouldContain(".nm-rest:has(.nm-card + .nm-card) .nm-chips {\n    min-height: 100px;");
+        css.ShouldNotContain("\n  .nm-card .nm-chips {");
+        // "Show less likely matches": a gap above and the outlined button on dark.
+        css.ShouldContain(".nm-more {\n  margin: var(--s5) 0 0;");
+        css.ShouldContain(".nm-more .button {\n  background: transparent;\n  color: var(--on-ink);\n  border: 2px solid var(--on-ink-muted);");
     }
 
     // ---- the top place
