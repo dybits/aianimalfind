@@ -2120,40 +2120,40 @@ paths:
                     chipItems: []
                     moreChipMatches: 0
                     items:
-                    - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
-                      kind: Vector
-                      title: Found cat - Antakalnis
-                      type: Found
-                      species: Cat
-                      occurredOn: '2026-10-14'
-                      areaText: Vilnius, Antakalnis
-                      thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
-                      scorePercent: 82
-                      distanceBand: From1To5Km
-                      daysApart: 3
-                      reasons:
-                      - SameSpecies
-                      - SimilarAppearance
-                      - Nearby
-                      - CloseInTime
+                      - listingId: c7a1e3f2-5b94-4d08-a6c1-9e2d4f8b0a37
+                        kind: Vector
+                        title: Found cat - Antakalnis
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 82
+                        distanceBand: From1To5Km
+                        daysApart: 3
+                        reasons:
+                          - SameSpecies
+                          - SimilarAppearance
+                          - Nearby
+                          - CloseInTime
                     shownTier: 0
                     hiddenCount: 0
                     dismissedItems:
-                    - listingId: e1000000-0000-4000-8000-000000000003
-                      kind: Vector
-                      title: Lost dog - Vilnius
-                      type: Found
-                      species: Cat
-                      occurredOn: '2026-10-14'
-                      areaText: Vilnius, Antakalnis
-                      thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
-                      scorePercent: 98
-                      distanceBand: From5To20Km
-                      daysApart: 1
-                      reasons:
-                      - SameSpecies
-                      - SimilarAppearance
-                      - CloseInTime
+                      - listingId: e1000000-0000-4000-8000-000000000003
+                        kind: Vector
+                        title: Lost dog - Vilnius
+                        type: Found
+                        species: Cat
+                        occurredOn: '2026-10-14'
+                        areaText: Vilnius, Antakalnis
+                        thumbnailPhotoId: a3d9e1c4-7b52-4f08-8e63-1c0d5a9b2e47
+                        scorePercent: 98
+                        distanceBand: From5To20Km
+                        daysApart: 1
+                        reasons:
+                          - SameSpecies
+                          - SimilarAppearance
+                          - CloseInTime
         '400':
           description: Bad Request
           content:
