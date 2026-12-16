@@ -1928,7 +1928,6 @@ body {
 }
 
 .hero,
-.page-band,
 .auth-stage {
   position: relative;
   overflow: hidden;
@@ -1973,42 +1972,6 @@ body {
 }
 
 .hero .choice:focus-visible {
-  outline-color: var(--focus-on-ink);
-}
-
-.page-band {
-  color: var(--on-ink);
-}
-
-.band-inner {
-  position: relative;
-  padding-top: var(--s6);
-  padding-bottom: var(--s6);
-}
-
-@media (min-width: 60em) {
-  .band-inner {
-    padding-top: var(--s7);
-    padding-bottom: var(--s7);
-  }
-
-}
-
-.page-band .page-title {
-  margin: 0;
-  color: var(--on-ink);
-}
-
-.page-band.slim .band-inner {
-  padding-top: var(--s3);
-  padding-bottom: var(--s8);
-}
-
-.page-band a {
-  color: var(--on-ink);
-}
-
-.page-band :focus-visible {
   outline-color: var(--focus-on-ink);
 }
 
@@ -2940,7 +2903,7 @@ body {
   padding-bottom: 0;
 }
 
-/* The sheet look for the pages that sit in a bleed layout but are not a street page (a listing that is gone, a throttled details page). */
+/* The sheet look for the pages that sit in a bleed layout but are not a page with a hero (a listing that is gone, a throttled details page). */
 .bleed-sheet {
   width: calc(100% - var(--s4));
   max-width: 44rem;
@@ -2962,18 +2925,7 @@ body {
   font-size: clamp(1.75rem, 5vw, 2.25rem);
 }
 
-/* Backdrop images (slice 6). Home and the sign-in pages: the big street, one picture with the header that lies over it. The catalogue: the small city under the header and the title.
-   The skyline sits above the footer. */
-.hero,
-.auth-stage {
-  background: var(--sky-top) url("../img/street-home.svg") right bottom / cover no-repeat;
-}
-
-.page-band {
-  --city-x: max(0px, (100vw - 76rem) / 2);
-  background: var(--sky-top) url("../img/street-title.svg") left var(--city-x) bottom 0 / 1728px 144px repeat-x;
-}
-
+/* Backdrop images: the pictures of the top of the page are the layers of .night (below); the skyline sits above the footer. */
 .site-footer::before {
   content: "";
   position: absolute;
@@ -3690,7 +3642,7 @@ body > .site-footer {
   overflow-wrap: anywhere;
 }
 
-/* FEAT-035: the listing page. Night header, back strip and the board. Every rule is scoped to this page (.listing-shell, .night-top, .board-*). */
+/* FEAT-035: the listing page. Night header, back strip and the board. Every rule is scoped to this page (.listing-shell, .night, .board-*). */
 
 .listing-shell {
   display: flex;
@@ -3706,85 +3658,104 @@ body > .site-footer {
   flex: 0 0 auto;
 }
 
-.listing-shell .header-inner,
 .listing-shell .footer-inner {
   max-width: 92rem;
 }
 
-/* FEAT-035, slice 6: the night header of the whole site. .night-top holds the header on the small city (street-title.svg); the listing page keeps its own picture and width. */
-.night-top {
+/* FEAT-035, slice 7: one night city for the whole site. Layers (sky, houses, lamps) behind the header and the top of the page; the same houses everywhere, only their size differs. */
+
+.night {
+  --cx: max(0px, (100vw - 76rem) / 2);
+  --k: 1;
   position: relative;
-  --city-x: max(0px, (100vw - 76rem) / 2);
-  background: var(--sky-top) url("../img/street-title.svg") left var(--city-x) bottom 0 / 1728px 144px repeat-x;
-}
-
-.listing-shell .night-top {
-  --city-x: max(0px, (100vw - 92rem) / 2);
-  background-image: url("../img/street-header.svg");
-}
-
-/* Pages with no picture of their own below the header (sheet pages, admin, errors): a strip of roofs under the menu. */
-.night-top .night-strip-plain {
-  height: 56px;
-}
-
-/* Home, catalogue and sign-in pages: the header lies over the picture of the page (hero, title band, stage), so header and page are one picture. The
-   zero-height box keeps it where the header would stand; the page's own block reserves the room (--top-h). */
-.night-over {
-  --top-h: 72px;
+  isolation: isolate;
   z-index: 40;
-  height: 0;
-  background: none;
+  color: var(--on-ink);
 }
 
-.night-over .site-header {
+.night-sky,
+.night-houses,
+.night-lamps {
   position: absolute;
-  top: 0;
-  right: 0;
+  z-index: -1;
   left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
 }
 
-.night-over .header-inner {
-  min-height: var(--top-h);
+.night-sky {
+  top: 0;
+  background: linear-gradient(#191612, #2f2719 45%, #7a5c2c);
 }
 
-.night-top .site-header {
+.night-houses {
+  height: calc(144px * var(--k));
+  background: url("../img/city-houses.svg") left var(--cx) bottom 0 / calc(1728px * var(--k)) calc(144px * var(--k)) repeat-x;
+}
+
+.night-lamps {
+  height: 144px;
+  background: url("../img/city-lamps.svg") left var(--cx) bottom 0 / 1728px 144px repeat-x;
+}
+
+.night-home {
+  --k: 2.2;
+}
+
+.night-home .night-lamps {
+  top: 0;
+  height: auto;
+  background: url("../img/city-lamps-home.svg") right bottom / auto 100% no-repeat;
+}
+
+@media (max-width: 48em) {
+  .night-home {
+    --k: 1.5;
+  }
+
+  .night-home .night-lamps {
+    background-image: url("../img/city-lamps-phone.svg");
+  }
+}
+
+.night .site-header {
   background: transparent;
   box-shadow: none;
 }
 
-.night-top .brand,
-.night-top .menu > summary {
+.night .brand,
+.night .menu > summary {
   color: var(--on-ink);
 }
 
-.night-top .menu > summary:hover {
+.night .menu > summary:hover {
   background: rgba(255, 253, 248, .14);
 }
 
-.night-top .brand:focus-visible,
-.night-top summary:focus-visible {
+.night .brand:focus-visible,
+.night summary:focus-visible {
   outline-color: var(--focus-on-ink);
 }
 
-.night-strip {
-  height: 72px;
+.night .hero,
+.night .auth-stage {
+  background: none;
 }
 
-.night-strip .band-inner {
-  max-width: 92rem;
-  padding-top: var(--s2);
-  padding-bottom: var(--s2);
-}
-
-.night-strip .crumb {
+.night .strip {
   display: flex;
   align-items: center;
-  min-height: 56px;
-  margin: 0;
+  min-height: 72px;
 }
 
-.night-strip .link-back {
+.night .strip .page-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  color: var(--on-ink);
+}
+
+.night .strip .link-back {
   min-height: 44px;
   margin-left: -10px;
   padding: 0 14px 0 10px;
@@ -3793,45 +3764,324 @@ body > .site-footer {
   color: var(--ink);
 }
 
-.night-strip .link-back:hover {
+.night .strip .link-back:hover {
   background: var(--marigold-hover);
 }
 
-.night-strip :focus-visible {
+.night .strip :focus-visible {
   outline-color: var(--focus-on-ink);
 }
 
+/* The menu row has the same width and place on every page (so the brand and the links never move between pages); the content of a wide page is 92 rem too. */
+.night .header-inner {
+  max-width: 92rem;
+}
+
+.night-wide .wrap-wide {
+  max-width: 92rem;
+}
+
+/* The transition between two pages: plain CSS, no script. Every page has exactly one set of layers, so every name is on one element only. */
+
+@view-transition {
+  navigation: auto;
+}
+
+.night-sky {
+  view-transition-name: night-sky;
+}
+
+.night-houses {
+  view-transition-name: night-houses;
+}
+
+.night-lamps {
+  view-transition-name: night-lamps;
+}
+
+.night .site-header {
+  view-transition-name: site-header;
+}
+
+.night .top {
+  view-transition-name: page-top;
+}
+
+.night-home .top {
+  view-transition-name: home-top;
+}
+
+.night-home .night-lamps {
+  view-transition-name: home-lamps;
+}
+
+::view-transition-group(*) {
+  animation-duration: .55s;
+  animation-timing-function: cubic-bezier(.3, 0, .15, 1);
+}
+
+/* The sky only changes its height. */
+
+::view-transition-old(night-sky),
+::view-transition-new(night-sky) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* The houses: the smaller of the two pictures is the one that is seen. It fills the box, so while the box shrinks (or grows) the city does too, around the left edge of the content. */
+
+::view-transition-image-pair(night-houses) {
+  isolation: auto;
+}
+
+::view-transition-old(night-houses),
+::view-transition-new(night-houses) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--anchor, 0%) 100%;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(night-houses) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(night-houses) {
+  animation: none;
+  opacity: 1;
+}
+
+html:has(.night-home)::view-transition-old(night-houses) {
+  opacity: 1;
+  animation: vt-last .55s both;
+}
+
+html:has(.night-home)::view-transition-new(night-houses) {
+  animation: vt-in .55s both;
+}
+
+@keyframes vt-last {
+  0%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in {
+  0%,
+  70% {
+    opacity: 0;
+  }
+
+  90%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The small lamps stand still between two pages that both have them. They fade only when they really appear or go (from or to Home). */
+
+::view-transition-group(night-lamps),
+::view-transition-group(home-lamps) {
+  animation: none;
+}
+
+::view-transition-old(night-lamps) {
+  display: none;
+}
+
+::view-transition-new(night-lamps) {
+  animation: none;
+}
+
+::view-transition-old(night-lamps):only-child,
+::view-transition-old(home-lamps) {
+  display: block;
+  animation: vt-out .2s both;
+}
+
+::view-transition-new(night-lamps):only-child,
+::view-transition-new(home-lamps) {
+  animation: vt-in3 .35s .2s both;
+}
+
+@keyframes vt-in3 {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The header does not blink either. */
+
+::view-transition-old(site-header) {
+  display: none;
+}
+
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+::view-transition-old(home-top),
+::view-transition-old(page-top) {
+  animation: vt-out .16s both;
+}
+
+::view-transition-new(home-top),
+::view-transition-new(page-top) {
+  animation: vt-in2 .3s .25s both;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in2 {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+::view-transition-old(root) {
+  animation-duration: .2s;
+}
+
+::view-transition-new(root) {
+  animation-duration: .4s;
+}
+
+/* Where the city stays still while it changes its size: the left edge of the content, as a share of the window width (generated, one step per 120 px). */
+
+@media (min-width: 1216px) {
+  html {
+    --anchor: 1.8%;
+  }
+}
+
+@media (min-width: 1336px) {
+  html {
+    --anchor: 5.9%;
+  }
+}
+
+@media (min-width: 1456px) {
+  html {
+    --anchor: 9.4%;
+  }
+}
+
+@media (min-width: 1576px) {
+  html {
+    --anchor: 12.4%;
+  }
+}
+
+@media (min-width: 1696px) {
+  html {
+    --anchor: 14.9%;
+  }
+}
+
+@media (min-width: 1816px) {
+  html {
+    --anchor: 17.2%;
+  }
+}
+
+@media (min-width: 1936px) {
+  html {
+    --anchor: 19.2%;
+  }
+}
+
+@media (min-width: 2056px) {
+  html {
+    --anchor: 20.9%;
+  }
+}
+
+@media (min-width: 2176px) {
+  html {
+    --anchor: 22.5%;
+  }
+}
+
+@media (min-width: 2296px) {
+  html {
+    --anchor: 23.9%;
+  }
+}
+
+@media (min-width: 2416px) {
+  html {
+    --anchor: 25.1%;
+  }
+}
+
+@media (min-width: 2536px) {
+  html {
+    --anchor: 26.3%;
+  }
+}
+
+@media (min-width: 2656px) {
+  html {
+    --anchor: 27.3%;
+  }
+}
+
+@media (min-width: 2776px) {
+  html {
+    --anchor: 28.3%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
 @media (min-width: 60em) {
-  .night-top .menu-list > li > .nav-link {
+  .night .menu-list > li > .nav-link {
     color: var(--on-ink);
     font-weight: 700;
   }
 
-  .night-top .menu-list > li > .nav-link:hover {
+  .night .menu-list > li > .nav-link:hover {
     background: rgba(255, 253, 248, .14);
     color: var(--on-ink);
   }
 
-  .night-top .menu-list > li > :focus-visible {
+  .night .menu-list > li > :focus-visible {
     outline-color: var(--focus-on-ink);
   }
 
-  .night-top .nav-cta {
+  .night .nav-cta {
     background: var(--marigold);
     color: var(--ink);
     border-color: var(--marigold);
   }
 
-  .night-top .nav-cta:hover {
+  .night .nav-cta:hover {
     background: var(--marigold-hover);
     border-color: var(--marigold-hover);
   }
 
-  .night-top .account-menu > summary {
+  .night .account-menu > summary {
     color: var(--on-ink);
   }
 
-  .night-top .account-menu > summary:hover {
+  .night .account-menu > summary:hover {
     background: rgba(255, 253, 248, .14);
   }
 }
@@ -4901,32 +5151,7 @@ body > .site-footer {
   align-items: stretch;
 }
 
-/* FEAT-035, slice 6: the blocks under the overlaid header reserve its room. */
-.hero {
-  padding-top: calc(72px + var(--s6));
-}
-
-.auth-stage {
-  padding-top: 72px;
-}
-
-.page-band {
-  padding-top: 72px;
-}
-
-.page-band .band-inner {
-  display: flex;
-  align-items: center;
-  min-height: 72px;
-  padding-top: 0;
-  padding-bottom: 8px;
-}
-
-.page-band .page-title {
-  margin: 0;
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
-}
-
+/* The note under the tiles of Home sits on a dark plate. */
 .hero .hero-note {
   width: fit-content;
   margin-left: -12px;
@@ -4935,14 +5160,19 @@ body > .site-footer {
   background: rgba(19, 16, 12, .88);
 }
 
-@media (min-width: 60em) {
-  .hero {
-    padding-top: calc(72px + var(--s8));
-  }
-}
-
 @media (max-width: 48em) {
   .hero .hero-note {
     margin-left: 0;
   }
+}
+
+/* The page that waits for the backend reloads itself when it is ready: no animation there, so the reload does not flash. */
+
+html:has([data-wake-status])::view-transition-group(*) {
+  animation: none;
+}
+
+html:has([data-wake-status])::view-transition-old(*),
+html:has([data-wake-status])::view-transition-new(*) {
+  animation: none;
 }

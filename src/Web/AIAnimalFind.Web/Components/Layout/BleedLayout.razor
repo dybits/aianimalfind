@@ -1,13 +1,15 @@
 @inherits LayoutComponentBase
-@* The layout of the pages that draw their own full-width bands (Home, Search, Listing details, Create account, Sign in and the e-mail verification pages). *@
+@* The layout of the catalogue (FEAT-035, slice 7): the header and the title of the page stand on the small city. The title comes from the page through the section "night-top". *@
 
 <SkipLink />
-@* Slice 6 (FEAT-035): the banner stands above everything, so it never cuts a picture in two; the header lies over the picture of the page (Home hero, catalogue title band, sign-in stage). *@
+@* The banner stands above every picture, so it never stands between the layers. *@
 <UnverifiedBanner />
-<div class="night-top night-over">
-    <SiteHeader />
-</div>
-<main id="main" tabindex="-1" class="page-bleed">
-    @Body
-</main>
+<NightTop Strip="true" Contained="true">
+    <SectionOutlet SectionName="@NightTop.SectionName" />
+</NightTop>
+<CascadingValue Name="@TopSlot.CascadeName" Value="true" IsFixed="true">
+    <main id="main" tabindex="-1" class="page-bleed">
+        @Body
+    </main>
+</CascadingValue>
 <SiteFooter />

@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+@* The layout of Home and the sign-in pages (FEAT-035, slice 7): the header and the block of the page (the hero, the sign-in stage) stand on the large city. The block comes from the page
+   through the section "night-top"; the rest of the page is in main. *@
+
+<SkipLink />
+@* The banner stands above every picture, so it never stands between the layers. *@
+<UnverifiedBanner />
+<NightTop Home="true">
+    <SectionOutlet SectionName="@NightTop.SectionName" />
+</NightTop>
+<CascadingValue Name="@TopSlot.CascadeName" Value="true" IsFixed="true">
+    <main id="main" tabindex="-1" class="page-bleed">
+        @Body
+    </main>
+</CascadingValue>
+<SiteFooter />

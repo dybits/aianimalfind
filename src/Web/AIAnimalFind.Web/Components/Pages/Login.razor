@@ -1,6 +1,6 @@
 @page "/login"
 @using AIAnimalFind.Web.Auth
-@layout BleedLayout
+@layout HomeLayout
 @attribute [AllowAnonymous]
 @* Public on purpose: this is where an anonymous person signs in. A signed-in person is sent on. *@
 @inject RedirectManager Redirect
@@ -9,6 +9,7 @@
 
 <PageTitle>Sign in</PageTitle>
 
+<TopSlot>
 <div class="auth-stage">
     <div class="auth">
         <div class="auth-card">
@@ -38,6 +39,7 @@
         <AuthSide />
     </div>
 </div>
+</TopSlot>
 
 @code {
     [CascadingParameter]

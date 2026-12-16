@@ -61,8 +61,8 @@ public sealed class FoundationTests : WebTestContext
         var cut = Render<ListingLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p id=\"body\">x</p>"));
 
         cut.Find("a.skip-link").GetAttribute("href").ShouldBe("#main");
-        cut.FindAll("div.listing-shell > div.night-top > header.site-header").Count.ShouldBe(1);
-        var back = cut.Find("div.night-top > div.night-strip a.link-back");
+        cut.FindAll("div.listing-shell > div.night.night-wide > header.site-header").Count.ShouldBe(1);
+        var back = cut.Find("div.night > div.top.strip a.link-back");
         back.GetAttribute("href").ShouldBe("/listings");
         back.TextContent.ShouldBe("Back to listings");
         var main = cut.Find("main");
@@ -81,65 +81,145 @@ public sealed class FoundationTests : WebTestContext
     {
         var css = Css();
 
-        css.ShouldContain(".night-top {");
-        css.ShouldContain("url(\"../img/street-header.svg\")");
-        css.ShouldContain("--city-x: max(0px, (100vw - 92rem) / 2);");
+        css.ShouldContain(".night {");
+        css.ShouldContain("--cx: max(0px, (100vw - 76rem) / 2);");
+        css.ShouldNotContain("(100vw - 92rem)");
         css.ShouldContain(".board-grid {");
         css.ShouldContain("grid-template-columns: minmax(0, 30fr) minmax(0, 31fr) 23rem;");
         css.ShouldContain("background: rgba(255, 246, 214, .86);");
         css.ShouldNotContain("data:image/svg+xml;base64");
         css.ShouldNotContain(".hero-photo");
         css.ShouldNotContain(".details-grid");
-
-        // The night rules never touch the shared header or the other pages: every selector starts with the page's own class.
-        var nightRules = System.Text.RegularExpressions.Regex.Matches(css, @"^\s*\.night-[^{,\n]*", System.Text.RegularExpressions.RegexOptions.Multiline);
-        nightRules.Count.ShouldBeGreaterThan(10);
-        File.ReadAllText(Wwwroot("img", "street-header.svg")).ShouldNotContain("href=");
+        css.ShouldNotContain(".night-top");
+        css.ShouldNotContain(".page-band");
+        File.ReadAllText(Wwwroot("img", "city-houses.svg")).ShouldNotContain("href=");
     }
 
-    [Fact]
-    [Trait("AC", "FEAT-035/US-6")]
-    public void Layouts_AllHaveTheNightHeader_BleedLaysItOverThePage_AndTheBannerStandsAboveEveryPicture()
+    private static readonly string[] _layerNames = ["night-sky", "night-houses", "night-lamps"];
+
+    private string LayoutMarkup(string name, bool signedIn = false)
     {
-        foreach (var plain in new[]
+        var state = State(signedIn ? User() : Anonymous());
+        return name switch
         {
-            Render<MainLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x")).Markup,
-            Render<AdminLayout>(p => p.AddCascadingValue(State(User("a@example.com", "Admin"))).Add(l => l.Body, "x")).Markup,
-        })
+            "main" => Render<MainLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
+            "admin" => Render<AdminLayout>(p => p.AddCascadingValue(State(User("a@example.com", "Admin"))).Add(l => l.Body, "x")).Markup,
+            "bleed" => Render<BleedLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
+            "home" => Render<HomeLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
+            _ => Render<ListingLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
+        };
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-6")]
+    [InlineData("main", "class=\"top strip\"")]
+    [InlineData("admin", "class=\"top strip\"")]
+    [InlineData("bleed", "class=\"top strip wrap-wide\"")]
+    [InlineData("home", "class=\"night night-home\"")]
+    [InlineData("listing", "class=\"night night-wide\"")]
+    public void EveryLayout_HasExactlyOneSetOfLayers_OneHeader_AndOneTopBlock(string layout, string expected)
+    {
+        var markup = LayoutMarkup(layout);
+
+        foreach (var layer in _layerNames)
         {
-            plain.ShouldContain("class=\"night-top\"");
-            plain.ShouldContain("night-strip night-strip-plain");
+            System.Text.RegularExpressions.Regex.Count(markup, $"class=\"{layer}\" aria-hidden=\"true\"").ShouldBe(1, layer);
         }
 
-        var bleed = Render<BleedLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, "x"));
-        bleed.FindAll("div.night-top.night-over > header.site-header").Count.ShouldBe(1);
-        bleed.FindAll(".night-strip").ShouldBeEmpty();
+        System.Text.RegularExpressions.Regex.Count(markup, "<header class=\"site-header\"").ShouldBe(1);
+        System.Text.RegularExpressions.Regex.Count(markup, "class=\"top[ \"]").ShouldBe(1);
+        System.Text.RegularExpressions.Regex.Count(markup, "class=\"night[ \"]").ShouldBe(1);
+        markup.ShouldContain(expected);
+        markup.ShouldNotContain("style=");
+    }
 
-        // Signed in with an unverified address: the banner is the first block, before the header, in every layout that lays the header over a page.
-        var unverified = Render<BleedLayout>(p => p.AddCascadingValue(State(User())).Add(l => l.Body, "x"));
-        var order = unverified.Markup;
-        order.IndexOf("data-unverified-banner", StringComparison.Ordinal).ShouldBeGreaterThan(-1);
-        order.IndexOf("data-unverified-banner", StringComparison.Ordinal).ShouldBeLessThan(order.IndexOf("night-over", StringComparison.Ordinal));
+    [Theory]
+    [Trait("AC", "FEAT-035/US-6")]
+    [InlineData("bleed")]
+    [InlineData("home")]
+    public void TheBanner_StandsAboveThePicture_InTheLayoutsThatPutThePageTopOnTheCity(string layout)
+    {
+        var markup = LayoutMarkup(layout, signedIn: true);
+
+        var banner = markup.IndexOf("data-unverified-banner", StringComparison.Ordinal);
+        banner.ShouldBeGreaterThan(-1);
+        banner.ShouldBeLessThan(markup.IndexOf("night-sky", StringComparison.Ordinal));
     }
 
     [Fact]
     [Trait("AC", "FEAT-035/US-6")]
-    public void SiteCss_SliceSix_OnePictureForHeaderAndPage_MarigoldButton_AndNoOldStreet()
+    public void ATopSlot_StaysInPlaceWithoutALayout_AndGoesToTheTopBlockInsideOne()
+    {
+        Render<TopSlot>(p => p.AddChildContent("<h1>Title</h1>")).FindAll("h1").Count.ShouldBe(1);
+
+        Microsoft.AspNetCore.Components.RenderFragment body = builder =>
+        {
+            builder.OpenComponent<TopSlot>(0);
+            builder.AddAttribute(1, "ChildContent", (Microsoft.AspNetCore.Components.RenderFragment)(inner => inner.AddMarkupContent(0, "<h1 id=\"t\">Title</h1>")));
+            builder.CloseComponent();
+        };
+        var inHome = Render<HomeLayout>(p => p.AddCascadingValue(State(Anonymous())).Add(l => l.Body, body));
+
+        inHome.Find("div.night .top #t").ShouldNotBeNull();
+        inHome.Find("main").QuerySelector("#t").ShouldBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void SiteCss_OneCity_LayersTransitionNamesReducedMotionAndTheMarigoldButton()
     {
         var css = Css();
 
-        css.ShouldNotContain("street.svg\"");
-        css.ShouldContain("url(\"../img/street-home.svg\") right bottom / cover no-repeat");
-        css.ShouldContain("url(\"../img/street-title.svg\")");
-        css.ShouldContain(".night-over .site-header {\n  position: absolute;");
-        css.ShouldContain(".night-top .night-strip-plain {\n  height: 56px;");
-        css.ShouldContain("background: rgba(19, 16, 12, .88);");
+        css.ShouldContain("url(\"../img/city-houses.svg\")");
+        css.ShouldContain("url(\"../img/city-lamps.svg\")");
+        css.ShouldContain("url(\"../img/city-lamps-home.svg\")");
+        css.ShouldContain("url(\"../img/city-lamps-phone.svg\")");
+        css.ShouldContain(".night-home {\n  --k: 2.2;");
+        css.ShouldContain("@view-transition {\n  navigation: auto;");
+        foreach (var name in new[] { "night-sky", "night-houses", "night-lamps", "site-header", "page-top", "home-top" })
+        {
+            css.ShouldContain($"view-transition-name: {name};");
+        }
 
-        var cta = css[css.IndexOf("  .night-top .nav-cta {", StringComparison.Ordinal)..];
+        css.ShouldContain("--anchor:");
+        css.ShouldContain("animation-duration: .55s;");
+        css.ShouldContain("@media (prefers-reduced-motion: reduce) {\n  @view-transition {\n    navigation: none;");
+        var cta = css[css.IndexOf("  .night .nav-cta {", StringComparison.Ordinal)..];
         cta[..cta.IndexOf('}', StringComparison.Ordinal)].ShouldContain("background: var(--marigold);");
-        css.ShouldNotContain("  .night-top .nav-cta {\n    background: var(--card);");
-        File.Exists(Wwwroot("img", "street.svg")).ShouldBeFalse();
+        css.ShouldNotContain("street");
+        css.ShouldContain("html:has([data-wake-status])::view-transition-old(*)");
+        css.ShouldContain("z-index: 40;");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-6")]
+    public void SiteCss_TheLampsAndTheMenuStayStill_BetweenSmallPages()
+    {
+        var css = Css();
+
+        // One horizontal origin of the city on every page, so it does not jump sideways between the catalogue and a listing.
+        css.ShouldContain("--cx: max(0px, (100vw - 76rem) / 2);");
+        css.ShouldNotContain("has(.night-wide)");
+        // The menu row is the same width on every page.
+        css.ShouldContain(".night .header-inner {\n  max-width: 92rem;");
+        // The small lamps have no animation between two pages that both have them; Home's lamps have their own name.
+        css.ShouldContain(".night-home .night-lamps {\n  view-transition-name: home-lamps;");
+        css.ShouldContain("::view-transition-group(night-lamps),\n::view-transition-group(home-lamps) {\n  animation: none;");
+        css.ShouldContain("::view-transition-old(night-lamps) {\n  display: none;");
+        css.ShouldContain("::view-transition-new(night-lamps) {\n  animation: none;");
+        css.ShouldContain("::view-transition-old(night-lamps):only-child,\n::view-transition-old(home-lamps) {\n  display: block;");
+        // The header is not drawn twice and does not fade.
+        css.ShouldContain("::view-transition-old(site-header) {\n  display: none;");
+        css.ShouldContain("::view-transition-new(site-header) {\n  animation: none;");
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-6")]
+    [InlineData("street.svg")]
+    [InlineData("street-home.svg")]
+    [InlineData("street-title.svg")]
+    [InlineData("street-header.svg")]
+    public void TheOldPictures_AreGone(string file) => File.Exists(Wwwroot("img", file)).ShouldBeFalse();
 
     [Fact]
     [Trait("AC", "FEAT-035/US-4")]
@@ -182,9 +262,10 @@ public sealed class FoundationTests : WebTestContext
     [InlineData("fonts", "rubik-700.woff")]
     [InlineData("fonts", "OFL.txt")]
     [InlineData("img", "board.svg")]
-    [InlineData("img", "street-home.svg")]
-    [InlineData("img", "street-title.svg")]
-    [InlineData("img", "street-header.svg")]
+    [InlineData("img", "city-houses.svg")]
+    [InlineData("img", "city-lamps.svg")]
+    [InlineData("img", "city-lamps-home.svg")]
+    [InlineData("img", "city-lamps-phone.svg")]
     [InlineData("img", "skyline.svg")]
     [InlineData("img", "icons.svg")]
     [InlineData("img", "pet-dog.svg")]

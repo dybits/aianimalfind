@@ -251,9 +251,10 @@ public sealed class ListingBoardTests : WebTestContext
         var cut = Render<NotFoundLayout>(p => p.AddCascadingValue(_http).AddCascadingValue(State(Anonymous())).Add(l => l.Body, "<p id=\"body\">x</p>"));
 
         // Since slice 6 every layout has the night header; the listing address keeps the listing layout (back strip, 92 rem).
-        cut.FindAll(".night-top").Count.ShouldBe(1);
+        cut.FindAll(".night").Count.ShouldBe(1);
+        cut.FindAll(".night-sky").Count.ShouldBe(1);
         cut.FindAll(".listing-shell").Count.ShouldBe(night ? 1 : 0);
-        cut.FindAll(".night-strip-plain").Count.ShouldBe(night ? 0 : 1);
+        cut.FindAll(".night.night-wide").Count.ShouldBe(night ? 1 : 0);
         cut.FindAll("header.site-header").Count.ShouldBe(1);
         cut.FindAll("main").Count.ShouldBe(1);
         cut.FindAll("#body").Count.ShouldBe(1);

@@ -109,7 +109,7 @@ public sealed class SearchDesignTests : WebTestContext
         var cut = RenderSearch();
 
         cut.FindAll("h1").Count.ShouldBe(1);
-        cut.Find(".page-band h1").TextContent.ShouldBe("Browse listings");
+        cut.Find("h1.page-title").TextContent.ShouldBe("Browse listings");
         cut.Find("ul.listing-list.listing-grid").Children.Length.ShouldBe(2);
         cut.Find("nav.pager").GetAttribute("aria-label").ShouldBe("Pages");
     }
