@@ -38,6 +38,9 @@ internal static partial class ListingPaths
     /// <summary>The path of the edit page of a listing.</summary>
     public static string Edit(Guid listingId) => $"/listings/{listingId:D}/edit";
 
+    /// <summary>The path of the possible-matches section of a listing page.</summary>
+    public static string Matches(Guid listingId) => $"/listings/{listingId:D}#possible-matches";
+
     /// <summary>True when the request path is a page that accepts an upload.</summary>
     public static bool IsUploadPath(PathString path) => path.HasValue && (UploadPaths.Contains(path.Value!) || IsEditPath(path.Value!));
 

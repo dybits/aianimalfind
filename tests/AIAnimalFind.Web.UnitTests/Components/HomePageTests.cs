@@ -27,9 +27,8 @@ public sealed class HomePageTests : WebTestContext
         var cut = RenderHome(Anonymous());
 
         cut.FindAll("h1").Count.ShouldBe(1);
-        cut.Find("a[href='/login']").TextContent.ShouldBe("Sign in");
-        cut.Find("a[href='/register']").TextContent.ShouldBe("Create account");
-        cut.FindAll("a[href='/account']").ShouldBeEmpty();
+        cut.FindAll("a.choice-link").Select(l => l.GetAttribute("href")).ShouldBe(["/listings/new?type=lost", "/listings/new?type=found"]);
+        cut.FindAll("a[href='/login'], a[href='/register'], a[href='/account']").ShouldBeEmpty();
         cut.FindAll("p.notice").ShouldBeEmpty();
     }
 
@@ -58,11 +57,11 @@ public sealed class HomePageTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-004/US-4/S6")]
-    public void Render_SignedIn_LinksToTheAccountInsteadOfSignIn()
+    public void Render_SignedIn_ShowsNoSignInAndNoAccountLink()
     {
         var cut = RenderHome(User());
 
-        cut.Find("a[href='/account']").ShouldNotBeNull();
+        cut.FindAll("a[href='/account']").ShouldBeEmpty();
         cut.FindAll("a[href='/login']").ShouldBeEmpty();
         cut.FindAll("a[href='/register']").ShouldBeEmpty();
     }
@@ -71,6 +70,6 @@ public sealed class HomePageTests : WebTestContext
     [Trait("AC", "FEAT-004/US-4/S6")]
     public void Render_WithoutAuthenticationState_IsTheAnonymousPage()
     {
-        RenderHome(null).Find("a[href='/login']").ShouldNotBeNull();
+        RenderHome(null).FindAll("a.choice-link").Count.ShouldBe(2);
     }
 }

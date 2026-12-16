@@ -5,7 +5,7 @@
 @using AIAnimalFind.Web.Main
 @layout HomeLayout
 @attribute [AllowAnonymous]
-@* Public on purpose: the landing page. It shows links for the current state and nothing personal. The recent listings are the same for everyone
+@* Public on purpose: the landing page. It is the same for everyone and shows nothing personal (the sign-in and account links are in the header). The recent listings are the same for everyone
    (a shared list, 60 seconds, filled by an anonymous call); when there are none, or Main fails, that part is simply not drawn. *@
 @inject IRecentListings Recent
 @inject ColdStartGate ColdStart
@@ -42,15 +42,6 @@
                 <span class="choice-art"><img src="/img/pet-cat.svg" alt="" width="400" height="400" /></span>
             </div>
         </div>
-
-        @if (_signedIn)
-        {
-            <p class="hero-note"><a href="/account">Go to your account</a></p>
-        }
-        else
-        {
-            <p class="hero-note">@UiText.HomeSignInFirst <a href="/login">Sign in</a> or <a href="/register">Create account</a></p>
-        }
 
         @if (_recent.Count == 0)
         {
@@ -104,23 +95,17 @@ else if (_recent.Count > 0)
 </section>
 
 @code {
-    private bool _signedIn;
     private bool _waking;
     private IReadOnlyList<ListingSummaryWire> _recent = [];
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthenticationState { get; set; }
-
     [SupplyParameterFromQuery(Name = "signedOut")]
     private string? SignedOut { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        _signedIn = AuthenticationState is not null && (await AuthenticationState).User.Identity?.IsAuthenticated == true;
-
         // Never fails and never throws: any problem is an empty list.
         _recent = await Recent.GetAsync(HttpContext?.RequestAborted ?? CancellationToken.None);
 

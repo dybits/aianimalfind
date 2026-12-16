@@ -424,6 +424,6 @@ public sealed class WhereNowPagesTests : WebTestContext
         var cut = Render<MyListings>(p => p.AddCascadingValue(_http));
 
         cut.FindAll("[data-sighting-label]").Count.ShouldBe(1);
-        cut.FindAll(".listing-row")[0].QuerySelector("[data-sighting-label]")!.TextContent.ShouldBe("Sighting - not in custody");
+        cut.FindAll(".my-card")[0].QuerySelector("[data-sighting-label]")!.TextContent.ShouldBe("Sighting - not in custody");
     }
 }

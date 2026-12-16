@@ -18,7 +18,7 @@ public interface IListingQueries
     /// <summary>The facts the photo visibility needs, or <see langword="null"/> when the listing has no such photo.</summary>
     Task<PhotoAccessRow?> GetPhotoAccessAsync(Guid listingId, Guid photoId, CancellationToken cancellationToken);
 
-    /// <summary>One page of the author's listings, newest first, soft-deleted ones excluded.</summary>
+    /// <summary>One page of the author's listings, Active first, then the rest, newest first inside each group, soft-deleted ones excluded.</summary>
     Task<MyListingsPage> GetMyListingsAsync(Guid authorId, int page, int pageSize, CancellationToken cancellationToken);
 
     /// <summary>The account email snapshot of an author (staff view only), or <see langword="null"/> when none is stored.</summary>

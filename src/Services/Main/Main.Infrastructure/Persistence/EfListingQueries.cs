@@ -115,10 +115,11 @@ internal sealed class EfListingQueries(MainDbContext db, IOptions<ChipMatchingOp
     internal IQueryable<Main.Domain.Listings.Listing> MyListings(Guid authorId) =>
         db.Listings.AsNoTracking().Where(listing => listing.AuthorId == authorId && !listing.IsDeleted);
 
-    /// <summary>One page of the author's listings, newest first with the id as tie-break, with the first photo as thumbnail.</summary>
+    /// <summary>One page of the author's listings, Active first, then the rest, newest first inside each group with the id as tie-break, with the first photo as thumbnail.</summary>
     internal IQueryable<MyListingRow> MyListingsRows(Guid authorId, int page, int pageSize) =>
         MyListings(authorId)
-            .OrderByDescending(listing => listing.CreatedAt)
+            .OrderBy(listing => listing.Status != ListingStatus.Active ? 1 : 0)
+            .ThenByDescending(listing => listing.CreatedAt)
             .ThenByDescending(listing => listing.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

@@ -1,0 +1,46 @@
+@using System.Globalization
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Hosting
+@using AIAnimalFind.Web.Main
+
+@* One Active poster of "My listings" (FEAT-036). Only the author sees it, so it may carry the matches line and the Edit and Close buttons;
+   the public ListingCard stays free of author-only parts. The title link is stretched over the card (as in the catalogue); the matches
+   line and the buttons stand above it. *@
+<li class="poster-card my-card">
+    <span class="badge-type badge-type-@(Item.Type?.ToLowerInvariant())"><Icon Name="@TypeIcon" />@Item.Type</span>
+    <div class="card-photo">
+        @if (Item.ThumbnailPhotoId is { } thumbnail)
+        {
+            <img src="@ListingPhotoProxyEndpoint.PathOf(Item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="480" height="330" />
+        }
+        else
+        {
+            <span class="no-photo"><Icon Name="paw" /><span>@UiText.NoPhoto</span></span>
+        }
+    </div>
+    @if (Item.NewMatchCount > 0)
+    {
+        <a class="my-matches" href="@ListingPaths.Matches(Item.Id)" data-new-matches aria-label="@UiText.PossibleMatchesBadgeLabel(Item.NewMatchCount, Item.Title)"><Icon Name="paw" /><span>@UiText.PossibleMatchesBadge(Item.NewMatchCount)</span><Icon Name="arrow" /></a>
+    }
+    <div class="card-body">
+        <a class="card-title" href="/listings/@Item.Id.ToString("D")">@Item.Title</a>
+        <p class="meta"><Icon Name="area" /><span>@Item.AreaText</span></p>
+        <p class="meta"><Icon Name="calendar" /><span>@Item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</span></p>
+        @if (Item.SightingOnly)
+        {
+            <div class="card-badges"><span class="badge badge-sighting" data-sighting-label><Icon Name="eye" />@UiText.SightingLabel</span></div>
+        }
+        <div class="my-actions">
+            <a class="button button-sm secondary" href="@ListingPaths.Edit(Item.Id)" aria-label="@UiText.EditListingLabel(Item.Title)">Edit</a>
+            <a class="button button-sm secondary" href="/listings/@Item.Id.ToString("D")/close" aria-label="@UiText.CloseListingLabel(Item.Title)">Close</a>
+        </div>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public MyListingWire Item { get; set; } = new();
+
+    // Lost and Found differ by word, colour and icon, so nothing relies on colour alone.
+    private string TypeIcon => string.Equals(Item.Type, "Found", StringComparison.Ordinal) ? "check" : "search";
+}

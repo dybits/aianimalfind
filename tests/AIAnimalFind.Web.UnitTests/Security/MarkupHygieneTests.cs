@@ -229,10 +229,14 @@ public sealed class MarkupHygieneTests : WebTestContext
         main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.MyListingsWire>.Success(
             new AIAnimalFind.Web.Main.MyListingsWire
             {
-                Total = 1,
+                Total = 2,
                 Page = 1,
                 PageSize = 20,
-                Items = [new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, ThumbnailPhotoId = photo }],
+                Items =
+                [
+                    new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, ThumbnailPhotoId = photo, NewMatchCount = 2 },
+                    new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Removed", AreaText = hostile, RemovalReason = hostile, ThumbnailPhotoId = photo },
+                ],
             }));
         AssertClean(RenderAt<AIAnimalFind.Web.Components.Pages.My.MyListings>("/my/listings"), "my listings");
 
@@ -243,6 +247,38 @@ public sealed class MarkupHygieneTests : WebTestContext
         AssertClean(form, "new listing");
         await form.Find("form").SubmitAsync();
         AssertClean(form, "new listing with errors");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-036/US-1")]
+    public void MyListings_TitleThatBreaksOutOfAnAttribute_StaysInsideTheAriaLabels()
+    {
+        var main = new Mock<AIAnimalFind.Web.Main.IMainApiClient>();
+        var id = Guid.Parse("5f0c2b7e-3a41-4d6f-9c1e-2b8a7d4e6f10");
+        const string hostile = "\"><script>alert(1)</script><a onfocus=\"alert(1)\" x=\"";
+        Services.AddSingleton(main.Object);
+        Services.AddSingleton<AIAnimalFind.Web.Main.MainResultNavigation>();
+        main.Setup(m => m.GetMyListingsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(AIAnimalFind.Web.Main.MainResult<AIAnimalFind.Web.Main.MyListingsWire>.Success(
+            new AIAnimalFind.Web.Main.MyListingsWire
+            {
+                Total = 2,
+                Page = 1,
+                PageSize = 20,
+                Items =
+                [
+                    new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Active", AreaText = hostile, NewMatchCount = 2 },
+                    new AIAnimalFind.Web.Main.MyListingWire { Id = id, Title = hostile, Status = "Closed", AreaText = hostile },
+                ],
+            }));
+
+        var cut = RenderAt<AIAnimalFind.Web.Components.Pages.My.MyListings>("/my/listings");
+
+        AssertClean(cut, "my listings, attribute breakout");
+        cut.FindAll("script").ShouldBeEmpty();
+        var labelled = cut.FindAll("[aria-label]").Where(e => e.GetAttribute("aria-label")!.Contains("alert(1)", StringComparison.Ordinal)).ToList();
+        labelled.Count.ShouldBeGreaterThanOrEqualTo(4);
+        labelled.ShouldAllBe(e => e.GetAttribute("aria-label")!.Contains(hostile, StringComparison.Ordinal));
+        cut.FindAll("[onfocus]").ShouldBeEmpty();
     }
 
     [Fact]

@@ -47,7 +47,7 @@ public sealed record MyListingSummary(
 public sealed record MyListingsView(IReadOnlyList<MyListingSummary> Items, int Page, int PageSize, int Total);
 
 /// <summary>
-/// <c>GET /api/my/listings</c> (minimal for PR 1, US-3/S9): the caller's own listings, newest first, every status, soft-deleted ones
+/// <c>GET /api/my/listings</c> (minimal for PR 1, US-3/S9): the caller's own listings, Active first, then the rest, newest first inside each group, every status, soft-deleted ones
 /// excluded. The user id comes from the token, never from the request, so nobody can ask for another user's list.
 /// </summary>
 public sealed class GetMyListingsHandler(IValidator<GetMyListingsQuery> validator, IListingQueries queries)

@@ -49,26 +49,24 @@ public sealed class HomeDesignTests : WebTestContext
     }
 
     [Fact]
-    [Trait("AC", "FEAT-014/S6")]
-    public void Note_SignedOut_SaysSignInFirstAndOffersBothLinks_AsNoNotice()
+    [Trait("AC", "FEAT-036/US-2")]
+    public void Note_SignedOut_HasNoSignInLine_AndNoSignInOrRegisterLink_TheHeaderHasThem()
     {
         var cut = RenderHome(Anonymous());
 
-        var note = cut.Find("p.hero-note");
-        note.TextContent.ShouldBe("You will be asked to sign in first. Sign in or Create account");
-        note.QuerySelector("a[href='/login']")!.TextContent.ShouldBe("Sign in");
-        note.QuerySelector("a[href='/register']")!.TextContent.ShouldBe("Create account");
+        cut.Markup.ShouldNotContain("sign in first");
+        cut.FindAll("a[href='/login'], a[href='/register']").ShouldBeEmpty();
         cut.FindAll("p.notice").ShouldBeEmpty();
     }
 
     [Fact]
     [Trait("AC", "FEAT-014/S6")]
-    public void Note_SignedIn_IsTheAccountLinkAlone()
+    public void Note_SignedIn_IsGone_TheAccountIsInTheHeader()
     {
         var cut = RenderHome(User());
 
-        cut.Find("p.hero-note").TextContent.ShouldBe("Go to your account");
-        cut.Find("p.hero-note a").GetAttribute("href").ShouldBe("/account");
+        cut.FindAll("a[href='/account']").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain("You will be asked to sign in first");
         cut.FindAll("a[href='/login'], a[href='/register']").ShouldBeEmpty();
     }
 

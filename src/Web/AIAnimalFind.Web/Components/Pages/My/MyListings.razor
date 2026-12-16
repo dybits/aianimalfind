@@ -1,99 +1,131 @@
 @page "/my/listings"
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Hosting
 @using AIAnimalFind.Web.Main
+@layout BleedLayout
 @attribute [Authorize]
-@* Protected: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. The list is the signed-in
+@* The page of the author's posters (FEAT-036): Main sends the Active ones first. The page splits them from the Closed, Removed and
+   unknown ones, which go to the sheet below. The heading stands on the board, not on the city.
+   Protected: the endpoint authorization sends an anonymous visitor to /login before anything is rendered. The list is the signed-in
    person's own: Main identifies them by the token, the page never sends a user id. *@
 @inject IMainApiClient MainApi
 @inject MainResultNavigation Navigation
 
 <PageTitle>My listings</PageTitle>
 
-<h1>My listings</h1>
+<div class="wrap-wide my-page">
+    <h1 class="page-title">My listings</h1>
 
-@if (_unavailable)
-{
-    <p class="notice notice-error" role="status">@UiText.ListingsUnavailable</p>
-}
-else if (_list is { Total: 0 })
-{
-    <div class="empty">
-        <Icon Name="paw" Class="empty-i" />
-        <p class="empty-title">@UiText.NoListingsYet</p>
-        <div class="btn-row">
-            <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
-            <a class="button accent" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+    @if (_unavailable)
+    {
+        <p class="notice notice-error" role="status">@UiText.ListingsUnavailable</p>
+    }
+    else if (_list is { Total: 0 })
+    {
+        <div class="empty my-empty tape">
+            <Icon Name="paw" Class="empty-i" />
+            <p class="empty-title">@UiText.NoListingsYet</p>
+            <div class="btn-row">
+                <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+                <a class="button accent" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+            </div>
         </div>
-    </div>
-}
-else if (_list is not null)
-{
-    <ul class="listing-list row-list">
-        @foreach (var item in _list.Items ?? [])
+    }
+    else if (_list is not null)
+    {
+        @if (_active.Count > 0)
         {
-            <li class="listing-row">
-                <span class="row-thumb">
-                    @if (item.ThumbnailPhotoId is { } thumbnail)
-                    {
-                        <img src="@ListingPhotoProxyEndpoint.PathOf(item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="72" height="72" />
-                    }
-                    else
-                    {
-                        <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
-                    }
-                </span>
+            <ul class="listing-grid my-grid" aria-label="@UiText.ActiveListingsLabel">
+                @foreach (var item in _active)
+                {
+                    <MyListingCard Item="item" />
+                }
 
-                <div>
-                    <a class="row-title" href="/listings/@item.Id.ToString("D")">@item.Title</a>
-                    <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
-                    @if (item.SightingOnly)
-                    {
-                        <span class="badge" data-sighting-label>@UiText.SightingLabel</span>
-                    }
-
-                    @if (item.NewMatchCount > 0)
-                    {
-                        <span class="badge badge-matches" data-new-matches aria-label="@UiText.PossibleMatchesBadgeLabel(item.NewMatchCount, item.Title)">@UiText.PossibleMatchesBadge(item.NewMatchCount)</span>
-                    }
-                    <p class="hint">@item.AreaText, @item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)@(item.Status == "Closed" && UiText.CloseReasonText(item.CloseReason) is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
-                    @if (item.Status == "Closed" && item.Retention is { } retention)
-                    {
-                        <p class="hint" data-retention>@UiText.RetentionDeleteNotice(retention.DeleteOn)@(retention.NoticeSent ? ". " + UiText.RetentionKeepHint : string.Empty)</p>
-                    }
-
-                    @if (item.Status == "Removed" && !string.IsNullOrWhiteSpace(item.RemovalReason))
-                    {
-                        <p class="hint" data-removal-reason>Removed by a moderator - @item.RemovalReason</p>
-                    }
-
-                    @if (item.Status == "Active")
-                    {
-                        <p class="actions row-actions"><a class="button button-sm secondary" href="@ListingPaths.Edit(item.Id)">Edit</a> <a class="button button-sm secondary" href="/listings/@item.Id.ToString("D")/close">Close</a></p>
-                    }
-                </div>
-            </li>
+                @if (ShowTile)
+                {
+                    <li class="my-add">
+                        <strong>@UiText.AnotherAnimal</strong>
+                        <a class="button secondary" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+                        <a class="button secondary" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+                    </li>
+                }
+            </ul>
         }
-    </ul>
-
-    <nav aria-label="Pages" class="pager">
-        @if (CurrentPage > 1)
+        else
         {
-            <a class="button secondary" href="/my/listings?page=@(CurrentPage - 1)"><Icon Name="chev-left" />Previous page</a>
+            <div class="btn-row my-another">
+                <a class="button" href="/listings/new?type=lost">@UiText.IWantToPostLost</a>
+                <a class="button accent" href="/listings/new?type=found">@UiText.IWantToPostFound</a>
+            </div>
         }
 
-        @if (CurrentPage * PageSize < _list.Total)
+        @if (_archive.Count > 0)
         {
-            <a class="button secondary" href="/my/listings?page=@(CurrentPage + 1)">Next page<Icon Name="chev-right" /></a>
+            <section class="my-archive tape" aria-labelledby="my-archive-heading">
+                <h2 id="my-archive-heading">@UiText.ClosedAndRemovedHeading</h2>
+                <ul class="my-archive-list">
+                    @foreach (var item in _archive)
+                    {
+                        <li>
+                            <span class="row-thumb">
+                                @if (item.ThumbnailPhotoId is { } thumbnail)
+                                {
+                                    <img src="@ListingPhotoProxyEndpoint.PathOf(item.Id, thumbnail, "thumb")" loading="lazy" alt="" width="72" height="72" />
+                                }
+                                else
+                                {
+                                    <span class="no-photo" aria-hidden="true"><Icon Name="paw" /></span>
+                                }
+                            </span>
+                            <div class="my-archive-text">
+                                <a class="row-title" href="/listings/@item.Id.ToString("D")">@item.Title</a>
+                                <p>
+                                    <span class="badge badge-@(item.Status?.ToLowerInvariant())">@item.Status</span>
+                                    @if (item.SightingOnly)
+                                    {
+                                        <span class="badge badge-sighting" data-sighting-label>@UiText.SightingLabel</span>
+                                    }
+                                </p>
+                                <p class="hint">@item.AreaText, @item.OccurredOn.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)@(item.Status == "Closed" && UiText.CloseReasonText(item.CloseReason) is { Length: > 0 } reason ? " - " + reason : string.Empty)</p>
+                                @if (item.Status == "Closed" && item.Retention is { } retention)
+                                {
+                                    <p class="hint" data-retention>@UiText.RetentionDeleteNotice(retention.DeleteOn)@(retention.NoticeSent ? ". " + UiText.RetentionKeepHint : string.Empty)</p>
+                                }
+
+                                @if (item.Status == "Removed" && !string.IsNullOrWhiteSpace(item.RemovalReason))
+                                {
+                                    <p class="hint" data-removal-reason>Removed by a moderator - @item.RemovalReason</p>
+                                }
+                            </div>
+                            <a class="button button-sm secondary my-open" href="/listings/@item.Id.ToString("D")" aria-label="@UiText.OpenListingLabel(item.Title)">Open</a>
+                        </li>
+                    }
+                </ul>
+            </section>
         }
-    </nav>
-}
+
+        <nav aria-label="Pages" class="pager">
+            @if (CurrentPage > 1)
+            {
+                <a class="button secondary" href="/my/listings?page=@(CurrentPage - 1)"><Icon Name="chev-left" />Previous page</a>
+            }
+
+            @if (CurrentPage * PageSize < _list.Total)
+            {
+                <a class="button secondary" href="/my/listings?page=@(CurrentPage + 1)">Next page<Icon Name="chev-right" /></a>
+            }
+        </nav>
+    }
+</div>
 
 @code {
     private const int PageSize = 20;
 
     private MyListingsWire? _list;
+    private List<MyListingWire> _active = [];
+    private List<MyListingWire> _archive = [];
     private bool _unavailable;
 
     [CascadingParameter]
@@ -101,6 +133,10 @@ else if (_list is not null)
 
     [SupplyParameterFromQuery(Name = "page")]
     private int? PageFromQuery { get; set; }
+
+    // The "Another animal?" tile follows the last active poster Main can have sent: on a page that also holds a closed or removed item
+    // (the active ones are over) and on the last page. A page without an active poster shows the two buttons instead.
+    private bool ShowTile => _active.Count > 0 && (_archive.Count > 0 || CurrentPage * PageSize >= (_list?.Total ?? 0));
 
     private int CurrentPage => Math.Clamp(PageFromQuery ?? 1, 1, 1000);
 
@@ -110,6 +146,9 @@ else if (_list is not null)
         if (result.IsSuccess)
         {
             _list = result.Value;
+            var items = _list.Items ?? [];
+            _active = [.. items.Where(item => item.Status == "Active")];
+            _archive = [.. items.Where(item => item.Status != "Active")];
             return;
         }
 

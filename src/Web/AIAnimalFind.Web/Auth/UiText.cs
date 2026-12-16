@@ -533,7 +533,6 @@ internal static class UiText
     public const string HomeLostSub = "Post a photo and the area where you last saw them.";
     public const string HomeFoundSub = "Tell the owner where the animal is now.";
     public const string HomeStart = "Start";
-    public const string HomeSignInFirst = "You will be asked to sign in first.";
     public const string HomeBrowse = "Browse listings";
     public const string HomeRecentHeading = "Recently posted";
     public const string HomePrivacyLabel = "Privacy";
@@ -652,6 +651,24 @@ internal static class UiText
 
     /// <summary>The accessible label of the badge ("1 possible match for Lost dog - Kaunas").</summary>
     public static string PossibleMatchesBadgeLabel(int count, string? title) => $"{PossibleMatchesBadge(count)} for {title}";
+
+    /// <summary>The accessible name of the Edit button of a poster in "My listings" ("Edit Lost dog - Kaunas").</summary>
+    public static string EditListingLabel(string? title) => $"Edit {title}";
+
+    /// <summary>The accessible name of the Close button of a poster in "My listings".</summary>
+    public static string CloseListingLabel(string? title) => $"Close {title}";
+
+    /// <summary>The accessible name of the Open button of a row of the sheet in "My listings".</summary>
+    public static string OpenListingLabel(string? title) => $"Open {title}";
+
+    /// <summary>The label of the list of active posters in "My listings".</summary>
+    public const string ActiveListingsLabel = "Active listings";
+
+    /// <summary>The heading of the dashed tile and of the plain buttons after the last active poster in "My listings".</summary>
+    public const string AnotherAnimal = "Another animal?";
+
+    /// <summary>The heading of the sheet with the Closed and Removed listings in "My listings".</summary>
+    public const string ClosedAndRemovedHeading = "Closed and removed";
 
     /// <summary>The words for a reason code of a match; unknown codes give <see langword="null"/> and are not shown.</summary>
     public static string? MatchReasonText(string? code) => code switch
