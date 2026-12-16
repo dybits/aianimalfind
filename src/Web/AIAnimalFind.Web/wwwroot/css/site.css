@@ -5381,6 +5381,13 @@ html.lightbox-open {
   object-fit: contain;
 }
 
+/* A small photo is enlarged too: "enlarged" must never be smaller than on the page. */
+@media (min-width: 48em) {
+  .lightbox-image {
+    min-height: min(38rem, 100dvh - 12rem);
+  }
+}
+
 .lightbox-image[hidden] {
   display: none;
 }
