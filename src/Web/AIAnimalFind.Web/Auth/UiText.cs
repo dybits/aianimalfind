@@ -533,7 +533,6 @@ internal static class UiText
     public const string HomeLostSub = "Post a photo and the area where you last saw them.";
     public const string HomeFoundSub = "Tell the owner where the animal is now.";
     public const string HomeStart = "Start";
-    public const string HomeSignInFirst = "You will be asked to sign in first.";
     public const string HomeBrowse = "Browse listings";
     public const string HomeRecentHeading = "Recently posted";
     public const string HomePrivacyLabel = "Privacy";
