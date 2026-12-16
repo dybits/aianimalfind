@@ -4471,17 +4471,36 @@ body > .site-footer {
   padding: 0;
   display: grid;
   gap: var(--s3);
-  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  /* At most two columns: with three the buttons do not fit the card. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));
 }
 
 .nm-card {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
   gap: var(--s4);
   padding: var(--s3);
   border-radius: var(--r-md);
   background: var(--card);
   color: var(--ink);
+}
+
+/* Two columns: every card has the same height, with room for the longest set of pills. While a consent panel is open the rows follow their content. */
+@media (min-width: 60em) {
+  .nm-rest {
+    grid-auto-rows: 1fr;
+  }
+
+  .nm-rest:has(.match-confirm[open]) {
+    grid-auto-rows: auto;
+    align-items: start;
+  }
+
+  .nm-card .nm-chips {
+    min-height: 100px;
+    align-content: flex-start;
+  }
 }
 
 .nm-card img,
@@ -4507,8 +4526,26 @@ body > .site-footer {
   color: var(--ink);
 }
 
+/* The controls are the bottom row of the card, two equal buttons side by side (one above the other when the card is narrow),
+   so they stand in the same place whatever the number of pills. */
 .nm-card .nm-act {
-  margin-top: var(--s3);
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));
+  align-items: center;
+  width: 100%;
+  max-width: 34rem;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.nm-card .nm-act .button,
+.nm-card .match-confirm > summary {
+  width: 100%;
+}
+
+.nm-card .nm-act > :has(.match-confirm[open]) {
+  grid-column: 1 / -1;
 }
 
 .nm-card .nm-act .button,
@@ -4776,4 +4813,52 @@ body > .site-footer {
 
 .char-cut:empty {
   margin: 0;
+}
+
+/* FEAT-035 round 1: the controls of the matches. Top: both buttons as wide as the longer one, one under the other, left aligned with the text. Cards: whatever the contact state, the bottom row stays inside the card. */
+
+.nm-top .nm-act {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  justify-items: stretch;
+  align-items: stretch;
+}
+
+.nm-top .nm-act .button,
+.nm-top .match-confirm > summary {
+  width: 100%;
+}
+
+.nm-act .match-confirm > form {
+  margin-top: var(--s3);
+}
+
+.nm-card {
+  min-width: 0;
+}
+
+.nm-card a > strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.nm-card .nm-act p {
+  margin: 0;
+}
+
+.nm-card .nm-act > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nm-card .nm-act:has(.match-confirm[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.nm-card .nm-act .match-confirm > form {
+  align-items: stretch;
 }

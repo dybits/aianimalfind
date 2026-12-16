@@ -50,7 +50,7 @@ public sealed class NightMatchesTests : WebTestContext
         Viewer = new ViewerWire(author, staff),
     };
 
-    private static MatchCardWire Card(Guid id, string kind, int score, string title = "Found cat - Antakalnis", string[]? reasons = null) => new()
+    private static MatchCardWire Card(Guid id, string kind, int score, string title = "Found cat - Antakalnis", string[]? reasons = null, MatchContactWire? contact = null) => new()
     {
         ListingId = id,
         Kind = kind,
@@ -64,7 +64,7 @@ public sealed class NightMatchesTests : WebTestContext
         DistanceBand = "From1To5Km",
         DaysApart = 1,
         Reasons = [.. reasons ?? (kind == "Chip" ? ["SameMicrochip"] : ["SameSpecies", "SimilarAppearance"])],
-        Contact = new MatchContactWire { State = "Available" },
+        Contact = contact ?? new MatchContactWire { State = "Available" },
     };
 
     private void Listing_(ListingDetailsWire listing) =>
@@ -86,6 +86,64 @@ public sealed class NightMatchesTests : WebTestContext
         Items = [.. ai ?? []],
         DismissedItems = dismissedAbsent ? null : [.. dismissed ?? []],
     };
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public void Cards_HaveTheControlsInARowOfTheirOwn_SoThePillsNeverMoveThem()
+    {
+        Listing_(Listing());
+        Matches(Wire(ai: [Card(_ai1, "Vector", 91), Card(_ai2, "Vector", 60, reasons: ["SameSpecies"]), Card(_gone, "Vector", 40, reasons: ["SameSpecies", "Nearby", "CloseInTime", "DifferentColour", "DifferentSize"])]));
+
+        var cards = Render().FindAll(".nm-card");
+
+        cards.Count.ShouldBe(2);
+        cards.ShouldAllBe(card => card.LastElementChild!.ClassList.Contains("nm-act"));
+        cards.ShouldAllBe(card => card.QuerySelector("div:not(.nm-act) > .nm-act") == null);
+        cards.Select(card => card.QuerySelectorAll(".nm-chips li").Length).ShouldBe([1, 5]);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-035/US-4")]
+    [InlineData("Available")]
+    [InlineData("Waiting")]
+    [InlineData("CoolDown")]
+    [InlineData("Exchanged")]
+    [InlineData("Received")]
+    public void Cards_EveryContactState_StaysInsideTheBottomRowOfTheCard(string state)
+    {
+        Listing_(Listing());
+        var weaker = Card(_ai2, "Vector", 60, contact: new MatchContactWire
+        {
+            State = state,
+            ConfirmedAt = state == "Available" ? null : new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero),
+            AvailableAgainAt = new DateTimeOffset(2026, 10, 20, 8, 0, 0, TimeSpan.Zero),
+            ReceivedRequestId = state == "Received" ? Guid.NewGuid() : null,
+        });
+        Matches(Wire(ai: [Card(_ai1, "Vector", 91), weaker]));
+
+        var card = Render().Find(".nm-card");
+
+        var row = card.QuerySelector(":scope > .nm-act")!;
+        row.QuerySelector($"[data-contact-state={state.ToLowerInvariant()}]").ShouldNotBeNull();
+        card.QuerySelectorAll("[data-contact-state]").ShouldAllBe(element => element.Closest(".nm-act") != null);
+        // Nothing of the contact controls stands outside the bottom row: text, links, forms and buttons are all inside it.
+        card.QuerySelectorAll("[data-contact-state] *, [data-match-actions] form").ShouldAllBe(element => element.Closest(".nm-act") != null);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public void SiteCss_Controls_TopButtonsAreEquallyWide_CardsHaveAtMostTwoColumns_AndATwoLineTitle()
+    {
+        var css = File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "css", "site.css")).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, 40%)), 1fr));");
+        css.ShouldContain(".nm-top .nm-act {\n  display: grid;\n  grid-template-columns: minmax(0, max-content);\n  justify-items: stretch;");
+        css.ShouldContain(".nm-card a > strong {\n  display: -webkit-box;");
+        css.ShouldContain("-webkit-line-clamp: 2;");
+        css.ShouldContain(".nm-card .nm-act:has(.match-confirm[open]) {\n  grid-template-columns: minmax(0, 1fr);");
+        css.ShouldContain(".nm-act .match-confirm > form {\n  margin-top: var(--s3);");
+        css.ShouldContain("grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));");
+    }
 
     // ---- the top place
 
