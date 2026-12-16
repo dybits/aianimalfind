@@ -1,0 +1,50 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+@inject INearbyListings Nearby
+
+@* "Other dogs near here" (FEAT-035, D3, US-5): up to 4 Active listings of the same species near the PUBLIC point, in the night style of the matches. The page renders this for
+   everyone but the author (who sees the possible matches instead). Nothing is rendered when there is nothing to show or the call failed: no empty block, no error text.
+   The cards show the public card fields only; the distance is not shown. *@
+@if (_items.Count > 0 && Species is { } species && Location is { } point)
+{
+    <section class="night-case night-near" aria-labelledby="nearby-heading" data-nearby>
+        <div class="near-head">
+            <h2 id="nearby-heading"><Icon Name="near" />@UiText.NearbyHeading(species)</h2>
+            <a href="@SearchListingsRequest.NearbyLink(species, point.Latitude, point.Longitude, NearbyListingsReader.RadiusKm)" data-nearby-browse>@UiText.NearbyBrowseAll<Icon Name="arrow" /></a>
+        </div>
+        <ul class="near-list" data-nearby-list>
+            @foreach (var item in _items)
+            {
+                <ListingCard Item="item" />
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<ListingSummaryWire> _items = [];
+
+    /// <summary>The viewed listing (never part of its own block).</summary>
+    [Parameter, EditorRequired]
+    public Guid ListingId { get; set; }
+
+    [Parameter]
+    public string? Species { get; set; }
+
+    /// <summary>The PUBLIC approximate point (the type cannot carry the exact one).</summary>
+    [Parameter]
+    public ApproximateLocationWire? Location { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Location is null || Species is null)
+        {
+            return;
+        }
+
+        _items = await Nearby.GetAsync(Species, Location, ListingId, HttpContext?.RequestAborted ?? CancellationToken.None);
+    }
+}

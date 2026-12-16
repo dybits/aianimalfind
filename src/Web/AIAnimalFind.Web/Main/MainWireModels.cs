@@ -516,6 +516,12 @@ internal sealed class ListingMatchesWire
 
     /// <summary>The next tier that has a hidden suggestion; null when nothing is hidden.</summary>
     public int? NextTier { get; init; }
+
+    /// <summary>
+    /// The matches the author removed with "Not the same animal" and that are still live and would still be a match (FEAT-035; no <c>contact</c>). <see langword="null"/> from an older Main
+    /// (the field is missing: no list is shown) - an empty list means "none" and shows no list either.
+    /// </summary>
+    public List<MatchCardWire>? DismissedItems { get; init; }
 }
 
 /// <summary>

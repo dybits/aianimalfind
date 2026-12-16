@@ -1,0 +1,21 @@
+@using System.Globalization
+
+@* The percentage ring of the best match (FEAT-035, D7). An inline SVG with presentation attributes only (stroke-dasharray with pathLength="100"), so no style attribute and
+   no script: the content-security-policy stays as it is. The number is clamped to 0-100 and formatted with the invariant culture. One line on purpose: the text content of
+   the element is exactly "98%". *@
+<svg class="nm-ring" viewBox="0 0 104 104" role="img" aria-label="@Label" data-score><circle cx="52" cy="52" r="50" fill="#201c17" /><circle cx="52" cy="52" r="42" fill="none" stroke="#3d372e" stroke-width="9" /><circle cx="52" cy="52" r="42" fill="none" stroke="#f5b81f" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="@Arc 100" transform="rotate(-90 52 52)" /><text x="52" y="61" text-anchor="middle" fill="#fffdf8" font-size="26" font-weight="700">@Text</text></svg>
+
+@code {
+    /// <summary>The score of the match, in percent (anything outside 0-100 is cut to the range).</summary>
+    [Parameter]
+    public int Percent { get; set; }
+
+    /// <summary>The percentage cut to 0-100.</summary>
+    internal static int Clamp(int percent) => Math.Clamp(percent, 0, 100);
+
+    private string Arc => Clamp(Percent).ToString(CultureInfo.InvariantCulture);
+
+    private string Text => Arc + "%";
+
+    private string Label => Auth.UiText.MatchRingLabel(Clamp(Percent));
+}

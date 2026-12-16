@@ -551,6 +551,25 @@ internal static class UiText
     public const string ShowFullDescription = "Show full description";
     public const string ShowLessDescription = "Show less";
     public const string OwnerNoDescriptionHint = "No description yet. Add marks, habits or what the animal was wearing. It helps people recognise it and helps to find matches.";
+    public const string NearbyBrowseAll = "Browse all";
+    /// <summary>"98% match": the accessible name of the percentage ring.</summary>
+    public static string MatchRingLabel(int percent) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{percent}% match");
+
+    public const string YourListingCaption = "Your listing";
+    public const string YourPhotoAlt = "Your photo";
+    public const string PutBack = "Put back";
+
+    /// <summary>"Other dogs near here" / "Other cats near here" / "Other animals near here": the filter is always the exact species.</summary>
+    public static string NearbyHeading(string? species) => species switch
+    {
+        "Dog" => "Other dogs near here",
+        "Cat" => "Other cats near here",
+        _ => "Other animals near here",
+    };
+
+    /// <summary>"Not the same animal (2)": the collapsed list of the matches the author removed.</summary>
+    public static string NotTheSameAnimalCount(int count) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{NotTheSameAnimal} ({count})");
+
     public const string MapNoteExactPlaceNotPublic = "The exact place is not public.";
 
     /// <summary>"Found in this area" / "Lost in this area": the heading of the map note.</summary>

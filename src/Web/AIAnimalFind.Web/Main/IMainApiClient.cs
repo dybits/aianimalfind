@@ -53,6 +53,12 @@ internal interface IMainApiClient
     /// </summary>
     Task<MainResult<ListingPageWire>> SearchListingsAnonymousAsync(SearchListingsRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The same public search for the "other animals near here" block of a listing page (FEAT-035): anonymous like <see cref="SearchListingsAnonymousAsync"/>, with its own
+    /// operation name in the logs and metrics. The caller passes a token with its own short time limit; a cancellation of that token is never counted as a slow Main.
+    /// </summary>
+    Task<MainResult<ListingPageWire>> SearchNearbyAsync(SearchListingsRequest request, CancellationToken cancellationToken);
+
     /// <summary><c>POST /api/listings/{id}/reports</c> with the reason (OffensiveContent, SpamOrScam, WrongOrFake, Other) and an optional comment; success is 201.</summary>
     Task<MainResult<ReportedWire>> ReportListingAsync(Guid id, string reason, string? comment, CancellationToken cancellationToken);
 

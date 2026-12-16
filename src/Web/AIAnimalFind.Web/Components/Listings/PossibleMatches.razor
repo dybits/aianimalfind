@@ -4,18 +4,42 @@
 @inject MainResultNavigation Navigation
 @inject RedirectManager Redirect
 
-@* The "Possible matches" section of the author's own Active listing (FEAT-017): chip matches first, then the analysis state and the AI suggestions.
-   The page renders it for the author only, so nobody else triggers the call. No chip number, exact point or contact is ever in the markup. *@
-<section id="possible-matches" aria-labelledby="possible-matches-heading" data-possible-matches>
-    <h2 id="possible-matches-heading" class="section-title-sm">@UiText.PossibleMatchesHeading</h2>
+@* The "Possible matches" section of the author's own Active listing (FEAT-017), as the night block of FEAT-035: the best match in the top place (the first chip match, otherwise the first
+   AI suggestion that is shown), the others as cards below, then the collapsed list of the matches the author removed. The page renders it for the author only, so nobody else
+   triggers the call. No chip number, exact point or contact is ever in the markup. *@
+<section id="possible-matches" class="night-case night-matches" aria-labelledby="possible-matches-heading" data-possible-matches>
+    <div class="nm-head">
+        <h2 id="possible-matches-heading" tabindex="-1">@UiText.PossibleMatchesHeading</h2>
+        <div aria-live="polite" role="status" data-match-status>
+            @if (_matches is { } counts && (counts.Items is { Count: > 0 } || counts.HiddenCount > 0))
+            {
+                <p data-match-counts>@UiText.ShowingMatches((counts.ChipItems?.Count ?? 0) + (counts.Items?.Count ?? 0), counts.HiddenCount)</p>
+            }
+        </div>
+    </div>
 
-    <div aria-live="polite" role="status" data-match-status>
-        @if (_justDismissed is { } removed)
+    <div aria-live="polite" role="status" data-match-messages>
+        @if (ShowDismissedNotice && _justDismissed is { } removed)
         {
-            <p data-dismissed>@UiText.RemovedFromList</p>
-            <EditForm Model="_formModel" FormName="undo-dismissal" OnSubmit="@(() => UndoAsync(removed))" method="post" novalidate data-submit-once>
-                <SubmitButton Label="@UiText.UndoDismissal" />
-            </EditForm>
+            <div class="nm-undo">
+                @if (DismissedCard is { } gone)
+                {
+                    @if (gone.ThumbnailPhotoId is { } goneThumb)
+                    {
+                        <img src="@ListingPhotoProxyEndpoint.PathOf(gone.ListingId, goneThumb, "thumb")" alt="" />
+                    }
+
+                    <p><strong data-dismissed>@UiText.RemovedFromList</strong><br />@gone.Title, @gone.ScorePercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%</p>
+                }
+                else
+                {
+                    <p data-dismissed>@UiText.RemovedFromList</p>
+                }
+
+                <EditForm Model="_formModel" FormName="undo-dismissal" OnSubmit="@(() => UndoAsync(removed))" method="post" novalidate data-submit-once>
+                    <SubmitButton Label="@UiText.UndoDismissal" />
+                </EditForm>
+            </div>
         }
 
         @if (_confirmedMessage is not null)
@@ -31,11 +55,6 @@
                 <p><a href="@MatchConfirmTexts.RequestLink(receivedRequest)" data-answer-request>@MatchConfirmTexts.AnswerTheirRequest</a></p>
             }
         }
-
-        @if (_matches is { } counts && (counts.Items is { Count: > 0 } || counts.HiddenCount > 0))
-        {
-            <p data-match-counts>@UiText.ShowingMatches((counts.ChipItems?.Count ?? 0) + (counts.Items?.Count ?? 0), counts.HiddenCount)</p>
-        }
     </div>
 
     @if (_matches is null)
@@ -46,27 +65,26 @@
     {
         @if (_matches.ChipItems is { Count: > 0 } chipItems)
         {
-            <ul class="listing-list" data-chip-matches>
-                @foreach (var card in chipItems)
+            <div data-chip-matches>
+                @if (_topIsChip && _top is { } chipTop)
                 {
-                    <MatchCard Card="card">
-                        <Actions>
-                            <MatchContactControls Card="card" OwnTitle="@OwnTitle" FormModel="_formModel" OnConfirm="ConfirmAsync"
-                                                  Errors="@(_failedConfirm == card.ListingId ? _confirmErrors : null)" ReceivedRequestId="@(_failedConfirm == card.ListingId ? _receivedRequest : null)" />
-                            @if (card.Contact?.ConfirmedAt is null)
-                            {
-                                <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
-                                    <SubmitButton Label="@UiText.NotTheSameAnimal" />
-                                </EditForm>
-                            }
-                        </Actions>
-                    </MatchCard>
+                    <BestMatch Card="chipTop" OwnListingId="ListingId" OwnPhotoId="OwnPhotoId" Actions="ActionsOf(chipTop)" />
                 }
-            </ul>
+
+                @if (chipItems.Count > (_topIsChip ? 1 : 0))
+                {
+                    <ul class="nm-rest">
+                        @foreach (var card in chipItems.Skip(_topIsChip ? 1 : 0))
+                        {
+                            <NightMatchCard Card="card" Actions="ActionsOf(card)" />
+                        }
+                    </ul>
+                }
+            </div>
 
             @if (_matches.MoreChipMatches > 0)
             {
-                <p data-more>@UiText.AndMore(_matches.MoreChipMatches)</p>
+                <p class="nm-line" data-more>@UiText.AndMore(_matches.MoreChipMatches)</p>
             }
         }
 
@@ -89,37 +107,64 @@
 
         @if (_matches.Items is { Count: > 0 } items)
         {
-            <h3 data-ai-heading>@UiText.AiSuggestionsHeading</h3>
-            <ul class="listing-list" data-ai-matches>
-                @foreach (var card in items)
+            <h3 class="nm-sub" data-ai-heading>@UiText.AiSuggestionsHeading</h3>
+            <div data-ai-matches>
+                @if (!_topIsChip && _top is { } aiTop)
                 {
-                    <MatchCard Card="card">
-                        <Actions>
-                            <MatchContactControls Card="card" OwnTitle="@OwnTitle" FormModel="_formModel" OnConfirm="ConfirmAsync"
-                                                  Errors="@(_failedConfirm == card.ListingId ? _confirmErrors : null)" ReceivedRequestId="@(_failedConfirm == card.ListingId ? _receivedRequest : null)" />
-                            @if (card.Contact?.ConfirmedAt is null)
-                            {
-                                <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
-                                    <SubmitButton Label="@UiText.NotTheSameAnimal" />
-                                </EditForm>
-                            }
-                        </Actions>
-                    </MatchCard>
+                    <BestMatch Card="aiTop" OwnListingId="ListingId" OwnPhotoId="OwnPhotoId" Actions="ActionsOf(aiTop)" />
                 }
-            </ul>
+
+                @if (items.Count > (_topIsChip ? 0 : 1))
+                {
+                    <ul class="nm-rest">
+                        @foreach (var card in items.Skip(_topIsChip ? 0 : 1))
+                        {
+                            <NightMatchCard Card="card" Actions="ActionsOf(card)" />
+                        }
+                    </ul>
+                }
+            </div>
         }
         else if (_matches.HiddenCount > 0)
         {
-            <p data-no-strong-matches>@UiText.NoStrongMatches</p>
+            <p class="nm-line" data-no-strong-matches>@UiText.NoStrongMatches</p>
         }
         else if (_matches.AnalysisState == "Analysed" && _matches.ChipItems is not { Count: > 0 })
         {
-            <p data-no-matches>@UiText.NoLikelyMatches</p>
+            <div class="nm-empty"><Icon Name="paw" /><p data-no-matches>@UiText.NoLikelyMatches</p></div>
         }
 
         @if (_matches.HiddenCount > 0 && _matches.NextTier is { } nextTier)
         {
             <p><a class="button secondary" href="/listings/@ListingId.ToString("D")?tier=@nextTier#possible-matches" data-show-less-likely>@UiText.ShowLessLikelyMatches(_matches.HiddenCount)</a></p>
+        }
+
+        @if (_matches.DismissedItems is { Count: > 0 } dismissedItems)
+        {
+            @* The matches the author removed: a native details (works without JavaScript); "Put back" is the existing undo, so a forged id is refused by Main (404). *@
+            <details class="nm-out" data-dismissed-list>
+                <summary>@UiText.NotTheSameAnimalCount(dismissedItems.Count)<Icon Name="chev-down" /></summary>
+                <ul>
+                    @foreach (var gone in dismissedItems)
+                    {
+                        <li data-dismissed-item="@gone.ListingId.ToString("D")">
+                            @if (gone.ThumbnailPhotoId is { } thumbnail)
+                            {
+                                <img src="@ListingPhotoProxyEndpoint.PathOf(gone.ListingId, thumbnail, "thumb")" loading="lazy" alt="" />
+                            }
+                            else
+                            {
+                                <span class="no-photo" aria-hidden="true"></span>
+                            }
+
+                            <p><a href="/listings/@gone.ListingId.ToString("D")">@gone.Title</a><br />@gone.ScorePercent.ToString(System.Globalization.CultureInfo.InvariantCulture)%@(UiText.DistanceBandText(gone.DistanceBand) is { } band ? " - " + band : null)</p>
+                            <EditForm Model="_formModel" FormName="@PutBackFormName(gone.ListingId)" OnSubmit="@(() => UndoAsync(gone.ListingId))" method="post" novalidate data-submit-once>
+                                <SubmitButton Label="@UiText.PutBack" />
+                            </EditForm>
+                        </li>
+                    }
+                </ul>
+            </details>
         }
     }
 </section>
@@ -147,6 +192,10 @@
     [Parameter]
     public int Tier { get; set; }
 
+    /// <summary>The first photo of the author's own listing (the left half of the best match); none = the "no photo" placeholder.</summary>
+    [Parameter]
+    public Guid? OwnPhotoId { get; set; }
+
     /// <summary>The title of the author's own listing, shown to the other person with the confirmation (the hint of the consent).</summary>
     [Parameter]
     public string? OwnTitle { get; set; }
@@ -164,6 +213,20 @@
 
     /// <summary>"tier=2&amp;" for the redirects after a dismissal (the reveal state stays), empty for the default list.</summary>
     private string TierQuery => _tier > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"tier={_tier}&") : string.Empty;
+
+    private MatchCardWire? _top;
+    private bool _topIsChip;
+
+    /// <summary>The removed match the notice talks about, when the answer carries the list (an older Main does not).</summary>
+    private MatchCardWire? DismissedCard => _justDismissed is { } id ? _matches?.DismissedItems?.FirstOrDefault(card => card.ListingId == id) : null;
+
+    /// <summary>
+    /// "Removed from the list" shows for the address' <c>dismissed</c> id. When the answer carries the list, the notice is hidden if the id is not in it (it was put back already, or it
+    /// is no longer a live match); when the field is absent it is the plain text of before.
+    /// </summary>
+    private bool ShowDismissedNotice => _justDismissed is not null && (_matches?.DismissedItems is null || DismissedCard is not null);
+
+    private static string PutBackFormName(Guid counterpart) => $"put-back-{counterpart:N}";
 
     private static string DismissFormName(Guid counterpart) => $"dismiss-match-{counterpart:N}";
 
@@ -184,6 +247,7 @@
         if (result.IsSuccess)
         {
             _matches = result.Value;
+            ChooseTop();
             SetConfirmedMessage();
             return;
         }
@@ -195,6 +259,37 @@
 
         // Any other failure (the listing is not Active, an outage): the rest of the page is unaffected; the section says it is unavailable.
         _matches = null;
+    }
+
+    /// <summary>The controls under a card: the confirm control with its consent panel and "Not the same animal" (not offered once the pair is confirmed).</summary>
+    private RenderFragment ActionsOf(MatchCardWire card) => @<text>
+        <MatchContactControls Card="card" OwnTitle="@OwnTitle" FormModel="_formModel" OnConfirm="ConfirmAsync"
+                              Errors="@(_failedConfirm == card.ListingId ? _confirmErrors : null)" ReceivedRequestId="@(_failedConfirm == card.ListingId ? _receivedRequest : null)" />
+        @if (card.Contact?.ConfirmedAt is null)
+        {
+            <EditForm Model="_formModel" FormName="@DismissFormName(card.ListingId)" OnSubmit="@(() => DismissAsync(card.ListingId))" method="post" novalidate data-submit-once>
+                <SubmitButton Label="@UiText.NotTheSameAnimal" />
+            </EditForm>
+        }
+    </text>;
+
+    /// <summary>Picks the top place: the first chip match, otherwise the first AI suggestion that is shown.</summary>
+    private void ChooseTop()
+    {
+        if (_matches?.ChipItems is { Count: > 0 } chips)
+        {
+            _top = chips[0];
+            _topIsChip = true;
+        }
+        else if (_matches?.Items is { Count: > 0 } suggestions)
+        {
+            _top = suggestions[0];
+            _topIsChip = false;
+        }
+        else
+        {
+            _top = null;
+        }
     }
 
     /// <summary>The live-region sentence after the redirect of a confirmation: sent (by the other person's role) or confirmed before (by the date the card carries).</summary>

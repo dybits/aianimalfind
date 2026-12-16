@@ -323,7 +323,7 @@ public sealed class ConfirmMatchCardTests : WebTestContext
 
         var cut = RenderDetails(confirmed: _counterpart.ToString("D"));
 
-        var region = cut.Find("[data-match-status]");
+        var region = cut.Find("[data-match-messages]");
         region.GetAttribute("role").ShouldBe("status");
         region.GetAttribute("aria-live").ShouldBe("polite");
         region.QuerySelector("[data-confirmed-message]")!.TextContent.ShouldBe("Sent. The finder has 7 days to answer.");

@@ -98,6 +98,32 @@ public sealed class FoundationTests : WebTestContext
     }
 
     [Fact]
+    [Trait("AC", "FEAT-035/US-4")]
+    public void SiteCss_NightBlocks_HaveTheWhiteHeading_TheGlow_AndTheCentredControls()
+    {
+        var css = Css();
+
+        Rule(css, ".nm-head h2").ShouldContain("color: var(--on-ink);");
+        Rule(css, ".nm-head h2").ShouldNotContain("marigold");
+        Rule(css, ".near-head h2").ShouldContain("color: var(--on-ink);");
+        Rule(css, ".night-case").ShouldContain("radial-gradient(70rem 36rem at 50% -4rem, rgba(245, 184, 31, .52), transparent 76%), var(--sky-top)");
+        var act = Rule(css, ".nm-act");
+        act.ShouldContain("flex-direction: column;");
+        act.ShouldContain("align-items: center;");
+        act.ShouldContain("width: max-content;");
+        act.ShouldContain("max-width: 100%;");
+        Rule(css, ".nm-chips li").ShouldContain("border-radius: 99px;");
+        Rule(css, ".nm-ring").ShouldContain("width: 104px;");
+    }
+
+    private static string Rule(string css, string selector)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(css, "^" + System.Text.RegularExpressions.Regex.Escape(selector) + @" \{\n(?<body>[^}]*)\}", System.Text.RegularExpressions.RegexOptions.Multiline);
+        match.Success.ShouldBeTrue($"rule {selector} exists");
+        return match.Groups["body"].Value;
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-014/S1")]
     public void MainLayout_StaysTheSheet()
     {

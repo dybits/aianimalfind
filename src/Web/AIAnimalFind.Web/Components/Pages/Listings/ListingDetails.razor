@@ -154,7 +154,12 @@
 
                 @if (_listing.Viewer?.IsAuthor == true && _listing.Status is "Active")
                 {
-                    <PossibleMatches ListingId="_listing.Id" OwnTitle="@_listing.Title" Dismissed="@DismissedFromQuery" Confirmed="@ConfirmedFromQuery" Already="@AlreadyFromQuery" Tier="TierFromQuery" />
+                    <PossibleMatches ListingId="_listing.Id" OwnTitle="@_listing.Title" OwnPhotoId="@(_photos.Count > 0 ? _photos[0].Id : null)" Dismissed="@DismissedFromQuery" Confirmed="@ConfirmedFromQuery" Already="@AlreadyFromQuery" Tier="TierFromQuery" />
+                }
+                else if (_listing.Viewer?.IsAuthor != true && _listing.Status is "Active" && _listing.ApproximateLocation is not null)
+                {
+                    @* Other animals near here (FEAT-035): the author sees the possible matches instead; everyone else, staff included, sees listings around the PUBLIC point. *@
+                    <NearbyListings ListingId="_listing.Id" Species="@_listing.Species" Location="_listing.ApproximateLocation" />
                 }
             </div>
         </div>
