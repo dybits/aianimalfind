@@ -177,7 +177,9 @@ public sealed partial class QaScriptsAndHooksGapTests
     public void TheFonts_AreFilesOfThisSite()
     {
         File.Exists(Wwwroot("fonts", "rubik-400.woff")).ShouldBeTrue();
-        File.Exists(Wwwroot("fonts", "rubik-700.woff")).ShouldBeTrue();
+        File.Exists(Wwwroot("fonts", "rubik-latin-600-normal.woff2")).ShouldBeTrue();
+        File.Exists(Wwwroot("fonts", "rubik-latin-ext-600-normal.woff2")).ShouldBeTrue();
+        File.Exists(Wwwroot("fonts", "rubik-cyrillic-600-normal.woff2")).ShouldBeTrue();
         File.ReadAllText(Wwwroot("css", "site.css")).ShouldNotContain("fonts.googleapis");
         File.ReadAllText(Path.Combine(SourceTree.WebProject, "Components", "App.razor")).ShouldNotContain("fonts.g");
     }

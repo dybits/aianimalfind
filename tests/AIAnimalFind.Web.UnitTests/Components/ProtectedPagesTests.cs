@@ -15,14 +15,16 @@ public sealed class ProtectedPagesTests : WebTestContext
 {
     [Fact]
     [Trait("AC", "FEAT-004/US-6/S1")]
-    public void Account_ShowsTheWelcomeHeadingWithTheEmailAndTheLinkTiles()
+    public void Account_ShowsTheWelcomeHeadingWithTheEmailInTheCardAndLinksInsteadOfTiles()
     {
         var cut = Render<Account>(p => p.AddCascadingValue(State(User("anna.k@example.com"))));
 
         cut.FindAll("h1").Count.ShouldBe(1);
-        cut.Find("h1").TextContent.ShouldBe("Welcome, anna.k@example.com");
+        cut.Find("h1").TextContent.ShouldBe("Welcome");
+        cut.Find(".ac-tag [data-account-email]").TextContent.ShouldBe("anna.k@example.com");
         cut.Markup.ShouldNotContain("coming soon");
-        cut.FindAll("ul.link-tiles a").Select(a => a.GetAttribute("href")).ShouldBe(["/listings/new", "/my/listings", "/my/contact-requests", "/account/email-verification"]);
+        cut.FindAll("ul.link-tiles").ShouldBeEmpty();
+        cut.FindAll(".ac-tag a").Select(a => a.GetAttribute("href")).ShouldBe(["/account/email-verification", "/my/listings", "/my/contact-requests", "/listings/new"]);
     }
 
     [Fact]
@@ -33,14 +35,17 @@ public sealed class ProtectedPagesTests : WebTestContext
         var cut = Render<Account>(p => p.AddCascadingValue(State(User("<img src=x onerror=alert(1)>@e.com"))));
 
         cut.FindAll("img").ShouldBeEmpty();
-        cut.Find("h1").TextContent.ShouldBe("Welcome, <img src=x onerror=alert(1)>@e.com");
+        cut.Find("[data-account-email]").TextContent.ShouldBe("<img src=x onerror=alert(1)>@e.com");
     }
 
     [Fact]
     [Trait("AC", "FEAT-004/US-6/S1")]
     public void Account_WithoutAuthenticationState_RendersAnEmptyWelcomeNotACrash()
     {
-        Render<Account>().Find("h1").TextContent.Trim().ShouldBe("Welcome,");
+        var cut = Render<Account>();
+
+        cut.Find("h1").TextContent.Trim().ShouldBe("Welcome");
+        cut.Find("[data-account-email]").TextContent.ShouldBeEmpty();
     }
 
     [Fact]

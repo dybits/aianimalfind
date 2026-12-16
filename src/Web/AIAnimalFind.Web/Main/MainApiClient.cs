@@ -46,6 +46,9 @@ internal sealed partial class MainApiClient(
     internal const string CreateOperation = "create-listing";
     internal const string GetListingOperation = "get-listing";
     internal const string MyListingsOperation = "my-listings";
+    internal const string AccountListingsOperation = "account-listings";
+    internal const string AccountRequestsOperation = "account-contact-requests";
+    internal const string AccountPreferencesOperation = "account-email-preferences";
     internal const string SearchOperation = "search-listings";
     internal const string RecentOperation = "recent-listings";
     internal const string NearbyOperation = "nearby-listings";
@@ -243,6 +246,12 @@ internal sealed partial class MainApiClient(
         return await SendAsync<MyListingsWire>(message, MyListingsOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken);
     }
 
+    public async Task<MainResult<MyListingsWire>> GetMyListingsForAccountAsync(CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/my/listings?page=1&pageSize=50");
+        return await SendAsync<MyListingsWire>(message, AccountListingsOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, mode: ColdMode.Read);
+    }
+
     public async Task<MainResult<ContactEligibilityWire>> GetContactEligibilityAsync(Guid listingId, CancellationToken cancellationToken)
     {
         var message = new HttpRequestMessage(HttpMethod.Get, $"api/listings/{listingId:D}/contact-eligibility");
@@ -265,6 +274,18 @@ internal sealed partial class MainApiClient(
         return await SendAsync<ContactRequestPageWire>(message, ContactListOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
     }
 
+    public async Task<MainResult<ContactRequestPageWire>> GetReceivedRequestsForAccountAsync(CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/my/contact-requests?box=received&page=1");
+        return await SendAsync<ContactRequestPageWire>(message, AccountRequestsOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes, mode: ColdMode.Read);
+    }
+
+    public async Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesForAccountAsync(CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "api/my/email-preferences");
+        return await SendAsync<EmailPreferencesWire>(message, AccountPreferencesOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes, mode: ColdMode.Read);
+    }
+
     public async Task<MainResult<EmailPreferencesWire>> GetEmailPreferencesAsync(CancellationToken cancellationToken)
     {
         var message = new HttpRequestMessage(HttpMethod.Get, "api/my/email-preferences");
@@ -280,7 +301,7 @@ internal sealed partial class MainApiClient(
     public async Task<MainResult<ContactSummaryWire>> GetContactSummaryAsync(CancellationToken cancellationToken)
     {
         var message = new HttpRequestMessage(HttpMethod.Get, "api/my/contact-requests/summary");
-        return await SendAsync<ContactSummaryWire>(message, ContactSummaryOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes);
+        return await SendAsync<ContactSummaryWire>(message, ContactSummaryOperation, options.Value.Timeout, HttpStatusCode.OK, requireToken: true, cancellationToken, MaxContactResponseBytes, mode: ColdMode.Read);
     }
 
     public async Task<MainResult<ContactRequestDetailWire>> GetContactRequestAsync(Guid id, CancellationToken cancellationToken)
@@ -447,7 +468,7 @@ internal sealed partial class MainApiClient(
         }
 
         return mode == ColdMode.Read
-            ? await ReadAsync<T>(request, operation, timeout, successStatus, maxResponseBytes, anonymous, cancellationToken)
+            ? await ReadAsync<T>(request, operation, timeout, successStatus, requireToken, maxResponseBytes, anonymous, cancellationToken)
             : await WriteAsync<T>(request, factory!, operation, successStatus, requireToken, maxResponseBytes, anonymous, cancellationToken);
     }
 
@@ -457,6 +478,7 @@ internal sealed partial class MainApiClient(
         string operation,
         TimeSpan timeout,
         HttpStatusCode successStatus,
+        bool requireToken,
         long maxResponseBytes,
         bool anonymous,
         CancellationToken cancellationToken)
@@ -477,7 +499,7 @@ internal sealed partial class MainApiClient(
 
             var warm = state == ColdStartState.Ready;
             using var budget = TimedToken.Create(cold.Time, warm ? timeout : cold.Options.NoticeAfter, cancellationToken);
-            var (result, _) = await AttemptAsync<T>(request, operation, successStatus, requireToken: false, maxResponseBytes, anonymous, budget.Token, cancellationToken);
+            var (result, _) = await AttemptAsync<T>(request, operation, successStatus, requireToken, maxResponseBytes, anonymous, budget.Token, cancellationToken);
             if (result.IsSuccess)
             {
                 cold.Gate.MarkReady();

@@ -94,6 +94,20 @@ public sealed class ContactBadgeTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-038/US-1")]
+    public async Task SleepingMain_GivesNoNumber_IsNotStored_AndTheNextPageAsksAgain()
+    {
+        _main.Setup(m => m.GetContactSummaryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactSummaryWire>.Failed(MainFailure.Unavailable(MainUnavailableReason.Waking)));
+
+        (await _badge.GetReceivedOpenAsync(Person(), Cancel)).ShouldBeNull();
+        _cache.Count.ShouldBe(0);
+        Summary(4);
+        (await _badge.GetReceivedOpenAsync(Person(), Cancel)).ShouldBe(4);
+
+        VerifyCalls(Times.Exactly(2));
+    }
+
+    [Fact]
     public async Task Invalidate_MakesTheNextPageAskAgain()
     {
         Summary(2);

@@ -259,7 +259,9 @@ public sealed class FoundationTests : WebTestContext
     [Theory]
     [Trait("AC", "FEAT-014/S1")]
     [InlineData("fonts", "rubik-400.woff")]
-    [InlineData("fonts", "rubik-700.woff")]
+    [InlineData("fonts", "rubik-latin-600-normal.woff2")]
+    [InlineData("fonts", "rubik-latin-ext-600-normal.woff2")]
+    [InlineData("fonts", "rubik-cyrillic-600-normal.woff2")]
     [InlineData("fonts", "OFL.txt")]
     [InlineData("img", "board.svg")]
     [InlineData("img", "city-houses.svg")]
@@ -299,7 +301,9 @@ public sealed class FoundationTests : WebTestContext
         var css = Css();
 
         css.ShouldContain("url(\"../fonts/rubik-400.woff\")");
-        css.ShouldContain("url(\"../fonts/rubik-700.woff\")");
+        css.ShouldContain("url(\"../fonts/rubik-latin-600-normal.woff2\")");
+        css.ShouldContain("url(\"../fonts/rubik-latin-ext-600-normal.woff2\")");
+        css.ShouldContain("url(\"../fonts/rubik-cyrillic-600-normal.woff2\")");
         css.ShouldContain("[hidden] {\n  display: none !important;");
         css.ShouldNotContain("prefers-color-scheme");
         css.ShouldNotContain("@import");

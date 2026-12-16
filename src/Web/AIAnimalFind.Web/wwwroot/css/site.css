@@ -13,12 +13,34 @@
   src: url("../fonts/rubik-400.woff") format("woff");
 }
 
+/* The bold file is the Rubik 600 cut on purpose (FEAT-038): the old 700 file closed the gap under the dot of the letter "i" at some sizes, so that "Vilnius" read
+   like "Vllnius". The faces are declared as weight 700 so every rule of the sheet that asks for bold stays as it is. One file per script (@fontsource/rubik 5.3.1,
+   OFL-1.1); a page loads only the ones its letters need. */
 @font-face {
   font-family: "Rubik";
   font-weight: 700;
   font-style: normal;
   font-display: swap;
-  src: url("../fonts/rubik-700.woff") format("woff");
+  src: url("../fonts/rubik-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Rubik";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/rubik-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Rubik";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/rubik-cyrillic-600-normal.woff2") format("woff2");
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
 }
 
 :root {
@@ -4226,6 +4248,7 @@ html:has(.night-home)::view-transition-new(night-houses) {
   align-content: start;
 }
 
+/* The account pages (FEAT-038) use .note and .tape as their sheets; their own rules are prefixed ac- at the end of this file. */
 .note {
   position: relative;
   min-width: 0;
@@ -5538,7 +5561,7 @@ html.lightbox-open {
 }
 
 /* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.
-   The my-page, my-empty and tape rules are also used by the contact request and Privacy pages (FEAT-037). */
+   The my-page, my-empty and tape rules are also used by the contact request and Privacy pages (FEAT-037) and by the account pages (FEAT-038). */
 .my-page {
   padding-top: var(--s5);
   padding-bottom: var(--s7);
@@ -6208,5 +6231,438 @@ html.lightbox-open {
 
   body:has(.pv-page) .pv-chev {
     display: none;
+  }
+}
+
+/* FEAT-038: the account page and the delete page. New rules only, all prefixed ac-. The tag card stands on the left from 60em, the sheets on the right; below,
+   the card is on top. Columns start at the top (align-items: start); icons are centred by a grid box around them, never by display on the svg. */
+.ac-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s6);
+  align-items: start;
+}
+
+.ac-tag {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-width: 0;
+  max-width: 32rem;
+  justify-self: center;
+  padding: 58px var(--s5) var(--s5);
+  border-radius: 160px 160px var(--r-lg) var(--r-lg);
+  background: radial-gradient(120% 90% at 50% 0, color-mix(in srgb, var(--marigold) 45%, var(--ink)) 0, color-mix(in srgb, var(--marigold) 18%, var(--ink)) 45%, var(--ink) 82%);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-poster);
+  text-align: center;
+}
+
+.ac-tag h1 {
+  margin: 0;
+  color: var(--on-ink);
+  font-size: var(--t-xl);
+}
+
+.ac-tag a:focus-visible {
+  outline-color: var(--focus-on-ink);
+}
+
+.ac-hole {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border-radius: 50%;
+  background: var(--board);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .55), 0 0 0 4px var(--marigold);
+}
+
+.ac-paw {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-top: var(--s2);
+  border-radius: 50%;
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.ac-paw .i {
+  width: 44px;
+  height: 44px;
+}
+
+.ac-email {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ac-status {
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+  min-height: 44px;
+  padding: var(--s1) var(--s3);
+  border-radius: 99px;
+  font-size: var(--t-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ac-status .i {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ac-status-ok {
+  background: var(--ok-surface);
+  color: var(--ok);
+}
+
+.ac-status-no {
+  background: var(--danger-surface);
+  color: var(--danger-text);
+}
+
+.ac-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  margin: var(--s2) 0;
+  border-block: 1px solid rgba(255, 253, 248, .18);
+}
+
+.ac-numbers > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  min-width: 0;
+  padding: var(--s3) 0;
+}
+
+.ac-numbers > div + div {
+  border-left: 1px solid rgba(255, 253, 248, .18);
+}
+
+.ac-numbers dt {
+  margin: 0;
+}
+
+.ac-numbers dt a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--s2);
+  color: var(--on-ink);
+  font-size: var(--t-sm);
+}
+
+.ac-numbers dd {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ac-tag .button {
+  width: 100%;
+}
+
+.ac-right {
+  display: grid;
+  gap: var(--s6);
+  align-items: start;
+  justify-items: start;
+  min-width: 0;
+}
+
+.ac-sheet {
+  width: 100%;
+}
+
+/* .note h2 is more specific than .ac-gap alone, so the heading keeps its larger gap above only with both classes. */
+.note h2.ac-gap {
+  margin: var(--s6) 0 var(--s3);
+}
+
+.ac-sheet .hint + .button {
+  margin-top: var(--s4);
+}
+
+.ac-calm {
+  margin: 0 0 var(--s4);
+  color: var(--muted);
+}
+
+.ac-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ac-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: var(--s2) var(--s3);
+  align-items: center;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.ac-row strong {
+  font-size: var(--t-md);
+}
+
+.ac-row p {
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+}
+
+.ac-hot {
+  margin: 0 calc(var(--s3) * -1) var(--s2);
+  padding-inline: var(--s3);
+  border-top: 0;
+  border-radius: var(--r-md);
+  background: var(--marigold-soft);
+}
+
+.ac-ci,
+.ac-thumb {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+}
+
+.ac-ci {
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--marigold);
+}
+
+.ac-ci .i {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.ac-thumb {
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+}
+
+.ac-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ac-nophoto {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+}
+
+.ac-nophoto .i {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.ac-act {
+  grid-column: 2;
+  justify-self: start;
+  min-width: 9.5rem;
+  padding-inline: var(--s3);
+}
+
+.ac-all {
+  display: inline-flex;
+  gap: var(--s2);
+  align-items: center;
+  min-height: 44px;
+  margin-top: var(--s2);
+  font-weight: 700;
+}
+
+.ac-all .i {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ac-delete-link {
+  margin: 0;
+}
+
+.ac-delete-link a {
+  gap: var(--s2);
+  color: var(--danger-text);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.ac-delete-link .i {
+  width: 17px;
+  height: 17px;
+}
+
+@media (min-width: 36em) {
+  .ac-row {
+    grid-template-columns: 64px minmax(0, 1fr) 9.5rem;
+    gap: var(--s3) var(--s4);
+  }
+
+  .ac-ci,
+  .ac-thumb {
+    width: 64px;
+    height: 64px;
+  }
+
+  .ac-ci .i {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .ac-act {
+    grid-column: auto;
+    justify-self: start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ac-sheet {
+    padding-inline: var(--s6);
+  }
+}
+
+@media (min-width: 60em) {
+  .ac-desk {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .ac-tag {
+    max-width: none;
+    justify-self: start;
+  }
+}
+
+/* The card stays in view only when the window is high enough to show all of it with its button. */
+@media (min-width: 60em) and (min-height: 44rem) {
+  .ac-tag {
+    position: sticky;
+    top: 28px;
+  }
+}
+
+/* The delete page: one sheet. "What will be deleted" and "What is kept" stand side by side from 48em and one below the other under it; both columns
+   start at the top. The cancel link of the proof row loses the general left margin only here. */
+.ac-delete {
+  max-width: 60rem;
+  margin-top: var(--s4);
+}
+
+.ac-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+  margin-bottom: var(--s5);
+}
+
+.ac-lists ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ac-lists li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: start;
+  padding: var(--s2) 0;
+  line-height: 1.45;
+}
+
+.ac-lists li .i {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.ac-kept li .i {
+  color: var(--ok);
+}
+
+.ac-delete form {
+  padding-top: var(--s5);
+  border-top: 1px dashed var(--line);
+}
+
+.ac-delete .form-actions [data-cancel] {
+  margin-left: 0;
+}
+
+@media (min-width: 48em) {
+  .ac-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s5) var(--s7);
+  }
+}
+
+/* The match e-mail switch is drawn only when the browser keeps its colours; with forced colours and in print the normal box stays. The knob is on the
+   left when the switch is off and on the right when it is on, so the state does not rest on colour. */
+@media screen and (forced-colors: none) {
+  .ac-sheet .field.checkbox-field input {
+    appearance: none;
+    position: relative;
+    width: 52px;
+    height: 30px;
+    margin-top: 7px;
+    border: 2px solid var(--ink);
+    border-radius: 99px;
+    background: var(--card);
+    cursor: pointer;
+    transition: background-color .15s;
+  }
+
+  .ac-sheet .field.checkbox-field input::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ink);
+    transition: transform .15s;
+  }
+
+  .ac-sheet .field.checkbox-field input:checked {
+    background: var(--marigold);
+  }
+
+  .ac-sheet .field.checkbox-field input:checked::after {
+    transform: translateX(22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-sheet .field.checkbox-field input,
+  .ac-sheet .field.checkbox-field input::after {
+    transition: none;
   }
 }

@@ -61,6 +61,34 @@ public sealed class EmailVerificationPagesTests : WebTestContext
         cut.FindAll("[aria-hidden=true]:not(svg.i)").ShouldBeEmpty("only the decorative mail icon is hidden from assistive technology");
     }
 
+    [Theory]
+    [InlineData("/account")]
+    [InlineData("/Account")]
+    [InlineData("/ACCOUNT/")]
+    [InlineData("/account?saved=match-emails")]
+    [InlineData("/account#top")]
+    [Trait("AC", "FEAT-038/US-1")]
+    public void Banner_OnTheAccountPageItself_IsHidden(string path)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+
+        Render<UnverifiedBanner>(p => p.AddCascadingValue(State(User()))).FindAll("[data-unverified-banner]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("/account/delete")]
+    [InlineData("/account/email-verification")]
+    [InlineData("/accounts")]
+    [InlineData("/my/listings")]
+    [InlineData("/")]
+    [Trait("AC", "FEAT-038/US-1")]
+    public void Banner_OnEveryOtherPage_IsStillShown(string path)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+
+        Render<UnverifiedBanner>(p => p.AddCascadingValue(State(User()))).FindAll("[data-unverified-banner]").Count.ShouldBe(1);
+    }
+
     [Fact]
     [Trait("AC", "FEAT-013/US-4/S5")]
     public void Banner_VerifiedUser_SeesNothing()

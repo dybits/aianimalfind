@@ -1,3 +1,5 @@
+using AIAnimalFind.Web.Main;
+
 namespace AIAnimalFind.Web.Auth;
 
 /// <summary>
@@ -424,9 +426,57 @@ internal static class UiText
     public static string UsersTotal(int total) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{total} {(total == 1 ? "user" : "users")}");
 
+    // The account page (FEAT-038). Texts of the tag card and of the first sheet; the numbers are counted from the lists Web reads (AccountOverview).
+    public const string AccountWelcome = "Welcome";
+    public const string AccountWelcomeBack = "Welcome back";
+    public const string AccountEmailVerified = "E-mail verified";
+    public const string AccountEmailNotVerified = "E-mail not verified";
+    public const string AccountOnBoard = "On the board";
+    public const string AccountToAnswer = "To answer";
+    public const string AccountNotAvailable = "not available";
+    public const string AccountNewListing = "New listing";
+    public const string AccountFirstSteps = "First steps";
+    public const string AccountWaitingForYou = "Waiting for you";
+    public const string AccountYourListings = "Your listings";
+    public const string AccountNothingWaiting = "Nothing is waiting for you right now. Look-alikes found by our AI are on the page of each listing.";
+    public const string AccountNoActiveListings = "You have no active listings.";
+    public const string AccountVerifyTitle = "Verify your e-mail";
+    public const string AccountVerifyText = "Then you can publish listings and contact other users.";
+    public const string AccountVerifyAction = "Verify";
+    public const string AccountLostTitle = "Lost a pet?";
+    public const string AccountLostText = "Put up a poster with a photo. We look for matches.";
+    public const string AccountFoundTitle = "Found a pet?";
+    public const string AccountFoundText = "Show where you saw it. The owner may be looking.";
+    public const string AccountStart = "Start";
+    public const string AccountOpen = "Open";
+    public const string AccountAllListings = "All my listings";
+    public const string AccountSeeMatch = "See the match";
+    public const string AccountSeeListings = "See my listings";
+    public const string AccountAnswer = "Answer";
+    public const string AccountMatchesUnknownTitle = "New possible matches";
+    public const string AccountRequestsOpenList = "Open the list to see the dates.";
+
+    /// <summary>"1 possible match" or "n possible matches".</summary>
+    public static string AccountMatchesTitle(int count) =>
+        count == 1 ? "1 possible match" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} possible matches");
+
+    /// <summary>The title, or the title and the number of the other listings that have a new match.</summary>
+    public static string AccountMatchesWho(string? title, int listings) =>
+        listings <= 1 ? title ?? string.Empty : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{title} and {listings - 1} other {(listings == 2 ? "listing" : "listings")}");
+
+    /// <summary>"1 contact request", "n contact requests", or "n+ contact requests" when the page cannot prove the number.</summary>
+    public static string AccountRequestsTitle(AccountCount count) =>
+        count is { Count: 1, IsComplete: true } ? "1 contact request"
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count.Count}{(count.IsComplete ? string.Empty : "+")} contact requests");
+
+    /// <summary>A number of the tag card: "n", or "n+" when the page cannot prove the number.</summary>
+    public static string AccountNumber(AccountCount count) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count.Count}{(count.IsComplete ? string.Empty : "+")}");
+
     // Delete my account (FEAT-010). The wording of the story (US-1, US-3, US-4) and the architecture; none of it comes from Auth.
     public const string AccountDeleteLink = "Delete my account";
     public const string AccountDeleteHeading = "Delete my account";
+    public const string AccountDeleteBack = "Back to your account";
     public const string AccountDeleteWarning = "This is permanent. It cannot be undone and nobody can restore your account.";
     public const string AccountDeleteWhatIsDeleted = "What will be deleted";
     public const string AccountDeleteWhatIsKept = "What is kept";

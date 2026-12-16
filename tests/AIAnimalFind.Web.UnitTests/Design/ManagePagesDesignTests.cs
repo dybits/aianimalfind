@@ -25,6 +25,10 @@ public sealed class ManagePagesDesignTests : WebTestContext
     public ManagePagesDesignTests()
     {
         _main.Setup(m => m.GetEmailPreferencesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
+        _main.Setup(m => m.GetEmailPreferencesForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<EmailPreferencesWire>.Success(new EmailPreferencesWire()));
+        _main.Setup(m => m.GetMyListingsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(new MyListingsWire { Items = [] }));
+        _main.Setup(m => m.GetContactRequestsAsync("received", 1, It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
@@ -53,19 +57,21 @@ public sealed class ManagePagesDesignTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-014/S11")]
-    public void Account_ReplacesTheComingSoonLineWithFourTiles_AndTheDeleteLinkComesAfterThem()
+    public void Account_ShowsTheTagCardAndLinks_AndTheDeleteLinkComesLast()
     {
         var cut = Render<Account>(p => p.AddCascadingValue(State(User("a-very-long-address-that-must-wrap@example-long-domain.example.com"))));
 
         cut.FindAll("h1").Count.ShouldBe(1);
-        var tiles = cut.FindAll("ul.link-tiles li a");
-        tiles.Select(a => a.TextContent).ShouldBe(["New listing", "My listings", "Contact requests", "E-mail verification"]);
-        tiles.Select(a => a.GetAttribute("href")).ShouldBe(["/listings/new", "/my/listings", "/my/contact-requests", "/account/email-verification"]);
+        cut.FindAll("ul.link-tiles").ShouldBeEmpty();
+        var card = cut.FindAll(".ac-tag a");
+        card.Select(a => a.GetAttribute("href")).ShouldBe(["/account/email-verification", "/my/listings", "/my/contact-requests", "/listings/new"]);
+        card.Select(a => a.TextContent.Trim()).ShouldBe(["E-mail not verified", "On the board", "To answer", "New listing"]);
         var delete = cut.Find("a.danger-link[data-delete-account]");
         delete.GetAttribute("href").ShouldBe("/account/delete");
-        // FEAT-025 puts the match e-mail section between the tiles and the destructive link: the delete link stays the last thing on the page.
-        cut.Find("ul.link-tiles").NextElementSibling!.HasAttribute("data-match-emails").ShouldBeTrue();
+        // The card comes first, then the sheets; the match e-mail sheet is followed only by the destructive link, which stays the last thing on the page.
+        cut.Find(".ac-desk").FirstElementChild!.ClassList.ShouldContain("ac-tag");
         cut.Find("section[data-match-emails]").NextElementSibling!.QuerySelector("a")!.ClassList.ShouldContain("danger-link");
+        cut.Find(".ac-right").LastElementChild!.QuerySelector("a")!.HasAttribute("data-delete-account").ShouldBeTrue();
         Css().ShouldContain(".page > h1 {\n  overflow-wrap: anywhere;");
     }
 

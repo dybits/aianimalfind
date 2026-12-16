@@ -30,6 +30,8 @@ public sealed class MatchEmailsWebTests : WebTestContext
         Services.AddSingleton(_main.Object);
         Services.AddSingleton<RedirectManager>();
         Services.AddSingleton<MainResultNavigation>();
+        _main.Setup(m => m.GetMyListingsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<MyListingsWire>.Success(new MyListingsWire { Items = [] }));
+        _main.Setup(m => m.GetReceivedRequestsForAccountAsync(It.IsAny<CancellationToken>())).ReturnsAsync(MainResult<ContactRequestPageWire>.Success(new ContactRequestPageWire { Items = [] }));
         _http.RequestServices = new ServiceCollection().AddSingleton(_authentication.Object).BuildServiceProvider();
         _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "3f2c1a5e-7a0b-4c53-9f38-5f6c7a1d2b10"), new Claim("sid", "sid-1"), new Claim(SessionCookie.EmailClaim, "anna.k@example.com")], SessionCookie.Scheme));
     }
@@ -42,7 +44,11 @@ public sealed class MatchEmailsWebTests : WebTestContext
     private static MainResult<EmailPreferencesWire> Fails(int? status = null, MainUnavailableReason? reason = null) =>
         MainResult<EmailPreferencesWire>.Failed(new MainFailure(status, null, MainFailure.NoFieldErrors, null, "00-abc", reason));
 
-    private void GetReturns(MainResult<EmailPreferencesWire> result) => _main.Setup(m => m.GetEmailPreferencesAsync(Any)).ReturnsAsync(result);
+    private void GetReturns(MainResult<EmailPreferencesWire> result)
+    {
+        _main.Setup(m => m.GetEmailPreferencesAsync(Any)).ReturnsAsync(result);
+        _main.Setup(m => m.GetEmailPreferencesForAccountAsync(Any)).ReturnsAsync(result);
+    }
 
     private void SetReturns(MainResult<EmailPreferencesWire> result) => _main.Setup(m => m.SetEmailPreferencesAsync(It.IsAny<bool>(), Any)).ReturnsAsync(result);
 
@@ -106,7 +112,8 @@ public sealed class MatchEmailsWebTests : WebTestContext
         cut.FindAll("section[data-match-emails] form").ShouldBeEmpty();
         cut.Find("h1").TextContent.ShouldStartWith("Welcome");
         cut.Find("a[data-delete-account]").ShouldNotBeNull();
-        cut.FindAll("ul.link-tiles li a").Count.ShouldBe(4);
+        cut.FindAll("[data-listings-unavailable], [data-requests-unavailable]").ShouldBeEmpty();
+        cut.FindAll(".ac-tag a").Count.ShouldBe(4);
     }
 
     [Theory]
