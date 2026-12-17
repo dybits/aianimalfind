@@ -363,3 +363,59 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+CREATE TABLE [auth].[EmailSendLog] (
+    [Id] uniqueidentifier NOT NULL,
+    [SentAt] datetimeoffset NOT NULL,
+    CONSTRAINT [PK_EmailSendLog] PRIMARY KEY ([Id])
+);
+GO
+
+CREATE INDEX [IX_EmailSendLog_SentAt] ON [auth].[EmailSendLog] ([SentAt]);
+GO
+
+INSERT INTO [auth].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+VALUES (N'20261124220407_AddEmailSendLog', N'10.0.16');
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+ALTER TABLE [auth].[Users] ADD [RemovalDueAt] datetimeoffset NULL;
+GO
+
+ALTER TABLE [auth].[Users] ADD [RemovalKept] bit NOT NULL DEFAULT CAST(0 AS bit);
+GO
+
+ALTER TABLE [auth].[UserErasures] ADD [Origin] tinyint NOT NULL DEFAULT CAST(0 AS tinyint);
+GO
+
+CREATE TABLE [auth].[UnverifiedRemovalState] (
+    [Id] tinyint NOT NULL,
+    [LastRunAt] datetimeoffset NULL,
+    [NextRunAt] datetimeoffset NULL,
+    CONSTRAINT [PK_UnverifiedRemovalState] PRIMARY KEY ([Id]),
+    CONSTRAINT [CK_UnverifiedRemovalState_Singleton] CHECK ([Id] = 1)
+);
+GO
+
+IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'LastRunAt', N'NextRunAt') AND [object_id] = OBJECT_ID(N'[auth].[UnverifiedRemovalState]'))
+    SET IDENTITY_INSERT [auth].[UnverifiedRemovalState] ON;
+INSERT INTO [auth].[UnverifiedRemovalState] ([Id], [LastRunAt], [NextRunAt])
+VALUES (CAST(1 AS tinyint), NULL, NULL);
+IF EXISTS (SELECT * FROM [sys].[identity_columns] WHERE [name] IN (N'Id', N'LastRunAt', N'NextRunAt') AND [object_id] = OBJECT_ID(N'[auth].[UnverifiedRemovalState]'))
+    SET IDENTITY_INSERT [auth].[UnverifiedRemovalState] OFF;
+GO
+
+INSERT INTO [auth].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+VALUES (N'20261217185451_AddUnverifiedRemoval', N'10.0.16');
+GO
+
+COMMIT;
+GO
+

@@ -69,7 +69,7 @@ internal sealed class EfEmailVerificationStore(AuthDbContext db) : IEmailVerific
         db.Users
             .FromSql($"SELECT * FROM [auth].[Users] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {userId}")
             .AsNoTracking()
-            .Select(user => new VerificationAccount(user.Email, user.EmailConfirmed));
+            .Select(user => new VerificationAccount(user.Email, user.EmailConfirmed, user.RemovalDueAt));
 
     /// <summary>The link row with an update lock, found by the hash of its token.</summary>
     internal IQueryable<VerificationLink> LockedLink(byte[] tokenHash) =>

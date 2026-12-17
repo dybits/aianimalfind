@@ -62,6 +62,8 @@ erDiagram
         nvarchar PasswordHash
         bit GoogleEmailAuthoritative
         datetimeoffset CreatedAt
+        datetimeoffset RemovalDueAt
+        bit RemovalKept
     }
     Roles {
         uniqueidentifier Id PK
@@ -105,6 +107,12 @@ erDiagram
         uniqueidentifier UserId PK
         datetimeoffset RequestedAt
         datetimeoffset MainErasedAt
+        tinyint Origin
+    }
+    UnverifiedRemovalState {
+        tinyint Id PK
+        datetimeoffset LastRunAt
+        datetimeoffset NextRunAt
     }
     DeletionConfirmations {
         uniqueidentifier UserId PK, FK
@@ -115,6 +123,7 @@ erDiagram
 
 `UserErasures` has no relationship to `Users` on purpose: its row is written when the user row is deleted.
 `GoogleSignInRedemptions` stands alone: it is a ledger of used sign-in nonces.
+`UnverifiedRemovalState` stands alone: it is the single row that claims the daily removal run (FEAT-040).
 
 ### Database `main`
 
@@ -353,6 +362,8 @@ Accounts (ASP.NET Core Identity user). One row per registered person.
 | LockoutEnabled | bit | no |  | 1 when lockout applies to the account. |
 | AccessFailedCount | int | no |  | Failed sign-ins in a row; the account locks after too many (5 by default). |
 | GoogleEmailAuthoritative | bit | no |  | 1 when Google confirmed that it owns the e-mail domain. Required before a staff role can be granted. Default 0. |
+| RemovalDueAt | datetimeoffset(7) | yes |  | FEAT-040: the moment from which a password account whose e-mail is never verified may be removed (registration time + period). Stored, never recomputed, never moved earlier; NULL means "never removed". |
+| RemovalKept | bit | no |  | FEAT-040: 1 when Main holds a listing or a contact request of the account, so the removal rule never applies. Set by the system, for good. Default 0. |
 
 Primary key: `PK_Users` (Id).
 
@@ -524,6 +535,7 @@ Account deletions: one row per deleted account, pending until the Main database 
 | Attempts | int | no |  | How many times the erasure call to Main was tried. |
 | NextAttemptAt | datetimeoffset(7) | yes |  | When to try again; NULL once done. |
 | LastFailure | tinyint | yes |  | Last failure kind: 1 Timeout, 2 Unreachable, 3 HTTP status, 4 Refused. |
+| Origin | tinyint | no |  | FEAT-040: why the account is gone: 0 deleted by the person, 1 e-mail never verified. No personal data. Default 0. |
 
 Primary key: `PK_UserErasures` (UserId).
 
@@ -534,6 +546,24 @@ Indexes:
 Check constraints:
 
 - `CK_UserErasures_Done`: An erasure is either done or has a next attempt, never both.
+
+### auth.UnverifiedRemovalState
+
+FEAT-040 (ADR-0043): exactly one row. The removal worker locks it to claim a run, so there is at most one run in 20 hours however many replicas run. No personal data, no foreign key, no index.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| Id | tinyint | no | PK | Always 1. |
+| LastRunAt | datetimeoffset(7) | yes |  | When the last claimed run started; NULL before the first run. |
+| NextRunAt | datetimeoffset(7) | yes |  | The earliest time of the next run; NULL means it may run now. |
+
+Primary key: `PK_UnverifiedRemovalState` (Id).
+
+Check constraints:
+
+- `CK_UnverifiedRemovalState_Singleton`: `[Id] = 1`, so the table never holds a second row.
+
+`auth.vw_UserDirectory` is unchanged: it does not select the new columns.
 
 ### auth.DeletionConfirmations
 

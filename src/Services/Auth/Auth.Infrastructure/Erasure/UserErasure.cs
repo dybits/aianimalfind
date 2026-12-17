@@ -16,6 +16,16 @@ public enum DeliveryFailureKind : byte
     Refused = 4,
 }
 
+/// <summary>Why the account was erased (FEAT-040). Stored as a tinyint; says nothing about the person.</summary>
+public enum ErasureOrigin : byte
+{
+    /// <summary>The person deleted the account ("Delete my account").</summary>
+    ByPerson = 0,
+
+    /// <summary>The e-mail address was never verified within the period (ADR-0043).</summary>
+    Unverified = 1,
+}
+
 /// <summary>
 /// The durable record of one account erasure (FEAT-010, ADR-0021). It is written in the same transaction that deletes the user
 /// and it outlives the user: the primary key is the former user id, <b>deliberately without a foreign key to <c>Users</c></b>.
@@ -42,11 +52,15 @@ public sealed class UserErasure
     /// <summary>The kind of the last failure; <see langword="null"/> when no attempt failed yet.</summary>
     public DeliveryFailureKind? LastFailure { get; set; }
 
+    /// <summary>Why the account is gone (FEAT-040): by the person or because its e-mail address was never verified.</summary>
+    public ErasureOrigin Origin { get; set; }
+
     /// <summary>A new pending row: due immediately, because the inline call happens right after the commit.</summary>
-    public static UserErasure Pending(Guid userId, DateTimeOffset now) => new()
+    public static UserErasure Pending(Guid userId, DateTimeOffset now, ErasureOrigin origin = ErasureOrigin.ByPerson) => new()
     {
         UserId = userId,
         RequestedAt = now,
         NextAttemptAt = now,
+        Origin = origin,
     };
 }

@@ -140,7 +140,7 @@ public sealed class AuthorizationMatrixTests : IAsyncLifetime
     public async Task Me_AnyCaller_SeesOnlyTheirOwnAccount()
     {
         using var identity = TestIdentity.Create();
-        var handler = new MeHandler(identity.UserManager);
+        var handler = new MeHandler(identity.UserManager, TestRemoval.Off());
         var accounts = new Dictionary<string, AppUser>
         {
             ["user"] = await identity.AddUserAsync("anna.k@example.com", "Sunny-Meadow-42"),

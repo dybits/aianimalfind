@@ -529,7 +529,7 @@ paths:
       tags:
         - Auth
       summary: Get my account
-      description: 'Returns the account of the caller: id, email, roles, registration date and whether the email address is verified (emailVerified). The account is identified by the access token only; there is no way to ask for another user. A missing, malformed, expired or wrongly signed token, or a token whose account no longer exists, returns 401 with a WWW-Authenticate: Bearer header. The response is sent with Cache-Control: no-store.'
+      description: 'Returns the account of the caller: id, email, roles, registration date and whether the email address is verified (emailVerified), and, for an unverified password account only, the moment after which the account is deleted when the address is still not verified (accountRemovalDueAt, otherwise null). The account is identified by the access token only; there is no way to ask for another user. A missing, malformed, expired or wrongly signed token, or a token whose account no longer exists, returns 401 with a WWW-Authenticate: Bearer header. The response is sent with Cache-Control: no-store.'
       operationId: GetMe
       responses:
         '200':
@@ -548,6 +548,7 @@ paths:
                       - User
                     createdAt: '2026-10-04T12:00:00+00:00'
                     emailVerified: true
+                    accountRemovalDueAt: null
         '401':
           description: Unauthorized
           headers:
@@ -1995,6 +1996,11 @@ components:
         emailVerified:
           type: boolean
           description: '`true` when the e-mail address is verified (link followed, or proven by Google); contact requests need it.'
+        accountRemovalDueAt:
+          type: string
+          description: 'The moment after which this account is deleted when its e-mail address is still not verified (UTC). Only the caller''s own moment, only for a password account without a staff role and without a Google login; `null` otherwise, and always when the automatic removal is switched off.'
+          format: date-time
+          nullable: true
       description: The caller's own account. It never contains a password hash, lockout data or the security stamp.
     ProblemDetails:
       type: object

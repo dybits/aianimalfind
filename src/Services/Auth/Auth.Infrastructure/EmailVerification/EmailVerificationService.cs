@@ -4,6 +4,7 @@ using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Email;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.UnverifiedRemoval;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ internal sealed class EmailVerificationService(
     IOptions<EmailVerificationOptions> options,
     IOptions<EmailSenderOptions> emailOptions,
     UserManager<AppUser> users,
+    IOptions<UnverifiedRemovalOptions> removal,
     TimeProvider time,
     AuthAudit audit,
     ILogger<EmailVerificationService> logger) : IEmailVerificationService
@@ -55,6 +57,7 @@ internal sealed class EmailVerificationService(
 
         EmailVerificationIssueResult? refused = null;
         string? address = null;
+        DateTimeOffset? removalDueAt = null;
         string? token = null;
         Guid messageId = Guid.Empty;
         var budgetTaken = false;
@@ -134,6 +137,7 @@ internal sealed class EmailVerificationService(
 
                 token = tokens.Generate();
                 address = account.Email;
+                removalDueAt = account.RemovalDueAt;
                 messageId = await store.IssueAsync(
                     userId,
                     EmailVerificationTokenHasher.HashToken(token),
@@ -151,7 +155,7 @@ internal sealed class EmailVerificationService(
             return refused;
         }
 
-        var outcome = await SendAsync(userId, messageId, address!, token!, settings, cancellationToken);
+        var outcome = await SendAsync(userId, messageId, address!, token!, settings, removalDueAt, cancellationToken);
         audit.EmailVerificationIssued(userId, origin, outcome);
 
         return new EmailVerificationIssueResult(outcome == EmailVerificationIssueOutcome.Sent ? EmailVerificationIssueStatus.Sent : EmailVerificationIssueStatus.NotSent);
@@ -275,12 +279,15 @@ internal sealed class EmailVerificationService(
 
     /// <summary>Sends the mail after the commit. The caller's cancellation propagates; everything else becomes an outcome code.</summary>
     private async Task<EmailVerificationIssueOutcome> SendAsync(
-        Guid userId, Guid messageId, string address, string token, EmailVerificationOptions settings, CancellationToken cancellationToken)
+        Guid userId, Guid messageId, string address, string token, EmailVerificationOptions settings, DateTimeOffset? removalDueAt, CancellationToken cancellationToken)
     {
         EmailMessage message;
         try
         {
-            message = EmailVerificationTemplate.Render(messageId, address, emailOptions.Value.WebBaseUrl ?? string.Empty, token, settings.LinkLifetime);
+            // FEAT-040: the stored moment only when the removal is not switched off. Sending a mail never changes the moment.
+            var told = removal.Value.Mode == UnverifiedRemovalMode.Off ? null : removalDueAt;
+            message = EmailVerificationTemplate.Render(
+                messageId, address, emailOptions.Value.WebBaseUrl ?? string.Empty, token, settings.LinkLifetime, told, told is null ? null : time.GetUtcNow());
         }
         catch (ArgumentException)
         {

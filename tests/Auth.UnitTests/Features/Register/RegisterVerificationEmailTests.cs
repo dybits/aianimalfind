@@ -27,7 +27,7 @@ public sealed class RegisterVerificationEmailTests : IDisposable
     {
         _identity = TestIdentity.Create(loggerFactory: _audit.LoggerFactory);
         _handler = new RegisterHandler(
-            _identity.UserManager, _identity.Transactions, _constraints.Object, new FakeTimeProvider(DateTimeOffset.UtcNow), _audit.Audit, new FakeLogger<RegisterHandler>(), _verification.Object);
+            _identity.UserManager, _identity.Transactions, _constraints.Object, new FakeTimeProvider(DateTimeOffset.UtcNow), _audit.Audit, new FakeLogger<RegisterHandler>(), _verification.Object, TestRemoval.Off());
     }
 
     public void Dispose()
@@ -173,7 +173,7 @@ public sealed class RegisterVerificationEmailTests : IDisposable
     {
         var anna = await _identity.AddUserAsync("anna.k@example.com", Password);
         anna.EmailConfirmed = confirmed;
-        var me = new MeHandler(_identity.UserManager);
+        var me = new MeHandler(_identity.UserManager, TestRemoval.Off());
 
         var result = await me.HandleAsync(TestPrincipals.Authenticated(anna.Id, anna.Email!, "User"), Ct);
 

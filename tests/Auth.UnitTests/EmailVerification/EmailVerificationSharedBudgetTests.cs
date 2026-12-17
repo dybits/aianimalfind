@@ -56,7 +56,7 @@ public sealed class EmailVerificationSharedBudgetTests : IDisposable
 
     private EmailVerificationService Service() => new(
         _store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _sendBudget, _sendLog, _backlog, Options.Create(_options),
-        Options.Create(_emailOptions), _identity.UserManager, _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
+        Options.Create(_emailOptions), _identity.UserManager, TestRemoval.Off(), _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
     private void History(int inDay, DateTimeOffset? oldestInDay = null, int inHour = 0) =>
         _store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))

@@ -30,7 +30,7 @@ public sealed class RegisterHandlerTests : IDisposable
         _verification.Setup(v => v.IssueAsync(It.IsAny<Guid>(), EmailVerificationOrigin.Registration, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EmailVerificationIssueResult(EmailVerificationIssueStatus.Sent));
         _identity = TestIdentity.Create(loggerFactory: _audit.LoggerFactory);
-        _handler = new RegisterHandler(_identity.UserManager, _identity.Transactions, _constraints.Object, new FakeTimeProvider(_now), _audit.Audit, _logger, _verification.Object);
+        _handler = new RegisterHandler(_identity.UserManager, _identity.Transactions, _constraints.Object, new FakeTimeProvider(_now), _audit.Audit, _logger, _verification.Object, TestRemoval.Off());
     }
 
     public void Dispose()

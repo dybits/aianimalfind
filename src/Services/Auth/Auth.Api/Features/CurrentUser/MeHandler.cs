@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Auth.Infrastructure.Identity;
+using Auth.Infrastructure.UnverifiedRemoval;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace Auth.Api.Features.CurrentUser;
 
@@ -11,7 +13,7 @@ namespace Auth.Api.Features.CurrentUser;
 /// there is no id parameter, so no caller can read another user's account. A token whose subject no longer exists is
 /// answered with a bearer challenge (<c>401</c>).
 /// </summary>
-internal sealed class MeHandler(UserManager<AppUser> userManager)
+internal sealed class MeHandler(UserManager<AppUser> userManager, IOptions<UnverifiedRemovalOptions> removal)
 {
     public async Task<Results<Ok<MeResponse>, ChallengeHttpResult>> HandleAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
@@ -30,7 +32,22 @@ internal sealed class MeHandler(UserManager<AppUser> userManager)
         }
 
         var roles = await userManager.GetRolesAsync(user);
-        return TypedResults.Ok(new MeResponse(user.Id, user.Email ?? string.Empty, [.. roles], user.CreatedAt, user.EmailConfirmed));
+        return TypedResults.Ok(new MeResponse(user.Id, user.Email ?? string.Empty, [.. roles], user.CreatedAt, user.EmailConfirmed, await RemovalDueAtAsync(user, roles)));
+    }
+
+    /// <summary>
+    /// FEAT-040: the stored moment, only when the account is under the rule (the same rule the worker uses) and the removal is not switched off.
+    /// Never another person's moment: the user is the caller's own row.
+    /// </summary>
+    private async Task<DateTimeOffset?> RemovalDueAtAsync(AppUser user, IList<string> roles)
+    {
+        if (removal.Value.Mode == UnverifiedRemovalMode.Off || user.RemovalDueAt is null || user.EmailConfirmed)
+        {
+            return null;
+        }
+
+        var logins = await userManager.GetLoginsAsync(user);
+        return UnverifiedRemovalRule.IsCandidate(user, logins.Count, roles) ? user.RemovalDueAt : null;
     }
 
     private static ChallengeHttpResult Challenge() =>

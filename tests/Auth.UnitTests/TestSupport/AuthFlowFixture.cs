@@ -65,15 +65,16 @@ internal sealed class AuthFlowFixture : IDisposable
             Options.Create(new EmailVerificationOptions()),
             Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),
             Identity.UserManager,
+            TestRemoval.Off(),
             Time,
             Audit.Audit,
             Audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
-        Register = new RegisterHandler(Identity.UserManager, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Time, Audit.Audit, NullLogger<RegisterHandler>.Instance, Verification);
+        Register = new RegisterHandler(Identity.UserManager, Identity.Transactions, Mock.Of<IUniqueConstraintDetector>(), Time, Audit.Audit, NullLogger<RegisterHandler>.Instance, Verification, TestRemoval.Off());
         Login = new LoginHandler(Identity.UserManager, Identity.Attempts, Identity.Detacher, new DummyPasswordHash(Identity.PasswordHasher), issuer, refreshService, Audit.Audit, Time, Options.Create(new LoginOptions { MinResponseDuration = TimeSpan.Zero }), NullLogger<LoginHandler>.Instance);
         Refresh = new RefreshHandler(refreshService, issuer, Identity.UserManager, Audit.Audit);
         Logout = new LogoutHandler(refreshService);
-        Me = new MeHandler(Identity.UserManager);
+        Me = new MeHandler(Identity.UserManager, TestRemoval.Off());
 
         // Google sign-in over the same fake database, clock and audit log: the real validator (fake keys), account service and handler.
         GoogleKeys = new FakeGoogleSigningKeySource();

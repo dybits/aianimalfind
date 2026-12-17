@@ -1,7 +1,7 @@
 namespace Auth.Infrastructure.EmailVerification;
 
-/// <summary>The account facts the issue decision needs. The address is personal data: never log it.</summary>
-internal sealed record VerificationAccount(string? Email, bool EmailConfirmed);
+/// <summary>The account facts the issue decision needs (and the stored removal moment of FEAT-040, which a mail only tells and never changes). The address is personal data: never log it.</summary>
+internal sealed record VerificationAccount(string? Email, bool EmailConfirmed, DateTimeOffset? RemovalDueAt = null);
 
 /// <summary>What the user's token rows say about recent issues (cooldown, hourly cap).</summary>
 /// <param name="LastIssuedAt">The newest <c>IssuedAt</c> of any row, or <see langword="null"/>.</param>

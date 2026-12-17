@@ -88,6 +88,24 @@ public sealed class HistoricMigrationTests
     }
 
     [Fact]
+    [Trait("AC", "FEAT-040/US-1/S7")]
+    public void AddUnverifiedRemoval_IsExpandOnly_NoSqlNoDataUpdate()
+    {
+        var migration = _catalog.GetMigrations("auth").Single(m => m.Id.EndsWith("_AddUnverifiedRemoval", StringComparison.Ordinal));
+
+        var verdict = MigrationClassifier.Classify(migration.UpOperations);
+
+        verdict.IsDestructive.ShouldBeFalse(string.Join("; ", verdict.Reasons));
+        verdict.Reasons.ShouldBeEmpty();
+        migration.UpOperations.Select(operation => operation.GetType().Name).Order().ShouldBe(
+            ["AddColumnOperation", "AddColumnOperation", "AddColumnOperation", "CreateTableOperation", "InsertDataOperation"]);
+        migration.UpOperations.ShouldNotContain(operation => operation is Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation);
+        migration.UpOperations.ShouldNotContain(operation => operation is Microsoft.EntityFrameworkCore.Migrations.Operations.UpdateDataOperation);
+        migration.UpOperations.ShouldNotContain(operation => operation is Microsoft.EntityFrameworkCore.Migrations.Operations.DropColumnOperation);
+        migration.UpOperations.ShouldNotContain(operation => operation is Microsoft.EntityFrameworkCore.Migrations.Operations.AlterColumnOperation);
+    }
+
+    [Fact]
     [Trait("AC", "FEAT-028/US-1/S3")]
     public void Classify_DropListingReportsListingForeignKey_IsDestructive_AndNeedsSchemaApproval()
     {

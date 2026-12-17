@@ -52,6 +52,7 @@ public sealed class EmailVerificationQaEdgeTests : IDisposable
         Options.Create(new EmailVerificationOptions()),
         Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),
         _identity.UserManager,
+        TestRemoval.Off(),
         _time,
         _audit.Audit,
         _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
