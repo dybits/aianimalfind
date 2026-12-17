@@ -20,8 +20,9 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(user => user.GoogleEmailAuthoritative).IsRequired();
 
         // FEAT-040: the stored moment of the automatic removal (null = never removed) and the "Main protects this account" mark.
-        builder.Property(user => user.RemovalDueAt);
-        builder.Property(user => user.RemovalKept).IsRequired().HasDefaultValue(false);
+        // Only the removal worker, registration and the guarded SQL write them: Identity's UpdateAsync must never write stale values back (SEC-F40-02).
+        builder.Property(user => user.RemovalDueAt).Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
+        builder.Property(user => user.RemovalKept).IsRequired().HasDefaultValue(false).Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
 
         // Replaces Identity's non-unique index: closes the duplicate-registration race at database level.
         builder.HasIndex(user => user.NormalizedEmail)

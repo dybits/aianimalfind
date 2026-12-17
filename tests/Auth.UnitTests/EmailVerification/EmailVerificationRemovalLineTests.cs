@@ -67,7 +67,20 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
         _audit.Audit,
         _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
-    private void Account(DateTimeOffset? moment) =>
+    private async Task Account(DateTimeOffset? moment, string role = "User", bool google = false, bool kept = false)
+    {
+        var user = new Auth.Infrastructure.Identity.AppUser { Id = _user, UserName = "a@example.test", Email = "a@example.test", RemovalKept = kept };
+        (await _identity.UserManager.CreateAsync(user, "Sunny-Meadow-42")).Succeeded.ShouldBeTrue();
+        (await _identity.UserManager.AddToRoleAsync(user, role)).Succeeded.ShouldBeTrue();
+        if (google)
+        {
+            _identity.Store.SeedLogin(user, "Google", "g-1");
+        }
+
+        AccountRow(moment);
+    }
+
+    private void AccountRow(DateTimeOffset? moment) =>
         _store.Setup(s => s.LockAccountAsync(_user, It.IsAny<CancellationToken>())).ReturnsAsync(new VerificationAccount(Address, false, moment));
 
     [Theory]
@@ -76,7 +89,7 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
     [InlineData(UnverifiedRemovalMode.Remove)]
     public async Task TheMail_TellsTheStoredMoment_InTextAndHtml(UnverifiedRemovalMode mode)
     {
-        Account(_due);
+        await Account(_due);
 
         await Service(mode).IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
 
@@ -90,7 +103,7 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
     [Trait("AC", "FEAT-040/US-4/S2")]
     public async Task APastMoment_SaysTheAccountIsDue()
     {
-        Account(_start - TimeSpan.FromHours(2));
+        await Account(_start - TimeSpan.FromHours(2));
 
         await Service(UnverifiedRemovalMode.Remove).IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
 
@@ -103,7 +116,7 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
     [Trait("AC", "FEAT-040/US-4/S2")]
     public async Task NoMoment_GivesNoLine()
     {
-        Account(null);
+        await Account(null);
 
         await Service(UnverifiedRemovalMode.Remove).IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
 
@@ -117,7 +130,7 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
     [Trait("AC", "FEAT-040/US-4/S2")]
     public async Task WhenTheRemovalIsOff_TheMailHasNoLine_EvenWithAMoment()
     {
-        Account(_due);
+        await Account(_due);
 
         await Service(UnverifiedRemovalMode.Off).IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
 
@@ -130,7 +143,7 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
     [Trait("AC", "FEAT-040/US-1/S4")]
     public async Task AResend_ChangesNoMoment_TheStoreHasNoWayToAndTheStrictMockSawNothingElse()
     {
-        Account(_due);
+        await Account(_due);
         _store.Setup(s => s.GetHistoryAsync(_user, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new VerificationHistory(null, 0, null));
 
@@ -142,6 +155,23 @@ public sealed class EmailVerificationRemovalLineTests : IDisposable
             .ShouldNotContain(parameter => parameter.Name!.Contains("removal", StringComparison.OrdinalIgnoreCase));
         _store.Verify(s => s.LockAccountAsync(_user, It.IsAny<CancellationToken>()), Times.Once);
         _store.Verify(s => s.IssueAsync(_user, It.IsAny<byte[]>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-040/US-4/S2")]
+    [InlineData("Moderator", false, false)]
+    [InlineData("Admin", false, false)]
+    [InlineData("User", true, false)]
+    [InlineData("User", false, true)]
+    public async Task ANonCandidate_GetsNoLine_SameRuleAsMe(string role, bool google, bool kept)
+    {
+        await Account(_due, role, google, kept);
+
+        await Service(UnverifiedRemovalMode.Remove).IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
+
+        var message = _sent.ShouldHaveSingleItem();
+        message.Text.ShouldNotContain("deleted");
+        message.Html!.ShouldNotContain("deleted");
     }
 
     [Fact]

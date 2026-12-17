@@ -57,7 +57,7 @@ public sealed class UnverifiedRemovalSqlTextTests
     public void TheOnlyOtherWritesToTheMoment_ClearIt()
     {
         Store("ClearStaffMomentsSql").ShouldContain("SET [u].[RemovalDueAt] = NULL");
-        Store("ClearStaffMomentsSql").ShouldContain("[r].[Name] <> @userRole");
+        Store("ClearStaffMomentsSql").ShouldContain("([r].[Name] IS NULL OR [r].[Name] <> @userRole)");
         Store("MarkKeptSql").ShouldBe("UPDATE [auth].[Users] SET [RemovalKept] = 1, [RemovalDueAt] = NULL WHERE [Id] = @id");
     }
 
@@ -100,7 +100,7 @@ public sealed class UnverifiedRemovalSqlTextTests
         sql.ShouldContain("[u].[PasswordHash] IS NOT NULL");
         sql.ShouldContain("[u].[RemovalKept] = 0");
         sql.ShouldContain("[auth].[UserLogins]");
-        sql.ShouldContain("[r].[Name] <> @userRole");
+        sql.ShouldContain("([r].[Name] IS NULL OR [r].[Name] <> @userRole)");
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public sealed class UnverifiedRemovalSqlTextTests
         sql.ShouldContain("[PasswordHash] IS NOT NULL");
         sql.ShouldContain("[RemovalDueAt] IS NOT NULL AND [RemovalDueAt] <= @now");
         sql.ShouldContain("NOT EXISTS (SELECT 1 FROM [auth].[UserLogins]");
-        sql.ShouldContain("[r].[Name] <> @userRole");
+        sql.ShouldContain("([r].[Name] IS NULL OR [r].[Name] <> @userRole)");
         sql.Split("DELETE", StringSplitOptions.None).Length.ShouldBe(2, "exactly one DELETE statement, no second one");
     }
 

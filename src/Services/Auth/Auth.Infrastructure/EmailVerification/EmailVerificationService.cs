@@ -277,6 +277,28 @@ internal sealed class EmailVerificationService(
         }
     }
 
+    private async Task<bool> IsCandidateAsync(Guid userId)
+    {
+        try
+        {
+            var user = await users.FindByIdAsync(userId.ToString("D"));
+            if (user is null)
+            {
+                return false;
+            }
+
+            var roles = await users.GetRolesAsync(user);
+            var logins = await users.GetLoginsAsync(user);
+            return UnverifiedRemovalRule.IsCandidate(user, logins.Count, roles);
+        }
+#pragma warning disable CA1031 // By design: a failing lookup only means no removal line in the mail.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return false;
+        }
+    }
+
     /// <summary>Sends the mail after the commit. The caller's cancellation propagates; everything else becomes an outcome code.</summary>
     private async Task<EmailVerificationIssueOutcome> SendAsync(
         Guid userId, Guid messageId, string address, string token, EmailVerificationOptions settings, DateTimeOffset? removalDueAt, CancellationToken cancellationToken)
@@ -285,7 +307,8 @@ internal sealed class EmailVerificationService(
         try
         {
             // FEAT-040: the stored moment only when the removal is not switched off. Sending a mail never changes the moment.
-            var told = removal.Value.Mode == UnverifiedRemovalMode.Off ? null : removalDueAt;
+            // And only for an account under the same rule as `me` (no staff, kept, Google or confirmed account): any doubt means no line.
+            var told = removal.Value.Mode == UnverifiedRemovalMode.Off || removalDueAt is null || !await IsCandidateAsync(userId) ? null : removalDueAt;
             message = EmailVerificationTemplate.Render(
                 messageId, address, emailOptions.Value.WebBaseUrl ?? string.Empty, token, settings.LinkLifetime, told, told is null ? null : time.GetUtcNow());
         }

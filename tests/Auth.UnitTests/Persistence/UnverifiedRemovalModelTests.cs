@@ -86,4 +86,26 @@ public sealed class UnverifiedRemovalModelTests : IDisposable
         seed[nameof(UnverifiedRemovalState.LastRunAt)].ShouldBeNull();
         seed[nameof(UnverifiedRemovalState.NextRunAt)].ShouldBeNull();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-040/US-1/S5")]
+    public void RemovalColumns_AreNeverWrittenBackByAnUpdate()
+    {
+        var user = DesignModel.FindEntityType(typeof(AppUser))!;
+
+        user.FindProperty(nameof(AppUser.RemovalDueAt))!.GetAfterSaveBehavior().ShouldBe(PropertySaveBehavior.Ignore);
+        user.FindProperty(nameof(AppUser.RemovalKept))!.GetAfterSaveBehavior().ShouldBe(PropertySaveBehavior.Ignore);
+        user.FindProperty(nameof(AppUser.EmailConfirmed))!.GetAfterSaveBehavior().ShouldBe(PropertySaveBehavior.Save);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-040/US-6/S1")]
+    public void TheRemovalCheckClient_LogsOnlyWarningsAndAbove_SoNoUrlWithAnIdIsWritten()
+    {
+        var file = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Services", "Auth", "Auth.Api", "appsettings.json"));
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+
+        document.RootElement.GetProperty("Logging").GetProperty("LogLevel").GetProperty("System.Net.Http.HttpClient.IMainRemovalCheck").GetString().ShouldBe("Warning");
+        document.RootElement.GetProperty("Logging").GetProperty("LogLevel").GetProperty("Default").GetString().ShouldBe("Information");
+    }
 }

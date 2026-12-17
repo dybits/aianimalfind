@@ -27,7 +27,7 @@ internal sealed class EfUnverifiedRemovalStore(AuthDbContext db) : IUnverifiedRe
     internal const string ClearStaffMomentsSql =
         "UPDATE [u] SET [u].[RemovalDueAt] = NULL FROM [auth].[Users] AS [u] WHERE [u].[RemovalDueAt] IS NOT NULL " +
         "AND EXISTS (SELECT 1 FROM [auth].[UserRoles] AS [ur] INNER JOIN [auth].[Roles] AS [r] ON [r].[Id] = [ur].[RoleId] " +
-        "WHERE [ur].[UserId] = [u].[Id] AND [r].[Name] <> @userRole)";
+        "WHERE [ur].[UserId] = [u].[Id] AND ([r].[Name] IS NULL OR [r].[Name] <> @userRole))";
 
     /// <summary>Sets a moment only where none exists and the account is not kept: it can never move an existing moment.</summary>
     internal const string SetMomentSql =
@@ -40,7 +40,7 @@ internal sealed class EfUnverifiedRemovalStore(AuthDbContext db) : IUnverifiedRe
         "[u].[EmailConfirmed] = 0 AND [u].[PasswordHash] IS NOT NULL AND [u].[RemovalKept] = 0 " +
         "AND NOT EXISTS (SELECT 1 FROM [auth].[UserLogins] AS [l] WHERE [l].[UserId] = [u].[Id]) " +
         "AND NOT EXISTS (SELECT 1 FROM [auth].[UserRoles] AS [ur] INNER JOIN [auth].[Roles] AS [r] ON [r].[Id] = [ur].[RoleId] " +
-        "WHERE [ur].[UserId] = [u].[Id] AND [r].[Name] <> @userRole)";
+        "WHERE [ur].[UserId] = [u].[Id] AND ([r].[Name] IS NULL OR [r].[Name] <> @userRole))";
 
     internal const string ListWithoutMomentSql =
         "SELECT TOP (@take) [u].[Id] AS [Value] FROM [auth].[Users] AS [u] WHERE " + CandidateFilter +

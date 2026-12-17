@@ -43,7 +43,7 @@ internal sealed class EfAccountErasureStore(
         "AND [RemovalDueAt] IS NOT NULL AND [RemovalDueAt] <= @now " +
         "AND NOT EXISTS (SELECT 1 FROM [auth].[UserLogins] AS [l] WHERE [l].[UserId] = @id) " +
         "AND NOT EXISTS (SELECT 1 FROM [auth].[UserRoles] AS [ur] INNER JOIN [auth].[Roles] AS [r] ON [r].[Id] = [ur].[RoleId] " +
-        "WHERE [ur].[UserId] = @id AND [r].[Name] <> @userRole)";
+        "WHERE [ur].[UserId] = @id AND ([r].[Name] IS NULL OR [r].[Name] <> @userRole))";
 
     public async Task<RemovalRow?> LoadForRemovalAsync(Guid userId, CancellationToken cancellationToken)
     {
