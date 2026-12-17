@@ -100,7 +100,6 @@ public sealed class PosterLayoutTests : WebTestContext
         var word = cut.Find(".lp-word [data-kind-text]");
         word.GetAttribute("data-lost").ShouldBe("LOST");
         word.GetAttribute("data-found").ShouldBe("FOUND");
-        word.GetAttribute("data-none").ShouldBe("New listing");
         word.TextContent.ShouldBe("FOUND");
         var heading = cut.Find("h1 > .visually-hidden[data-kind-text]");
         heading.GetAttribute("data-lost").ShouldBe("I lost a pet");
@@ -132,7 +131,7 @@ public sealed class PosterLayoutTests : WebTestContext
         css.ShouldContain("::view-transition-new(night-sky):only-child {\n  animation: none;");
         css.ShouldNotContain("url(");
         css.ShouldNotContain("@import");
-        css.ShouldNotContain("!important");
+        System.Text.RegularExpressions.Regex.Count(css, "!important").ShouldBe(1, "one forced rule: it shows the found-only block over [hidden] when the radio says Found and there is no script");
         css.ShouldContain("isolation: isolate;");
         css.ShouldContain("max(45%, calc(100% - 640px))");
     }

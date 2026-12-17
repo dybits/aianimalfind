@@ -532,7 +532,8 @@ public sealed class ListingPagesTests : WebTestContext
 
         cut.FindAll("h1").Count.ShouldBe(1);
         cut.Find("h1 .visually-hidden").TextContent.ShouldBe(heading);
-        cut.Find("#type option[selected]").GetAttribute("value").ShouldBe(selected);
+        cut.FindAll("input[name='Input.Type']:checked").Select(radio => radio.GetAttribute("value") ?? string.Empty).SingleOrDefault().ShouldBe(selected == string.Empty ? null : selected);
+        cut.FindAll("select#type, select#species").ShouldBeEmpty("the type and the species are radio buttons, not a list");
     }
 
     [Fact]
@@ -614,7 +615,7 @@ public sealed class ListingPagesTests : WebTestContext
 
         cut.Find("#type-error").TextContent.ShouldContain(UiText.TypeRequired);
         cut.Find("#type").GetAttribute("aria-invalid").ShouldBe("true");
-        cut.Find("#type").HasAttribute("autofocus").ShouldBeTrue();
+        cut.Find("#type-lost").HasAttribute("autofocus").ShouldBeTrue();
         cut.Find("#listing-errors").TextContent.ShouldContain(UiText.CorrectMarkedFields);
         _main.Verify(m => m.CreateListingAsync(It.IsAny<NewListingRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }

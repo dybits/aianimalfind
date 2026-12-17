@@ -429,37 +429,3 @@ function fillTodayDates() {
 }
 
 fillTodayDates();
-
-// Found-only questions (US-4): the sighting checkbox and "Where is the animal now" belong to a Found listing, and the place question
-// goes away while "sighting" is ticked. The server renders the same state and enforces the rules; this only keeps the page in step.
-function syncFoundBlocks() {
-  const foundBlock = document.querySelector('[data-found-only]');
-  if (!foundBlock) {
-    return;
-  }
-
-  const type = document.getElementById('type');
-  const sighting = document.getElementById('sightingOnly');
-  const whereNow = foundBlock.querySelector('[data-where-now]');
-  const update = () => {
-    if (type) {
-      foundBlock.hidden = type.value === 'Lost';
-    }
-
-    if (whereNow && sighting) {
-      whereNow.hidden = sighting.checked;
-    }
-  };
-
-  if (type) {
-    type.addEventListener('change', update);
-  }
-
-  if (sighting) {
-    sighting.addEventListener('change', update);
-  }
-
-  update();
-}
-
-syncFoundBlocks();

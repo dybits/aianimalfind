@@ -18,7 +18,7 @@ namespace AIAnimalFind.Web.UnitTests.Design;
 public sealed class ListingFormDesignTests : WebTestContext
 {
     private static readonly string[] _pageOrder =
-        ["photos", "type", "species", "occurredOn", "description", "breed", "collar", "chipNumber", "placeQuery", "latitude", "radiusMetres", "areaText", "sightingOnly", "whereNowName"];
+        ["type-lost", "photos", "species-dog", "occurredOn", "description", "breed", "collar", "chipNumber", "placeQuery", "latitude", "radiusMetres", "areaText", "sightingOnly", "whereNowName"];
 
     private readonly Mock<IMainApiClient> _main = new();
     private readonly DefaultHttpContext _http = new() { User = VerifiedUser() };
@@ -38,45 +38,59 @@ public sealed class ListingFormDesignTests : WebTestContext
         return Render<NewListing>(p => p.AddCascadingValue(_http));
     }
 
-    private IRenderedComponent<ListingFormFields> RenderFields(ListingFormInput input, ListingFormErrors? errors = null, bool fromLink = false, bool editing = false) =>
-        Render<ListingFormFields>(p => p.Add(f => f.Input, input).Add(f => f.Errors, errors ?? ListingFormErrors.None).Add(f => f.TypeFromLink, fromLink).Add(f => f.Editing, editing));
+    private IRenderedComponent<ListingFormFields> RenderFields(ListingFormInput input, ListingFormErrors? errors = null, bool editing = false) =>
+        Render<ListingFormFields>(p => p.Add(f => f.Input, input).Add(f => f.Errors, errors ?? ListingFormErrors.None).Add(f => f.Editing, editing));
+
+    private IRenderedComponent<TypeSwitch> RenderSwitch(ListingFormInput input, ListingFormErrors? errors = null, string? focus = null) =>
+        Render<TypeSwitch>(p => p.Add(f => f.Input, input).Add(f => f.Errors, errors ?? ListingFormErrors.None).Add(f => f.FocusField, focus));
 
     private static ListingFormErrors ErrorOn(string field) => new(new Dictionary<string, string[]> { [field] = ["Something is wrong."] }, []);
 
     [Theory]
-    [Trait("AC", "FEAT-014/S8")]
-    [InlineData("/listings/new?type=lost", "Posting a lost pet", "Lost")]
-    [InlineData("/listings/new?type=found", "Posting a found pet", "Found")]
-    public void Type_FromTheLink_IsFoldedIntoADisclosure_AndTheSelectStaysForThePost(string uri, string summary, string selected)
+    [Trait("AC", "FEAT-039/US-1")]
+    [InlineData("/listings/new?type=lost", "type-lost")]
+    [InlineData("/listings/new?type=found", "type-found")]
+    public void Type_FromTheLink_IsTheSwitchWithTheChoiceChecked_AndNothingIsFoldedAway(string uri, string checkedId)
     {
         var cut = RenderNew(uri);
 
-        var disclosure = cut.Find("details.type-change");
-        disclosure.HasAttribute("open").ShouldBeFalse();
-        disclosure.QuerySelector("summary")!.TextContent.ShouldBe(summary);
-        disclosure.QuerySelector("select#type[name='Input.Type'] option[selected]")!.GetAttribute("value").ShouldBe(selected);
+        cut.FindAll("details.type-change").ShouldBeEmpty();
+        cut.FindAll("select").Select(select => select.Id).ShouldNotContain("type");
+        cut.FindAll("input[name='Input.Type']:checked").Select(radio => radio.Id).ShouldBe([checkedId]);
+        var group = cut.Find("fieldset#type");
+        group.GetAttribute("role").ShouldBe("radiogroup");
+        group.QuerySelector("legend")!.ClassList.ShouldContain("visually-hidden");
     }
 
     [Theory]
-    [Trait("AC", "FEAT-014/S8")]
+    [Trait("AC", "FEAT-039/US-1")]
     [InlineData("/listings/new")]
     [InlineData("/listings/new?type=bird")]
-    public void Type_NotFromTheLink_IsThePlainField(string uri)
+    public void Type_WithoutAChoice_IsTheSwitchWithAVisibleQuestion_AndNothingChecked(string uri)
     {
         var cut = RenderNew(uri);
 
-        cut.FindAll("details.type-change").ShouldBeEmpty();
-        cut.Find("select#type").ParentElement!.ClassList.ShouldContain("field");
+        cut.FindAll("input[name='Input.Type']:checked").ShouldBeEmpty();
+        var legend = cut.Find("fieldset#type legend");
+        legend.ClassList.ShouldContain("lp-switch-question");
+        legend.TextContent.ShouldBe("Is the pet lost or found?");
+        cut.Find("fieldset#type").ClassList.ShouldContain("lp-switch-open");
     }
 
     [Fact]
-    [Trait("AC", "FEAT-014/S8")]
-    public void Type_WithAnError_IsThePlainFieldEvenFromTheLink()
+    [Trait("AC", "FEAT-039/US-1")]
+    public void Type_WithAnError_ShowsTheQuestionAndPutsTheErrorAndTheFocusOnTheGroup()
     {
-        var cut = RenderFields(new ListingFormInput { Type = ListingFormInput.TypeLost }, ErrorOn("type"), fromLink: true);
+        var cut = RenderSwitch(new ListingFormInput { Type = ListingFormInput.TypeLost }, ErrorOn("type"), focus: "type");
 
-        cut.FindAll("details.type-change").ShouldBeEmpty();
-        cut.Find("select#type").GetAttribute("aria-invalid").ShouldBe("true");
+        cut.Find("legend").ClassList.ShouldContain("lp-switch-question");
+        var group = cut.Find("fieldset#type");
+        group.GetAttribute("aria-invalid").ShouldBe("true");
+        group.GetAttribute("aria-describedby").ShouldBe("type-error");
+        cut.Find("#type-error").TextContent.ShouldContain("Something is wrong.");
+        cut.Find("#type-lost").HasAttribute("autofocus").ShouldBeTrue();
+        cut.Find("#type-found").HasAttribute("autofocus").ShouldBeFalse();
+        cut.FindAll("input[type=radio]").Any(radio => radio.HasAttribute("aria-invalid")).ShouldBeFalse("a radio may not carry aria-invalid");
     }
 
     [Fact]
@@ -190,7 +204,7 @@ public sealed class ListingFormDesignTests : WebTestContext
         all[0].ClassList.ShouldContain("visually-hidden");
         all[0].TextContent.ShouldBe("Publish listing");
         cut.FindAll("form h2.visually-hidden").Select(h => h.TextContent).ShouldBe(["Photos", "The pet"]);
-        cut.Find("fieldset legend.step-title").TextContent.ShouldBe(UiText.PickerLegend);
+        cut.Find("fieldset[data-location-picker] > legend.lp-legend").TextContent.ShouldBe(UiText.PlaceFound);
         cut.Find("[data-found-only]").ParentElement!.LocalName.ShouldBe("form");
     }
 
@@ -255,8 +269,8 @@ public sealed class ListingFormDesignTests : WebTestContext
     {
         string[] expected =
         [
-            "photos", "type", "species", "occurredOn", "description", "breed", "colour", "size", "collar", "chipNumber",
-            "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "sightingOnly", "whereNow", "whereNowName",
+            "type", "photos", "species", "occurredOn", "description", "breed", "colour", "size", "collar", "chipNumber",
+            "placeQuery", "areaText", "radiusMetres", "latitude", "longitude", "sightingOnly", "whereNow", "whereNowName",
         ];
 
         NewListing.FieldOrder.ShouldBe(expected);

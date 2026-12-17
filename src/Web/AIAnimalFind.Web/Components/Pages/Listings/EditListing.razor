@@ -48,37 +48,37 @@ else
 
                 <input type="hidden" name="Input.Version" value="@_input.Version" />
 
-                <div class="form-step">
-                    <h2 class="visually-hidden">@UiText.StepPhotos</h2>
-                    <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
-                        <legend>Current photos</legend>
-                        @if (_photos.Count == 0)
-                        {
-                            <p class="hint">@UiText.NoPhoto</p>
-                        }
-                        else
-                        {
-                            <ul class="photo-previews">
-                                @for (var index = 0; index < _photos.Count; index++)
-                                {
-                                    var photo = _photos[index];
-                                    <li>
-                                        <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
-                                             alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
-                                        <label>
-                                            <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
-                                            Remove photo @(index + 1)
-                                        </label>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </fieldset>
+                <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" Suggestions="_suggestions" PlaceMessage="@_placeMessage">
+                    <Photos>
+                        <h2 class="visually-hidden">@UiText.StepPhotos</h2>
+                        <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
+                            <legend>Current photos</legend>
+                            @if (_photos.Count == 0)
+                            {
+                                <p class="hint">@UiText.NoPhoto</p>
+                            }
+                            else
+                            {
+                                <ul class="photo-previews">
+                                    @for (var index = 0; index < _photos.Count; index++)
+                                    {
+                                        var photo = _photos[index];
+                                        <li>
+                                            <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
+                                                 alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
+                                            <label>
+                                                <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
+                                                Remove photo @(index + 1)
+                                            </label>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </fieldset>
 
-                    <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
-                </div>
-
-                <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />
+                        <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
+                    </Photos>
+                </ListingFormFields>
 
                 <div class="form-actions">
                     <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />

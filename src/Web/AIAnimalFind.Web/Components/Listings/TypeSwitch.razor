@@ -1,0 +1,44 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The switch Lost / Found of the new listing page (FEAT-039): two native radio buttons (so the post, the keyboard and the page work without a script), drawn as two plates over the lower edge of the
+   poster title. It replaces the folded question of today, also when the link already chose. Its question is shown only when nothing is chosen or the choice is wrong. The error and the focus belong to
+   the group (a radio cannot carry aria-invalid). *@
+<fieldset class="@GroupClass" id="type" role="radiogroup" aria-describedby="@Describes()" aria-invalid="@Invalid()">
+    <legend class="@(ShowQuestion ? "lp-switch-question" : "visually-hidden")">@UiText.TypeQuestion</legend>
+    <div class="lp-seg">
+        <label class="lp-choice lp-choice-lost">
+            <input type="radio" id="type-lost" name="Input.Type" value="@ListingFormInput.TypeLost" checked="@(Input.Type == ListingFormInput.TypeLost)" autofocus="@Focused" />
+            <span class="lp-face"><Icon Name="search" /><span>@UiText.TypeLostFace</span><span class="lp-tick"><Icon Name="check" /></span></span>
+        </label>
+        <label class="lp-choice lp-choice-found">
+            <input type="radio" id="type-found" name="Input.Type" value="@ListingFormInput.TypeFound" checked="@(Input.Type == ListingFormInput.TypeFound)" />
+            <span class="lp-face"><Icon Name="eye" /><span>@UiText.TypeFoundFace</span><span class="lp-tick"><Icon Name="check" /></span></span>
+        </label>
+    </div>
+    <FieldMessage Id="type-error" Message="@Errors.First("type")" />
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired]
+    public ListingFormInput Input { get; set; } = new();
+
+    [Parameter]
+    public ListingFormErrors Errors { get; set; } = ListingFormErrors.None;
+
+    /// <summary>The field that receives focus (the first one with an error).</summary>
+    [Parameter]
+    public string? FocusField { get; set; }
+
+    private bool Chosen => Input.Type is ListingFormInput.TypeLost or ListingFormInput.TypeFound;
+
+    private bool ShowQuestion => !Chosen || Errors.First("type") is not null;
+
+    private bool Focused => string.Equals(FocusField, "type", StringComparison.Ordinal);
+
+    private string GroupClass => ShowQuestion ? "lp-switch lp-switch-open" : "lp-switch";
+
+    private string? Invalid() => Errors.First("type") is null ? null : "true";
+
+    private string? Describes() => Errors.First("type") is null ? null : "type-error";
+}

@@ -23,6 +23,11 @@
     <script type="module" src="/@Assets["js/auth-dog.js"]"></script>
     <script type="module" src="/@Assets["js/location-picker.js"]"></script>
     <script type="module" src="/@Assets["js/listing-photos.js"]"></script>
+    @if (IsFormPage)
+    {
+        @* After listing-photos.js, on the new and the edit page only: the poster follows the type, the radius and the note (FEAT-039). *@
+        <script type="module" src="/@Assets["js/listing-form.js"]"></script>
+    }
     @if (LoadMap)
     {
         <script type="module" src="/@Assets["js/listing-map.js"]"></script>
@@ -41,6 +46,9 @@
 
     [Microsoft.AspNetCore.Components.Inject]
     private Microsoft.Extensions.Options.IOptions<AIAnimalFind.Web.Places.MapOptions> MapSettings { get; set; } = default!;
+
+    // The poster form (FEAT-039): exactly the new and the edit page.
+    private bool IsFormPage => HttpContext is not null && AIAnimalFind.Web.Hosting.ListingPaths.IsForm(HttpContext.Request.Path);
 
     // The enlarged photos (listing-gallery.js) belong to the page of one listing only.
     private bool IsDetailsPage => HttpContext is not null && AIAnimalFind.Web.Hosting.ListingPaths.IsDetails(HttpContext.Request.Path);

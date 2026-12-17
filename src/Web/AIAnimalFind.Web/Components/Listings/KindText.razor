@@ -1,0 +1,37 @@
+@* A text that follows the type of the listing (FEAT-039). The server writes the right text for the type it knows. On the new page (Switchable) both texts stand next to it in data- attributes,
+   and listing-form.js swaps the text when the person switches Lost and Found; the script never carries a text of its own. Without a type the neutral text is shown. *@
+@if (Switchable)
+{
+    <span data-kind-text data-lost="@Lost" data-found="@Found">@Current</span>
+}
+else
+{
+    @Current
+}
+
+@code {
+    /// <summary>The form value of the type: <c>Lost</c>, <c>Found</c> or anything else for "not chosen".</summary>
+    [Parameter]
+    public string? Type { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Lost { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Found { get; set; } = string.Empty;
+
+    /// <summary>The text while no type is chosen; the text for Lost when it is left out.</summary>
+    [Parameter]
+    public string? Neutral { get; set; }
+
+    /// <summary>True on the new page, where the person can still change the type.</summary>
+    [Parameter]
+    public bool Switchable { get; set; }
+
+    private string Current => Type switch
+    {
+        "Lost" => Lost,
+        "Found" => Found,
+        _ => Neutral ?? Lost,
+    };
+}

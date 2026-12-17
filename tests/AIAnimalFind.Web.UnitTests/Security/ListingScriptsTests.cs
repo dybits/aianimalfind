@@ -9,7 +9,7 @@ namespace AIAnimalFind.Web.UnitTests.Security;
 /// </summary>
 public sealed partial class ListingScriptsTests
 {
-    private static readonly string[] _scripts = ["location-picker.js", "listing-photos.js"];
+    private static readonly string[] _scripts = ["location-picker.js", "listing-photos.js", "listing-form.js"];
 
     private static string Read(string name) => File.ReadAllText(Path.Combine(SourceTree.WebProject, "wwwroot", "js", name));
 
@@ -19,6 +19,7 @@ public sealed partial class ListingScriptsTests
     [Theory]
     [InlineData("location-picker.js")]
     [InlineData("listing-photos.js")]
+    [InlineData("listing-form.js")]
     public void Script_UsesNoStorageOtherNetworkOrHtmlInjection(string name)
     {
         var code = string.Join('\n', Read(name).Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
@@ -29,6 +30,7 @@ public sealed partial class ListingScriptsTests
     [Theory]
     [InlineData("location-picker.js")]
     [InlineData("listing-photos.js")]
+    [InlineData("listing-form.js")]
     public void Script_HasNoImportsAndNoThirdPartyAddress(string name)
     {
         var code = Read(name);
@@ -315,20 +317,6 @@ public sealed partial class ListingScriptsTests
         code.ShouldContain("if (!input.value)");
         code.ShouldContain("now.getFullYear()");
         code.ShouldNotContain("toISOString");
-    }
-
-    [Fact]
-    [Trait("AC", "FEAT-008/US-4/S4")]
-    [Trait("AC", "FEAT-008/US-4/S9")]
-    public void Location_FoundOnlyQuestions_FollowTheTypeAndTheSightingCheckbox_AndTouchNothingElse()
-    {
-        var code = Read("location-picker.js");
-
-        code.ShouldContain("[data-found-only]");
-        code.ShouldContain("[data-where-now]");
-        code.ShouldContain("foundBlock.hidden = type.value === 'Lost'");
-        code.ShouldContain("whereNow.hidden = sighting.checked");
-        code.ShouldContain("addEventListener('change', update)");
     }
 
     [Fact]

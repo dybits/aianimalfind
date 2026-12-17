@@ -37,8 +37,8 @@ public sealed class LostListingJourneyTests(BrowserFixture browser) : IClassFixt
         await page.GotoAsync("/listings/new");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeVisibleAsync();
 
-        await page.Locator("#type").SelectOptionAsync("Lost");
-        await page.Locator("#species").SelectOptionAsync("Dog");
+        await page.Locator("#type-lost").SetCheckedAsync(true);
+        await page.Locator("#species-dog").SetCheckedAsync(true);
         await page.Locator("#occurredOn").FillAsync(DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         await page.Locator("#description").FillAsync($"Brown terrier with a red collar, limps on the left front leg. Run {runId}.");
         await page.Locator("#areaText").FillAsync("Vilnius, Old Town");

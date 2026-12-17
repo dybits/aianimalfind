@@ -20,7 +20,7 @@
           data-wait-text="@UiText.PickerLocationWait" data-choose-text="@UiText.PickerChooseText" data-chosen-text="@UiText.PickerChosenText"
           data-no-results-text="@UiText.PlaceSearchNoResults" data-unavailable-text="@UiText.PlaceSearchUnavailable"
           data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
-    <legend class="step-title">@UiText.PickerLegend</legend>
+    <legend class="lp-legend"><KindText Type="@Input.Type" Lost="@UiText.PlaceLost" Found="@UiText.PlaceFound" Neutral="@UiText.PickerLegend" Switchable="Switchable" /></legend>
 
     <p class="hint" id="location-hint">@UiText.PickerHint</p>
 
@@ -106,6 +106,10 @@
 
     [Parameter]
     public string? FocusField { get; set; }
+
+    /// <summary>True on the new page: the legend follows the Lost / Found switch.</summary>
+    [Parameter]
+    public bool Switchable { get; set; }
 
     /// <summary>The places an address search without JavaScript found (radio buttons, then "Use this place").</summary>
     [Parameter]

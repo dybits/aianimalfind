@@ -30,12 +30,14 @@
 
             <ErrorSummary Id="listing-errors" Messages="_summary" />
 
-            <div class="form-step">
-                <h2 class="visually-hidden">@UiText.StepPhotos</h2>
-                <PhotoPicker Errors="_errors" Required="_input.IsFound" FocusField="@_focus" />
-            </div>
+            <TypeSwitch Input="_input" Errors="_errors" FocusField="@_focus" />
 
-            <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" TypeFromLink="@TypeFromLink" />
+            <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage">
+                <Photos>
+                    <h2 class="visually-hidden">@UiText.StepPhotos</h2>
+                    <PhotoPicker Errors="_errors" Required="_input.IsFound" Type="@_input.Type" Switchable="true" FocusField="@_focus" />
+                </Photos>
+            </ListingFormFields>
 
             <SubmitButton Label="Publish listing" WaitLabel="@UiText.Publishing" RetryAfter="_errors.RetryAfter" />
             <WaitNotice />
@@ -44,11 +46,11 @@
 </Poster>
 
 @code {
-    // The order of the page: photos, the pet, where, then the found-only part.
+    // The order of the page: the switch, the photos, the pet, where, then the found-only part (FEAT-039; the edit page uses the same list, type and species are not fields there).
     internal static readonly string[] FieldOrder =
     [
-        "photos", "type", "species", "occurredOn", "description", "breed", "colour", "size", "collar", "chipNumber",
-        "placeQuery", "latitude", "longitude", "radiusMetres", "areaText", "sightingOnly", "whereNow", "whereNowName",
+        "type", "photos", "species", "occurredOn", "description", "breed", "colour", "size", "collar", "chipNumber",
+        "placeQuery", "areaText", "radiusMetres", "latitude", "longitude", "sightingOnly", "whereNow", "whereNowName",
     ];
 
     private ListingFormInput _input = new();
@@ -67,9 +69,6 @@
 
     [SupplyParameterFromQuery(Name = "type")]
     private string? TypeFromQuery { get; set; }
-
-    /// <summary>The address said lost or found (the home page tiles): the question is folded away.</summary>
-    private bool TypeFromLink => TypeFromQuery?.Trim().ToLowerInvariant() is "lost" or "found";
 
     private string Heading => _input.Type switch
     {

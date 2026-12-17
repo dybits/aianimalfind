@@ -33,7 +33,7 @@ public sealed class PhoneFormValidationTests(BrowserFixture browser) : IClassFix
         // Send the publish form with only the type chosen.
         await page.GotoAsync("/listings/new");
         await AssertFitsTheScreenAsync(page);
-        await page.Locator("#type").SelectOptionAsync("Lost");
+        await page.Locator("#type-lost").SetCheckedAsync(true);
         await page.Locator("#latitude").Or(page.Locator("details[data-coords] summary")).First.WaitForAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Publish listing" }).ClickAsync();
 
@@ -43,9 +43,9 @@ public sealed class PhoneFormValidationTests(BrowserFixture browser) : IClassFix
         await Assertions.Expect(summary).ToContainTextAsync("Please correct the marked fields.");
         await Assertions.Expect(page.Locator("#species")).ToHaveAttributeAsync("aria-invalid", "true");
         await Assertions.Expect(page.Locator("#species-error")).ToBeVisibleAsync();
-        await Assertions.Expect(page.Locator("#type")).ToHaveValueAsync("Lost");
+        await Assertions.Expect(page.Locator("#type-lost")).ToBeCheckedAsync();
         // The keyboard starts at the first wrong field (species), so a person on a phone can correct it at once.
-        await Assertions.Expect(page.Locator("#species")).ToBeFocusedAsync();
+        await Assertions.Expect(page.Locator("#species-dog")).ToBeFocusedAsync();
 
         await AssertFitsTheScreenAsync(page);
         await WebJourneys.ScreenshotAsync(page, "phone-2-publish-form-errors");

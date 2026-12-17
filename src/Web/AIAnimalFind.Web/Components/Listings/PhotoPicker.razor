@@ -12,7 +12,7 @@
            data-preview-alt="Preview of the chosen photo"
            data-message-optimising="@UiText.PhotoOptimising" data-message-optimised="@UiText.PhotoOptimised" data-message-compress-failed="@UiText.PhotoTooLargeAfterCompression"
            aria-describedby="@Describes()" aria-invalid="@(Errors.Fields.ContainsKey("photos") ? "true" : null)" autofocus="@(FocusField == "photos")" />
-    <p class="hint" id="photos-hint">@(Required ? "A found pet needs at least one photo." : "A photo helps others recognise the animal.")</p>
+    <p class="hint" id="photos-hint"><KindText Type="@(Type ?? (Required ? ListingFormInput.TypeFound : ListingFormInput.TypeLost))" Lost="@UiText.PhotoHintLost" Found="@UiText.PhotoHintFound" Neutral="@UiText.PhotoHintLost" Switchable="Switchable" /></p>
     @if (Errors.Fields.TryGetValue("photos", out var messages))
     {
         for (var index = 0; index < messages.Length; index++)
@@ -40,6 +40,14 @@
 
     [Parameter]
     public string? FocusField { get; set; }
+
+    /// <summary>The type chosen so far (the new page); the hint follows it. Left out on the edit page, where <see cref="Required"/> decides.</summary>
+    [Parameter]
+    public string? Type { get; set; }
+
+    /// <summary>True on the new page: both hints are written, and the script swaps them when the person switches Lost and Found.</summary>
+    [Parameter]
+    public bool Switchable { get; set; }
 
     private string Describes() => Errors.Fields.ContainsKey("photos") ? "photos-error photos-hint" : "photos-hint";
 }

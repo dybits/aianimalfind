@@ -5722,7 +5722,8 @@ html.lightbox-open {
 }
 
 .lp-body {
-  padding: var(--s5) var(--s4) var(--s6);
+  --lp-pad: var(--s5);
+  padding: var(--lp-pad) var(--s4) var(--s6);
 }
 
 .lp-tear {
@@ -5744,7 +5745,7 @@ html.lightbox-open {
   }
 
   .lp-body {
-    padding: var(--s5) var(--s6) var(--s6);
+    padding: var(--lp-pad) var(--s6) var(--s6);
   }
 }
 
@@ -5754,8 +5755,285 @@ html.lightbox-open {
   }
 
   .lp-body {
-    padding: var(--s6) 44px 34px;
+    --lp-pad: var(--s6);
+    padding: var(--lp-pad) 44px 34px;
   }
+}
+
+/* The fields stand on the paper: underlined inputs only under .lp-paper (.field stays boxed on every other page; the poster uses these rules too). */
+
+.lp-section {
+  margin: 0 0 var(--s5);
+}
+
+.lp-legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.lp-paper .field label {
+  font-size: 1rem;
+}
+
+.lp-paper .field input:not([type=file], [type=range], [type=checkbox], [type=radio]),
+.lp-paper .field select {
+  padding-inline: 4px;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.lp-paper .field select {
+  padding-right: 2.5rem;
+}
+
+.lp-paper .field input[aria-invalid=true],
+.lp-paper .field select[aria-invalid=true],
+.lp-paper .field textarea[aria-invalid=true] {
+  border-bottom: 4px solid var(--danger);
+  box-shadow: none;
+}
+
+.lp-paper .field textarea {
+  min-height: 8rem;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(transparent 0 1.9rem, #cfc3a8 1.9rem 2rem);
+  background-attachment: local;
+  line-height: 2rem;
+  resize: vertical;
+}
+
+.lp-paper .more-details {
+  border-block: 1.5px dashed #b3a68c;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* The photos and the pet side by side from 48em; the columns start at the top, they are not stretched. */
+
+.lp-cols {
+  display: grid;
+  align-items: start;
+  gap: 0 30px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48em) {
+  .lp-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+}
+
+/* The switch Lost / Found: two native radio buttons, transparent over their whole plate; the drawn face follows. It hangs over the lower edge of the title. */
+
+.lp-switch {
+  min-width: 0;
+  margin: 0 0 var(--s5);
+  padding: 0;
+  border: 0;
+}
+
+.lp-switch:not(.lp-switch-open) {
+  position: relative;
+  z-index: 3;
+  margin-top: calc(-1 * (var(--lp-pad) + 28px));
+}
+
+.lp-body:has(.error-summary) .lp-switch:not(.lp-switch-open) {
+  margin-top: 0;
+}
+
+.lp-switch-question {
+  width: 100%;
+  margin-bottom: var(--s2);
+  padding: 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+.lp-seg {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
+}
+
+.lp-choice,
+.lp-tile {
+  position: relative;
+  display: block;
+}
+
+.lp-choice input,
+.lp-tile input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lp-choice .lp-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 9px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lp-choice input:hover + .lp-face {
+  background: var(--paper-2);
+}
+
+.lp-choice-lost input:checked + .lp-face {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.lp-choice-found input:checked + .lp-face {
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.lp-tick {
+  display: none;
+}
+
+.lp-choice input:checked + .lp-face .lp-tick {
+  display: inline-flex;
+  align-items: center;
+}
+
+input:focus-visible + .lp-face {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.lp-switch[aria-invalid=true] .lp-seg {
+  box-shadow: 0 0 0 3px var(--danger);
+}
+
+/* The species: four tiles in a row on every width. */
+
+.lp-tiles {
+  min-width: 0;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  border: 0;
+}
+
+.lp-tile-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lp-tile .lp-face {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  min-height: 44px;
+  padding: 8px 6px 9px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.lp-tile input:hover + .lp-face {
+  border-color: var(--ink);
+}
+
+.lp-tile input:checked + .lp-face {
+  border-color: var(--ink);
+  background: var(--marigold-soft);
+  box-shadow: 0 0 0 2px var(--marigold);
+}
+
+.lp-tiles[aria-invalid=true] .lp-face {
+  border-color: var(--danger);
+}
+
+.lp-pic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #e9d9b4;
+}
+
+.lp-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lp-pic .i {
+  width: 52%;
+  height: 52%;
+}
+
+.lp-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.lp-tile .lp-tick {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--marigold);
+}
+
+.lp-tile input:checked + .lp-face .lp-tick {
+  display: grid;
+  place-items: center;
+}
+
+.lp-tile .lp-tick .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* The place title, over the map (the picker is a fieldset); the title follows Lost / Found. */
+
+.lp-paper [data-location-picker] > legend.lp-legend {
+  width: 100%;
+  font-size: 1.75rem;
+  letter-spacing: .04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* The found-only part is shown by the choice alone when there is no script (the server writes hidden for Lost; the radio that is checked now says Found). */
+.lp-paper:has(#type-found:checked) [data-found-only][hidden] {
+  display: block !important;
 }
 
 /* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.

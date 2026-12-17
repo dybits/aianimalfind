@@ -588,6 +588,17 @@ internal static class UiText
     public const string PosterWordFound = "FOUND";
     public const string NewListingHeading = "New listing";
     public const string EditListingHeading = "Edit listing";
+    public const string TypeQuestion = "Is the pet lost or found?";
+    public const string TypeLostFace = "Lost";
+    public const string TypeFoundFace = "Found";
+    public const string WhoIsIt = "Who is it?";
+    public const string DateLost = "When was it lost?";
+    public const string DateFound = "When was it found?";
+    public const string DateNeutral = "Date the pet was lost or found";
+    public const string PlaceLost = "Last seen here";
+    public const string PlaceFound = "Found here";
+    public const string PhotoHintFound = "A found pet needs at least one photo.";
+    public const string PhotoHintLost = "A photo helps others recognise the animal.";
     public const string MoreDetailsSummary = "More details that help people recognise them (optional)";
     public const string Publishing = "Publishing, please wait...";
     public const string Saving = "Saving, please wait...";

@@ -4,7 +4,13 @@
 @* The text fields of the listing form, shared by the new and the edit page, in the order a person thinks: the pet, then where, then (for a found
    pet) where it is now. The photos come before this component, on the page. Plain inputs named Input.X bind to ListingFormInput. *@
 
-<div class="form-step">
+@* The photos and the pet side by side from 48 em (the photos are the Photos fragment of the page, so the order in the markup stays: switch, photos, the pet). *@
+<div class="lp-cols">
+    <div class="lp-section lp-photos">
+        @Photos
+    </div>
+
+    <div class="lp-section lp-pet">
     <h2 class="visually-hidden">@UiText.StepPet</h2>
 
     @if (Editing)
@@ -13,52 +19,42 @@
     }
     else
     {
-        @if (ShowTypeDisclosure)
-        {
-            @* The link already said lost or found, so the question is folded away; the select stays in the markup so the value is posted and the script can still hide the found-only part. *@
-            <details class="type-change">
-                <summary>@PostingText<Icon Name="chev-down" Class="chev" /></summary>
-                <div class="disclosure-body">
-                    <div class="field">
-                        <label for="type">Is the pet lost or found?</label>
-                        <select id="type" name="Input.Type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")" autofocus="@Focus("type")">
-                            <option value="" selected="@(string.IsNullOrEmpty(Input.Type))">Choose...</option>
-                            <option value="Lost" selected="@(Input.Type == ListingFormInput.TypeLost)">Lost</option>
-                            <option value="Found" selected="@(Input.Type == ListingFormInput.TypeFound)">Found</option>
-                        </select>
-                        <FieldMessage Id="type-error" Message="@Errors.First("type")" />
-                    </div>
-                </div>
-            </details>
-        }
-        else
-        {
-            <div class="field">
-                <label for="type">Is the pet lost or found?</label>
-                <select id="type" name="Input.Type" aria-describedby="@Describes("type")" aria-invalid="@Invalid("type")" autofocus="@Focus("type")">
-                    <option value="" selected="@(string.IsNullOrEmpty(Input.Type))">Choose...</option>
-                    <option value="Lost" selected="@(Input.Type == ListingFormInput.TypeLost)">Lost</option>
-                    <option value="Found" selected="@(Input.Type == ListingFormInput.TypeFound)">Found</option>
-                </select>
-                <FieldMessage Id="type-error" Message="@Errors.First("type")" />
-            </div>
-        }
-
-        <div class="field">
-            <label for="species">Species</label>
-            <select id="species" name="Input.Species" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")" autofocus="@Focus("species")">
-                <option value="" selected="@(string.IsNullOrEmpty(Input.Species))">Choose...</option>
+        @* Four native radio buttons drawn as tiles; the group carries the error and the focus. *@
+        <fieldset class="lp-tiles" id="species" role="radiogroup" aria-describedby="@Describes("species")" aria-invalid="@Invalid("species")">
+            <legend class="lp-legend">@UiText.WhoIsIt</legend>
+            <div class="lp-tile-row">
                 @foreach (var species in _species)
                 {
-                    <option value="@species" selected="@(Input.Species == species)">@species</option>
+                    <label class="lp-tile">
+                        <input type="radio" id="@("species-" + species.ToLowerInvariant())" name="Input.Species" value="@species" checked="@(Input.Species == species)"
+                               autofocus="@(Focus("species") && species == _species[0])" />
+                        <span class="lp-face">
+                            <span class="lp-pic">
+                                @if (species == "Dog")
+                                {
+                                    <img src="/img/pet-dog.svg" alt="" width="84" height="84" />
+                                }
+                                else if (species == "Cat")
+                                {
+                                    <img src="/img/pet-cat.svg" alt="" width="84" height="84" />
+                                }
+                                else
+                                {
+                                    <Icon Name="@(species == "Bird" ? "bird" : "paw")" />
+                                }
+                            </span>
+                            <span class="lp-name">@species</span>
+                            <span class="lp-tick"><Icon Name="check" /></span>
+                        </span>
+                    </label>
                 }
-            </select>
+            </div>
             <FieldMessage Id="species-error" Message="@Errors.First("species")" />
-        </div>
+        </fieldset>
     }
 
     <div class="field">
-        <label for="occurredOn">Date the pet was lost or found</label>
+        <label for="occurredOn"><KindText Type="@Input.Type" Lost="@UiText.DateLost" Found="@UiText.DateFound" Neutral="@UiText.DateNeutral" Switchable="@(!Editing)" /></label>
         <input type="date" id="occurredOn" name="Input.OccurredOn" value="@Input.OccurredOn" data-default-today aria-describedby="@Describes("occurredOn")"
                aria-invalid="@Invalid("occurredOn")" autofocus="@Focus("occurredOn")" />
         <FieldMessage Id="occurredOn-error" Message="@Errors.First("occurredOn")" />
@@ -77,6 +73,10 @@
         <FieldMessage Id="description-error" Message="@Errors.First("description")" />
     </div>
 
+    </div>
+</div>
+
+<div class="lp-section lp-more">
     @* Closed unless something is in it: a field with a value or an error is never hidden (a focused error field must be seen). *@
     <details class="more-details" open="@MoreDetailsOpen">
         <summary>@UiText.MoreDetailsSummary<Icon Name="chev-down" Class="chev" /></summary>
@@ -129,8 +129,8 @@
     </details>
 </div>
 
-<div class="form-step">
-    <LocationPicker Input="Input" Errors="Errors" FocusField="@FocusField" Suggestions="Suggestions" PlaceMessage="@PlaceMessage" />
+<div class="lp-section">
+    <LocationPicker Input="Input" Errors="Errors" FocusField="@FocusField" Suggestions="Suggestions" PlaceMessage="@PlaceMessage" Switchable="@(!Editing)" />
 
     <div class="field">
         <label for="areaText">Area name</label>
@@ -143,7 +143,7 @@
 
 @* Found only (US-4): the sighting question and, unless it is a sighting, where the animal is now. Both are hidden for a Lost listing;
    the script keeps them in step with the type and the checkbox, and the server rules do not depend on it. *@
-<div class="form-step" data-found-only hidden="@HideFoundBlock">
+<div class="lp-section" data-found-only hidden="@HideFoundBlock">
     <div class="field field-check">
         <input type="checkbox" id="sightingOnly" name="Input.SightingOnly" value="true" checked="@Input.SightingOnly"
                aria-describedby="@Describes("sightingOnly", "sightingOnly-hint")" aria-invalid="@Invalid("sightingOnly")" />
@@ -172,9 +172,9 @@
 </div>
 
 @code {
-    /// <summary>True when the address already said lost or found (a link of the home page): the question is folded into a disclosure.</summary>
+    /// <summary>The photo part of the page (the new page: the picker; the edit page: the current photos and the picker). It stands first in the markup, before the pet.</summary>
     [Parameter]
-    public bool TypeFromLink { get; set; }
+    public RenderFragment? Photos { get; set; }
 
     /// <summary>True on the edit page: type and species are shown as text, not as fields (a listing keeps both).</summary>
     [Parameter]
@@ -206,11 +206,6 @@
     private bool HideFoundBlock => string.Equals(Input.Type, ListingFormInput.TypeLost, StringComparison.Ordinal);
 
     private bool HideWhereNow => Input.SightingOnly;
-
-    private bool ShowTypeDisclosure =>
-        TypeFromLink && Errors.First("type") is null && (Input.Type == ListingFormInput.TypeLost || Input.Type == ListingFormInput.TypeFound);
-
-    private string PostingText => Input.Type == ListingFormInput.TypeFound ? UiText.PostingFound : UiText.PostingLost;
 
     private static readonly string[] _moreFields = ["breed", "colour", "size", "collar", "chipNumber"];
 
