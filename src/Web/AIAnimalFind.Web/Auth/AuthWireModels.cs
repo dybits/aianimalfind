@@ -46,6 +46,12 @@ internal sealed class MeWire
     public List<string?>? Roles { get; init; }
 
     public bool EmailVerified { get; init; }
+
+    /// <summary>
+    /// FEAT-040: any JSON value is accepted here on purpose; only a string that is a date is used (see <c>AuthApiClient</c>). A value of another kind never
+    /// throws and never becomes a number of days.
+    /// </summary>
+    public System.Text.Json.JsonElement? AccountRemovalDueAt { get; init; }
 }
 
 internal sealed class RegisterWire

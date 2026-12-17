@@ -64,6 +64,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
         (new DateOnly(2026, 12, 16), "A81B5E568B0357CC698943B2BE077C22E84BEA9C04DBA365F01661ADC186C2F5"),
         // FEAT-037: the page is regrouped into four topics with closed sections and links between them, and an "In short" block of four facts is new. No sentence of a section changed (PrivacySectionTextPinTests).
         (new DateOnly(2026, 12, 16), "E612488CA067B6C380B672307D11460C69B70A8B799D98DE383662887BD1D396"),
+        // FEAT-040: accounts whose e-mail address is never verified are deleted automatically after N days (three sections: "What we store about your account", "How long we keep data", "Deleting your account").
+        (new DateOnly(2026, 12, 17), "C5418ECDA4FEBA115D5CA77878AB3A77BEC6F69388E4B8ACE403463A81BEF67D"),
     ];
 
     private IRenderedComponent<Privacy> Page(bool signedIn = false) =>
@@ -206,8 +208,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
             "Changes",
         ]);
         cut.FindAll("h4, h5, h6").ShouldBeEmpty();
-        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 16 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
-        cut.Find("[data-last-updated]").TextContent.ShouldBe("16 December 2026");
+        Collapse(cut.Find("h1 + p").TextContent).ShouldStartWith("Last updated: 17 December 2026. This page explains what AIAnimalFind does with your data. It is information, not legal advice.");
+        cut.Find("[data-last-updated]").TextContent.ShouldBe("17 December 2026");
     }
 
     [Fact]
@@ -518,9 +520,9 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void EarlierRevisions_AreKept_AndTheFeat029RevisionIsOnDecemberFifth()
     {
         _revisions.Length.ShouldBeGreaterThanOrEqualTo(14);
-        _revisions[^5].Date.ShouldBe(new DateOnly(2026, 12, 2));
-        _revisions[^4].Date.ShouldBe(new DateOnly(2026, 12, 5));
-        _revisions[^4].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
+        _revisions[^6].Date.ShouldBe(new DateOnly(2026, 12, 2));
+        _revisions[^5].Date.ShouldBe(new DateOnly(2026, 12, 5));
+        _revisions[^5].Hash.ShouldBe("5AA7773B8DA8776AB2F9A91D234586320D58ED9128EA3DFA34EE4751269D6D3E");
     }
 
     [Fact]
@@ -531,8 +533,8 @@ public sealed partial class PrivacyPageTests : WebTestContext
 
         text.ShouldContain("The score is lowered when the AI is confident that the colour or the size of the two animals clearly differs");
         text.ShouldContain("\"Different colour\" or \"Different size\"");
-        _revisions[^3].Date.ShouldBe(new DateOnly(2026, 12, 7));
-        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 16));
+        _revisions[^4].Date.ShouldBe(new DateOnly(2026, 12, 7));
+        Privacy.LastUpdated.ShouldBe(new DateOnly(2026, 12, 17));
     }
     // ---- FEAT-037: closed sections, links between them, the "In short" block
 
@@ -599,8 +601,11 @@ public sealed partial class PrivacyPageTests : WebTestContext
     public void Page_StandsOnTheBoard_HasNoInjectedService_AndTheSameMarkupForEveryone()
     {
         typeof(Privacy).GetCustomAttributes<Microsoft.AspNetCore.Components.LayoutAttribute>().ShouldHaveSingleItem().LayoutType.Name.ShouldBe("BleedLayout");
+        // FEAT-040: the only injected thing is the setting that names the number of days (a value read from the settings file, not a call to any service).
         typeof(Privacy).GetProperties(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-            .ShouldNotContain(p => p.GetCustomAttributes<Microsoft.AspNetCore.Components.InjectAttribute>().Any(), "an anonymous render calls no service");
+            .Where(p => p.GetCustomAttributes<Microsoft.AspNetCore.Components.InjectAttribute>().Any())
+            .Select(p => p.PropertyType)
+            .ShouldBe([typeof(Microsoft.Extensions.Options.IOptions<AIAnimalFind.Web.Auth.AccountRemovalOptions>)], "an anonymous render calls no service");
         var cut = Page();
         cut.Find("div.wrap-wide.my-page.pv-page > h1.page-title").TextContent.ShouldBe("Privacy");
         cut.Markup.ShouldNotContain("view-transition-name");

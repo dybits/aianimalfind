@@ -8,6 +8,7 @@
 @inject ISignInService SignIn
 @inject RedirectManager Redirect
 @inject IOptions<GoogleOptions> Google
+@inject IOptions<AccountRemovalOptions> Removal
 
 <PageTitle>Create account</PageTitle>
 
@@ -23,6 +24,10 @@
             @if (_createdEmail is not null)
             {
                 <p class="notice notice-ok" role="status">@UiText.AccountCreatedPleaseSignIn</p>
+                @if (Removal.Value.IsTold)
+                {
+                    <p class="notice notice-warn" data-removal-reminder>@UiText.RegisterRemovalReminder(Removal.Value.PeriodDays)</p>
+                }
 
                 @* The sign-in form of the login page: it posts to /login and shows the email again (never put into a URL). *@
                 <LoginForm Action="/login" InitialEmail="@_createdEmail" />
@@ -52,6 +57,10 @@
 
                     <SubmitButton Label="Create account" RetryAfter="_failure?.RetryAfter" />
                     <WaitNotice />
+                    @if (Removal.Value.IsTold)
+                    {
+                        <p class="hint" data-removal-hint>@UiText.RegisterRemovalHint(Removal.Value.PeriodDays)</p>
+                    }
                 </EditForm>
 
                 <GoogleSignInButton />

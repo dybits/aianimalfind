@@ -34,6 +34,30 @@ internal static class SessionCookie
     /// <summary>"true" when Auth reported the address as verified (FEAT-013); a ticket without the claim counts as not verified.</summary>
     public const string EmailVerifiedClaim = "email_verified";
 
+    /// <summary>
+    /// FEAT-040: the moment after which Auth deletes the unverified account, round-trip UTC (<c>O</c>). Written only while the address is not verified and Auth
+    /// named a moment; the cookie holds the <b>moment</b>, never the number of days, so a page works the number out at every view. It only changes a text.
+    /// </summary>
+    public const string RemovalDueClaim = "removal_due";
+
+    /// <summary>
+    /// The removal moment of a signed-in person, or <see langword="null"/>: no claim, an empty or unreadable value, or a verified address (a verified person has
+    /// none, whatever an old cookie says).
+    /// </summary>
+    public static DateTimeOffset? RemovalDueOf(System.Security.Claims.ClaimsPrincipal? user)
+    {
+        if (user is null || string.Equals(user.FindFirst(EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var text = user.FindFirst(RemovalDueClaim)?.Value;
+        return !string.IsNullOrWhiteSpace(text)
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var moment)
+                ? moment.ToUniversalTime()
+                : null;
+    }
+
     // Tokens inside the ticket (AuthenticationProperties.StoreTokens).
     public const string AccessTokenName = "access_token";
     public const string AccessTokenExpiresAtName = "access_token_expires_at";

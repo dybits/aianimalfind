@@ -57,6 +57,7 @@ public abstract class WebTestContext : BunitContext
         Services.AddSingleton(defaultMain.Object);
         Services.TryAddSingleton(TimeProvider.System);
         SetGoogle(enabled: false);
+        SetRemovalPeriod(7);
         SetMap(enabled: true);
         SetGeocoding(enabled: true);
 
@@ -84,6 +85,13 @@ public abstract class WebTestContext : BunitContext
     /// <summary>Switches the map of the location picker on or off (on is the default, as in the base settings).</summary>
     protected void SetMap(bool enabled, string? tileUrlTemplate = null) =>
         Services.AddSingleton<IOptions<MapOptions>>(Options.Create(new MapOptions { Enabled = enabled, TileUrlTemplate = tileUrlTemplate ?? MapOptions.OpenStreetMapTiles }));
+
+    /// <summary>
+    /// The period the register and privacy pages tell (FEAT-040, <c>AccountRemoval:PeriodDays</c>): 7 as in the shipped settings; 0 means "the rule is not told".
+    /// A test that needs another number calls this before it renders.
+    /// </summary>
+    protected void SetRemovalPeriod(int days) =>
+        Services.AddSingleton<IOptions<AccountRemovalOptions>>(Options.Create(new AccountRemovalOptions { PeriodDays = days }));
 
     /// <summary>Switches the address search on or off (the base settings have it off; the tests default to on so the picker shows its search box).</summary>
     protected void SetGeocoding(bool enabled) =>

@@ -1,6 +1,7 @@
 @using System.Security.Claims
 @using AIAnimalFind.Web.Auth
 @inject NavigationManager Navigation
+@inject TimeProvider Time
 @* Shown on every page to a signed-in person whose address is not verified (FEAT-013). A status region (screen readers announce it), plain words (not
    colour alone), a link to the page with the resend button, and no way to dismiss it. A ticket without the claim counts as not verified.
    Hidden on /account itself (FEAT-038): the tag card and the first sheet say it there. Any other path, also /account/delete, keeps it. *@
@@ -10,13 +11,14 @@
     <aside class="unverified-banner notice" role="status" data-unverified-banner>
         <div class="banner-inner">
             <Icon Name="mail" />
-            <p>@UiText.VerificationBannerText. <a href="/account/email-verification">@UiText.VerificationBannerLink</a></p>
+            <p>@UiText.VerificationBannerText. @if (_removal is not null){<text><span data-removal-notice>@_removal</span> </text>}<a href="/account/email-verification">@UiText.VerificationBannerLink</a></p>
         </div>
     </aside>
 }
 
 @code {
     private bool _show;
+    private string? _removal;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -27,6 +29,9 @@
         _show = user?.Identity?.IsAuthenticated == true
             && !string.Equals(user.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal)
             && !IsAccountPage(Navigation.ToBaseRelativePath(Navigation.Uri));
+
+        // FEAT-040: the days left, from the moment in the session, worked out at every view; nothing when no moment is known.
+        _removal = _show ? RemovalNotice.For(SessionCookie.RemovalDueOf(user), Time.GetUtcNow()) : null;
     }
 
     /// <summary>True for exactly <c>account</c>: any case, with or without a trailing slash, query or fragment; not <c>account/delete</c> or a longer path.</summary>
