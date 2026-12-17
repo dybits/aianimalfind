@@ -98,7 +98,7 @@ public sealed class ManagePagesTests : WebTestContext
 
         var cut = RenderEdit();
 
-        cut.Find("h1").TextContent.ShouldBe("Edit listing");
+        cut.Find("h1 .visually-hidden").TextContent.ShouldBe("Edit listing");
         cut.Find("input[name='Input.Version']").GetAttribute("value").ShouldBe("AAAAAAAAB9E=");
         cut.Find("input[name='Input.Version']").GetAttribute("type").ShouldBe("hidden");
         cut.Find("#areaText").GetAttribute("value").ShouldBe("Vilnius, Antakalnis");
@@ -156,6 +156,54 @@ public sealed class ManagePagesTests : WebTestContext
         cut.Find(".notice").TextContent.ShouldBe(message);
         cut.FindAll("form").ShouldBeEmpty();
         cut.FindAll("button[type=submit]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-039/US-5")]
+    [InlineData("Active", "Found", "found")]
+    [InlineData("Active", "Lost", "lost")]
+    [InlineData("Closed", "Found", "found")]
+    [InlineData("Removed", "Lost", "lost")]
+    public void Edit_EveryStateOfTheListing_StandsOnThePosterOfItsType_WithOneH1(string status, string type, string kind)
+    {
+        ListingReturns(Author(status, type));
+
+        var cut = RenderEdit();
+
+        cut.FindAll("h1").Count.ShouldBe(1);
+        cut.Find("h1 .lp-word").TextContent.ShouldBe("Edit listing");
+        cut.Find("div.lp-paper").GetAttribute("data-kind").ShouldBe(kind);
+        (cut.FindAll("div.lp-paper form").Count == 1).ShouldBe(status == "Active");
+        cut.FindAll("div.lp-paper .notice").Count.ShouldBeGreaterThanOrEqualTo(status == "Active" ? 0 : 1);
+        _http.Response.StatusCode.ShouldBe(200);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-5")]
+    public void Edit_MainOutage_StandsOnTheNeutralPoster_With503()
+    {
+        ListingFails(Failure(503, "database-unavailable"));
+
+        var cut = RenderEdit();
+
+        cut.Find("div.lp-paper").GetAttribute("data-kind").ShouldBe("none");
+        cut.Find("div.lp-paper .notice").TextContent.ShouldBe(UiText.ListingsUnavailable);
+        _http.Response.StatusCode.ShouldBe(503);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-5")]
+    public void Edit_NotMineAndUnknown_HaveNoPoster_AndTheSameMarkup()
+    {
+        ListingReturns(Author(author: false));
+        var notMine = RenderEdit().Markup;
+
+        ListingFails(Failure(404));
+        var unknown = RenderEdit().Markup;
+
+        notMine.ShouldBe(unknown);
+        notMine.ShouldNotContain("lp-paper");
+        notMine.ShouldContain("lost-stage");
     }
 
     [Fact]

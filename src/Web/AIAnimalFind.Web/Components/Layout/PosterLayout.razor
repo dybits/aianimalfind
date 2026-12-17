@@ -1,0 +1,13 @@
+@inherits LayoutComponentBase
+@* The layout of the listing form (FEAT-039): the new and the edit page are a poster on a lamp post. Like HomeLayout it has ONE set of layers, but the page is the content of main, and main
+   stands inside the block under the header (not outside it), so "Skip to main content" lands on the form. The scene (lamp, pole, paper) is drawn by the page itself (Poster). *@
+
+<SkipLink />
+@* The banner stands above every picture, so it never stands between the layers. *@
+<UnverifiedBanner />
+<NightTop Post="true">
+    <main id="main" tabindex="-1" class="lp-main">
+        @Body
+    </main>
+</NightTop>
+<SiteFooter />

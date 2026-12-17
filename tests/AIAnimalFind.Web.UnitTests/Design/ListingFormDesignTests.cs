@@ -189,7 +189,7 @@ public sealed class ListingFormDesignTests : WebTestContext
         positions.ShouldBe(positions.Order().ToArray());
         all[0].ClassList.ShouldContain("visually-hidden");
         all[0].TextContent.ShouldBe("Publish listing");
-        cut.FindAll("h2.step-title").Select(h => h.TextContent).ShouldBe(["Photos", "The pet"]);
+        cut.FindAll("form h2.visually-hidden").Select(h => h.TextContent).ShouldBe(["Photos", "The pet"]);
         cut.Find("fieldset legend.step-title").TextContent.ShouldBe(UiText.PickerLegend);
         cut.Find("[data-found-only]").ParentElement!.LocalName.ShouldBe("form");
     }

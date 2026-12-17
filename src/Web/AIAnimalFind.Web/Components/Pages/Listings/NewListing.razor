@@ -1,4 +1,5 @@
 @page "/listings/new"
+@layout PosterLayout
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Components.Listings
 @using AIAnimalFind.Web.Main
@@ -14,33 +15,33 @@
 
 <PageTitle>@Heading</PageTitle>
 
-<h1>@Heading</h1>
+<Poster Kind="@Poster.KindOf(_input.Type)" Word="@PosterWord" Heading="@Heading" Switchable="true">
+    @if (_unverified)
+    {
+        @* FEAT-028 (US-6): publishing needs a verified e-mail address. The same notice style and link as the contact form; Main's answer is the authority (the claim is checked there too). *@
+        <p class="notice" role="status" data-verify-email>@UiText.PublishNeedsVerifiedEmail</p>
+        <p><a class="button" href="/account/email-verification" data-verify-link>@UiText.PublishVerifyLinkText</a></p>
+    }
+    else
+    {
+        <EditForm Model="_input" FormName="new-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+            @* First submit button = the one Enter uses in any field (with or without JavaScript): it publishes, never searches. *@
+            <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Publish listing</button>
 
-@if (_unverified)
-{
-    @* FEAT-028 (US-6): publishing needs a verified e-mail address. The same notice style and link as the contact form; Main's answer is the authority (the claim is checked there too). *@
-    <p class="notice" role="status" data-verify-email>@UiText.PublishNeedsVerifiedEmail</p>
-    <p><a class="button" href="/account/email-verification" data-verify-link>@UiText.PublishVerifyLinkText</a></p>
-}
-else
-{
-    <EditForm Model="_input" FormName="new-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
-        @* First submit button = the one Enter uses in any field (with or without JavaScript): it publishes, never searches. *@
-        <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Publish listing</button>
+            <ErrorSummary Id="listing-errors" Messages="_summary" />
 
-        <ErrorSummary Id="listing-errors" Messages="_summary" />
+            <div class="form-step">
+                <h2 class="visually-hidden">@UiText.StepPhotos</h2>
+                <PhotoPicker Errors="_errors" Required="_input.IsFound" FocusField="@_focus" />
+            </div>
 
-        <div class="form-step">
-            <h2 class="step-title">@UiText.StepPhotos</h2>
-            <PhotoPicker Errors="_errors" Required="_input.IsFound" FocusField="@_focus" />
-        </div>
+            <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" TypeFromLink="@TypeFromLink" />
 
-        <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Suggestions="_suggestions" PlaceMessage="@_placeMessage" TypeFromLink="@TypeFromLink" />
-
-        <SubmitButton Label="Publish listing" WaitLabel="@UiText.Publishing" RetryAfter="_errors.RetryAfter" />
-        <WaitNotice />
-    </EditForm>
-}
+            <SubmitButton Label="Publish listing" WaitLabel="@UiText.Publishing" RetryAfter="_errors.RetryAfter" />
+            <WaitNotice />
+        </EditForm>
+    }
+</Poster>
 
 @code {
     // The order of the page: photos, the pet, where, then the found-only part.
@@ -74,7 +75,15 @@ else
     {
         ListingFormInput.TypeLost => UiText.IWantToPostLost,
         ListingFormInput.TypeFound => UiText.IWantToPostFound,
-        _ => "New listing",
+        _ => UiText.NewListingHeading,
+    };
+
+    /// <summary>The big word on the plate; without a type the page is neutral, it never says LOST before the person chose.</summary>
+    private string PosterWord => _input.Type switch
+    {
+        ListingFormInput.TypeLost => UiText.PosterWordLost,
+        ListingFormInput.TypeFound => UiText.PosterWordFound,
+        _ => UiText.NewListingHeading,
     };
 
     protected override void OnInitialized()

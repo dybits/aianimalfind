@@ -1,0 +1,60 @@
+@using AIAnimalFind.Web.Auth
+
+@* The poster of the listing form (FEAT-039): a lamp, a pole and a sheet with two nails. The page is the content of the sheet. The heading is the plate: the big word is for the eye
+   (aria-hidden), the heading text of the page is in the same h1 as hidden text, so there is one h1 and a screen reader hears the sentence. Lamp, pole, nails and the tear strip are
+   decoration. data-kind (lost, found, none) gives the plate its colour; when the page lets the person choose the type, the script changes the texts that carry both words. *@
+<div class="lp-stage">
+    <svg class="lp-lamp" viewBox="0 0 200 150" aria-hidden="true" focusable="false"><path class="lp-lamp-hood" d="M100 8 148 58H52z" /><ellipse class="lp-lamp-bulb" cx="100" cy="60" rx="36" ry="13" /></svg>
+    <svg class="lp-pole" viewBox="0 0 26 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="lp-pole-shade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#070504" /><stop offset=".36" stop-color="#3a3024" /><stop offset="1" stop-color="#0b0907" /></linearGradient></defs>
+        <rect width="26" height="100" fill="url(#lp-pole-shade)" />
+    </svg>
+    <div class="lp-paper" data-kind="@Kind">
+        <span class="lp-nail lp-nail-l" aria-hidden="true"></span>
+        <span class="lp-nail lp-nail-r" aria-hidden="true"></span>
+        <div class="lp-head">
+            <h1 class="lp-plate@(LongWord ? " lp-plate-long" : string.Empty)"><span class="lp-word" aria-hidden="true"><span data-kind-text="@Switchable" data-lost="@(Switchable ? UiText.PosterWordLost : null)" data-found="@(Switchable ? UiText.PosterWordFound : null)" data-none="@(Switchable ? UiText.NewListingHeading : null)">@Word</span></span><span class="visually-hidden" data-kind-text="@Switchable" data-lost="@(Switchable ? UiText.IWantToPostLost : null)" data-found="@(Switchable ? UiText.IWantToPostFound : null)" data-none="@(Switchable ? UiText.NewListingHeading : null)">@Heading</span></h1>
+        </div>
+        <div class="lp-body">
+            @ChildContent
+        </div>
+        <div class="lp-tear" aria-hidden="true"></div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The plate: <c>lost</c>, <c>found</c> or <c>none</c> (no type yet, or the page has no listing to show).</summary>
+    [Parameter]
+    public string Kind { get; set; } = None;
+
+    /// <summary>The big word on the plate (not read aloud).</summary>
+    [Parameter, EditorRequired]
+    public string Word { get; set; } = string.Empty;
+
+    /// <summary>The heading text of the page, the one a screen reader hears.</summary>
+    [Parameter, EditorRequired]
+    public string Heading { get; set; } = string.Empty;
+
+    /// <summary>The word is a short phrase ("New listing"), so it is set smaller.</summary>
+    [Parameter]
+    public bool LongWord { get; set; }
+
+    /// <summary>The page lets the person choose lost or found: the two texts are written next to the current one, and the script follows the choice.</summary>
+    [Parameter]
+    public bool Switchable { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    public const string Lost = "lost";
+    public const string Found = "found";
+    public const string None = "none";
+
+    /// <summary>The plate for a form value of the type (<c>Lost</c> or <c>Found</c>); anything else is <c>none</c>.</summary>
+    public static string KindOf(string? type) => type switch
+    {
+        "Lost" => Lost,
+        "Found" => Found,
+        _ => None,
+    };
+}

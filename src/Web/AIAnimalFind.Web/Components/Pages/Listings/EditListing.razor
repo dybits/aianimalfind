@@ -1,4 +1,5 @@
 @page "/listings/{id:guid}/edit"
+@layout PosterLayout
 @using System.Globalization
 @using AIAnimalFind.Web.Auth
 @using AIAnimalFind.Web.Components.Listings
@@ -15,79 +16,77 @@
 
 @if (_state == PageState.NotFound)
 {
+    @* Not the author and an unknown listing look exactly the same, and neither is drawn on a poster. *@
     <NotFound />
 }
-else if (_state == PageState.Unavailable)
+else
 {
-    <PageTitle>Edit listing</PageTitle>
+    <PageTitle>@UiText.EditListingHeading</PageTitle>
 
-    <h1>Edit listing</h1>
-    <p class="notice" role="status">@UiText.ListingsUnavailable</p>
-}
-else if (_listing is not null && _state is PageState.Closed or PageState.Removed)
-{
-    <PageTitle>Edit listing</PageTitle>
-
-    <h1>Edit listing</h1>
-    <p class="notice" role="status">@(_state == PageState.Closed ? UiText.ListingClosedNoEdit : UiText.ListingRemovedNoEdit)</p>
-    <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
-}
-else if (_listing is not null)
-{
-    <PageTitle>Edit listing</PageTitle>
-
-    <h1>Edit listing</h1>
-
-    <EditForm Model="_input" FormName="edit-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
-        @* First submit button = the one Enter uses in any field (with or without JavaScript): it saves, never searches. *@
-        <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Save changes</button>
-
-        @if (_listing.Type == ListingFormInput.TypeFound && _photos.Count == 0)
+    <Poster Kind="@PosterKind" Word="@UiText.EditListingHeading" Heading="@UiText.EditListingHeading" LongWord="true">
+        @if (_state == PageState.Unavailable)
         {
-            <p class="notice" role="status" data-add-photo-notice><strong>@UiText.AddAPhotoNotice</strong> - @UiText.AddAPhotoNoticeDetail</p>
+            <p class="notice" role="status">@UiText.ListingsUnavailable</p>
         }
+        else if (_listing is not null && _state is PageState.Closed or PageState.Removed)
+        {
+            <p class="notice" role="status">@(_state == PageState.Closed ? UiText.ListingClosedNoEdit : UiText.ListingRemovedNoEdit)</p>
+            <p><a href="/listings/@Id.ToString("D")">Back to the listing</a></p>
+        }
+        else if (_listing is not null)
+        {
+            <EditForm Model="_input" FormName="edit-listing" OnSubmit="HandleSubmitAsync" method="post" enctype="multipart/form-data" novalidate data-submit-once>
+                @* First submit button = the one Enter uses in any field (with or without JavaScript): it saves, never searches. *@
+                <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">Save changes</button>
 
-        <ErrorSummary Id="listing-errors" Messages="_summary" />
-
-        <input type="hidden" name="Input.Version" value="@_input.Version" />
-
-        <div class="form-step">
-            <h2 class="step-title">@UiText.StepPhotos</h2>
-            <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
-                <legend>Current photos</legend>
-                @if (_photos.Count == 0)
+                @if (_listing.Type == ListingFormInput.TypeFound && _photos.Count == 0)
                 {
-                    <p class="hint">@UiText.NoPhoto</p>
+                    <p class="notice" role="status" data-add-photo-notice><strong>@UiText.AddAPhotoNotice</strong> - @UiText.AddAPhotoNoticeDetail</p>
                 }
-                else
-                {
-                    <ul class="photo-previews">
-                        @for (var index = 0; index < _photos.Count; index++)
+
+                <ErrorSummary Id="listing-errors" Messages="_summary" />
+
+                <input type="hidden" name="Input.Version" value="@_input.Version" />
+
+                <div class="form-step">
+                    <h2 class="visually-hidden">@UiText.StepPhotos</h2>
+                    <fieldset class="field-group" aria-describedby="@(_errors.First("photos") is null ? null : "photos-error")">
+                        <legend>Current photos</legend>
+                        @if (_photos.Count == 0)
                         {
-                            var photo = _photos[index];
-                            <li>
-                                <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
-                                     alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
-                                <label>
-                                    <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
-                                    Remove photo @(index + 1)
-                                </label>
-                            </li>
+                            <p class="hint">@UiText.NoPhoto</p>
                         }
-                    </ul>
-                }
-            </fieldset>
+                        else
+                        {
+                            <ul class="photo-previews">
+                                @for (var index = 0; index < _photos.Count; index++)
+                                {
+                                    var photo = _photos[index];
+                                    <li>
+                                        <img src="@ListingPhotoProxyEndpoint.PathOf(Id, photo.Id, "thumb")" loading="lazy" width="96" height="96"
+                                             alt="@UiText.PhotoAlt(index + 1, _photos.Count, "this listing")" />
+                                        <label>
+                                            <input type="checkbox" name="removePhotoIds" value="@photo.Id.ToString("D")" checked="@_removed.Contains(photo.Id)" />
+                                            Remove photo @(index + 1)
+                                        </label>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </fieldset>
 
-            <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
-        </div>
+                    <PhotoPicker Errors="_errors" Required="false" FocusField="@_focus" />
+                </div>
 
-        <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />
+                <ListingFormFields Input="_input" Errors="_errors" FocusField="@_focus" Editing="true" Suggestions="_suggestions" PlaceMessage="@_placeMessage" />
 
-        <div class="form-actions">
-            <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />
-            <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
-        </div>
-    </EditForm>
+                <div class="form-actions">
+                    <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />
+                    <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>
+                </div>
+            </EditForm>
+        }
+    </Poster>
 }
 
 @code {
@@ -160,6 +159,9 @@ else if (_listing is not null)
             _removed = RemovedIds();
         }
     }
+
+    /// <summary>The plate takes the colour of the type of the stored listing; a page that could not load it has the neutral plate.</summary>
+    private string PosterKind => _state is PageState.Form or PageState.Closed or PageState.Removed ? Poster.KindOf(_listing?.Type) : Poster.None;
 
     private string PathOf() => $"/listings/{Id:D}/edit";
 

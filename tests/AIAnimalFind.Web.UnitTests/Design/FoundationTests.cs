@@ -102,6 +102,7 @@ public sealed class FoundationTests : WebTestContext
             "admin" => Render<AdminLayout>(p => p.AddCascadingValue(State(User("a@example.com", "Admin"))).Add(l => l.Body, "x")).Markup,
             "bleed" => Render<BleedLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
             "home" => Render<HomeLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
+            "poster" => Render<PosterLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
             _ => Render<ListingLayout>(p => p.AddCascadingValue(state).Add(l => l.Body, "x")).Markup,
         };
     }
@@ -113,6 +114,7 @@ public sealed class FoundationTests : WebTestContext
     [InlineData("bleed", "class=\"top strip wrap-wide\"")]
     [InlineData("home", "class=\"night night-home\"")]
     [InlineData("listing", "class=\"night night-wide\"")]
+    [InlineData("poster", "class=\"night night-post\"")]
     public void EveryLayout_HasExactlyOneSetOfLayers_OneHeader_AndOneTopBlock(string layout, string expected)
     {
         var markup = LayoutMarkup(layout);
@@ -133,6 +135,7 @@ public sealed class FoundationTests : WebTestContext
     [Trait("AC", "FEAT-035/US-6")]
     [InlineData("bleed")]
     [InlineData("home")]
+    [InlineData("poster")]
     public void TheBanner_StandsAboveThePicture_InTheLayoutsThatPutThePageTopOnTheCity(string layout)
     {
         var markup = LayoutMarkup(layout, signedIn: true);

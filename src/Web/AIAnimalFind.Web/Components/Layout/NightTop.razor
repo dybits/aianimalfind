@@ -21,6 +21,10 @@
     [Parameter]
     public bool Wide { get; set; }
 
+    /// <summary>The poster pages (FEAT-039): the night runs down to the footer and the page is the content of <c>main</c>, which the layout writes inside the block.</summary>
+    [Parameter]
+    public bool Post { get; set; }
+
     /// <summary>The block is a strip of at least 72 px (title, back button or nothing).</summary>
     [Parameter]
     public bool Strip { get; set; }
@@ -32,7 +36,7 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
-    private string WrapperClass => "night" + (Home ? " night-home" : string.Empty) + (Wide ? " night-wide" : string.Empty);
+    private string WrapperClass => "night" + (Home ? " night-home" : string.Empty) + (Wide ? " night-wide" : string.Empty) + (Post ? " night-post" : string.Empty);
 
     private string TopClass => "top" + (Strip ? " strip" : string.Empty) + (Contained ? " wrap-wide" : string.Empty);
 }

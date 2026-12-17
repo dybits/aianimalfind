@@ -44,6 +44,10 @@ internal static partial class ListingPaths
     /// <summary>True when the request path is a page that accepts an upload.</summary>
     public static bool IsUploadPath(PathString path) => path.HasValue && (UploadPaths.Contains(path.Value!) || IsEditPath(path.Value!));
 
+    /// <summary>True for the two pages of the poster form (FEAT-039): exactly <c>/listings/new</c> and <c>/listings/{guid}/edit</c>, any letter case, no sub-path, no trailing slash.</summary>
+    public static bool IsForm(PathString path) =>
+        path.HasValue && (string.Equals(path.Value, NewListing, StringComparison.OrdinalIgnoreCase) || IsEditPath(path.Value!));
+
     /// <summary>True when the request path gets the Location profile.</summary>
     public static bool UsesLocationProfile(PathString path) => path.HasValue && (LocationPaths.Contains(path.Value!) || IsEditPath(path.Value!));
 

@@ -362,6 +362,15 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-039/", StringComparison.Ordinal))
+        {
+            // FEAT-039 (01-story.md as amended by 02-architecture.md): five user stories; the tests are tagged with the story, a decision (D1-D8) or a named rule.
+            tag.ShouldMatch(
+                @"^FEAT-039/(US-[1-5](/S\d+)?|D[1-8]|BR-\d+|NFR-[A-Za-z]+)$",
+                "FEAT-039 tags are FEAT-039/US-n (n 1-5), FEAT-039/US-n/Sk, FEAT-039/Dn, FEAT-039/BR-n or FEAT-039/NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-040/", StringComparison.Ordinal))
         {
             // FEAT-040 (01-story.md as amended by 02-architecture.md section 12): US-1 10, US-2 5, US-3 9, US-4 4, US-5 4 scenarios; US-6 has S1 only (the admin list is dropped, D8).

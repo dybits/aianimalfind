@@ -5560,6 +5560,204 @@ html.lightbox-open {
   }
 }
 
+/* FEAT-039: the listing form is a poster on a lamp post (new and edit page). Every rule is prefixed lp-. The night is the one set of layers of NightTop (Post); the lamp, the pole, the
+   nails and the tear strip are decoration (aria-hidden). Lessons of FEAT-037/038: columns of different height start at the top; a centred icon sits in a flex or grid box and never gets
+   display on svg.i; a rule that must beat an element rule gets its parent class (no forced priority). */
+
+.night-post {
+  --k: 2.2;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+@media (max-width: 48em) {
+  .night-post {
+    --k: 1.5;
+  }
+}
+
+.night-post > .top {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+/* Only one lamp stands here, and the sky keeps its glow near the houses however long the page is. The light of the lamp is a second background of the sky, so no element lies over the banner or the footer. */
+.night-post .night-lamps {
+  display: none;
+}
+
+.night-post .night-sky {
+  background:
+    radial-gradient(circle 650px at 50% 190px, rgba(255, 214, 110, .55) 0, rgba(245, 184, 31, .22) 25%, rgba(245, 184, 31, .07) 50%, transparent 72%),
+    linear-gradient(#191612, #2f2719 max(45%, calc(100% - 640px)), #7a5c2c);
+}
+
+/* The page transition: the header keeps its name, the rest fades with the page (houses that stand 3000 px down would race over the screen). */
+.night-post .night-sky,
+.night-post .night-houses,
+.night-post .night-lamps,
+.night-post .top {
+  view-transition-name: none;
+}
+
+::view-transition-new(night-sky):only-child {
+  animation: none;
+}
+
+.lp-main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.lp-main:focus {
+  outline: none;
+}
+
+/* "Not found" is not drawn on a poster: its own scene fills the page. */
+.lp-main:has(.lost-stage) .lost-stage {
+  flex: 1 0 auto;
+}
+
+.lp-stage {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
+  padding: 170px var(--s4) calc(60px * var(--k));
+}
+
+.lp-lamp {
+  position: absolute;
+  z-index: 0;
+  top: 20px;
+  left: 50%;
+  width: 260px;
+  height: 195px;
+  margin-left: -130px;
+}
+
+.lp-lamp-hood {
+  fill: #0d0b08;
+}
+
+.lp-lamp-bulb {
+  fill: #ffe08a;
+}
+
+.lp-pole {
+  position: absolute;
+  z-index: 1;
+  top: 118px;
+  bottom: 0;
+  left: 50%;
+  width: 26px;
+  height: calc(100% - 118px);
+  margin-left: -13px;
+}
+
+.lp-paper {
+  position: relative;
+  z-index: 2;
+  max-width: 58rem;
+  margin: 0 auto;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, .45), 0 22px 30px rgba(0, 0, 0, .5);
+}
+
+.lp-nail {
+  position: absolute;
+  z-index: 4;
+  top: 14px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e8e1d2, #6d6354 70%);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, .55);
+}
+
+.lp-nail-l {
+  left: 16px;
+}
+
+.lp-nail-r {
+  right: 16px;
+}
+
+.lp-head {
+  padding: var(--s6) var(--s4) 0;
+}
+
+.lp-paper .lp-plate {
+  margin: 0;
+  padding: var(--s5) var(--s3) var(--s6);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: clamp(3.25rem, 14vw, 8.5rem);
+  line-height: .95;
+  letter-spacing: .06em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.lp-paper[data-kind=found] .lp-plate {
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.lp-paper[data-kind=none] .lp-plate {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 4px var(--ink);
+}
+
+/* A phrase ("New listing", "Edit listing") does not fit at the size of the word LOST. */
+.lp-paper[data-kind=none] .lp-plate,
+.lp-paper .lp-plate-long {
+  font-size: clamp(2rem, 8vw, 4.25rem);
+  letter-spacing: .03em;
+}
+
+.lp-body {
+  padding: var(--s5) var(--s4) var(--s6);
+}
+
+.lp-tear {
+  height: 96px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / 11 - 1.5px), #cfc3a8 calc(100% / 11 - 1.5px) calc(100% / 11)),
+    var(--card);
+  border-top: 2px dashed #b3a68c;
+  filter: drop-shadow(0 6px 4px rgba(0, 0, 0, .35));
+}
+
+.lp-paper summary:focus-visible {
+  outline-color: var(--focus);
+}
+
+@media (min-width: 36em) {
+  .lp-head {
+    padding: var(--s6) var(--s6) 0;
+  }
+
+  .lp-body {
+    padding: var(--s5) var(--s6) var(--s6);
+  }
+}
+
+@media (min-width: 48em) {
+  .lp-head {
+    padding: 34px 44px 0;
+  }
+
+  .lp-body {
+    padding: var(--s6) 44px 34px;
+  }
+}
+
 /* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.
    The my-page, my-empty and tape rules are also used by the contact request and Privacy pages (FEAT-037) and by the account pages (FEAT-038). */
 .my-page {

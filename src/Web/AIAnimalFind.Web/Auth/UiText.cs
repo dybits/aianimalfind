@@ -582,6 +582,12 @@ internal static class UiText
     public const string StepPet = "The pet";
     public const string PostingLost = "Posting a lost pet";
     public const string PostingFound = "Posting a found pet";
+
+    // FEAT-039: the poster of the listing form (words on the plate, the heading of the page, the short questions of the prototype the human chose).
+    public const string PosterWordLost = "LOST";
+    public const string PosterWordFound = "FOUND";
+    public const string NewListingHeading = "New listing";
+    public const string EditListingHeading = "Edit listing";
     public const string MoreDetailsSummary = "More details that help people recognise them (optional)";
     public const string Publishing = "Publishing, please wait...";
     public const string Saving = "Saving, please wait...";

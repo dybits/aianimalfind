@@ -530,7 +530,8 @@ public sealed class ListingPagesTests : WebTestContext
     {
         var cut = RenderNew(uri);
 
-        cut.Find("h1").TextContent.ShouldBe(heading);
+        cut.FindAll("h1").Count.ShouldBe(1);
+        cut.Find("h1 .visually-hidden").TextContent.ShouldBe(heading);
         cut.Find("#type option[selected]").GetAttribute("value").ShouldBe(selected);
     }
 
