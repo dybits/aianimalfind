@@ -523,6 +523,15 @@ internal static class UiText
     // FEAT-013 e-mail verification (wording of the approved story). The address is only ever shown masked.
     public const string VerificationBannerText = "Verify your e-mail to publish listings and contact other users";
     public const string VerificationBannerLink = "Verify now";
+
+    // FEAT-040: the removal rule where no account is known (the register page). N is the Web setting AccountRemoval:PeriodDays, the same number as Auth's.
+    /// <summary>The hint under the register button: "After registering with a password, verify your e-mail within 7 days or the account is deleted."</summary>
+    public static string RegisterRemovalHint(int days) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"After registering with a password, verify your e-mail within {days} days or the account is deleted.");
+
+    /// <summary>Under "Your account was created. Please sign in." when the automatic sign-in after registering failed.</summary>
+    public static string RegisterRemovalReminder(int days) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Verify your e-mail within {days} days or the account is deleted.");
     public const string VerificationHeading = "Verify your e-mail";
     public const string VerificationAlreadyVerified = "Already verified";
     public const string VerificationVerified = "Your e-mail is verified";

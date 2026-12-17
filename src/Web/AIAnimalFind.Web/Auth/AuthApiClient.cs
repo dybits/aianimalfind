@@ -174,8 +174,15 @@ internal sealed class AuthApiClient(HttpClient http, IOptions<AuthApiOptions> op
         }
 
         var roles = (wire.Roles ?? []).Where(role => !string.IsNullOrWhiteSpace(role)).Select(role => role!).ToList();
-        return new AuthMe(wire.Id, wire.Email, roles, wire.EmailVerified);
+        return new AuthMe(wire.Id, wire.Email, roles, wire.EmailVerified, ReadMoment(wire.AccountRemovalDueAt));
     }
+
+    /// <summary>The removal moment: only a JSON string in the round-trip date format counts; anything else is "no moment", never an exception.</summary>
+    internal static DateTimeOffset? ReadMoment(System.Text.Json.JsonElement? value) =>
+        value is { ValueKind: System.Text.Json.JsonValueKind.String } element
+        && DateTimeOffset.TryParse(element.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var moment)
+            ? moment.ToUniversalTime()
+            : null;
 
     /// <summary>
     /// Sends one request. With a <paramref name="factory"/> (register, login, Google) and a cold-start context the call waits within the overall budget of

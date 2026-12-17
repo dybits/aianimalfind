@@ -26,6 +26,9 @@ internal sealed class UserErasureConfiguration : IEntityTypeConfiguration<UserEr
 
         builder.Property(erasure => erasure.RequestedAt).IsRequired();
         builder.Property(erasure => erasure.Attempts).IsRequired();
+
+        // FEAT-040: why the account is gone (0 = by the person, 1 = never verified). Answers "why" without personal data.
+        builder.Property(erasure => erasure.Origin).IsRequired().HasDefaultValue(ErasureOrigin.ByPerson);
         builder.Property(erasure => erasure.LastFailure).HasConversion<byte?>();
 
         // Only pending rows are scanned (oldest due first); a finished row costs nothing in the index.

@@ -122,7 +122,7 @@ public sealed partial class NoPiiInErasureLogsTests
 
     [Fact]
     [Trait("AC", "FEAT-010/NFR-Security")]
-    public void TheServiceTokenIssuer_IsOnlyUsedByTheErasureDelivery_NeverByAnEndpointOrHandler()
+    public void TheServiceTokenIssuer_IsOnlyUsedByTheErasureDeliveryAndTheRemovalCheck_NeverByAnEndpointOrHandler()
     {
         var users = Directory.EnumerateFiles(Auth("Auth.Api"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
@@ -137,6 +137,6 @@ public sealed partial class NoPiiInErasureLogsTests
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        infrastructureUsers.ShouldBe(["IServiceTokenIssuer.cs", "MainErasureClient.cs", "ServiceTokenIssuer.cs", "TokenServiceCollectionExtensions.cs"]);
+        infrastructureUsers.ShouldBe(["IServiceTokenIssuer.cs", "MainErasureClient.cs", "MainRemovalCheckClient.cs", "ServiceTokenIssuer.cs", "TokenServiceCollectionExtensions.cs"]);
     }
 }

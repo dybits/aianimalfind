@@ -11,6 +11,10 @@
     <a class="ac-status @(Verified ? "ac-status-ok" : "ac-status-no")" href="/account/email-verification" data-account-status>
         <Icon Name="@(Verified ? "ok" : "alert")" />@(Verified ? UiText.AccountEmailVerified : UiText.AccountEmailNotVerified)
     </a>
+    @if (!Verified && RemovalText is not null)
+    {
+        <p class="ac-removal" data-account-removal>@RemovalText</p>
+    }
     <dl class="ac-numbers">
         <div>
             <dt><a href="/my/listings">@UiText.AccountOnBoard</a></dt>
@@ -32,6 +36,13 @@
     /// <summary>The session says the address is verified; a missing claim is not verified.</summary>
     [Parameter]
     public bool Verified { get; set; }
+
+    /// <summary>
+    /// The sentence about the days left (FEAT-040), made by <c>RemovalNotice.For</c> from the moment in the session; <see langword="null"/> when there is none.
+    /// Never shown for a verified address.
+    /// </summary>
+    [Parameter]
+    public string? RemovalText { get; set; }
 
     /// <summary>"Welcome back": the person is known to have listings.</summary>
     [Parameter]

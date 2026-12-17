@@ -24,6 +24,7 @@ public sealed partial class ConfigurationHygieneTests
         "Session:RefreshBeforeExpiry",
         "Session:RefreshResultCacheDuration",
         "Session:RefreshFailureBackoff",
+        "AccountRemoval:PeriodDays",
         "Authentication:Google:Enabled",
         "Authentication:Google:ClientId",
         "Map:Enabled",

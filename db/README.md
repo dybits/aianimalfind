@@ -19,7 +19,7 @@ Everything needed to read, create and fill the AIAnimalFind databases.
 
 The source of truth for the schema is the EF Core migrations:
 
-- `src/Services/Auth/Auth.Infrastructure/Persistence/Migrations` (8 migrations)
+- `src/Services/Auth/Auth.Infrastructure/Persistence/Migrations` (9 migrations)
 - `src/Services/Main/Main.Infrastructure/Persistence/Migrations` (11 migrations)
 - `src/Services/AiAnalysis/AiAnalysis.Infrastructure/Persistence/Migrations` (5 migrations)
 

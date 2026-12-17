@@ -75,6 +75,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
         Options.Create(_options),
         Options.Create(_emailOptions),
         _identity.UserManager,
+        TestRemoval.Off(),
         _time,
         _audit.Audit,
         _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
@@ -174,7 +175,7 @@ public sealed class EmailVerificationServiceTests : IDisposable
             .ReturnsAsync(new VerificationHistory(Now - TimeSpan.FromMinutes(5), 3, oldest));
         var service = new EmailVerificationService(
             store.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, _sendBudget, _sendLog, _backlog, Options.Create(_options),
-            Options.Create(_emailOptions), _identity.UserManager, _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
+            Options.Create(_emailOptions), _identity.UserManager, TestRemoval.Off(), _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
         var result = await service.IssueAsync(_user, EmailVerificationOrigin.Resend, Ct);
 

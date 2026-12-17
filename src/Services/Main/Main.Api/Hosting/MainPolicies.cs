@@ -24,6 +24,12 @@ internal static class MainPolicies
     /// </summary>
     public const string InternalErasure = "InternalErasure";
 
+    /// <summary>
+    /// Auth asking Main's internal removal-check route (FEAT-040, ADR-0043): the <c>Internal</c> scheme, <c>sub</c> = <c>Jwt:InternalCaller</c> and
+    /// <c>scope users.removal-check</c>. This scope cannot erase, and the erase scope cannot ask.
+    /// </summary>
+    public const string InternalRemovalCheck = "InternalRemovalCheck";
+
     public static void Configure(AuthorizationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -41,5 +47,10 @@ internal static class MainPolicies
             .AddAuthenticationSchemes(InternalAuthentication.Scheme)
             .RequireAuthenticatedUser()
             .AddRequirements(new InternalCallerRequirement(InternalAuthentication.ErasureScope)));
+
+        options.AddPolicy(InternalRemovalCheck, policy => policy
+            .AddAuthenticationSchemes(InternalAuthentication.Scheme)
+            .RequireAuthenticatedUser()
+            .AddRequirements(new InternalCallerRequirement(InternalAuthentication.RemovalCheckScope)));
     }
 }

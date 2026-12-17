@@ -74,6 +74,15 @@ public sealed partial class AcceptanceTraceabilityTests
 
     private static void ValidateTag(string tag)
     {
+        if (tag.StartsWith("FEAT-040/", StringComparison.Ordinal))
+        {
+            // FEAT-040 (01-story.md as amended by 02-architecture.md section 12): US-1 10, US-2 5, US-3 9, US-4 4, US-5 4 scenarios; US-6 has S1 only (the admin list S2 is dropped, D8).
+            tag.ShouldMatch(
+                @"^FEAT-040/(US-1/S([1-9]|10)|US-2/S[1-5]|US-3/S[1-9]|US-4/S[1-4]|US-5/S[1-4]|US-6/S1|BR-\d+|NFR-[A-Za-z]+)$",
+                "FEAT-040 tags are FEAT-040/US-n/Sk (US-1 S1-10, US-2 S1-5, US-3 S1-9, US-4 S1-4, US-5 S1-4, US-6 S1), FEAT-040/BR-n or FEAT-040/NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-037/", StringComparison.Ordinal))
         {
             // FEAT-037 (01-story.md): three user stories (list, one request, Privacy).
@@ -281,6 +290,40 @@ public sealed partial class AcceptanceTraceabilityTests
         var tags = AllTags().ToHashSet();
 
         scenarios.Select(scenario => $"FEAT-034/US-1/{scenario}").Where(tag => !tags.Contains(tag)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Feat040_MainCoversTheProtectionScenarios_AndTheRestIsAuthsOrWebsOrManual()
+    {
+        // Main's part (T1): US-1 S1 (nothing found = unused), S6 (listings, contact requests, verified flag: keep, lock, failure) and
+        // S10 (authorization of the internal route). US-1 S2-S5, S7-S9 and US-2 to US-6 belong to Auth and Web. Manual only (LocalDB, 9.2
+        // steps 4 and 5): the real per-user lock and the SQL of the three reads.
+        string[] scenarios = ["S1", "S6", "S10"];
+        var tags = AllTags().ToHashSet();
+
+        scenarios.Select(scenario => $"FEAT-040/US-1/{scenario}").Where(tag => !tags.Contains(tag)).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    [InlineData("FEAT-040/US-1/S10")]
+    [InlineData("FEAT-040/US-6/S1")]
+    [InlineData("FEAT-040/BR-3")]
+    public void Feat040_Validation_AcceptsScenariosOfTheStory(string tag)
+    {
+        Should.NotThrow(() => ValidateTag(tag));
+    }
+
+    [Theory]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    [InlineData("FEAT-040/US-1/S11")]
+    [InlineData("FEAT-040/US-6/S2")]
+    [InlineData("FEAT-040/US-7/S1")]
+    [InlineData("FEAT-040/US-3/S0")]
+    public void Feat040_Validation_RejectsScenariosThatDoNotExist(string tag)
+    {
+        Should.Throw<Exception>(() => ValidateTag(tag));
     }
 
     [Fact]

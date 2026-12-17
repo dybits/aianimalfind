@@ -20,4 +20,17 @@ public class AppUser : IdentityUser<Guid>
     /// until its next Google sign-in, for every account that existed before this flag.
     /// </summary>
     public bool GoogleEmailAuthoritative { get; set; }
+
+    /// <summary>
+    /// FEAT-040, ADR-0043: the moment from which a password account whose e-mail address is never verified may be removed. Stored per
+    /// account, never computed from a setting later, and never moved earlier by any code. <see langword="null"/> means "never removed".
+    /// Set at registration (<c>CreatedAt + Period</c>) or by the first run of the removal worker for an account that had none.
+    /// </summary>
+    public DateTimeOffset? RemovalDueAt { get; set; }
+
+    /// <summary>
+    /// FEAT-040: Main holds a listing or a contact request of this account, so the removal rule never applies to it. Set by the system for
+    /// good; no moment is kept for such an account.
+    /// </summary>
+    public bool RemovalKept { get; set; }
 }

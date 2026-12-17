@@ -69,6 +69,7 @@ public sealed class EmailVerificationConfirmTests : IDisposable
         Options.Create(new EmailVerificationOptions()),
         Options.Create(new EmailSenderOptions()),
         _identity.UserManager,
+        TestRemoval.Off(),
         _time,
         _audit.Audit,
         _audit.LoggerFactory.CreateLogger<EmailVerificationService>());

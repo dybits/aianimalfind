@@ -17,7 +17,7 @@
 <PageTitle>Your account</PageTitle>
 
 <div class="wrap-wide my-page ac-desk">
-    <PetTag Email="@_email" Verified="_verified" Returning="_overview.HasAny" OnBoard="@OnBoardText" ToAnswer="@ToAnswerText" />
+    <PetTag Email="@_email" Verified="_verified" Returning="_overview.HasAny" OnBoard="@OnBoardText" ToAnswer="@ToAnswerText" RemovalText="@_removal" />
 
     <div class="ac-right">
         <section class="note tape ac-sheet" aria-labelledby="ac-first-heading" data-account-sheet>
@@ -49,6 +49,10 @@
                             <div>
                                 <strong>@UiText.AccountVerifyTitle</strong>
                                 <p>@UiText.AccountVerifyText</p>
+                                @if (_removal is not null)
+                                {
+                                    <p data-removal-notice>@_removal</p>
+                                }
                             </div>
                             <a class="button accent ac-act" href="/account/email-verification">@UiText.AccountVerifyAction</a>
                         </li>
@@ -202,6 +206,7 @@
 @code {
     private string _email = string.Empty;
     private bool _verified;
+    private string? _removal;
     private EmailPreferencesWire? _preferences;
     private AccountOverviewResult _overview = AccountOverview.Build(null, null, default);
     private bool _listingsFailed;
@@ -258,6 +263,9 @@
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
         _email = user?.FindFirst(SessionCookie.EmailClaim)?.Value ?? string.Empty;
         _verified = string.Equals(user?.FindFirst(SessionCookie.EmailVerifiedClaim)?.Value, "true", StringComparison.Ordinal);
+
+        // FEAT-040: the days left, worked out now from the moment in the session; never for a verified address, and nothing when no moment is known.
+        _removal = _verified ? null : RemovalNotice.For(SessionCookie.RemovalDueOf(user), Time.GetUtcNow());
 
         // The three calls start at once and each ends after the Main timeout, so one slow part never holds back the rest for long. Every part
         // may fail alone: the page then says so for that part only (a 401 included, see the note on top).

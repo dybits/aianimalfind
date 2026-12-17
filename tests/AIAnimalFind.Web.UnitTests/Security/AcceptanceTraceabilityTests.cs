@@ -362,6 +362,15 @@ public sealed partial class AcceptanceTraceabilityTests
             return;
         }
 
+        if (tag.StartsWith("FEAT-040/", StringComparison.Ordinal))
+        {
+            // FEAT-040 (01-story.md as amended by 02-architecture.md section 12): US-1 10, US-2 5, US-3 9, US-4 4, US-5 4 scenarios; US-6 has S1 only (the admin list is dropped, D8).
+            tag.ShouldMatch(
+                @"^FEAT-040/(US-1/S([1-9]|10)|US-2/S[1-5]|US-3/S[1-9]|US-4/S[1-4]|US-5/S[1-4]|US-6/S1|BR-\d+|NFR-[A-Za-z]+)$",
+                "FEAT-040 tags are FEAT-040/US-n/Sk within the counts of the story, FEAT-040/BR-n or FEAT-040/NFR-x");
+            return;
+        }
+
         if (tag.StartsWith("FEAT-038/", StringComparison.Ordinal))
         {
             // FEAT-038 (01-story.md): four user stories; the tests are tagged with the story.
@@ -610,6 +619,24 @@ public sealed partial class AcceptanceTraceabilityTests
         var tags = AllTags().ToHashSet();
 
         _feature005RequiredHere.Where(scenario => !tags.Contains(scenario)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-005/NFR-Traceability")]
+    public void Feat040_TheWebScenariosHaveATaggedTest()
+    {
+        // Web's part (T4): US-3 S1-S7 and S9 (S8, "Auth not available", is shown by the old claim and the missing value tests under S8 too), US-4 S1, S3, S4.
+        // Manual only: the look at 360 px, keyboard and forced colours (9.2 step 2).
+        string[] required = ["FEAT-040/US-3/S1", "FEAT-040/US-3/S2", "FEAT-040/US-3/S3", "FEAT-040/US-3/S4", "FEAT-040/US-3/S5", "FEAT-040/US-3/S6",
+            "FEAT-040/US-3/S7", "FEAT-040/US-3/S8", "FEAT-040/US-3/S9", "FEAT-040/US-4/S1", "FEAT-040/US-4/S4"];
+        var tags = typeof(AcceptanceTraceabilityTests).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly))
+            .SelectMany(method => System.Reflection.CustomAttributeExtensions.GetCustomAttributes<TraitAttribute>(method))
+            .Where(trait => trait.Name == "AC").Select(trait => trait.Value).ToHashSet();
+
+        required.Where(tag => !tags.Contains(tag)).ShouldBeEmpty();
+        Should.Throw<Exception>(() => ValidateTag("FEAT-040/US-6/S2"));
+        Should.Throw<Exception>(() => ValidateTag("FEAT-040/US-3/S10"));
     }
 
     [Fact]

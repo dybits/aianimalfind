@@ -6,6 +6,7 @@
    rules: the cooldown, the hourly cap and the send budget are Auth's; the texts come from UiText. The address is shown masked. *@
 @inject ISessionVerificationRefresh Refresh
 @inject RedirectManager Redirect
+@inject TimeProvider Time
 
 <PageTitle>@UiText.VerificationHeading</PageTitle>
 
@@ -24,6 +25,11 @@
         else
         {
             <p class="lead" data-address>@UiText.VerificationAddressLine(_maskedAddress)</p>
+
+            @if (_removal is not null)
+            {
+                <p class="notice notice-warn" data-removal-notice>@_removal</p>
+            }
 
             @if (_message is not null)
             {
@@ -45,6 +51,7 @@
     private string _noticeClass = "notice-ok";
     private string _maskedAddress = string.Empty;
     private string? _message;
+    private string? _removal;
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -78,6 +85,9 @@
             Redirect.RedirectTo(VerificationPaths.SyncPath);
             return;
         }
+
+        // FEAT-040: the days left, from the moment in the session (a verified person has none); also right after registering (sent=1 and sent=0).
+        _removal = _verified ? null : RemovalNotice.For(SessionCookie.RemovalDueOf(user), Time.GetUtcNow());
 
         (_message, _noticeClass) = MessageFor();
         _isError = _noticeClass != Ok;

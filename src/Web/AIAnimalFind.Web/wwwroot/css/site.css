@@ -6666,3 +6666,14 @@ html.lightbox-open {
     transition: none;
   }
 }
+
+/* FEAT-040: the days left of an unverified account, under the status pill of the tag card. Plain words in the colour of the card text (--on-ink on the
+   lightest point of the gradient, a marigold and ink mix of 45 %, is about 5.6 to 1). It wraps; nothing else about the card changes. */
+.ac-removal {
+  max-width: 100%;
+  margin: 0;
+  color: var(--on-ink);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}

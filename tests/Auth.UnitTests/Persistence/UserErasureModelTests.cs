@@ -49,7 +49,7 @@ public sealed class UserErasureModelTests : IDisposable
     public void Model_UserErasure_HoldsOnlyIdsAndTimes_NoPersonalData()
     {
         Entity.GetProperties().Select(p => p.Name).ShouldBe(
-            ["UserId", "RequestedAt", "MainErasedAt", "Attempts", "NextAttemptAt", "LastFailure"],
+            ["UserId", "RequestedAt", "MainErasedAt", "Attempts", "NextAttemptAt", "LastFailure", "Origin"],
             ignoreOrder: true);
         Entity.GetProperties().ShouldNotContain(p => p.ClrType == typeof(string));
         Entity.FindProperty(nameof(UserErasure.LastFailure)).ShouldNotBeNull().GetColumnType().ShouldBe("tinyint");

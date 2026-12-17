@@ -5,6 +5,7 @@ using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Roles;
+using Auth.Infrastructure.UnverifiedRemoval;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -36,7 +37,8 @@ public sealed partial class AccountDeletionService(
     IOptions<DeletionConfirmationOptions> confirmation,
     AuthAudit audit,
     TimeProvider timeProvider,
-    ILogger<AccountDeletionService> logger) : IAccountDeletionService
+    ILogger<AccountDeletionService> logger,
+    IOptions<UnverifiedRemovalOptions>? removal = null) : IAccountDeletionService, IUnverifiedAccountEraser
 {
     /// <summary>The word a Google-only account types to confirm.</summary>
     public const string ConfirmationWord = "DELETE";
@@ -109,6 +111,75 @@ public sealed partial class AccountDeletionService(
         // Step 5: after the commit. A lost answer is safe: the retry finds the erasure row and gets AlreadyDeleted.
         var state = await DeliverAsync(userId);
         return new AccountDeletionOutcome.Deleted(now, state, method, wasAdmin);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// FEAT-040, ADR-0043. The order is the contract (02-architecture 2.3): the role lock; the user row read again <b>with an update lock</b> and the
+    /// removal rule evaluated with the current time and the mode of today; the pending record with <c>Origin = Unverified</c>; <b>no</b>
+    /// confirmation row, whatever <c>DeletionConfirmation:Enabled</c> says (no mail goes to an address nobody proved); the delete whose statement
+    /// repeats the protections, and exactly one row or a rollback. After the commit the same delivery as "Delete my account". Anything that is not a
+    /// clear yes keeps the account; the missing option object means switched off.
+    /// </remarks>
+    public async Task<UnverifiedErasureOutcome> EraseAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var outcome = UnverifiedErasureOutcome.Changed;
+        await transactions.RunAsync(
+            async operationToken =>
+            {
+                // A repeated attempt (deadlock victim, transient fault) starts from nothing and reads the new state with a fresh clock.
+                outcome = UnverifiedErasureOutcome.Changed;
+                var now = timeProvider.GetUtcNow();
+
+                if (removal?.Value.Mode != UnverifiedRemovalMode.Remove)
+                {
+                    return false;
+                }
+
+                if (!await roles.AcquireRoleLockAsync(operationToken))
+                {
+                    outcome = UnverifiedErasureOutcome.Busy;
+                    return false;
+                }
+
+                var row = await store.LoadForRemovalAsync(userId, operationToken);
+                if (row is null)
+                {
+                    outcome = UnverifiedErasureOutcome.AlreadyGone;
+                    return false;
+                }
+
+                var candidate = UnverifiedRemovalRule.IsCandidate(row.EmailConfirmed, row.HasPassword, row.ExternalLogins, row.Roles, row.RemovalKept);
+                if (!UnverifiedRemovalRule.IsDue(candidate, row.RemovalDueAt, now))
+                {
+                    return false;
+                }
+
+                if (!await store.TryAddPendingForRemovalAsync(userId, now, operationToken))
+                {
+                    outcome = UnverifiedErasureOutcome.AlreadyGone;
+                    return false;
+                }
+
+                if (await store.DeleteUnverifiedUserAsync(userId, now, operationToken) != 1)
+                {
+                    // Not exactly one row: the statement refused it (a protection changed) or the row vanished. The pending record is rolled back with it.
+                    return false;
+                }
+
+                outcome = UnverifiedErasureOutcome.Erased;
+                return true;
+            },
+            cancellationToken);
+
+        if (outcome != UnverifiedErasureOutcome.Erased)
+        {
+            return outcome;
+        }
+
+        // After the commit only: the same inline call and signal as "Delete my account"; a failure leaves the row for the retrier.
+        await DeliverAsync(userId);
+        return UnverifiedErasureOutcome.Erased;
     }
 
     private async Task<AccountDeletionOutcome?> ReauthenticateAsync(

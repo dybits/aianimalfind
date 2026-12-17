@@ -60,6 +60,11 @@ internal static class WebHostingExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<SessionOptions>, SessionOptionsValidator>();
 
+        services.AddOptions<AccountRemovalOptions>()
+            .Bind(configuration.GetSection(AccountRemovalOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AccountRemovalOptions>, AccountRemovalOptionsValidator>();
+
         services.AddOptions<GoogleOptions>()
             .Bind(configuration.GetSection(GoogleOptions.SectionName))
             .ValidateOnStart();
@@ -233,6 +238,7 @@ internal static class WebHostingExtensions
         _ = services.GetRequiredService<IOptions<MainApiOptions>>().Value;
         _ = services.GetRequiredService<IOptions<ColdStartOptions>>().Value;
         _ = services.GetRequiredService<IOptions<SessionOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<AccountRemovalOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GoogleOptions>>().Value;
         _ = services.GetRequiredService<IOptions<MapOptions>>().Value;
         _ = services.GetRequiredService<IOptions<GeocodingOptions>>().Value;

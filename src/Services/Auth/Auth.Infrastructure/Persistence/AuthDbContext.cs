@@ -6,6 +6,7 @@ using Auth.Infrastructure.Google;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence.Configurations;
 using Auth.Infrastructure.Tokens;
+using Auth.Infrastructure.UnverifiedRemoval;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,6 +43,9 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
     /// <summary>The send times of the shared e-mail budget (FEAT-018, SEC-013-04). Timestamps only, no foreign key.</summary>
     internal DbSet<EmailSendLogEntry> EmailSendLog => Set<EmailSendLogEntry>();
 
+    /// <summary>The single row that makes "one removal run a day" true with several replicas (FEAT-040, ADR-0043).</summary>
+    internal DbSet<UnverifiedRemovalState> UnverifiedRemovalState => Set<UnverifiedRemovalState>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -60,5 +64,6 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
         builder.ApplyConfiguration(new DeletionConfirmationConfiguration());
         builder.ApplyConfiguration(new EmailVerificationTokenConfiguration());
         builder.ApplyConfiguration(new EmailSendLogConfiguration());
+        builder.ApplyConfiguration(new UnverifiedRemovalStateConfiguration());
     }
 }

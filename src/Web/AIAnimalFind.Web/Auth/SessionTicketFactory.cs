@@ -37,7 +37,7 @@ internal sealed class SessionTicketFactory(TimeProvider time)
         return new SessionTicket(CreatePrincipal(me, NewSessionId()), properties);
     }
 
-    /// <summary>The principal for an account: <c>sub</c>, <c>email</c>, the roles, the session id and whether the address is verified.</summary>
+    /// <summary>The principal for an account: <c>sub</c>, <c>email</c>, the roles, the session id, whether the address is verified and, for an unverified one, the removal moment.</summary>
     public static ClaimsPrincipal CreatePrincipal(AuthMe me, string sessionId)
     {
         ArgumentNullException.ThrowIfNull(me);
@@ -51,6 +51,12 @@ internal sealed class SessionTicketFactory(TimeProvider time)
             new(SessionCookie.EmailVerifiedClaim, me.EmailVerified ? "true" : "false"),
         };
         claims.AddRange(me.Roles.Select(role => new Claim(SessionCookie.RoleClaim, role)));
+
+        // FEAT-040: the moment (never the number of days) only for an address that is not verified; a verified person has none in the cookie.
+        if (!me.EmailVerified && me.AccountRemovalDueAt is { } removalDueAt)
+        {
+            claims.Add(new Claim(SessionCookie.RemovalDueClaim, removalDueAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)));
+        }
 
         var identity = new ClaimsIdentity(claims, SessionCookie.Scheme, SessionCookie.EmailClaim, SessionCookie.RoleClaim);
         return new ClaimsPrincipal(identity);

@@ -6,6 +6,7 @@ using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Roles;
 using Auth.Infrastructure.Tokens;
+using Auth.Infrastructure.UnverifiedRemoval;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
@@ -49,6 +50,7 @@ public static class DependencyInjection
         services.AddAuthTokens(configuration);
         services.AddAuthGoogle(configuration);
         services.AddAuthErasure();
+        services.AddAuthUnverifiedRemoval(configuration);
         services.AddDeletionConfirmationOptions(configuration);
         services.AddDeletionConfirmationCore();
 

@@ -18,4 +18,8 @@ internal sealed record AuthTokenPair(string AccessToken, string RefreshToken, in
 /// <param name="Email">The account email.</param>
 /// <param name="Roles">The current roles.</param>
 /// <param name="EmailVerified">Whether the address is verified (FEAT-013). Defaults to <see langword="false"/>: a missing member means not verified.</param>
-internal sealed record AuthMe(Guid Id, string Email, IReadOnlyList<string> Roles, bool EmailVerified = false);
+/// <param name="AccountRemovalDueAt">
+/// FEAT-040: the moment after which Auth deletes the account while its address is still not verified; <see langword="null"/> when there is none or Auth did
+/// not say (an older Auth, a value that is not a date). The ticket keeps the moment, never the number of days.
+/// </param>
+internal sealed record AuthMe(Guid Id, string Email, IReadOnlyList<string> Roles, bool EmailVerified = false, DateTimeOffset? AccountRemovalDueAt = null);

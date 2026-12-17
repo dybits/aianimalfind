@@ -3,9 +3,11 @@ using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Identity;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.UnverifiedRemoval;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Auth.Api.Features.Register;
 
@@ -22,7 +24,8 @@ internal sealed partial class RegisterHandler(
     TimeProvider timeProvider,
     AuthAudit audit,
     ILogger<RegisterHandler> logger,
-    IEmailVerificationService verification)
+    IEmailVerificationService verification,
+    IOptions<UnverifiedRemovalOptions> removal)
 {
     private static readonly string[] _assignedRoles = [RoleNames.User];
 
@@ -45,7 +48,16 @@ internal sealed partial class RegisterHandler(
                     failure = null;
                     response = null;
 
-                    var user = new AppUser { UserName = email, Email = email, CreatedAt = timeProvider.GetUtcNow() };
+                    var createdAt = timeProvider.GetUtcNow();
+                    var user = new AppUser { UserName = email, Email = email, CreatedAt = createdAt };
+
+                    // FEAT-040: the moment is stored in the registration transaction, from the setting of today and never recomputed later.
+                    // "Off" stores none, which means "never removed". Google sign-up and the bootstrap admin never come through here.
+                    if (removal.Value.Mode != UnverifiedRemovalMode.Off)
+                    {
+                        user.RemovalDueAt = UnverifiedRemovalRule.DueAtFor(createdAt, removal.Value.Period);
+                    }
+
                     var created = await userManager.CreateAsync(user, request.Password!);
                     if (!created.Succeeded)
                     {

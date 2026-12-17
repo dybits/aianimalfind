@@ -95,6 +95,7 @@ public sealed class SendLogWiringTests : IDisposable
         Options.Create(new EmailVerificationOptions()),
         Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),
         _identity.UserManager,
+        TestRemoval.Off(),
         _time,
         _audit.Audit,
         _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
@@ -140,7 +141,7 @@ public sealed class SendLogWiringTests : IDisposable
         var service = new EmailVerificationService(
             strict.Object, _transactions.Object, _tokens.Object, _sender.Object, _throttle, closed, _log, _backlog,
             Options.Create(new EmailVerificationOptions()), Options.Create(new EmailSenderOptions { WebBaseUrl = "https://app.example.test" }),
-            _identity.UserManager, _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
+            _identity.UserManager, TestRemoval.Off(), _time, _audit.Audit, _audit.LoggerFactory.CreateLogger<EmailVerificationService>());
 
         var result = await service.IssueAsync(_user, EmailVerificationOrigin.Registration, Ct);
 
