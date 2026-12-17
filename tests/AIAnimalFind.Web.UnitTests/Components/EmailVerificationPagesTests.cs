@@ -67,6 +67,9 @@ public sealed class EmailVerificationPagesTests : WebTestContext
     [InlineData("/ACCOUNT/")]
     [InlineData("/account?saved=match-emails")]
     [InlineData("/account#top")]
+    [InlineData("/account/email-verification")]
+    [InlineData("/Account/Email-Verification/")]
+    [InlineData("/account/email-verification?sent=1")]
     [Trait("AC", "FEAT-038/US-1")]
     public void Banner_OnTheAccountPageItself_IsHidden(string path)
     {
@@ -77,7 +80,8 @@ public sealed class EmailVerificationPagesTests : WebTestContext
 
     [Theory]
     [InlineData("/account/delete")]
-    [InlineData("/account/email-verification")]
+    [InlineData("/account/email-verification/x")]
+    [InlineData("/account/email-verificationx")]
     [InlineData("/accounts")]
     [InlineData("/my/listings")]
     [InlineData("/")]
