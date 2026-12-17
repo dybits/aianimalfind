@@ -14,6 +14,7 @@ using Main.Application.MatchEmails;
 using Main.Application.Moderation.MatchFeedback;
 using Main.Application.Observability;
 using Main.Application.Photos;
+using Main.Application.Removal;
 using Main.Infrastructure.Auth;
 using Main.Infrastructure.ContactRequests;
 using Main.Infrastructure.Email;
@@ -140,6 +141,7 @@ public static class DependencyInjection
 
         // Account erasure (FEAT-010): the data steps, the pending photo folders and the in-process retrier that finishes them.
         services.AddScoped<IUserErasureStore, EfUserErasureStore>();
+        services.AddScoped<IRemovalCheckStore, EfRemovalCheckStore>();
         services.AddScoped<IPhotoFolderErasureStore, EfPhotoFolderErasureStore>();
         services.AddScoped<IPhotoFolderErasureProcessor, PhotoFolderErasureProcessor>();
         services.AddSingleton<PhotoFolderErasureSignal>();

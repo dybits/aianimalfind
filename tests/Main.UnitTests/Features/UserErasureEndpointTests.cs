@@ -205,10 +205,13 @@ public sealed class UserErasureEndpointTests : IDisposable
 
     [Fact]
     [Trait("AC", "FEAT-010/US-2/S8")]
-    public void OnlyTheInternalRoute_IsOutsideTheApiPrefix_AndItIsTheOnlyInternalOne()
+    public void OnlyTheInternalRoutes_AreOutsideTheApiPrefix_AndAreTheEraseAndTheRemovalCheckRoute()
     {
+        // FEAT-040 added the read-only removal-check route; the erase route is still the only one that writes.
         TestApp.Endpoints(_app)
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/internal", StringComparison.Ordinal))
-            .Count().ShouldBe(1);
+            .Select(endpoint => endpoint.RoutePattern.RawText)
+            .Order()
+            .ShouldBe(["/internal/users/{userId:guid}/erasure", "/internal/users/{userId:guid}/removal-check"]);
     }
 }

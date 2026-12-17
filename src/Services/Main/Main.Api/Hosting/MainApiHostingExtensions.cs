@@ -26,6 +26,7 @@ using Main.Application.Listings.Photos;
 using Main.Application.Listings.Reopen;
 using Main.Application.Listings.Search;
 using Main.Application.Moderation;
+using Main.Application.Removal;
 using Main.Application.Reports;
 using Main.Infrastructure;
 using Main.Infrastructure.Auth;
@@ -122,6 +123,7 @@ internal static class MainApiHostingExtensions
         endpoints.MapContactRequests();
         endpoints.MapModeration();
         endpoints.MapInternalErasure();
+        endpoints.MapInternalRemovalCheck();
 
         return endpoints;
     }
@@ -182,6 +184,7 @@ internal static class MainApiHostingExtensions
         services.AddScoped<RestoreListingHandler>();
         services.AddScoped<DismissReportsHandler>();
         services.AddScoped<EraseUserHandler>();
+        services.AddScoped<RemovalCheckHandler>();
 
         // Contact requests (FEAT-011).
         services.AddScoped<IContactRequestLifecycle, ContactRequestLifecycle>();

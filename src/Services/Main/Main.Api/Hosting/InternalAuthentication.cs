@@ -20,7 +20,13 @@ internal static class InternalAuthentication
     /// <summary>The scope claim the erase call needs.</summary>
     internal const string ErasureScope = "users.erase";
 
-    /// <summary>The claim that binds the service token to one user: its value must equal the <c>{userId}</c> of the route (SEC-F10A-01).</summary>
+    /// <summary>The scope claim the removal-check call needs (FEAT-040). It cannot erase, and <see cref="ErasureScope"/> cannot ask.</summary>
+    internal const string RemovalCheckScope = "users.removal-check";
+
+    /// <summary>
+    /// The claim that binds the service token to one user: its value must equal the <c>{userId}</c> of the route (SEC-F10A-01). The name stays
+    /// <c>erase_user</c> for both routes; it means "the user this token is for".
+    /// </summary>
     internal const string EraseUserClaim = "erase_user";
 
     /// <summary>The unique id of the service token; required (no replay cache: 60 s lifetime + 30 s skew, bound to one user).</summary>
