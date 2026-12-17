@@ -27,6 +27,9 @@ public sealed class ServiceTokenIssuer(
 
     private readonly JsonWebTokenHandler _handler = new();
 
+    /// <summary>The scope that allows the read-only removal check of FEAT-040. It cannot erase.</summary>
+    public const string RemovalCheckScope = "users.removal-check";
+
     public string IssueErasureToken(Guid erasedUserId)
     {
         if (erasedUserId == Guid.Empty)
@@ -34,14 +37,29 @@ public sealed class ServiceTokenIssuer(
             throw new ArgumentException("The user to erase must not be empty.", nameof(erasedUserId));
         }
 
+        return Issue(erasedUserId, ErasureScope);
+    }
+
+    public string IssueRemovalCheckToken(Guid userId)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("The user to check must not be empty.", nameof(userId));
+        }
+
+        return Issue(userId, RemovalCheckScope);
+    }
+
+    private string Issue(Guid userId, string scope)
+    {
         var erasure = erasureOptions.Value;
         var now = timeProvider.GetUtcNow();
 
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, erasure.ServiceTokenSubject!),
-            new("scope", ErasureScope),
-            new(EraseUserClaim, erasedUserId.ToString("D", CultureInfo.InvariantCulture)),
+            new("scope", scope),
+            new(EraseUserClaim, userId.ToString("D", CultureInfo.InvariantCulture)),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)),
         };
 

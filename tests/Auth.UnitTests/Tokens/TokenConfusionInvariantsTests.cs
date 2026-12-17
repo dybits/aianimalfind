@@ -103,7 +103,9 @@ public sealed class TokenConfusionInvariantsTests : IDisposable
     {
         var methods = typeof(IServiceTokenIssuer).GetMethods();
 
-        methods.Select(method => method.Name).ShouldBe(["IssueErasureToken"]);
-        methods.Single().ReturnType.ShouldBe(typeof(string));
+        // FEAT-040 added the read-only removal check; each method takes the one user the token is for and returns a string.
+        methods.Select(method => method.Name).ShouldBe(["IssueErasureToken", "IssueRemovalCheckToken"], ignoreOrder: true);
+        methods.ShouldAllBe(method => method.ReturnType == typeof(string));
+        methods.ShouldAllBe(method => method.GetParameters().Length == 1 && method.GetParameters()[0].ParameterType == typeof(Guid));
     }
 }

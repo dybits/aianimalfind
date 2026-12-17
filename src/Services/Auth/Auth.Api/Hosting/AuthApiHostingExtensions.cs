@@ -15,6 +15,7 @@ using Auth.Infrastructure.Audit;
 using Auth.Infrastructure.DeletionConfirmations;
 using Auth.Infrastructure.EmailVerification;
 using Auth.Infrastructure.Erasure;
+using Auth.Infrastructure.UnverifiedRemoval;
 using FluentValidation;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
@@ -45,6 +46,10 @@ internal static class AuthApiHostingExtensions
 
         // FEAT-010: finishes the erasure calls to Main that failed right after a deletion. Reads the database only while rows are pending.
         services.AddHostedService<ErasureDeliveryRetrier>();
+
+        // FEAT-040: the automatic removal of accounts whose e-mail address is never verified. Runs only while Auth is awake; the options and the
+        // services come with AddAuthInfrastructure. No endpoint starts, lists or skips a removal.
+        services.AddHostedService<UnverifiedRemovalWorker>();
 
         // FEAT-012: the account-deletion confirmation e-mail. The e-mail block (ACS with Auth's ADR-0008 credential chain, or the Pickup folder in
         // Development - which never touches the credential), Auth's share of the managed-domain budget (1 per minute, 2 per hour) and the

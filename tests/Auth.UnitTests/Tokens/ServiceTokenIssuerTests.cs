@@ -154,6 +154,56 @@ public sealed class ServiceTokenIssuerTests : IDisposable
     [Trait("AC", "FEAT-010/US-2/S8")]
     public void TheIssuerContract_TakesOnlyTheEraseTarget_NoUserRoleOrEmail()
     {
-        typeof(IServiceTokenIssuer).GetMethods().ShouldHaveSingleItem().GetParameters().ShouldHaveSingleItem().ParameterType.ShouldBe(typeof(Guid));
+        // FEAT-040 added the read-only removal check: still one Guid and nothing else, for each of the two methods.
+        var methods = typeof(IServiceTokenIssuer).GetMethods();
+
+        methods.Length.ShouldBe(2);
+        methods.ShouldAllBe(method => method.GetParameters().Length == 1 && method.GetParameters()[0].ParameterType == typeof(Guid));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-040/US-1/S10")]
+    public void IssueRemovalCheckToken_HasTheBindingClaims_AndTheCheckScopeOnly()
+    {
+        var token = Issuer().IssueRemovalCheckToken(_target);
+        var jwt = new JsonWebToken(token);
+
+        jwt.Issuer.ShouldBe(TestSigningKeys.Issuer);
+        jwt.Subject.ShouldBe("service:auth");
+        jwt.GetPayloadValue<string>("scope").ShouldBe("users.removal-check");
+        jwt.GetPayloadValue<string>("erase_user").ShouldBe(_target.ToString("D"));
+        jwt.Id.ShouldNotBeNullOrWhiteSpace();
+        jwt.Audiences.ShouldBe([ErasureTestOptions.InternalAudience]);
+        Base64UrlEncoder.Decode(token.Split('.')[1]).ShouldNotContain("users.erase");
+        jwt.Claims.Select(claim => claim.Type).ShouldNotContain("email");
+        jwt.Claims.Select(claim => claim.Type).ShouldNotContain("role");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-040/US-1/S10")]
+    public void TheTwoMethods_NeverCarryEachOthersScope()
+    {
+        var issuer = Issuer();
+
+        new JsonWebToken(issuer.IssueErasureToken(_target)).GetPayloadValue<string>("scope").ShouldBe("users.erase");
+        new JsonWebToken(issuer.IssueRemovalCheckToken(_target)).GetPayloadValue<string>("scope").ShouldBe("users.removal-check");
+        ServiceTokenIssuer.ErasureScope.ShouldBe("users.erase");
+        ServiceTokenIssuer.RemovalCheckScope.ShouldBe("users.removal-check");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-040/US-1/S10")]
+    public void IssueRemovalCheckToken_LivesSixtySeconds_HasAUniqueId_AndRefusesAnEmptyUser()
+    {
+        var issuer = Issuer();
+
+        var first = new JsonWebToken(issuer.IssueRemovalCheckToken(_target));
+        var second = new JsonWebToken(issuer.IssueRemovalCheckToken(_target));
+
+        new DateTimeOffset(first.ValidFrom).ShouldBe(_now);
+        new DateTimeOffset(first.ValidTo).ShouldBe(_now.AddSeconds(60));
+        first.Id.ShouldNotBe(second.Id);
+        first.Typ.ShouldBe("at+jwt");
+        Should.Throw<ArgumentException>(() => issuer.IssueRemovalCheckToken(Guid.Empty));
     }
 }

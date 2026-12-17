@@ -221,16 +221,19 @@ public sealed partial class AcceptanceTraceabilityTests
         [6] = 1,
     };
 
-    // FEAT-040 scenarios whose Auth part has at least one unit test. Not here, on purpose: US-1 S3 (the race with a verification is pinned at the
-    // locked read in T3 and checked on LocalDB, 9.2 step 4), S9 and S10 (T3), US-2 S2-S5 (T3 and Web), US-3 S2-S6 and S8 (Web), US-4 S1 and S3 (Web),
-    // US-5 S2 (the release check 9.1 by the orchestrator) and S4 (no mail is written anywhere), US-6 S1 (T3).
+    // FEAT-040 scenarios whose Auth part has at least one unit test. Manual only (LocalDB, 9.2, the database behaviour): the real update lock and the blocking of
+    // US-1 S3, the deadlock retry and the real per-user lock of the question (US-1 S6, S9). Not here, on purpose: US-2 S3-S5 (sessions, the same address, the sign-in
+    // answer: existing behaviour of the deletion and of Identity, checked in 9.2 step 3), US-3 S2-S6 and S8 (Web), US-4 S1 and S3 (Web), US-5 S2 (the release check 9.1,
+    // by the orchestrator) and S4 (no mail is written anywhere: no code path exists, see the isolation tests). US-6 S2, the admin list, is dropped (D8).
     private static readonly string[] _feature040CoveredByUnitTests =
     [
-        "FEAT-040/US-1/S1", "FEAT-040/US-1/S2", "FEAT-040/US-1/S4", "FEAT-040/US-1/S5", "FEAT-040/US-1/S6", "FEAT-040/US-1/S7", "FEAT-040/US-1/S8",
-        "FEAT-040/US-2/S1",
+        "FEAT-040/US-1/S1", "FEAT-040/US-1/S2", "FEAT-040/US-1/S3", "FEAT-040/US-1/S4", "FEAT-040/US-1/S5", "FEAT-040/US-1/S6", "FEAT-040/US-1/S7", "FEAT-040/US-1/S8",
+        "FEAT-040/US-1/S9", "FEAT-040/US-1/S10",
+        "FEAT-040/US-2/S1", "FEAT-040/US-2/S2",
         "FEAT-040/US-3/S1", "FEAT-040/US-3/S7", "FEAT-040/US-3/S9",
         "FEAT-040/US-4/S2",
         "FEAT-040/US-5/S1", "FEAT-040/US-5/S3",
+        "FEAT-040/US-6/S1",
     ];
 
     [GeneratedRegex(@"^FEAT-040/US-(?<story>\d+)/S(?<scenario>\d+)$")]

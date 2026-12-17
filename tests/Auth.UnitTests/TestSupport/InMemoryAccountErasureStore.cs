@@ -66,4 +66,14 @@ internal sealed class InMemoryAccountErasureStore(UserManager<AppUser> users, Li
         var user = await users.FindByIdAsync(userId.ToString("D")) ?? throw new InvalidOperationException("unknown user");
         (await users.DeleteAsync(user)).Succeeded.ShouldBeTrue();
     }
+
+    // FEAT-040: the removal entrance. The tests of the removal use strict mocks of the interface; the in-memory twin only has to exist.
+    public Task<RemovalRow?> LoadForRemovalAsync(Guid userId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("The removal tests use a mock of the store.");
+
+    public Task<bool> TryAddPendingForRemovalAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("The removal tests use a mock of the store.");
+
+    public Task<int> DeleteUnverifiedUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("The removal tests use a mock of the store.");
 }

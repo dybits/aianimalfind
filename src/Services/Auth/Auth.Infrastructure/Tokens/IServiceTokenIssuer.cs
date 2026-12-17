@@ -11,4 +11,10 @@ public interface IServiceTokenIssuer
     /// <c>scope</c> = <c>users.erase</c>, <c>erase_user</c> = <paramref name="erasedUserId"/> (GUID "D") and a unique <c>jti</c>.
     /// </summary>
     string IssueErasureToken(Guid erasedUserId);
+
+    /// <summary>
+    /// Issues a fresh token for one removal check (FEAT-040, ADR-0043): single <c>aud</c> = the internal audience, <c>sub</c> = the configured caller,
+    /// <c>scope</c> = <c>users.removal-check</c> <b>only</b> (it cannot erase), <c>erase_user</c> = <paramref name="userId"/> (the user this token is for) and a unique <c>jti</c>.
+    /// </summary>
+    string IssueRemovalCheckToken(Guid userId);
 }
