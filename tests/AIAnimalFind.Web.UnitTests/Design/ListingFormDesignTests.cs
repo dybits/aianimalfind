@@ -18,7 +18,7 @@ namespace AIAnimalFind.Web.UnitTests.Design;
 public sealed class ListingFormDesignTests : WebTestContext
 {
     private static readonly string[] _pageOrder =
-        ["type-lost", "photos", "species-dog", "occurredOn", "description", "breed", "collar", "chipNumber", "placeQuery", "latitude", "radiusMetres", "areaText", "whereNow-withfinder", "whereNowName"];
+        ["type-lost", "photos", "species-dog", "occurredOn", "description", "breed", "collar", "chipNumber", "placeQuery", "areaText", "radiusMetres", "latitude", "whereNow-withfinder", "whereNowName"];
 
     private readonly Mock<IMainApiClient> _main = new();
     private readonly DefaultHttpContext _http = new() { User = VerifiedUser() };

@@ -59,6 +59,70 @@ function syncFoundBlocks() {
   }
 }
 
+// The radius slider (FEAT-039): a helper for the number field, which stays the only radius that is posted (the slider has no name and is hidden until this runs). It has 28 steps:
+// 50 to 500 by 50, to 1000 by 100, to 5000 by 500 and to 10000 by 1000. Moving it writes the number and sends an input event from the number field (the circle on the map listens to
+// it). Typing a number moves the slider to the nearest step and never changes the number: a wrong number stays and gets the error of the server.
+const RADIUS_STEPS = (() => {
+  const steps = [];
+  const ranges = [[50, 500, 50], [600, 1000, 100], [1500, 5000, 500], [6000, 10000, 1000]];
+  for (const [from, to, by] of ranges) {
+    for (let value = from; value <= to; value += by) {
+      steps.push(value);
+    }
+  }
+
+  return steps;
+})();
+
+function nearestStep(value) {
+  let best = 0;
+  for (let index = 1; index < RADIUS_STEPS.length; index += 1) {
+    if (Math.abs(RADIUS_STEPS[index] - value) < Math.abs(RADIUS_STEPS[best] - value)) {
+      best = index;
+    }
+  }
+
+  return best;
+}
+
+function initRadiusSlider() {
+  const slider = document.querySelector('input[data-radius-range]');
+  const number = document.getElementById('radiusMetres');
+  if (!slider || !number) {
+    return;
+  }
+
+  const show = (index) => {
+    slider.value = String(index);
+    slider.setAttribute('aria-valuetext', `${RADIUS_STEPS[index]} m`);
+  };
+
+  slider.min = '0';
+  slider.max = String(RADIUS_STEPS.length - 1);
+  slider.step = '1';
+  slider.hidden = false;
+
+  const follow = () => {
+    const typed = Number(number.value);
+    if (number.value.trim() !== '' && Number.isFinite(typed)) {
+      show(nearestStep(typed));
+    }
+  };
+
+  slider.addEventListener('input', () => {
+    const index = Number.parseInt(slider.value, 10);
+    if (Number.isInteger(index) && index >= 0 && index < RADIUS_STEPS.length) {
+      show(index);
+      number.value = String(RADIUS_STEPS[index]);
+      number.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  number.addEventListener('input', follow);
+  number.addEventListener('change', follow);
+  follow();
+  window.addEventListener('pageshow', follow);
+}
+
 function initPoster() {
   const paper = document.querySelector('[data-kind]');
   if (!paper) {
@@ -79,6 +143,7 @@ function initPoster() {
   }
 
   update();
+  initRadiusSlider();
 
   // The Back button restores the choices of the form without a new load of the page.
   window.addEventListener('pageshow', update);

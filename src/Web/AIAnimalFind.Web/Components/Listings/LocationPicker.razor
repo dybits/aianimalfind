@@ -22,78 +22,101 @@
           data-too-short-text="@UiText.PlaceSearchTooShort" data-too-long-text="@UiText.PlaceSearchTooLong">
     <legend class="lp-legend"><KindText Type="@Input.Type" Lost="@UiText.PlaceLost" Found="@UiText.PlaceFound" Neutral="@UiText.PickerLegend" Switchable="Switchable" /></legend>
 
-    <p class="hint" id="location-hint">@UiText.PickerHint</p>
+    <div class="lp-place">
+        <div class="lp-place-map">
+            <p class="hint" id="location-hint">@UiText.PickerHint</p>
 
-    <p class="hint" data-map-fallback>@UiText.PickerMapNeedsJavaScript</p>
-    @if (MapOn)
-    {
-        <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
-    }
-    <p class="hint" id="map-instruction">@UiText.PickerMapInstruction</p>
-    @if (MapOn)
-    {
-        <p class="hint" data-map-attribution-line><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
-        <p class="hint">@UiText.PickerMapPrivacy</p>
-    }
-
-    @if (SearchOn)
-    {
-        <div class="place-search">
-            <div class="field">
-                <label for="placeQuery">@UiText.PickerSearchLabel</label>
-                <input type="search" id="placeQuery" name="Input.PlaceQuery" value="@Input.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
-                       aria-describedby="@Describes("placeQuery", "placeQuery-hint")" aria-invalid="@Invalid("placeQuery")" autofocus="@Focus("placeQuery")" />
-            </div>
-            <button type="submit" class="button secondary" name="Input.PlaceAction" value="search"
-                    formenctype="application/x-www-form-urlencoded" formnovalidate data-place-search>@UiText.PickerSearchButton</button>
+            <p class="hint" data-map-fallback>@UiText.PickerMapNeedsJavaScript</p>
+            @if (MapOn)
+            {
+                @* The tip is decoration (the instruction below says the same): the script shows it while the map runs and no point is set. *@
+                <div class="lp-map-wrap">
+                    <div id="location-map" class="location-map" data-map hidden role="application" aria-label="@UiText.PickerMapName" aria-describedby="map-instruction"></div>
+                    <p class="lp-tip" data-map-tip aria-hidden="true" hidden><KindText Type="@Input.Type" Lost="@UiText.PickerTipLost" Found="@UiText.PickerTipFound" Neutral="@UiText.PickerTipNeutral" Switchable="Switchable" /></p>
+                </div>
+            }
+            <p class="hint" id="map-instruction">@UiText.PickerMapInstruction</p>
+            @if (MapOn)
+            {
+                <p class="hint" data-map-attribution-line><a data-map-attribution href="https://www.openstreetmap.org/copyright">@UiText.PickerAttribution</a></p>
+                <p class="hint">@UiText.PickerMapPrivacy</p>
+            }
         </div>
-        <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
-        <FieldMessage Id="placeQuery-error" Message="@Errors.First("placeQuery")" />
-        <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@PlaceMessage</p>
-        <ul class="suggestions" data-place-results hidden></ul>
-        <PlaceSuggestions Items="Suggestions" />
-        @if (Suggestions.Count > 0 || PlaceMessage is not null || !string.IsNullOrEmpty(Input.PlaceQuery))
-        {
-            <p class="hint">@UiText.PickerPhotosAgain</p>
-        }
-    }
 
-    <p>
-        <button type="button" class="button secondary" hidden data-location-button
-                data-latitude-input="latitude" data-longitude-input="longitude" data-decimals="5" data-status="location-status"
-                data-wait-text="@UiText.PickerLocationWait" data-done-text="@UiText.PickerLocationDone"
-                data-approximate-text="@UiText.PickerLocationApproximate" data-denied-text="@UiText.PickerLocationDenied">@UiText.PickerLocationButton</button>
-    </p>
-    <p id="location-status" class="hint" role="status" aria-live="polite"></p>
+        <div class="lp-place-fields">
+            @if (SearchOn)
+            {
+                <div class="place-search">
+                    <div class="field">
+                        <label for="placeQuery">@UiText.PickerSearchLabel</label>
+                        <input type="search" id="placeQuery" name="Input.PlaceQuery" value="@Input.PlaceQuery" maxlength="100" autocomplete="off" spellcheck="false" data-place-query
+                               aria-describedby="@Describes("placeQuery", "placeQuery-hint")" aria-invalid="@Invalid("placeQuery")" autofocus="@Focus("placeQuery")" />
+                    </div>
+                    <button type="submit" class="button secondary" name="Input.PlaceAction" value="search"
+                            formenctype="application/x-www-form-urlencoded" formnovalidate data-place-search>@UiText.PickerSearchButton</button>
+                </div>
+                <p class="hint" id="placeQuery-hint">@UiText.PickerSearchHint</p>
+                <FieldMessage Id="placeQuery-error" Message="@Errors.First("placeQuery")" />
+                <p id="place-status" class="hint" role="status" aria-live="polite" data-place-status>@PlaceMessage</p>
+                <ul class="suggestions" data-place-results hidden></ul>
+                <PlaceSuggestions Items="Suggestions" />
+                @if (Suggestions.Count > 0 || PlaceMessage is not null || !string.IsNullOrEmpty(Input.PlaceQuery))
+                {
+                    <p class="hint">@UiText.PickerPhotosAgain</p>
+                }
+            }
 
-    @* The coordinates are open in the server markup, so they are there without a map or on a map that cannot start; the script folds them away
-       once the map runs, unless a field in them is wrong. The chevron is drawn in the style sheet, so this component holds no icon. *@
-    <details class="coords" data-coords open>
-        <summary>@UiText.CoordinatesInstead</summary>
+            <p class="lp-locate">
+                <button type="button" class="button secondary" hidden data-location-button
+                        data-latitude-input="latitude" data-longitude-input="longitude" data-decimals="5" data-status="location-status"
+                        data-wait-text="@UiText.PickerLocationWait" data-done-text="@UiText.PickerLocationDone"
+                        data-approximate-text="@UiText.PickerLocationApproximate" data-denied-text="@UiText.PickerLocationDenied">@UiText.PickerLocationButton</button>
+            </p>
+            <p id="location-status" class="hint" role="status" aria-live="polite"></p>
 
-        <div class="coords-body">
             <div class="field">
-                <label for="latitude">Latitude</label>
-                <input type="text" id="latitude" name="Input.Latitude" value="@Input.Latitude" inputmode="decimal" autocomplete="off" spellcheck="false"
-                       aria-describedby="@Describes("latitude")" aria-invalid="@Invalid("latitude")" autofocus="@Focus("latitude")" />
-                <FieldMessage Id="latitude-error" Message="@Errors.First("latitude")" />
+                <label for="areaText">Area name</label>
+                <input type="text" id="areaText" name="Input.AreaText" value="@Input.AreaText" maxlength="100" autocomplete="off"
+                       aria-describedby="@Describes("areaText", "areaText-hint")" aria-invalid="@Invalid("areaText")" autofocus="@Focus("areaText")" />
+                <p class="hint" id="areaText-hint">For example: Vilnius, Antakalnis. 3 to 100 characters.</p>
+                <FieldMessage Id="areaText-error" Message="@Errors.First("areaText")" />
             </div>
 
-            <div class="field">
-                <label for="longitude">Longitude</label>
-                <input type="text" id="longitude" name="Input.Longitude" value="@Input.Longitude" inputmode="decimal" autocomplete="off" spellcheck="false"
-                       aria-describedby="@Describes("longitude")" aria-invalid="@Invalid("longitude")" autofocus="@Focus("longitude")" />
-                <FieldMessage Id="longitude-error" Message="@Errors.First("longitude")" />
+            <div class="field lp-radius">
+                <label for="radiusMetres">@UiText.RadiusLabel<span class="visually-hidden">@UiText.RadiusLabelUnit</span></label>
+                <div class="lp-radius-row">
+                    <input type="number" id="radiusMetres" name="Input.RadiusMetres" value="@Input.RadiusMetres" min="50" max="10000" step="1" inputmode="numeric" autocomplete="off"
+                           aria-describedby="@Describes("radiusMetres", "radius-hint")" aria-invalid="@Invalid("radiusMetres")" autofocus="@Focus("radiusMetres")" />
+                    <span class="lp-unit" aria-hidden="true">m</span>
+                </div>
+                @* The slider is a helper of the script (it is shown by it, has no name and is never posted): the number above is the only radius that is sent. *@
+                <input type="range" class="lp-range" data-radius-range hidden aria-label="@UiText.RadiusSliderName" min="50" max="10000" step="50" />
+                <p class="hint" id="radius-hint">From 50 m to 10 000 m: how far from the point the pet may have been.</p>
+                <FieldMessage Id="radiusMetres-error" Message="@Errors.First("radiusMetres")" />
             </div>
+
+            @* The coordinates are open in the server markup, so they are there without a map or on a map that cannot start; the script folds them away
+               once the map runs, unless a field in them is wrong. The chevron is drawn in the style sheet, so this component holds no icon. *@
+            <details class="coords" data-coords open>
+                <summary>@UiText.CoordinatesInstead</summary>
+
+                <div class="coords-body">
+                    <div class="field">
+                        <label for="latitude">Latitude</label>
+                        <input type="text" id="latitude" name="Input.Latitude" value="@Input.Latitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+                               aria-describedby="@Describes("latitude")" aria-invalid="@Invalid("latitude")" autofocus="@Focus("latitude")" />
+                        <FieldMessage Id="latitude-error" Message="@Errors.First("latitude")" />
+                    </div>
+
+                    <div class="field">
+                        <label for="longitude">Longitude</label>
+                        <input type="text" id="longitude" name="Input.Longitude" value="@Input.Longitude" inputmode="decimal" autocomplete="off" spellcheck="false"
+                               aria-describedby="@Describes("longitude")" aria-invalid="@Invalid("longitude")" autofocus="@Focus("longitude")" />
+                        <FieldMessage Id="longitude-error" Message="@Errors.First("longitude")" />
+                    </div>
+                </div>
+            </details>
         </div>
-    </details>
-
-    <div class="field">
-        <label for="radiusMetres">Radius in metres</label>
-        <input type="number" id="radiusMetres" name="Input.RadiusMetres" value="@Input.RadiusMetres" min="50" max="10000" step="1" inputmode="numeric" autocomplete="off"
-               aria-describedby="@Describes("radiusMetres", "radius-hint")" aria-invalid="@Invalid("radiusMetres")" autofocus="@Focus("radiusMetres")" />
-        <p class="hint" id="radius-hint">From 50 m to 10 000 m: how far from the point the pet may have been.</p>
-        <FieldMessage Id="radiusMetres-error" Message="@Errors.First("radiusMetres")" />
     </div>
 </fieldset>
 

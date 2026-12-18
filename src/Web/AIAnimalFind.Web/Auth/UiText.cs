@@ -601,6 +601,12 @@ internal static class UiText
     public const string PhotoHintLost = "A photo helps others recognise the animal.";
     public const string WhereNowSightingPill = "I only saw it";
     public const string WhereNowHint = "Only for a found pet. A photo of the animal is still needed.";
+    public const string PickerTipLost = "Click the map where it was last seen";
+    public const string PickerTipFound = "Click the map where it was found";
+    public const string PickerTipNeutral = "Click the map to choose the place";
+    public const string RadiusLabel = "How far could it be?";
+    public const string RadiusLabelUnit = ", in metres";
+    public const string RadiusSliderName = "Radius, from 50 to 10 000 metres";
     public const string MoreDetailsSummary = "More details that help people recognise them (optional)";
     public const string Publishing = "Publishing, please wait...";
     public const string Saving = "Saving, please wait...";

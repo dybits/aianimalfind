@@ -46,9 +46,11 @@ public sealed partial class ListingFormScriptTests
 
     [Fact]
     [Trait("AC", "FEAT-039/D7")]
-    public void Script_WritesNoFieldValue_ThatItDoesNotOwn()
+    public void Script_WritesAFieldValue_OnlyOnTheTwoRadiusFieldsItOwns()
     {
-        Regex.Count(WithoutComments(Code()), @"\.value\s*=[^=]").ShouldBe(0);
+        var owners = Regex.Matches(WithoutComments(Code()), @"(\w+)\.value\s*=[^=]").Select(m => m.Groups[1].Value).Distinct().Order().ToList();
+
+        owners.ShouldBe(["number", "slider"]);
     }
 
     [Fact]
@@ -100,5 +102,48 @@ public sealed partial class ListingFormScriptTests
         form.ShouldBeGreaterThan(photos);
         app.Substring(photos, form - photos).ShouldContain("@if (IsFormPage)");
         app.ShouldContain("ListingPaths.IsForm(HttpContext.Request.Path)");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void RadiusSlider_HasTwentyEightSteps_WritesTheNumber_AndNeverChangesATypedNumber()
+    {
+        var code = Code();
+
+        code.ShouldContain("[[50, 500, 50], [600, 1000, 100], [1500, 5000, 500], [6000, 10000, 1000]]");
+        code.ShouldContain("slider.max = String(RADIUS_STEPS.length - 1);");
+        code.ShouldContain("slider.hidden = false;");
+        code.ShouldContain("number.dispatchEvent(new Event('input', { bubbles: true }));");
+        code.ShouldContain("`${RADIUS_STEPS[index]} m`");
+        // The number is written in one place only (the slider moved), and the typed-number path (follow) moves the slider alone.
+        var follow = code[code.IndexOf("const follow = () => {", StringComparison.Ordinal)..code.IndexOf("slider.addEventListener('input'", StringComparison.Ordinal)];
+        follow.ShouldNotContain("number.value =");
+        Regex.Count(WithoutComments(code), @"number\.value\s*=[^=]").ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void PlaceScript_SignalsAPlaceChange_AndSendsNoNewChangeEventForTheCoordinates()
+    {
+        var code = File.ReadAllText(Js("location-picker.js"));
+
+        code.ShouldContain("new CustomEvent('place-changed', { bubbles: true })");
+        // The only "change" events the script sends are the two that existed before (the position button); a map click never sends one (it would move the map at every click).
+        Regex.Count(code, @"notifyChange\(").ShouldBe(3, "the definition and the two calls of the position button");
+        var setFromMap = code[code.IndexOf("parts.setFromMap = ", StringComparison.Ordinal)..code.IndexOf("map.on('click'", StringComparison.Ordinal)];
+        setFromMap.ShouldContain("parts.signal();");
+        setFromMap.ShouldNotContain("notifyChange");
+        setFromMap.ShouldNotContain("new Event('change'");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void PlaceScript_TheTipShowsWhileTheMapRunsAndNoPointIsSet()
+    {
+        var code = File.ReadAllText(Js("location-picker.js"));
+
+        code.ShouldContain("root.querySelector('[data-map-tip]')");
+        code.ShouldContain("tip.hidden = start !== null;");
+        code.ShouldContain("tip.hidden = true;");
     }
 }

@@ -131,14 +131,6 @@
 
 <div class="lp-section">
     <LocationPicker Input="Input" Errors="Errors" FocusField="@FocusField" Suggestions="Suggestions" PlaceMessage="@PlaceMessage" Switchable="@(!Editing)" />
-
-    <div class="field">
-        <label for="areaText">Area name</label>
-        <input type="text" id="areaText" name="Input.AreaText" value="@Input.AreaText" maxlength="100" autocomplete="off"
-               aria-describedby="@Describes("areaText", "areaText-hint")" aria-invalid="@Invalid("areaText")" autofocus="@Focus("areaText")" />
-        <p class="hint" id="areaText-hint">For example: Vilnius, Antakalnis. 3 to 100 characters.</p>
-        <FieldMessage Id="areaText-error" Message="@Errors.First("areaText")" />
-    </div>
 </div>
 
 @* Found only (US-4): where the animal is now, as four pills (the last one, "I only saw it", replaces the old checkbox). The block is hidden for a Lost listing; the script keeps it in step with the type

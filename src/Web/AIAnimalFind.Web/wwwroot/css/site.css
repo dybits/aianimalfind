@@ -6089,6 +6089,99 @@ input:focus-visible + .lp-face {
   margin-bottom: var(--s4);
 }
 
+/* The place: one column below 60em; from 60em the map stands left and the address search, the position button, the area name, the radius and the coordinates stand right.
+   The columns have different heights, so they start at the top (not stretched, not centred). */
+
+.lp-place {
+  display: grid;
+  align-items: start;
+  gap: var(--s4) var(--s5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 60em) {
+  .lp-place {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+
+.lp-place-map,
+.lp-place-fields {
+  min-width: 0;
+}
+
+.lp-map-wrap {
+  position: relative;
+}
+
+.lp-paper .location-map {
+  height: 360px;
+  margin: var(--s2) 0;
+  border-radius: 4px;
+}
+
+/* The tip is decoration over the map: it takes no click (the map under it gets it) and stands above the map controls of Leaflet (z-index up to 1000), inside the stage. */
+.lp-tip {
+  position: absolute;
+  z-index: 1001;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: 90%;
+  margin: 0;
+  padding: 11px 18px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+/* A button after a hint keeps its own gap (the hint's margin is not enough). */
+.lp-locate {
+  margin: var(--s3) 0 0;
+}
+
+.lp-place-fields .place-search + .hint,
+.lp-place-fields .button {
+  margin-block-start: var(--s2);
+}
+
+.lp-radius-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.lp-paper .lp-radius-row input[type=number] {
+  width: 8rem;
+}
+
+.lp-unit {
+  font-weight: 700;
+}
+
+.lp-range {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: var(--s2) 0 0;
+  accent-color: var(--ink);
+}
+
+.lp-range[hidden] {
+  display: none;
+}
+
+.lp-paper .coords {
+  margin-top: var(--s3);
+}
+
 /* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.
    The my-page, my-empty and tape rules are also used by the contact request and Privacy pages (FEAT-037) and by the account pages (FEAT-038). */
 .my-page {

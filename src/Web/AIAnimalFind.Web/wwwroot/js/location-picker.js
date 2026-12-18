@@ -33,6 +33,12 @@ function notifyChange(input) {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+// The form note (listing-form.js) cannot see a value that a script wrote, so a script that fills the place says so: one event that bubbles. It is not a "change" of the
+// coordinates (that would move the map again at every click).
+function signalPlace(element) {
+  element.dispatchEvent(new CustomEvent('place-changed', { bubbles: true }));
+}
+
 // "Use my current location": one click, one request for the position, 10 seconds at most, never watched.
 function initLocationButtons() {
   if (!('geolocation' in navigator)) {
@@ -68,6 +74,7 @@ function initLocationButtons() {
           longitude.value = position.coords.longitude.toFixed(decimals);
           notifyChange(latitude);
           notifyChange(longitude);
+          signalPlace(button);
           const approximate = Number.isFinite(position.coords.accuracy) && position.coords.accuracy > 1000;
           say(approximate && button.dataset.approximateText ? button.dataset.approximateText : button.dataset.doneText);
           button.removeAttribute('aria-disabled');
@@ -113,9 +120,12 @@ function initAddressSearch(root, controller, latitude) {
     results.replaceChildren();
     results.hidden = true;
     say(root.dataset.chosenText);
+    signalPlace(root);
 
-    // The focused suggestion is gone: put the focus on the latitude field so the person keeps their place in the form.
-    latitude.focus();
+    // The focused suggestion is gone: keep the person's place in the form. While the map runs the coordinates are folded away and a hidden field cannot take the focus,
+    // so the focus goes to the area name (the message asks to check it); with the coordinates open it goes to the latitude as before.
+    const coords = root.querySelector('details[data-coords]');
+    (coords && !coords.open && area ? area : latitude).focus();
   };
 
   const render = (body) => {
@@ -239,7 +249,7 @@ function initPicker(root) {
   const leaflet = window.L;
   if (mapElement && root.dataset.mapEnabled === 'true' && leaflet && typeof leaflet.map === 'function' && root.dataset.tileUrl) {
     try {
-      Object.assign(controller, createMap(root, mapElement, leaflet, { latitude, longitude, radius, decimals, metresPerRadiusUnit }));
+      Object.assign(controller, createMap(root, mapElement, leaflet, { latitude, longitude, radius, decimals, metresPerRadiusUnit, signal: () => signalPlace(root) }));
 
       // The coordinate fields are open in the server markup so they work without a map; with a running map they fold away, unless one is wrong.
       for (const coords of root.querySelectorAll('details[data-coords]')) {
@@ -266,6 +276,7 @@ function initPicker(root) {
 
 function createMap(root, mapElement, leaflet, parts) {
   const { latitude, longitude, radius, metresPerRadiusUnit } = parts;
+  const tip = root.querySelector('[data-map-tip]');
   const defaultCentre = [Number(root.dataset.centerLat), Number(root.dataset.centerLon)];
   const defaultZoom = Number.parseInt(root.dataset.zoom ?? '12', 10);
   const pointZoom = 16;
@@ -278,6 +289,11 @@ function createMap(root, mapElement, leaflet, parts) {
   root.querySelector('[data-map-fallback]')?.setAttribute('hidden', '');
 
   const start = readPoint();
+  // "Click the map where it was last seen": shown while the map runs and no point is set.
+  if (tip) {
+    tip.hidden = start !== null;
+  }
+
   const map = leaflet.map(mapElement, {
     center: start ?? defaultCentre,
     zoom: start ? pointZoom : defaultZoom,
@@ -330,6 +346,10 @@ function createMap(root, mapElement, leaflet, parts) {
       });
     }
 
+    if (tip) {
+      tip.hidden = true;
+    }
+
     updateCircle();
     if (recentre) {
       fit(point);
@@ -354,6 +374,7 @@ function createMap(root, mapElement, leaflet, parts) {
     latitude.value = lat.toFixed(parts.decimals);
     longitude.value = lon.toFixed(parts.decimals);
     show(Number(latitude.value), Number(longitude.value), false);
+    parts.signal();
   };
 
   map.on('click', (event) => {

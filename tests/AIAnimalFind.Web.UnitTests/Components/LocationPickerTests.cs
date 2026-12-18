@@ -26,7 +26,7 @@ public sealed class LocationPickerTests : WebTestContext
     {
         var cut = Render(new ListingFormInput { Latitude = "54.68716", Longitude = "25.27971" });
 
-        foreach (var (id, label, name) in new[] { ("latitude", "Latitude", "Input.Latitude"), ("longitude", "Longitude", "Input.Longitude"), ("radiusMetres", "Radius in metres", "Input.RadiusMetres") })
+        foreach (var (id, label, name) in new[] { ("latitude", "Latitude", "Input.Latitude"), ("longitude", "Longitude", "Input.Longitude"), ("radiusMetres", "How far could it be?, in metres", "Input.RadiusMetres"), ("areaText", "Area name", "Input.AreaText") })
         {
             cut.Find($"label[for={id}]").TextContent.ShouldBe(label);
             var input = cut.Find($"#{id}");
@@ -304,5 +304,101 @@ public sealed class LocationPickerTests : WebTestContext
         cut.Find("#latitude").GetAttribute("value").ShouldBe("54.687157");
         cut.Find("#longitude").GetAttribute("value").ShouldBe("25.279652");
         cut.Find("#radiusMetres").GetAttribute("value").ShouldBe("800");
+    }
+
+    // ---- FEAT-039 T4: the place on the poster ----
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void Render_TheMapStandsInTheLeftColumn_AndTheFieldsInTheRightOne_AndTheAreaNameIsThereOnce()
+    {
+        var cut = Render();
+
+        cut.Find("fieldset[data-location-picker] > .lp-place > .lp-place-map [data-map]").ShouldNotBeNull();
+        var fields = cut.Find("fieldset[data-location-picker] > .lp-place > .lp-place-fields");
+        foreach (var id in new[] { "placeQuery", "areaText", "radiusMetres", "latitude", "longitude" })
+        {
+            fields.QuerySelector($"#{id}").ShouldNotBeNull(id);
+        }
+
+        cut.FindAll("#areaText").Count.ShouldBe(1);
+        cut.FindAll("[name='Input.AreaText']").Count.ShouldBe(1);
+        cut.Find("#areaText").GetAttribute("maxlength").ShouldBe("100");
+        cut.Find("#areaText-hint").TextContent.ShouldBe("For example: Vilnius, Antakalnis. 3 to 100 characters.");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void Render_TheRadiusAsksHowFarItCouldBe_TheNumberIsTheOnlyPostedRadius_AndTheSliderIsHiddenWithoutAName()
+    {
+        var cut = Render();
+
+        var label = cut.Find("label[for=radiusMetres]");
+        label.FirstChild!.TextContent.ShouldBe("How far could it be?");
+        label.QuerySelector(".visually-hidden")!.TextContent.ShouldBe(", in metres");
+        var number = cut.Find("#radiusMetres");
+        (number.GetAttribute("type"), number.GetAttribute("min"), number.GetAttribute("max"), number.GetAttribute("name")).ShouldBe(("number", "50", "10000", "Input.RadiusMetres"));
+        cut.Find(".lp-unit").GetAttribute("aria-hidden").ShouldBe("true");
+        cut.Find("#radius-hint").TextContent.ShouldBe("From 50 m to 10 000 m: how far from the point the pet may have been.");
+
+        var slider = cut.Find("input[type=range][data-radius-range]");
+        slider.HasAttribute("hidden").ShouldBeTrue("the script shows it; without the script only the number is there");
+        slider.HasAttribute("name").ShouldBeFalse("never posted: two values for one radius could contradict each other");
+        slider.HasAttribute("id").ShouldBeFalse();
+        slider.GetAttribute("aria-label").ShouldBe("Radius, from 50 to 10 000 metres");
+        cut.FindAll("[name='Input.RadiusMetres']").Count.ShouldBe(1);
+        cut.FindAll("input[type=range]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void Render_TheMapTipIsDecorationShownByTheScript()
+    {
+        var withMap = Render(new ListingFormInput { Type = ListingFormInput.TypeLost });
+
+        var tip = withMap.Find("[data-map-tip]");
+        tip.GetAttribute("aria-hidden").ShouldBe("true");
+        tip.HasAttribute("hidden").ShouldBeTrue();
+        tip.TextContent.ShouldBe("Click the map where it was last seen");
+        Render(new ListingFormInput { Type = ListingFormInput.TypeFound }).Find("[data-map-tip]").TextContent.ShouldBe("Click the map where it was found");
+        Render().Find("[data-map-tip]").TextContent.ShouldBe("Click the map to choose the place");
+        withMap.Find(".lp-map-wrap").QuerySelector("[data-map]").ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void Render_WithoutAMap_NoTipNoMapAndTheCoordinatesAreOpen()
+    {
+        SetMap(enabled: false);
+        var noMap = Render();
+
+        noMap.FindAll("[data-map], [data-map-tip], .lp-map-wrap").ShouldBeEmpty();
+        noMap.Find("details[data-coords]").HasAttribute("open").ShouldBeTrue();
+        noMap.Find("[data-map-fallback]").ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void Render_WithoutTheAddressSearch_TheBoxIsGone_AndEverythingElseStays()
+    {
+        SetGeocoding(enabled: false);
+
+        var cut = Render();
+
+        cut.FindAll("#placeQuery, [data-place-search], [data-place-results]").ShouldBeEmpty();
+        cut.Find("#areaText").ShouldNotBeNull();
+        cut.Find("#radiusMetres").ShouldNotBeNull();
+        cut.Find("[data-location-button]").ShouldNotBeNull();
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void Render_HostileAreaTextAndQueryAreEncoded()
+    {
+        var cut = Render(new ListingFormInput { AreaText = "\"><script>alert(1)</script>", PlaceQuery = "<img src=x onerror=alert(1)>" });
+
+        cut.FindAll("script, img, [onerror]").ShouldBeEmpty();
+        cut.Find("#areaText").GetAttribute("value").ShouldBe("\"><script>alert(1)</script>");
+        cut.Find("#placeQuery").GetAttribute("value").ShouldBe("<img src=x onerror=alert(1)>");
     }
 }
