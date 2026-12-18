@@ -580,8 +580,6 @@ internal static class UiText
     // The listing form (FEAT-014): steps, folded questions, the wait wording of an upload.
     public const string StepPhotos = "Photos";
     public const string StepPet = "The pet";
-    public const string PostingLost = "Posting a lost pet";
-    public const string PostingFound = "Posting a found pet";
 
     // FEAT-039: the poster of the listing form (words on the plate, the heading of the page, the short questions of the prototype the human chose).
     public const string PosterWordLost = "LOST";

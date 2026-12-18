@@ -156,4 +156,77 @@ public sealed class PosterLayoutTests : WebTestContext
         ListingPaths.IsForm(new PathString(path)).ShouldBe(expected);
         ListingPaths.IsForm(default).ShouldBeFalse();
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/NFR-Cleanup")]
+    public void TheOldFormRulesAndTexts_AreGoneFromTheWholeWebProject()
+    {
+        string[] gone = [".type-change", ".form-step", "step-title", "PostingLost", "PostingFound", "type-change", "form-step"];
+        var files = Directory.EnumerateFiles(SourceTree.WebProject, "*.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".razor", StringComparison.Ordinal) || path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".css", StringComparison.Ordinal) || path.EndsWith(".js", StringComparison.Ordinal))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}lib{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+        foreach (var file in files)
+        {
+            var text = File.ReadAllText(file);
+            foreach (var name in gone)
+            {
+                text.ShouldNotContain(name, Case.Sensitive, $"{file}: {name}");
+            }
+        }
+
+        // What stays: the rules other pages and the no-script state still use.
+        var css = Css();
+        foreach (var kept in new[] { ".field-check {", ".photo-previews {", ".photo-status", ".more-details {", ".disclosure-body {", ".coords {", ".place-search {", ".suggestions {", ".location-map {", ".field input[type=file] {" })
+        {
+            css.ShouldContain(kept);
+        }
+
+        css.ShouldContain("/* The poster uses them (FEAT-039)");
+        File.ReadAllText(Path.Combine(SourceTree.WebProject, "Auth", "UiText.cs")).ShouldContain("PickerLegend");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/NFR-Print")]
+    public void Print_HidesTheSceneAndTheNote_AndForcedColoursShowTheChoiceByBordersAndTheCheckMark()
+    {
+        var css = PosterCss();
+
+        var print = css[css.IndexOf("@media print {", StringComparison.Ordinal)..css.IndexOf("/* Forced colours", StringComparison.Ordinal)];
+        foreach (var name in new[] { ".night-sky", ".night-houses", ".night-lamps", ".site-header", ".site-footer", ".lp-lamp", ".lp-pole", ".lp-nail", ".lp-tear", ".lp-note" })
+        {
+            print.ShouldContain(name);
+        }
+
+        print.ShouldContain("display: none;");
+        print.ShouldContain("background: #fff;");
+        print.ShouldContain("color: #000;");
+
+        var forced = css[css.IndexOf("@media (forced-colors: active) {", StringComparison.Ordinal)..];
+        forced.ShouldContain(".lp-choice input:checked + .lp-face");
+        forced.ShouldContain(".lp-pill input:checked + .lp-face");
+        forced.ShouldContain(".lp-tile input:checked + .lp-face");
+        forced.ShouldContain("border: 4px solid Highlight;");
+        forced.ShouldContain(".lp-tile .lp-tick");
+        forced.ShouldContain(".lp-box");
+        forced.ShouldNotContain("background");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/NFR-Layout")]
+    public void TheNote_HangsBesideThePaperFrom90rem_AndSticksOnlyWhenTheWindowIsAlsoHigh()
+    {
+        var css = PosterCss();
+
+        css.ShouldContain("@media (min-width: 90rem) {\n  .lp-note {\n    position: absolute;");
+        css.ShouldContain("width: 13.25rem;");
+        css.ShouldContain("left: calc(100% + 20px);");
+        css.ShouldContain("@media (min-width: 90rem) and (min-height: 44rem) {\n  .lp-note-card {\n    position: sticky;");
+        System.Text.RegularExpressions.Regex.Count(css, "position: sticky;").ShouldBe(1);
+        // Columns of different height start at the top; nothing is stretched or centred.
+        css.ShouldNotContain("align-items: stretch");
+        css.ShouldNotContain("align-items: center;\n  gap: 0 30px");
+    }
 }

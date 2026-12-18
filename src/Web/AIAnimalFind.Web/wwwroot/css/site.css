@@ -845,6 +845,7 @@ details[open] > summary .chev {
   gap: var(--s2);
 }
 
+/* The poster uses them (FEAT-039): underlined inputs are restyled under .lp-paper only. */
 .field {
   margin-bottom: var(--s4);
 }
@@ -963,6 +964,7 @@ details[open] > summary .chev {
   font-weight: 400;
 }
 
+/* The poster uses them (FEAT-039). */
 .notice,
 .wake-notice,
 .error-summary {
@@ -2392,22 +2394,6 @@ body {
   font-weight: 700;
 }
 
-.form-step {
-  padding: var(--s5) 0 var(--s1);
-  border-top: 1px solid var(--line);
-}
-
-.form-step:first-of-type {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.page .step-title {
-  margin: 0 0 var(--s3);
-  font-size: var(--t-lg);
-  font-weight: 700;
-}
-
 .photo-previews {
   list-style: none;
   display: grid;
@@ -2450,23 +2436,17 @@ body {
   display: none;
 }
 
-.form-step legend.step-title {
-  padding: 0;
-}
-
 .photo-status {
   font-weight: 700;
   color: var(--ink-2);
 }
 
-.type-change,
 .more-details {
   margin-bottom: var(--s4);
   border-radius: var(--r-md);
   background: var(--paper);
 }
 
-.type-change > summary,
 .more-details > summary {
   display: flex;
   align-items: center;
@@ -2478,12 +2458,10 @@ body {
   list-style: none;
 }
 
-.type-change > summary::-webkit-details-marker,
 .more-details > summary::-webkit-details-marker {
   display: none;
 }
 
-.type-change > summary .chev,
 .more-details > summary .chev {
   margin-left: auto;
 }
@@ -6414,6 +6392,78 @@ input:focus-visible + .lp-face {
   .lp-note-card {
     position: sticky;
     top: var(--s5);
+  }
+}
+
+/* Print: only the paper with its fields. No layers, header, footer, lamp, pole, nails, tear strip or note; white paper, black text. */
+
+@media print {
+  body:has(.lp-paper) .night-sky,
+  body:has(.lp-paper) .night-houses,
+  body:has(.lp-paper) .night-lamps,
+  body:has(.lp-paper) .site-header,
+  body:has(.lp-paper) .site-footer,
+  body:has(.lp-paper) .skip-link,
+  body:has(.lp-paper) [data-unverified-banner],
+  .lp-lamp,
+  .lp-pole,
+  .lp-nail,
+  .lp-tear,
+  .lp-note {
+    display: none;
+  }
+
+  .lp-stage {
+    padding: 0;
+  }
+
+  .lp-paper {
+    max-width: none;
+    background: #fff;
+    color: #000;
+    box-shadow: none;
+  }
+
+  .lp-paper .lp-plate,
+  .lp-paper[data-kind=found] .lp-plate,
+  .lp-paper[data-kind=none] .lp-plate {
+    background: none;
+    color: #000;
+    box-shadow: inset 0 0 0 3px #000;
+  }
+
+  .lp-seg {
+    box-shadow: none;
+  }
+}
+
+/* Forced colours: the choice is shown by borders and by the drawn check mark, not by a background (backgrounds are removed). */
+
+@media (forced-colors: active) {
+  .lp-paper .lp-plate {
+    border: 4px solid CanvasText;
+  }
+
+  .lp-choice .lp-face,
+  .lp-pill .lp-face,
+  .lp-tile .lp-face,
+  .lp-box,
+  .lp-tip {
+    border: 2px solid ButtonText;
+  }
+
+  .lp-choice input:checked + .lp-face,
+  .lp-pill input:checked + .lp-face,
+  .lp-tile input:checked + .lp-face {
+    border: 4px solid Highlight;
+  }
+
+  .lp-tile .lp-tick {
+    border: 2px solid CanvasText;
+  }
+
+  .lp-note-card {
+    border: 2px solid CanvasText;
   }
 }
 
