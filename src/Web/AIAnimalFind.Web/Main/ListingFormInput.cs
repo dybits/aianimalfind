@@ -15,6 +15,11 @@ public sealed class ListingFormInput
     public const string WhereNowShelter = "Shelter";
     public const string WhereNowVetClinic = "VetClinic";
 
+    /// <summary>
+    /// The fourth pill of "Where is the animal now?" (FEAT-039): "I only saw it". It is only a value of this form; <see cref="SightingOnly"/> turns it into the flag, and Main never sees it.
+    /// </summary>
+    public const string WhereNowSighting = "Sighting";
+
     public string? Type { get; set; }
 
     public string? Species { get; set; }
@@ -53,9 +58,19 @@ public sealed class ListingFormInput
 
     public string? Collar { get; set; } = DefaultCollar;
 
-    public bool SightingOnly { get; set; }
+    private bool _sightingOnly;
 
-    /// <summary>Found, not a sighting: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c> (US-4).</summary>
+    /// <summary>
+    /// True when the animal was only seen: the old checkbox was posted (<c>Input.SightingOnly</c>, a page opened before FEAT-039) or the pill <see cref="WhereNowSighting"/> was chosen. It is a getter over
+    /// both, so the order in which the form is bound does not matter; the validator and the fields sent to Main ask this first, so Main gets <c>sightingOnly=true</c> and no <c>whereNow</c>.
+    /// </summary>
+    public bool SightingOnly
+    {
+        get => _sightingOnly || string.Equals(WhereNow?.Trim(), WhereNowSighting, StringComparison.Ordinal);
+        set => _sightingOnly = value;
+    }
+
+    /// <summary>Found, not a sighting: <c>WithFinder</c>, <c>Shelter</c> or <c>VetClinic</c> (US-4). The pill "I only saw it" posts <c>Sighting</c> here (see <see cref="SightingOnly"/>).</summary>
     public string? WhereNow { get; set; }
 
     /// <summary>The public name of the shelter or clinic (Shelter and VetClinic only). Not the finder's address.</summary>

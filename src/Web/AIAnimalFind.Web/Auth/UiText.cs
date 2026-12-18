@@ -599,6 +599,8 @@ internal static class UiText
     public const string PlaceFound = "Found here";
     public const string PhotoHintFound = "A found pet needs at least one photo.";
     public const string PhotoHintLost = "A photo helps others recognise the animal.";
+    public const string WhereNowSightingPill = "I only saw it";
+    public const string WhereNowHint = "Only for a found pet. A photo of the animal is still needed.";
     public const string MoreDetailsSummary = "More details that help people recognise them (optional)";
     public const string Publishing = "Publishing, please wait...";
     public const string Saving = "Saving, please wait...";

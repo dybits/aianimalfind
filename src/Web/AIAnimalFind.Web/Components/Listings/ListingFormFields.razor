@@ -141,33 +141,31 @@
     </div>
 </div>
 
-@* Found only (US-4): the sighting question and, unless it is a sighting, where the animal is now. Both are hidden for a Lost listing;
-   the script keeps them in step with the type and the checkbox, and the server rules do not depend on it. *@
-<div class="lp-section" data-found-only hidden="@HideFoundBlock">
-    <div class="field field-check">
-        <input type="checkbox" id="sightingOnly" name="Input.SightingOnly" value="true" checked="@Input.SightingOnly"
-               aria-describedby="@Describes("sightingOnly", "sightingOnly-hint")" aria-invalid="@Invalid("sightingOnly")" />
-        <label for="sightingOnly">@UiText.SightingCheckbox</label>
-        <p class="hint" id="sightingOnly-hint">Only for a found pet. A photo of the animal is still needed.</p>
-        <FieldMessage Id="sightingOnly-error" Message="@Errors.First("sightingOnly")" />
-    </div>
-
-    <div data-where-now hidden="@HideWhereNow">
-        <fieldset class="field-group" aria-describedby="@Describes("whereNow")">
-            <legend>@UiText.WhereNowLegend</legend>
-            <label><input type="radio" name="Input.WhereNow" value="@ListingFormInput.WhereNowWithFinder" checked="@(Input.WhereNow == ListingFormInput.WhereNowWithFinder)" /> @UiText.WhereNowWithFinder</label>
-            <label><input type="radio" name="Input.WhereNow" value="@ListingFormInput.WhereNowShelter" checked="@(Input.WhereNow == ListingFormInput.WhereNowShelter)" /> @UiText.WhereNowShelter</label>
-            <label><input type="radio" name="Input.WhereNow" value="@ListingFormInput.WhereNowVetClinic" checked="@(Input.WhereNow == ListingFormInput.WhereNowVetClinic)" /> @UiText.WhereNowVetClinic</label>
-            <FieldMessage Id="whereNow-error" Message="@Errors.First("whereNow")" />
-        </fieldset>
-
-        <div class="field">
-            <label for="whereNowName">@UiText.WhereNowNameLabel</label>
-            <input type="text" id="whereNowName" name="Input.WhereNowName" value="@Input.WhereNowName" maxlength="100" autocomplete="off"
-                   aria-describedby="@Describes("whereNowName", "whereNowName-hint")" aria-invalid="@Invalid("whereNowName")" autofocus="@Focus("whereNowName")" />
-            <p class="hint" id="whereNowName-hint">@UiText.WhereNowNameHint</p>
-            <FieldMessage Id="whereNowName-error" Message="@Errors.First("whereNowName")" />
+@* Found only (US-4): where the animal is now, as four pills (the last one, "I only saw it", replaces the old checkbox). The block is hidden for a Lost listing; the script keeps it in step with the type
+   and shows the name field for a shelter or a clinic. The server rules do not depend on it, and without the script the name field is always there. *@
+<div class="lp-section lp-found" data-found-only hidden="@HideFoundBlock">
+    <fieldset class="lp-pills" id="whereNow" role="radiogroup" aria-describedby="@DescribesPills()" aria-invalid="@(Invalid("whereNow") ?? Invalid("sightingOnly"))">
+        <legend class="lp-legend">@UiText.WhereNowLegend</legend>
+        <div class="lp-pill-row">
+            @foreach (var (value, id, text) in _pills)
+            {
+                <label class="lp-pill">
+                    <input type="radio" id="@id" name="Input.WhereNow" value="@value" checked="@IsPill(value)" autofocus="@(value == _pills[0].Value && (Focus("whereNow") || Focus("sightingOnly")))" />
+                    <span class="lp-face"><span>@text</span><span class="lp-tick"><Icon Name="check" /></span></span>
+                </label>
+            }
         </div>
+        <p class="hint" id="whereNow-hint">@UiText.SightingCheckbox. @UiText.WhereNowHint</p>
+        <FieldMessage Id="whereNow-error" Message="@Errors.First("whereNow")" />
+        <FieldMessage Id="sightingOnly-error" Message="@Errors.First("sightingOnly")" />
+    </fieldset>
+
+    <div class="field" data-where-now-name>
+        <label for="whereNowName">@UiText.WhereNowNameLabel</label>
+        <input type="text" id="whereNowName" name="Input.WhereNowName" value="@Input.WhereNowName" maxlength="100" autocomplete="off"
+               aria-describedby="@Describes("whereNowName", "whereNowName-hint")" aria-invalid="@Invalid("whereNowName")" autofocus="@Focus("whereNowName")" />
+        <p class="hint" id="whereNowName-hint">@UiText.WhereNowNameHint</p>
+        <FieldMessage Id="whereNowName-error" Message="@Errors.First("whereNowName")" />
     </div>
 </div>
 
@@ -205,7 +203,20 @@
     /// <summary>A Lost listing has neither the sighting question nor where-now. A form without a chosen type shows them (the script hides them for Lost).</summary>
     private bool HideFoundBlock => string.Equals(Input.Type, ListingFormInput.TypeLost, StringComparison.Ordinal);
 
-    private bool HideWhereNow => Input.SightingOnly;
+    /// <summary>The four pills: the value that is posted, the id of the radio and the text. A sighting is a pill of its own, not a flag.</summary>
+    private static readonly (string Value, string Id, string Text)[] _pills =
+    [
+        (ListingFormInput.WhereNowWithFinder, "whereNow-withfinder", UiText.WhereNowWithFinder),
+        (ListingFormInput.WhereNowShelter, "whereNow-shelter", UiText.WhereNowShelter),
+        (ListingFormInput.WhereNowVetClinic, "whereNow-vetclinic", UiText.WhereNowVetClinic),
+        (ListingFormInput.WhereNowSighting, "whereNow-sighting", UiText.WhereNowSightingPill),
+    ];
+
+    /// <summary>A returning form and the edit page: the sighting pill is checked when the animal was only seen, else the pill of the stored choice.</summary>
+    private bool IsPill(string value) =>
+        Input.SightingOnly
+            ? value == ListingFormInput.WhereNowSighting
+            : string.Equals(Input.WhereNow?.Trim(), value, StringComparison.Ordinal);
 
     private static readonly string[] _moreFields = ["breed", "colour", "size", "collar", "chipNumber"];
 
@@ -221,6 +232,10 @@
     private string? Invalid(string field) => Errors.First(field) is null ? null : "true";
 
     /// <summary>aria-describedby: the field's error message (when there is one) and its hint.</summary>
+    /// <summary>The pills: the message of "Where is the animal now?" (or of the old sighting flag, when Main refuses it) and the hint.</summary>
+    private string DescribesPills() =>
+        string.Join(' ', new[] { Errors.First("whereNow") is null ? null : "whereNow-error", Errors.First("sightingOnly") is null ? null : "sightingOnly-error", "whereNow-hint" }.OfType<string>());
+
     private string? Describes(string field, string? hint = null)
     {
         var ids = new List<string>(2);

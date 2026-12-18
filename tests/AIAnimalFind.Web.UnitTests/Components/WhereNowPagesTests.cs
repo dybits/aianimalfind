@@ -112,21 +112,23 @@ public sealed class WhereNowPagesTests : WebTestContext
     [Fact]
     [Trait("AC", "FEAT-008/US-4/S1")]
     [Trait("AC", "FEAT-008/US-4/S2")]
-    public void New_Found_AsksWhereTheAnimalIsNow_WithThreeChoicesAndTheNameHint()
+    public void New_Found_AsksWhereTheAnimalIsNow_WithFourPillsAndTheNameHint()
     {
         var cut = RenderNew("/listings/new?type=found");
 
         cut.Find("[data-found-only]").HasAttribute("hidden").ShouldBeFalse();
-        cut.Find("[data-where-now] legend").TextContent.ShouldBe("Where is the animal now?");
+        cut.Find("fieldset#whereNow legend").TextContent.ShouldBe("Where is the animal now?");
         var radios = cut.FindAll("input[type=radio][name='Input.WhereNow']");
-        radios.Select(radio => radio.GetAttribute("value")).ShouldBe(["WithFinder", "Shelter", "VetClinic"]);
-        cut.FindAll("[data-where-now] label").Select(label => label.TextContent.Trim()).ShouldContain("With me");
-        cut.Markup.ShouldContain("At a shelter");
-        cut.Markup.ShouldContain("At a vet clinic");
+        radios.Select(radio => radio.GetAttribute("value")).ShouldBe(["WithFinder", "Shelter", "VetClinic", "Sighting"]);
+        radios.Select(radio => radio.Id).ShouldBe(["whereNow-withfinder", "whereNow-shelter", "whereNow-vetclinic", "whereNow-sighting"]);
+        cut.FindAll("fieldset#whereNow label").Select(label => label.TextContent.Trim()).ShouldBe(["With me", "At a shelter", "At a vet clinic", "I only saw it"]);
+        cut.FindAll("input[type=checkbox]").ShouldBeEmpty("the old sighting checkbox is gone");
+        cut.Find("#whereNow-hint").TextContent.ShouldBe("I only saw the animal, it is not in my custody. Only for a found pet. A photo of the animal is still needed.");
+        cut.Find("[data-where-now-name] #whereNowName").ShouldNotBeNull();
+        cut.Find("[data-where-now-name]").HasAttribute("hidden").ShouldBeFalse("the server never hides the name field: without the script nobody could reach it");
         cut.Find("label[for=whereNowName]").TextContent.ShouldBe("Name of the shelter or clinic");
         cut.Find("#whereNowName-hint").TextContent.ShouldBe("Name of the shelter or clinic - not your address");
         cut.Find("#whereNowName").GetAttribute("maxlength").ShouldBe("100");
-        cut.Find("label[for=sightingOnly]").TextContent.ShouldBe("I only saw the animal, it is not in my custody");
     }
 
     [Fact]
@@ -140,16 +142,18 @@ public sealed class WhereNowPagesTests : WebTestContext
 
     [Fact]
     [Trait("AC", "FEAT-008/US-4/S4")]
-    public void Edit_Sighting_HidesWhereNow_AndAFoundListingShowsItsChoice()
+    public void Edit_Sighting_ChecksTheSightingPill_AndAFoundListingShowsItsChoice()
     {
         ListingReturns(Listing(sighting: true, author: true));
         var sighting = RenderEdit();
-        sighting.Find("#sightingOnly").HasAttribute("checked").ShouldBeTrue();
-        sighting.Find("[data-where-now]").HasAttribute("hidden").ShouldBeTrue();
+        sighting.Find("#whereNow-sighting").HasAttribute("checked").ShouldBeTrue();
+        sighting.FindAll("input[name='Input.WhereNow']:checked").Count.ShouldBe(1);
+        sighting.FindAll("#sightingOnly").ShouldBeEmpty();
 
         ListingReturns(Listing(whereNow: new WhereNowWire("Shelter", "Vilnius city shelter"), author: true));
         var found = RenderEdit();
-        found.Find("[data-where-now]").HasAttribute("hidden").ShouldBeFalse();
+        found.Find("fieldset#whereNow").HasAttribute("hidden").ShouldBeFalse();
+        found.Find("#whereNow-sighting").HasAttribute("checked").ShouldBeFalse();
         found.Find("input[name='Input.WhereNow'][value=Shelter]").HasAttribute("checked").ShouldBeTrue();
         found.Find("input[name='Input.WhereNow'][value=WithFinder]").HasAttribute("checked").ShouldBeFalse();
         found.Find("#whereNowName").GetAttribute("value").ShouldBe("Vilnius city shelter");
@@ -214,7 +218,7 @@ public sealed class WhereNowPagesTests : WebTestContext
             .Callback<NewListingRequest, CancellationToken>((r, _) => sent = r)
             .ReturnsAsync(MainResult<ListingDetailsWire>.Success(Listing()));
         var cut = RenderNew("/listings/new?type=found");
-        FillFound(InputOf(cut), "Shelter", "Vilnius city shelter", sighting: true);
+        FillFound(InputOf(cut), ListingFormInput.WhereNowSighting);
 
         await cut.Find("form").SubmitAsync();
         cut.Find("#photos-error").TextContent.ShouldContain("Add at least 1 photo of the animal");

@@ -5870,13 +5870,15 @@ html.lightbox-open {
 }
 
 .lp-choice,
-.lp-tile {
+.lp-tile,
+.lp-pill {
   position: relative;
   display: block;
 }
 
 .lp-choice input,
-.lp-tile input {
+.lp-tile input,
+.lp-pill input {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -6034,6 +6036,57 @@ input:focus-visible + .lp-face {
 /* The found-only part is shown by the choice alone when there is no script (the server writes hidden for Lost; the radio that is checked now says Found). */
 .lp-paper:has(#type-found:checked) [data-found-only][hidden] {
   display: block !important;
+}
+
+/* Where is the animal now: four pills (native radios, transparent over the pill). A sighting is the fourth pill. */
+
+.lp-pills {
+  min-width: 0;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  border: 0;
+}
+
+.lp-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.lp-pill .lp-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lp-pill input:hover + .lp-face {
+  background: var(--paper-2);
+}
+
+.lp-pill input:checked + .lp-face {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.lp-pill input:checked + .lp-face .lp-tick {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lp-pills[aria-invalid=true] .lp-face {
+  border-width: 3px;
+  border-color: var(--danger);
+}
+
+.lp-found .hint {
+  margin-bottom: var(--s4);
 }
 
 /* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.

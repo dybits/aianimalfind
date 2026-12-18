@@ -806,7 +806,7 @@ public sealed class ListingPagesTests : WebTestContext
         notice.HasAttribute("role").ShouldBeFalse();
         notice.HasAttribute("aria-live").ShouldBeFalse();
         notice.Closest(".field-error").ShouldBeNull();
-        cut.FindAll("input[type=checkbox]").Select(box => box.Id).ShouldBe(["sightingOnly"], ignoreOrder: true);
+        cut.FindAll("input[type=checkbox]").ShouldBeEmpty("the sighting is a pill now");
     }
 
     [Fact]

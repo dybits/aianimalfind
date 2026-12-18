@@ -5,6 +5,10 @@
 // fields it owns (nothing else) and starts only where there is a poster ([data-kind]).
 
 const TYPE_FIELD = 'Input.Type';
+const WHERE_NOW_FIELD = 'Input.WhereNow';
+
+// The pills that ask for the name of a shelter or a clinic (the value of the radio, as the form posts it).
+const NAMED_PLACES = ['Shelter', 'VetClinic'];
 
 function typeRadios() {
   return [...document.querySelectorAll(`input[type="radio"][name="${TYPE_FIELD}"]`)];
@@ -14,6 +18,10 @@ function typeRadios() {
 function chosenType() {
   const checked = typeRadios().find((radio) => radio.checked);
   return checked ? checked.value : '';
+}
+
+function whereNowRadios() {
+  return [...document.querySelectorAll(`input[type="radio"][name="${WHERE_NOW_FIELD}"]`)];
 }
 
 // The colour of the plate and every text that follows the type (the word on the plate, the heading, the date question, the place title, the photo hint).
@@ -32,8 +40,8 @@ function syncKind(paper) {
   }
 }
 
-// Found-only questions (US-4): the sighting checkbox and "Where is the animal now" belong to a Found listing, and the place question
-// goes away while "sighting" is ticked. The server renders the same state and enforces the rules; this only keeps the page in step.
+// Found-only questions (US-4): "Where is the animal now" belongs to a Found listing, and its name field is for a shelter or a clinic only (a sighting, the finder
+// and no pill ask for none). The server renders the field always, so without this file nothing is out of reach, and enforces the same rules; a field with an error stays.
 function syncFoundBlocks() {
   const foundBlock = document.querySelector('[data-found-only]');
   if (!foundBlock) {
@@ -44,10 +52,10 @@ function syncFoundBlocks() {
     foundBlock.hidden = chosenType() === 'Lost';
   }
 
-  const sighting = document.getElementById('sightingOnly');
-  const whereNow = foundBlock.querySelector('[data-where-now]');
-  if (whereNow && sighting) {
-    whereNow.hidden = sighting.checked;
+  const nameBlock = foundBlock.querySelector('[data-where-now-name]');
+  if (nameBlock) {
+    const chosen = whereNowRadios().find((radio) => radio.checked);
+    nameBlock.hidden = !(chosen && NAMED_PLACES.includes(chosen.value)) && !nameBlock.querySelector('[aria-invalid="true"]');
   }
 }
 
@@ -66,7 +74,10 @@ function initPoster() {
     radio.addEventListener('change', update);
   }
 
-  document.getElementById('sightingOnly')?.addEventListener('change', syncFoundBlocks);
+  for (const radio of whereNowRadios()) {
+    radio.addEventListener('change', syncFoundBlocks);
+  }
+
   update();
 
   // The Back button restores the choices of the form without a new load of the page.

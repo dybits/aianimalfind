@@ -74,14 +74,16 @@ public sealed partial class ListingFormScriptTests
     [Fact]
     [Trait("AC", "FEAT-008/US-4/S4")]
     [Trait("AC", "FEAT-008/US-4/S9")]
-    public void FoundOnlyQuestions_FollowTheTypeRadioAndTheSightingCheckbox_AndTouchNothingElse()
+    public void FoundOnlyQuestions_FollowTheTypeRadio_AndTheNameFieldFollowsThePills_AndTouchNothingElse()
     {
         var code = Code();
 
         code.ShouldContain("[data-found-only]");
-        code.ShouldContain("[data-where-now]");
         code.ShouldContain("foundBlock.hidden = chosenType() === 'Lost'");
-        code.ShouldContain("whereNow.hidden = sighting.checked");
+        code.ShouldContain("[data-where-now-name]");
+        code.ShouldContain("NAMED_PLACES = ['Shelter', 'VetClinic']");
+        code.ShouldContain("nameBlock.hidden = !(chosen && NAMED_PLACES.includes(chosen.value))");
+        code.ShouldContain("radio.addEventListener('change', syncFoundBlocks)");
         code.ShouldContain("input[type=\"radio\"][name=\"${TYPE_FIELD}\"]");
         code.ShouldContain("radio.addEventListener('change', update)");
     }
