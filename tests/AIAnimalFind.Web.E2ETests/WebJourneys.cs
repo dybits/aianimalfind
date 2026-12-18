@@ -42,9 +42,15 @@ internal static class WebJourneys
             await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
         }
 
-        // Signed in: the account menu of the header holds "Sign out" (folded away until the menu opens), and the banner asks to verify
-        // the address.
+        // Signed in: the account menu of the header holds "Sign out" (folded away until the menu opens). The banner asks to verify the address,
+        // but it is hidden on the verification page where registration lands (FEAT-040), so look at it from the home page.
         await Assertions.Expect(page.Locator("header form button:has-text('Sign out')")).ToBeAttachedAsync();
+        await Assertions.Expect(verifyPage.Or(page.GetByRole(AriaRole.Link, new() { Name = "Verify now" }))).ToBeVisibleAsync();
+        if (await verifyPage.IsVisibleAsync())
+        {
+            await page.GotoAsync("/");
+        }
+
         await Assertions.Expect(page.GetByRole(AriaRole.Link, new() { Name = "Verify now" })).ToBeVisibleAsync();
         return email;
     }

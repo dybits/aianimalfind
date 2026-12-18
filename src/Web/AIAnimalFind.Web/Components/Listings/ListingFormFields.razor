@@ -223,11 +223,11 @@
 
     private string? Invalid(string field) => Errors.First(field) is null ? null : "true";
 
-    /// <summary>aria-describedby: the field's error message (when there is one) and its hint.</summary>
     /// <summary>The pills: the message of "Where is the animal now?" (or of the old sighting flag, when Main refuses it) and the hint.</summary>
     private string DescribesPills() =>
         string.Join(' ', new[] { Errors.First("whereNow") is null ? null : "whereNow-error", Errors.First("sightingOnly") is null ? null : "sightingOnly-error", "whereNow-hint" }.OfType<string>());
 
+    /// <summary>aria-describedby: the field's error message (when there is one) and its hint.</summary>
     private string? Describes(string field, string? hint = null)
     {
         var ids = new List<string>(2);

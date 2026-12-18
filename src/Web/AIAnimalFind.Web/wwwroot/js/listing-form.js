@@ -139,7 +139,7 @@ function fieldValue(id) {
 function numberIn(id, limit) {
   const value = fieldValue(id).trim();
   const number = Number(value);
-  return value !== '' && Number.isFinite(number) && Math.abs(number) <= limit;
+  return /^[+-]?\d+(\.\d+)?$/.test(value) && Number.isFinite(number) && Math.abs(number) <= limit;
 }
 
 function photoCount() {
@@ -314,7 +314,7 @@ function initNote() {
 }
 
 function initPoster() {
-  const paper = document.querySelector('[data-kind]');
+  const paper = document.querySelector('.lp-paper[data-kind]');
   if (!paper) {
     return;
   }

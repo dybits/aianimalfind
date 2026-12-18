@@ -25,7 +25,7 @@ public sealed partial class ListingFormScriptTests
     {
         var code = Code();
 
-        code.ShouldContain("document.querySelector('[data-kind]')");
+        code.ShouldContain("document.querySelector('.lp-paper[data-kind]')");
         code.ShouldContain("if (!paper) {");
         code.ShouldContain("window.addEventListener('pageshow', update)");
     }

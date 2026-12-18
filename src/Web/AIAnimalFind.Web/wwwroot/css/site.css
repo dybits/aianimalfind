@@ -6152,10 +6152,6 @@ input:focus-visible + .lp-face {
   accent-color: var(--ink);
 }
 
-.lp-range[hidden] {
-  display: none;
-}
-
 .lp-paper .coords {
   margin-top: var(--s3);
 }
