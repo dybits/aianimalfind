@@ -80,6 +80,8 @@ else
                     </Photos>
                 </ListingFormFields>
 
+                <FillNote Input="_input" Errors="_errors" Editing="true" />
+
                 <div class="form-actions">
                     <SubmitButton Label="Save changes" WaitLabel="@UiText.Saving" RetryAfter="_errors.RetryAfter" />
                     <a class="button secondary" href="/listings/@Id.ToString("D")">Cancel</a>

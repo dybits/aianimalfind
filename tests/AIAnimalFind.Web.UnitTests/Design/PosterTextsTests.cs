@@ -71,7 +71,7 @@ public sealed class PosterTextsTests : WebTestContext
         var cut = RenderNew("/listings/new?type=found");
 
         var texts = cut.FindAll("[data-kind-text]");
-        texts.Count.ShouldBe(6, "the word, the heading, the date, the place, the map tip and the photo hint, nothing else");
+        texts.Count.ShouldBe(7, "the word, the heading, the date, the place, the map tip, the photo hint and the photo line of the note, nothing else");
         foreach (var text in texts)
         {
             text.GetAttribute("data-lost").ShouldNotBeNullOrWhiteSpace();

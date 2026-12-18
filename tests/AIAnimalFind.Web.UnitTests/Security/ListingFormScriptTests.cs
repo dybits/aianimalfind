@@ -127,7 +127,7 @@ public sealed partial class ListingFormScriptTests
     {
         var code = File.ReadAllText(Js("location-picker.js"));
 
-        code.ShouldContain("new CustomEvent('place-changed', { bubbles: true })");
+        code.ShouldContain("new CustomEvent('place-changed', { bubbles: true, detail: { area: withArea } })");
         // The only "change" events the script sends are the two that existed before (the position button); a map click never sends one (it would move the map at every click).
         Regex.Count(code, @"notifyChange\(").ShouldBe(3, "the definition and the two calls of the position button");
         var setFromMap = code[code.IndexOf("parts.setFromMap = ", StringComparison.Ordinal)..code.IndexOf("map.on('click'", StringComparison.Ordinal)];
@@ -160,5 +160,81 @@ public sealed partial class ListingFormScriptTests
         var late = code[code.IndexOf("say(output, input.dataset.messageCompressFailed);", StringComparison.Ordinal)..];
         late.IndexOf("changed();", StringComparison.Ordinal).ShouldBeLessThan(late.IndexOf("return;", StringComparison.Ordinal));
         code.ShouldNotContain(".style");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-2")]
+    public void Note_UsesTheTextsOfTheServerOnly_ChangesNoAddress_AndNeverUsesABehavior()
+    {
+        var code = WithoutComments(Code());
+
+        code.ShouldContain("note.dataset.textReady");
+        code.ShouldContain("note.dataset.textProgress");
+        code.ShouldContain("note.dataset.wordDone");
+        code.ShouldContain("heading.textContent = message;");
+        code.ShouldContain("target.scrollIntoView({ block: 'center' });");
+        code.ShouldContain("target.focus({ preventScroll: true });");
+        code.ShouldContain("event.preventDefault();");
+        code.ShouldNotContain("behavior");
+        code.ShouldNotContain("location.hash");
+        code.ShouldNotContain("location.href");
+        code.ShouldNotContain("history.");
+        code.ShouldNotContain("innerHTML");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-2")]
+    public void Note_ReadyIsWrittenFromTheServersTextAndOnlyWhenNoServerErrorIsOpen()
+    {
+        var code = Code();
+
+        code.ShouldContain("const serverError = note.hasAttribute('data-has-errors');");
+        code.ShouldContain("const message = required && !serverError");
+        code.ShouldContain("? note.dataset.textReady");
+        WithoutComments(code).ShouldNotContain("Ready to hang");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-2")]
+    public void Note_AWrongFieldCountsAsMissing_UntilThePersonChangesIt()
+    {
+        var code = Code();
+
+        code.ShouldContain("matches('[aria-invalid=\"true\"]')");
+        code.ShouldContain("const ok = !stale.has(line.key) && NOTE_RULES[line.key]();");
+        code.ShouldContain("stale.delete(line.key);");
+        foreach (var signal in new[] { "'input'", "'change'", "'place-changed'", "'photos-changed'" })
+        {
+            code.ShouldContain(signal);
+        }
+
+        code.ShouldContain("window.addEventListener('pageshow', refresh);");
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-2")]
+    public void Note_AnnouncesOneSecondAfterTheLastChange_OnlyWhenTheTextChanged_NeverOnLoading()
+    {
+        var code = Code();
+
+        code.ShouldContain("const ANNOUNCE_DELAY_MS = 1000;");
+        code.ShouldContain("if (announced === null) {");
+        code.ShouldContain("window.clearTimeout(timer);");
+        code.ShouldContain("current !== announced");
+        var first = code[code.IndexOf("if (announced === null) {", StringComparison.Ordinal)..];
+        first.IndexOf("return;", StringComparison.Ordinal).ShouldBeLessThan(first.IndexOf("window.clearTimeout(timer);", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-2")]
+    public void Note_TheRulesAreTheSimpleOnesOfTheServer()
+    {
+        var code = Code();
+
+        code.ShouldContain("return length >= 3 && length <= 100;");
+        code.ShouldContain("numberIn('latitude', 90) && numberIn('longitude', 180)");
+        code.ShouldContain("fieldValue('whereNowName').trim().length >= 2");
+        code.ShouldContain("boxes.filter((box) => !box.checked).length + added");
+        code.ShouldContain("A sighting is an answer too");
     }
 }

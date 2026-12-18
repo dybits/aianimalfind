@@ -35,8 +35,9 @@ function notifyChange(input) {
 
 // The form note (listing-form.js) cannot see a value that a script wrote, so a script that fills the place says so: one event that bubbles. It is not a "change" of the
 // coordinates (that would move the map again at every click).
-function signalPlace(element) {
-  element.dispatchEvent(new CustomEvent('place-changed', { bubbles: true }));
+// A place chosen from the list also writes the area name, which the note needs to know (detail.area).
+function signalPlace(element, withArea = false) {
+  element.dispatchEvent(new CustomEvent('place-changed', { bubbles: true, detail: { area: withArea } }));
 }
 
 // "Use my current location": one click, one request for the position, 10 seconds at most, never watched.
@@ -120,7 +121,7 @@ function initAddressSearch(root, controller, latitude) {
     results.replaceChildren();
     results.hidden = true;
     say(root.dataset.chosenText);
-    signalPlace(root);
+    signalPlace(root, true);
 
     // The focused suggestion is gone: keep the person's place in the form. While the map runs the coordinates are folded away and a hidden field cannot take the focus,
     // so the focus goes to the area name (the message asks to check it); with the coordinates open it goes to the latitude as before.

@@ -1,0 +1,81 @@
+@using AIAnimalFind.Web.Auth
+@using AIAnimalFind.Web.Main
+
+@* The note on the poster (FEAT-039): what is filled in and what is not. In the server markup it is only a list of plain names (a without href, no state, nothing drawn), so it never says anything
+   the server did not check. listing-form.js gives each line its target, a drawn box (an empty box or a check mark, never colour alone) and the hidden word "done" or "missing", and keeps the
+   heading "n of m filled in" and marks the note data-note-ready (the style sheet draws the boxes only then). "Ready to hang" is shown only when every required line is done and no server error is open (the server wrote data-has-errors). The texts come from data- attributes. *@
+<section class="lp-note" data-fill-note aria-labelledby="note-heading" data-has-errors="@HasErrors"
+         data-text-progress="@UiText.NoteProgress" data-text-ready="@UiText.NoteReady" data-word-done="@UiText.NoteDone" data-word-missing="@UiText.NoteMissing">
+    <div class="lp-note-card">
+        <h2 id="note-heading" class="lp-note-heading" data-note-heading>@UiText.NoteHeading</h2>
+        <ul class="lp-note-list">
+            @if (!Editing)
+            {
+                <li data-note-line="type" data-target="type-lost" hidden="@Chosen">@Name(UiText.NoteType)</li>
+            }
+
+            <li data-note-line="photos" data-target="photos">
+                <a data-note-link><KindText Type="@Input.Type" Lost="@UiText.NotePhotoLost" Found="@UiText.NotePhoto" Neutral="@UiText.NotePhoto" Switchable="@(!Editing)" /></a>
+                <span class="lp-box" aria-hidden="true"><Icon Name="check" /></span><span class="visually-hidden" data-note-word></span>
+            </li>
+
+            @if (!Editing)
+            {
+                <li data-note-line="species" data-target="species-dog">@Name(UiText.NoteSpecies)</li>
+            }
+
+            <li data-note-line="date" data-target="occurredOn">@Name(UiText.NoteDate)</li>
+            <li data-note-line="description" data-target="description" data-optional>@Name(UiText.NoteDescription, optional: true)</li>
+            <li data-note-line="place" data-target="location-map" data-target-fallback="latitude">@Name(UiText.NotePlace)</li>
+            <li data-note-line="area" data-target="areaText">@Name(UiText.NoteArea)</li>
+            <li data-note-line="where" data-target="whereNow-withfinder" data-target-name="whereNowName" hidden="@Lost">@Name(UiText.NoteWhere)</li>
+        </ul>
+        <p class="visually-hidden" role="status" data-note-status></p>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public ListingFormInput Input { get; set; } = new();
+
+    [Parameter]
+    public ListingFormErrors Errors { get; set; } = ListingFormErrors.None;
+
+    /// <summary>True on the edit page: no line asks for the type or the species (a listing keeps both).</summary>
+    [Parameter]
+    public bool Editing { get; set; }
+
+    private bool Chosen => Input.Type is ListingFormInput.TypeLost or ListingFormInput.TypeFound;
+
+    private bool Lost => Input.Type == ListingFormInput.TypeLost;
+
+    /// <summary>A server error is open: the page came back with a summary or a message. The note then never says "ready".</summary>
+    private bool HasErrors => Errors.Any;
+
+    private RenderFragment Name(string text, bool optional = false) => builder =>
+    {
+        builder.OpenElement(0, "a");
+        builder.AddAttribute(1, "data-note-link", true);
+        builder.AddContent(2, text);
+        if (optional)
+        {
+            builder.OpenElement(3, "i");
+            builder.AddAttribute(4, "class", "lp-note-optional");
+            builder.AddContent(5, " " + UiText.NoteOptional);
+            builder.CloseElement();
+        }
+
+        builder.CloseElement();
+        builder.OpenElement(6, "span");
+        builder.AddAttribute(7, "class", "lp-box");
+        builder.AddAttribute(8, "aria-hidden", "true");
+        builder.OpenComponent<Icon>(9);
+        builder.AddComponentParameter(10, nameof(Icon.Name), "check");
+        builder.CloseComponent();
+        builder.CloseElement();
+        builder.OpenElement(11, "span");
+        builder.AddAttribute(12, "class", "visually-hidden");
+        builder.AddAttribute(13, "data-note-word", true);
+        builder.CloseElement();
+    };
+}

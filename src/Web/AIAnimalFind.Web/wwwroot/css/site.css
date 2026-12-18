@@ -6287,6 +6287,136 @@ input:focus-visible + .lp-face {
   aspect-ratio: 16 / 10;
 }
 
+/* The note: what is filled in. Below 90rem it stands above the button, full width, the lines in two columns from 36em. From 90rem it hangs beside the paper (13.25rem wide, 20px gap) and
+   sticks to the top only when the window is also high enough (44rem), so nothing sticky can ever cover the form on a low or narrow window. */
+
+.lp-note {
+  margin: var(--s5) 0;
+}
+
+.lp-note-card {
+  position: relative;
+  padding: var(--s4) var(--s4) var(--s2);
+  background: #fdeeb8;
+  color: var(--ink);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .35);
+}
+
+.lp-note-heading {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-md);
+}
+
+.lp-note-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-note-list > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.lp-note-list > li[hidden] {
+  display: none;
+}
+
+.lp-note-list a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lp-note[data-note-ready] .lp-note-list a {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+}
+
+.lp-note[data-note-ready] .lp-note-list a:hover {
+  text-decoration-color: currentColor;
+}
+
+.lp-note-list a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.lp-note-optional {
+  color: var(--muted);
+  font-size: var(--t-sm);
+  font-style: normal;
+}
+
+/* Without the script the note is a plain list: no box, no state. The box is drawn first (a border), the check mark is part of it, so the state is a shape and not a colour. */
+.lp-box {
+  display: none;
+  flex: 0 0 auto;
+  order: -1;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .65);
+  color: var(--marigold);
+}
+
+.lp-note[data-note-ready] .lp-box {
+  display: grid;
+  place-items: center;
+}
+
+.lp-box .i {
+  width: 15px;
+  height: 15px;
+  visibility: hidden;
+}
+
+.lp-note-list > li[data-done] .lp-box {
+  background: var(--ink);
+}
+
+.lp-note-list > li[data-done] .lp-box .i {
+  visibility: visible;
+}
+
+@media (min-width: 36em) {
+  .lp-note-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--s4);
+  }
+}
+
+@media (min-width: 90rem) {
+  .lp-note {
+    position: absolute;
+    top: 150px;
+    bottom: 150px;
+    left: calc(100% + 20px);
+    width: 13.25rem;
+    margin: 0;
+  }
+
+  .lp-note-card {
+    transform: rotate(1.2deg);
+  }
+
+  .lp-note-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 90rem) and (min-height: 44rem) {
+  .lp-note-card {
+    position: sticky;
+    top: var(--s5);
+  }
+}
+
 /* FEAT-036: "My listings" as posters on the board. New rules only, all prefixed my-; the poster, type band, photo and title come from the catalogue rules above.
    The my-page, my-empty and tape rules are also used by the contact request and Privacy pages (FEAT-037) and by the account pages (FEAT-038). */
 .my-page {

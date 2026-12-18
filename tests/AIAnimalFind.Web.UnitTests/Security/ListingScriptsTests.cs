@@ -140,7 +140,7 @@ public sealed partial class ListingScriptsTests
         choose.ShouldContain("results.hidden = true;");
         choose.ShouldContain("(coords && !coords.open && area ? area : latitude).focus();");
         choose.IndexOf(".focus();", StringComparison.Ordinal).ShouldBeGreaterThan(choose.IndexOf("results.replaceChildren();", StringComparison.Ordinal));
-        choose.ShouldContain("signalPlace(root);");
+        choose.ShouldContain("signalPlace(root, true);");
         code.ShouldContain("results.hidden = false;");
     }
 
