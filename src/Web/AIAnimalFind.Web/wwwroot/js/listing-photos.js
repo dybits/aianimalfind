@@ -115,6 +115,12 @@ function initPhotoInputs() {
     let busy = false;
     let run = 0;
 
+    // The field is ready: from now on the style sheet lays the native input transparent over the big area, so dropping files works by itself. Without the script it stays visible.
+    container?.setAttribute('data-photos-ready', '');
+
+    // The note of the form cannot see a file list that a script changed, so every result (also a refusal, also a late "too large") sends one event that bubbles.
+    const changed = () => input.dispatchEvent(new CustomEvent('photos-changed', { bubbles: true }));
+
     // While photos are being optimised the form cannot be sent (this listener runs before the guard of forms.js).
     input.form?.addEventListener(
       'submit',
@@ -139,6 +145,7 @@ function initPhotoInputs() {
 
       if (files.length === 0) {
         busy = false;
+        changed();
         return;
       }
 
@@ -146,6 +153,7 @@ function initPhotoInputs() {
         say(output, input.dataset.messageTooMany);
         input.value = '';
         busy = false;
+        changed();
         return;
       }
 
@@ -153,6 +161,7 @@ function initPhotoInputs() {
         say(output, input.dataset.messageType);
         input.value = '';
         busy = false;
+        changed();
         return;
       }
 
@@ -161,6 +170,7 @@ function initPhotoInputs() {
         say(output, input.dataset.messageTooLarge);
         input.value = '';
         busy = false;
+        changed();
         return;
       }
 
@@ -186,6 +196,7 @@ function initPhotoInputs() {
             say(output, input.dataset.messageCompressFailed);
             input.value = '';
             busy = false;
+            changed();
             return;
           }
 
@@ -201,6 +212,8 @@ function initPhotoInputs() {
       if (list) {
         showPreviews(list, files, input.dataset.previewAlt, input.dataset.messageOptimised, optimised);
       }
+
+      changed();
     });
   }
 }

@@ -607,6 +607,7 @@ internal static class UiText
     public const string RadiusLabel = "How far could it be?";
     public const string RadiusLabelUnit = ", in metres";
     public const string RadiusSliderName = "Radius, from 50 to 10 000 metres";
+    public const string ChoosePhotos = "Choose photos";
     public const string MoreDetailsSummary = "More details that help people recognise them (optional)";
     public const string Publishing = "Publishing, please wait...";
     public const string Saving = "Saving, please wait...";

@@ -4,14 +4,18 @@
 @* The photo field. Without JavaScript it is a plain file input; with JavaScript the module checks count, size and type before the
    upload, shows previews and makes large photos smaller. The messages for the script come from data- attributes. *@
 
-<div class="field">
-    <label for="photos">Photos (up to 5, JPEG, PNG or WebP, 5 MB each)</label>
-    <input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple
-           data-photos-input data-max-count="5" data-max-bytes="5242880" data-max-side="2048"
-           data-message-too-many="@UiText.PhotosTooMany" data-message-too-large="@UiText.PhotoTooLarge" data-message-type="@UiText.PhotoUnsupportedType"
-           data-preview-alt="Preview of the chosen photo"
-           data-message-optimising="@UiText.PhotoOptimising" data-message-optimised="@UiText.PhotoOptimised" data-message-compress-failed="@UiText.PhotoTooLargeAfterCompression"
-           aria-describedby="@Describes()" aria-invalid="@(Errors.Fields.ContainsKey("photos") ? "true" : null)" autofocus="@(FocusField == "photos")" />
+<div class="field lp-photofield">
+    @* The input stands before its label (the label is the big area, and the focus ring of the input is drawn on it). Without the script the native input stays visible under the area; the script
+       marks the field data-photos-ready, and only then the input lies transparent over the area, so dropping files works by itself. *@
+    <div class="lp-drop-wrap">
+        <input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple
+               data-photos-input data-max-count="5" data-max-bytes="5242880" data-max-side="2048"
+               data-message-too-many="@UiText.PhotosTooMany" data-message-too-large="@UiText.PhotoTooLarge" data-message-type="@UiText.PhotoUnsupportedType"
+               data-preview-alt="Preview of the chosen photo"
+               data-message-optimising="@UiText.PhotoOptimising" data-message-optimised="@UiText.PhotoOptimised" data-message-compress-failed="@UiText.PhotoTooLargeAfterCompression"
+               aria-describedby="@Describes()" aria-invalid="@(Errors.Fields.ContainsKey("photos") ? "true" : null)" autofocus="@(FocusField == "photos")" />
+        <label for="photos" class="lp-drop"><Icon Name="camera" /><span class="lp-drop-title">@UiText.ChoosePhotos</span><span class="lp-drop-note">Photos (up to 5, JPEG, PNG or WebP, 5 MB each)</span></label>
+    </div>
     <p class="hint" id="photos-hint"><KindText Type="@(Type ?? (Required ? ListingFormInput.TypeFound : ListingFormInput.TypeLost))" Lost="@UiText.PhotoHintLost" Found="@UiText.PhotoHintFound" Neutral="@UiText.PhotoHintLost" Switchable="Switchable" /></p>
     @if (Errors.Fields.TryGetValue("photos", out var messages))
     {
@@ -22,6 +26,8 @@
     }
 
     <p class="hint photo-status" role="status" aria-live="polite" data-photos-messages></p>
+    @* Four empty places until there is a photo; the script fills the list below (the first photo large, the next ones small). *@
+    <div class="lp-slots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <ul class="photo-previews" data-photos-preview></ul>
 </div>
 

@@ -146,4 +146,19 @@ public sealed partial class ListingFormScriptTests
         code.ShouldContain("tip.hidden = start !== null;");
         code.ShouldContain("tip.hidden = true;");
     }
+
+    [Fact]
+    [Trait("AC", "FEAT-039/US-4")]
+    public void PhotoScript_SetsReadyItself_AndSendsOneSignalAfterEveryResult_AlsoAfterALateTooLarge()
+    {
+        var code = File.ReadAllText(Js("listing-photos.js"));
+
+        code.ShouldContain("container?.setAttribute('data-photos-ready', '');");
+        code.ShouldContain("new CustomEvent('photos-changed', { bubbles: true })");
+        // Every way out of the change handler that ends a selection sends the signal: nothing chosen, too many, wrong type, too large without a way to shrink, too large after shrinking, a result.
+        Regex.Count(code, @"changed\(\);").ShouldBe(6);
+        var late = code[code.IndexOf("say(output, input.dataset.messageCompressFailed);", StringComparison.Ordinal)..];
+        late.IndexOf("changed();", StringComparison.Ordinal).ShouldBeLessThan(late.IndexOf("return;", StringComparison.Ordinal));
+        code.ShouldNotContain(".style");
+    }
 }
