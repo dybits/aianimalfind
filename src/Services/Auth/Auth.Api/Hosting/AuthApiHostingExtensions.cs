@@ -42,6 +42,15 @@ internal static class AuthApiHostingExtensions
         services.AddAuthRateLimiting(configuration);
         services.AddAuthLoginOptions(configuration);
         services.AddAuthForwardedHeaders(configuration);
+
+        // SEC: match the Web app's HSTS (max-age=31536000; includeSubDomains) instead of the framework default (30 days, no subdomains),
+        // so every edge of the system advertises the same one-year HTTPS-only policy. UseHsts() (non-Development) emits it.
+        services.AddHsts(options =>
+        {
+            options.MaxAge = TimeSpan.FromDays(365);
+            options.IncludeSubDomains = true;
+        });
+
         services.AddAuthHandlers();
 
         // FEAT-010: finishes the erasure calls to Main that failed right after a deletion. Reads the database only while rows are pending.

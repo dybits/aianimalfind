@@ -55,6 +55,15 @@ internal static class MainApiHostingExtensions
         services.AddMainJwtAuthentication();
         services.AddMainRateLimiting(configuration);
         services.AddMainForwardedHeaders(configuration);
+
+        // SEC: match the Web app's HSTS (max-age=31536000; includeSubDomains) instead of the framework default (30 days, no subdomains),
+        // so every edge of the system advertises the same one-year HTTPS-only policy. UseHsts() (non-Development) emits it.
+        services.AddHsts(options =>
+        {
+            options.MaxAge = TimeSpan.FromDays(365);
+            options.IncludeSubDomains = true;
+        });
+
         services.AddMainHandlers();
 
         return services;
