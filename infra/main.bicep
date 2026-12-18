@@ -75,6 +75,9 @@ param googleClientId string = ''
 @description('E-mail of the first admin (RoleManagement:BootstrapAdminEmail, Auth). Set only for the first hosted start, then empty again.')
 param authBootstrapAdminEmail string = ''
 
+@description('INFRA-026: keep the four HTTP apps (Web, gateway, Auth, Main) warm by pinning minReplicas = 1 (no cold start). TEMPORARY - on only for the pre-defence window; false (default, scale to zero, $0 idle) is a no-op vs today. Revert to false and redeploy afterwards.')
+param keepWarm bool = false
+
 @description('Issuer of the Azure DevOps service connection sc-aianimalfind-dev (workload identity federation). Empty = no federated credential yet.')
 param pipelineFederatedIssuer string = ''
 
@@ -496,6 +499,9 @@ var emailEnv = [
 var sqlConnection = 'Server=tcp:${sql.outputs.serverFqdn},1433;Database={0};Authentication=Active Directory Managed Identity;Encrypt=Strict;Connect Timeout=60'
 var mainInternalAudience = 'aianimalfind-main-internal'
 
+// INFRA-026: keepWarm pins exactly one always-on replica on each of the four HTTP apps (maxReplicas stays 1). false = scale to zero.
+var appMinReplicas = keepWarm ? 1 : 0
+
 var authEnv = concat(
   commonEnv,
   [
@@ -571,6 +577,7 @@ module authApp 'modules/containerApp.bicep' = {
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: authEnv
+    minReplicas: appMinReplicas
     tags: union(tagsInfra011, { component: 'auth-api' })
   }
 }
@@ -590,6 +597,7 @@ module mainApp 'modules/containerApp.bicep' = {
     cpu: '0.5'
     memory: '1Gi' // SkiaSharp image processing
     envVars: mainEnv
+    minReplicas: appMinReplicas
     tags: union(tagsInfra011, { component: 'main-api' })
   }
 }
@@ -609,6 +617,7 @@ module gatewayApp 'modules/containerApp.bicep' = {
     cpu: '0.25'
     memory: '0.5Gi'
     envVars: gatewayEnv
+    minReplicas: appMinReplicas
     tags: union(tagsInfra011, { component: 'gateway' })
   }
 }
@@ -630,6 +639,7 @@ module webApp 'modules/containerApp.bicep' = {
     envVars: webEnv
     stickySessions: true // Blazor Server circuits
     maxReplicas: 1 // BR-2: in-memory circuits and key cache
+    minReplicas: appMinReplicas // INFRA-026: 1 when warm => exactly one replica (min 1 / max 1), no BR-2 concern
     tags: union(tagsInfra011, { component: 'web' })
   }
 }

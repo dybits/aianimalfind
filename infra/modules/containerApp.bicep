@@ -1,7 +1,8 @@
 // One Container App (INFRA-010, ADR-0028, FEAT-018 section 3.3 / 10).
 // - System-assigned managed identity (the code uses ManagedIdentityCredential(SystemAssigned), ADR-0008).
 // - Ingress: https only (allowInsecure false); external for gateway/Web, internal for Auth/Main.
-// - Scale: min 0 / max 1 replicas (decision 3A; HTTP scale rule, probes do not count as requests).
+// - Scale: min 0 (default) / max 1 replicas (decision 3A; HTTP scale rule, probes do not count as requests).
+//   minReplicas is a param (INFRA-026): the keepWarm toggle in main.bicep sets it to 1 for a temporary always-on window.
 // - Bootstrap (R4): with an empty imageTag the app runs a public placeholder image (port 80, platform default probes)
 //   and has NO registry entry - the system identity and its AcrPull role must exist before the first pull from ACR.
 //   With imageTag = build id the app pulls <registry>/aianimalfind/<repository>:<imageTag> with its system identity,
@@ -49,6 +50,12 @@ param stickySessions bool = false
 
 @maxValue(1)
 param maxReplicas int = 1
+
+// INFRA-026: normally 0 (scale to zero, $0 when idle - cost policy rule 5). Set to 1 by the top-level keepWarm toggle
+// in main.bicep to pin exactly one always-on replica during the pre-defence window (no cold start, no warm-up ping).
+@minValue(0)
+@maxValue(1)
+param minReplicas int = 0
 
 param tags object
 
@@ -158,7 +165,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ]
       scale: {
-        minReplicas: 0
+        minReplicas: minReplicas
         maxReplicas: maxReplicas
       }
     }

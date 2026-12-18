@@ -33,6 +33,8 @@ param emailDeveloperObjectId = readEnvironmentVariable('AAF_SQL_ENTRA_ADMIN_OID'
 // AAF_IMAGE_TAG=$(pwsh tools/cd/Get-LiveImageTag.ps1 -ResourceGroup <rg> -AcrName <acr> -NameSuffix <suffix>)
 param appImageTag = readEnvironmentVariable('AAF_IMAGE_TAG')
 param googleClientId = '729125883378-vd577nc3pg89euvahc5hglee0gk50bpp.apps.googleusercontent.com' // public OAuth client id, not a secret
+// INFRA-026: keep the four HTTP apps warm (minReplicas 1). TEMPORARY - set AAF_KEEP_WARM=true only for the pre-defence window, then unset/false and redeploy. Default false = scale to zero ($0 idle, no-op vs today).
+param keepWarm = toLower(readEnvironmentVariable('AAF_KEEP_WARM', 'false')) == 'true'
 param authBootstrapAdminEmail = readEnvironmentVariable('AAF_BOOTSTRAP_ADMIN_EMAIL', '') // personal: first hosted start only, then unset
 // Shown by Azure DevOps when the human creates sc-aianimalfind-dev (manual workload identity federation); empty until then.
 param pipelineFederatedIssuer = readEnvironmentVariable('AAF_ADO_WIF_ISSUER', '')
