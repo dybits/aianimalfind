@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "azure": {
+      "command": "cmd",
+      "args": ["/c", "dnx", "Azure.Mcp", "--source", "https://api.nuget.org/v3/index.json", "--yes", "--",
+               "azmcp", "server", "start", "--read-only"],
+      "env": {
+        "AZURE_SUBSCRIPTION_ID": "${AZURE_SUBSCRIPTION_ID}",
+        "AZURE_TENANT_ID": "${AZURE_TENANT_ID}"
+      }
+    },
+    "azure-devops": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@azure-devops/mcp", "${ADO_ORG}", "--authentication", "azcli",
+               "-d", "core", "work", "work-items", "repositories", "pipelines"],
+      "env": { "ado_mcp_project": "AIAnimalFind" }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "featurePrefix": "FEAT",
+  "featuresDir": "docs/features",
+  "mainBranch": "main",
+  "branchPattern": "feature/{id}-{slug}",
+  "azureDevOps": {
+    "enabled": true,
+    "organization": "${ADO_ORG_URL}",
+    "project": "AIAnimalFind",
+    "repository": "AIAnimalFind",
+    "areaPath": "AIAnimalFind",
+    "iterationPath": "AIAnimalFind",
+    "mcpServer": "azure-devops"
+  },
+  "gates": {
+    "afterBA": true,
+    "afterArchitect": true,
+    "infraApproval": true
+  },
+  "loops": {
+    "reviewMax": 2,
+    "qaMax": 3,
+    "securityMax": 2
+  },
+  "azure": {
+    "subscriptionId": "${AZURE_SUBSCRIPTION_ID}",
+    "tenantId": "${AZURE_TENANT_ID}",
+    "defaultRegion": "swedencentral",
+    "regionShort": "sdc",
+    "resourceGroupPattern": "rg-aianimalfind-{env}-{regionShort}",
+    "environments": [
+      "dev",
+      "prod"
+    ],
+    "applyFromFactory": [
+      "dev"
+    ],
+    "prodDeployVia": "Azure DevOps pipeline infra-deploy (Environment approval)",
+    "mcpServer": "azure (read-only)",
+    "budget": {
+      "currency": "USD",
+      "creditTotal": 200,
+      "monthlyTarget": 8,
+      "monthlyHardLimit": 12,
+      "perChangeRequestMax": 5,
+      "rule": "Always the cheapest SKU/tier that works (free tier first). Anything above perChangeRequestMax per month, or pushing projected total above monthlyTarget, must be explicitly flagged."
+    },
+    "namesInstance": "${AZURE_NAMES_INSTANCE}"
+  },
+  "diploma": {
+    "services": [
+      "Auth",
+      "Main",
+      "AiAnalysis (Azure Functions)"
+    ],
+    "apiDocs": "OpenAPI 3.0 + Scalar"
+  }
+}
